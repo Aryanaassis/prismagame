@@ -154,6 +154,24 @@ export const mockRecipes: Recipe[] = [
       ],
       output: { id: 'stone-sword', quantity: 1 },
     },
+    {
+      id: 'leather-boots',
+      name: 'Leather Boots',
+      description: 'Craft a pair of sturdy boots.',
+      inputs: [
+        { id: 'slime-gel', quantity: 4 }, // Using slime-gel as a proxy for leather
+      ],
+      output: { id: 'leather-boots', quantity: 1 },
+    },
+    {
+      id: 'chainmail-armor',
+      name: 'Chainmail Armor',
+      description: 'Craft a protective armor from metal rings.',
+      inputs: [
+        { id: 'stone', quantity: 10 }, // Using stone as a proxy for iron
+      ],
+      output: { id: 'chainmail-armor', quantity: 1 },
+    },
 ];
 
 export const mockQuests: Quest[] = [
