@@ -13,54 +13,98 @@ const terrainColors: { [key: string]: string } = {
 };
 
 // Simple procedural generation for variety
-const getTileType = (x: number, y: number, size: number) => {
-  if (x === Math.floor(size / 2) && y === Math.floor(size / 2)) {
+const getTileType = (q: number, r: number, radius: number) => {
+  if (q === 0 && r === 0) {
     return 'player';
   }
-  const noise = Math.sin(x * 1.2 + y * 0.2) * Math.cos(y * 0.7 + x * 0.1);
+  const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
   if (noise > 0.6) return 'forest';
   if (noise > 0.3) return 'grass';
   if (noise < -0.5) return 'mountain';
   return 'water';
 };
 
+const Hexagon = ({ type, q, r }: { type: string; q: number; r: number }) => (
+  <div
+    className={cn(
+      'hexagon-clip relative flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer',
+      terrainColors[type] || 'bg-muted/10'
+    )}
+    title={`(${q}, ${r}) - ${type}`}
+  >
+    <div className="absolute text-white/20 text-[8px] pointer-events-none">
+      {q},{r}
+    </div>
+  </div>
+);
 
 const GameView = () => {
-    const size = 21; // Must be an odd number
+  const radius = 5; // The number of rings of hexes around the center
+
+  const hexes = [];
+  for (let q = -radius; q <= radius; q++) {
+    const r1 = Math.max(-radius, -q - radius);
+    const r2 = Math.min(radius, -q + radius);
+    for (let r = r1; r <= r2; r++) {
+      hexes.push({ q, r });
+    }
+  }
 
   return (
     <div className="flex-grow p-4 flex flex-col">
+      <style jsx global>{`
+        .hexagon-grid {
+          display: grid;
+          grid-template-columns: repeat(var(--grid-cols, 1), auto);
+          transform: rotate(-30deg) skew(30deg);
+        }
+        .hexagon-clip {
+          clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+          transform: skew(-30deg) rotate(60deg) scale(1.02);
+          width: calc(100% / var(--hex-size-factor, 1) * 1.15); /* Adjust width */
+          padding-bottom: calc(100% / var(--hex-size-factor, 1) * 1); /* Adjust height for aspect ratio */
+        }
+      `}</style>
       <Card className="h-full w-full bg-muted/30 flex flex-col">
-         <CardHeader>
-            <CardTitle className="text-lg font-headline">Whispering Woods</CardTitle>
-            <p className="text-sm text-muted-foreground">Region: Eldoria</p>
+        <CardHeader>
+          <CardTitle className="text-lg font-headline">Whispering Woods</CardTitle>
+          <p className="text-sm text-muted-foreground">Region: Eldoria (Hex: 0,0)</p>
         </CardHeader>
-        <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6">
-            <div
-                className="grid gap-1 aspect-square w-full max-w-full max-h-full"
-                style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
-                >
-                {Array.from({ length: size * size }).map((_, index) => {
-                    const x = index % size;
-                    const y = Math.floor(index / size);
-                    const tileType = getTileType(x, y, size);
+        <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
+          <div
+            className="hexagon-grid"
+            style={{
+              // @ts-ignore
+              '--grid-cols': radius * 2 + 1,
+              '--hex-size-factor': (radius * 2 + 1) * 0.75, // Empirically determined factor
+            }}
+          >
+            {hexes.map(({ q, r }) => {
+               const offsetStyle: React.CSSProperties = {
+                marginTop: `${r * -25}%`, // Overlap hexes vertically
+              };
 
-                    return (
-                    <div
-                        key={index}
-                        className={cn(
-                        'w-full h-full rounded-sm aspect-square',
-                        terrainColors[tileType] || 'bg-muted/10'
-                        )}
-                        title={tileType}
-                    />
-                    );
-                })}
-            </div>
+              // We need to group hexes into rows for the grid layout
+              // This is a simplified approach and might need more complex logic
+              // for perfect alignment in a real CSS Grid hex layout.
+              // For now, we render them sequentially and let flexbox/grid handle wrapping.
+
+              return (
+                 <div style={offsetStyle} key={`${q}-${r}`}>
+                  <Hexagon
+                    type={getTileType(q, r, radius)}
+                    q={q}
+                    r={r}
+                  />
+                 </div>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
     </div>
   );
 };
+
 
 export default GameView;
