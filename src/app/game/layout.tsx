@@ -7,9 +7,7 @@ export default function GameLayout({
 }) {
   return (
     <GameProvider>
-      <main className="h-screen w-screen bg-background font-body overflow-hidden">
-        {children}
-      </main>
+      {children}
     </GameProvider>
   );
 }

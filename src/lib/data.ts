@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest, Faction, PlayerFactionStatus } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -224,6 +224,18 @@ export const mockQuests: Quest[] = [
     }
 ];
 
+export const mockFactions: Faction[] = [
+  { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2' },
+  { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3' },
+];
+
+export const mockPlayerFactions: PlayerFactionStatus[] = [
+    { playerId: 'player-2', factionId: 'faction-1', role: 'leader' },
+    { playerId: 'player-3', factionId: 'faction-2', role: 'leader' },
+    { playerId: 'player-4', factionId: 'faction-1', role: 'member' },
+    { playerId: 'player-5', factionId: 'faction-1', role: 'officer' },
+];
+
 
 export const mockPlayer: Player = {
   id: 'player-1',
@@ -256,4 +268,5 @@ export const mockPlayer: Player = {
     { id: 'mining', name: 'Mining', value: 1.0 },
     { id: 'foraging', name: 'Foraging', value: 1.0 },
   ],
+  factionId: null,
 };

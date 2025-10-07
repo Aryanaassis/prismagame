@@ -80,6 +80,19 @@ export interface PlayerQuest {
   progress: { [objectiveId: string]: number };
 }
 
+export interface Faction {
+  id: string;
+  name: string;
+  tag: string;
+  leaderId: string;
+}
+
+export interface PlayerFactionStatus {
+  playerId: string;
+  factionId: string;
+  role: 'leader' | 'officer' | 'member';
+}
+
 
 export interface Player {
   id: string;
@@ -107,4 +120,5 @@ export interface Player {
   inventory: InventoryItem[];
   position: AxialCoordinates;
   skills: Skill[];
+  factionId: string | null;
 }

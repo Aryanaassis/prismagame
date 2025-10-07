@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { Enemy, AxialCoordinates, InventoryItem } from '@/lib/types';
+import { Enemy, AxialCoordinates, InventoryItem, Player } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
@@ -267,35 +267,39 @@ export default function RegionView() {
   const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r);
 
   return (
-    <div className="h-full">
-      <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
-        <Panel defaultSize={65} minSize={20} className="flex flex-col items-center justify-center p-2 md:p-6 overflow-hidden">
-          <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
-            <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
-              <ArrowLeft />
-              <span className="sr-only">Back to World Map</span>
-            </Button>
-            <div>
-              <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
-              <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
+    <div className="h-full flex flex-col">
+      <PanelGroup direction="vertical" className="flex-grow min-h-0">
+        <Panel defaultSize={65} minSize={20}>
+          <div className="flex flex-col items-center justify-center p-2 md:p-6 h-full">
+            <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
+              <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
+                <ArrowLeft />
+                <span className="sr-only">Back to World Map</span>
+              </Button>
+              <div>
+                <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
+                <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
+              </div>
             </div>
+            {isTrading && currentTileInfo.hasMerchant ? (
+                <TradePanel 
+                  player={player}
+                  onBuy={handleBuyItem}
+                  onSell={handleSellItem}
+                  onClose={() => setIsTrading(false)}
+                />
+            ) : (
+              <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden">
+                <RegionGrid
+                  regionId={`${q}_${r}`}
+                  player={player}
+                  selectedTile={selectedTile}
+                  onTileClick={setSelectedTile}
+                  className="aspect-square h-full w-auto max-w-full"
+                />
+              </div>
+            )}
           </div>
-          {isTrading && currentTileInfo.hasMerchant ? (
-              <TradePanel 
-                player={player}
-                onBuy={handleBuyItem}
-                onSell={handleSellItem}
-                onClose={() => setIsTrading(false)}
-              />
-          ) : (
-            <RegionGrid
-              regionId={`${q}_${r}`}
-              player={player}
-              selectedTile={selectedTile}
-              onTileClick={setSelectedTile}
-              className="flex-grow w-full h-full max-w-[min(90vw,90vh)] max-h-[min(90vw,90vh)]"
-            />
-          )}
         </Panel>
         <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
           <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />

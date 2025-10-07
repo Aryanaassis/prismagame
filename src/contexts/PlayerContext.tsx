@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -10,6 +10,11 @@ interface PlayerContextType {
   quests: PlayerQuest[];
   handleUpdateQuests: (action: 'accept' | 'complete', questId: string) => void;
   updateQuestProgress: (type: 'harvest' | 'craft' | 'defeat', targetId: string) => void;
+  factions: Faction[];
+  playerFactions: PlayerFactionStatus[];
+  handleCreateFaction: (name: string, tag: string) => void;
+  handleJoinFaction: (factionId: string) => void;
+  handleLeaveFaction: () => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

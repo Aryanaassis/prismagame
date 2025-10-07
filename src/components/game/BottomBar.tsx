@@ -5,10 +5,14 @@ import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import CraftingPanel from './CraftingPanel';
 import QuestsPanel from './QuestsPanel';
-import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll } from 'lucide-react';
+import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, Shield } from 'lucide-react';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { mockQuests } from '@/lib/data';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { buttonVariants } from '../ui/button';
 
 interface BottomBarProps {
   onEquip: (item: InventoryItem) => void;
@@ -16,14 +20,36 @@ interface BottomBarProps {
   onCraft: (recipe: Recipe) => void;
 }
 
+const NavLink = ({ href, children }: { href: string, children: React.ReactNode }) => {
+    const pathname = usePathname();
+    const isActive = pathname === href;
+    return (
+        <Link 
+            href={href} 
+            className={cn(
+                buttonVariants({ variant: isActive ? 'outline' : 'ghost', size: 'sm' }),
+                'gap-2',
+                {'bg-accent text-accent-foreground': isActive}
+            )}
+        >
+            {children}
+        </Link>
+    )
+}
+
 const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
   const { player, quests, handleUpdateQuests } = usePlayer();
 
   return (
-    <div className="border-t bg-card flex-shrink-0">
-      <Tabs defaultValue="inventory" className="p-4">
-        <TabsList className="mb-4">
+    <div className="border-t bg-card flex-shrink-0 p-4">
+        <div className="mb-4 flex gap-2">
+            <NavLink href="/game/region/0_0"><Swords className="h-4 w-4" /> Game</NavLink>
+            <NavLink href="/game/faction"><Shield className="h-4 w-4" /> Faction</NavLink>
+        </div>
+
+      <Tabs defaultValue="inventory" className="">
+        <TabsList>
           <TabsTrigger value="inventory">
             <Swords className="mr-2" style={iconStyle} />
             Equipment
@@ -49,22 +75,22 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
             Logs
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="inventory">
+        <TabsContent value="inventory" className="mt-4">
           <EquipmentInventoryPanel player={player} onEquip={onEquip} onUnequip={onUnequip} />
         </TabsContent>
-        <TabsContent value="skills">
+        <TabsContent value="skills" className="mt-4">
           <SkillsPanel player={player} />
         </TabsContent>
-        <TabsContent value="crafting">
+        <TabsContent value="crafting" className="mt-4">
           <CraftingPanel player={player} onCraft={onCraft} />
         </TabsContent>
-         <TabsContent value="quests">
+         <TabsContent value="quests" className="mt-4">
           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
         </TabsContent>
-        <TabsContent value="chat">
+        <TabsContent value="chat" className="mt-4">
           <ChatPanel />
         </TabsContent>
-        <TabsContent value="logs">
+        <TabsContent value="logs" className="mt-4">
            <div className="grid grid-cols-1 gap-4">
             <ActionLogPanel />
           </div>

@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
-import { mockPlayer, mockItems, mockRecipes, mockQuests } from '@/lib/data';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus } from '@/lib/types';
+import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = useState<Player>(mockPlayer);
   const [quests, setQuests] = useState<PlayerQuest[]>([]);
   const { toast } = useToast();
+  const [factions, setFactions] = useState<Faction[]>(mockFactions);
+  const [playerFactions, setPlayerFactions] = useState<PlayerFactionStatus[]>(mockPlayerFactions);
+
 
   const updatePlayer = (updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
@@ -111,6 +114,74 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
+  const handleCreateFaction = (name: string, tag: string) => {
+    if (player.factionId) return; // Already in a faction
+
+    const newFaction: Faction = {
+      id: `faction-${Date.now()}`,
+      name,
+      tag,
+      leaderId: player.id,
+    };
+
+    const newPlayerFaction: PlayerFactionStatus = {
+      playerId: player.id,
+      factionId: newFaction.id,
+      role: 'leader',
+    };
+    
+    setFactions(produce(draft => {
+        draft.push(newFaction);
+    }));
+
+    setPlayerFactions(produce(draft => {
+        draft.push(newPlayerFaction);
+    }));
+
+    updatePlayer(draft => {
+        draft.factionId = newFaction.id;
+    });
+
+    toast({ title: "Faction Created", description: `You have founded ${name}.` });
+  };
+
+  const handleJoinFaction = (factionId: string) => {
+    if (player.factionId) return;
+
+     const newPlayerFaction: PlayerFactionStatus = {
+      playerId: player.id,
+      factionId: factionId,
+      role: 'member',
+    };
+
+    setPlayerFactions(produce(draft => {
+        draft.push(newPlayerFaction);
+    }));
+
+    updatePlayer(draft => {
+        draft.factionId = factionId;
+    });
+    
+    const faction = factions.find(f => f.id === factionId);
+    toast({ title: "Faction Joined", description: `You have joined ${faction?.name}.` });
+  };
+
+  const handleLeaveFaction = () => {
+    if (!player.factionId) return;
+
+    setPlayerFactions(produce(draft => {
+        const index = draft.findIndex(pf => pf.playerId === player.id);
+        if(index > -1) draft.splice(index, 1);
+    }));
+
+    updatePlayer(draft => {
+        draft.factionId = null;
+    });
+
+    toast({ title: "You have left your faction." });
+  };
+
+
   const contextValue = {
     player,
     updatePlayer,
@@ -118,6 +189,11 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     quests,
     handleUpdateQuests,
     updateQuestProgress,
+    factions,
+    playerFactions,
+    handleCreateFaction,
+    handleJoinFaction,
+    handleLeaveFaction,
   };
 
   const PlayerSidebar = () => (
@@ -130,30 +206,14 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="h-screen w-screen">
-        
-        {/* Header (Mobile Only) */}
-        <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
-          <PlayerProfilePanel player={player} />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <PanelLeft />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="p-0 w-[280px] sm:w-[320px]">
-               <PlayerSidebar />
-            </SheetContent>
-          </Sheet>
-        </header>
-        
-        <PanelGroup direction="horizontal" className="hidden md:flex h-full w-full">
-            <Panel defaultSize={25} minSize={20}>
+       <div className="h-screen w-screen bg-background text-foreground font-sans">
+        <PanelGroup direction="horizontal" className="h-full">
+            <Panel defaultSize={25} minSize={20} className="hidden md:block">
                 <aside className="border-r h-full">
                     <PlayerSidebar />
                 </aside>
             </Panel>
-            <PanelResizeHandle className="w-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-col-resize">
+            <PanelResizeHandle className="hidden md:flex w-2 items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-col-resize">
               <div className="h-10 w-1 rounded-full bg-border group-hover:bg-muted-foreground" />
             </PanelResizeHandle>
             <Panel>
@@ -162,11 +222,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
                 </div>
             </Panel>
         </PanelGroup>
-        
-        {/* Mobile content - rendered outside of panel group */}
-        <div className="md:hidden flex flex-col h-[calc(100vh_-_var(--header-height,61px))] overflow-hidden">
-          {children}
-        </div>
       </div>
     </PlayerContext.Provider>
   );

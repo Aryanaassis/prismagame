@@ -15,7 +15,7 @@ export default function WorldMapPage() {
   };
 
   return (
-    <div className="flex-grow p-4 flex flex-col h-full">
+    <div className="flex-grow p-4 flex flex-col h-full items-center justify-center">
        <GameView
             player={player}
             onHexClick={handleHexClick}
