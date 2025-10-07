@@ -81,7 +81,11 @@ const GameView = () => {
     if (coords.q === player.worldPosition.q && coords.r === player.worldPosition.r) {
       setCurrentView({ type: 'region', regionId: `${coords.q}_${coords.r}` });
     } else {
-      setSelectedHex(coords);
+        if (selectedHex && selectedHex.q === coords.q && selectedHex.r === coords.r) {
+            setSelectedHex(null); // Deselect if clicking the same hex
+        } else {
+            setSelectedHex(coords);
+        }
     }
   };
 
@@ -139,7 +143,7 @@ const GameView = () => {
 
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
               
-              const hexContent = (
+              const hexComponent = (
                  <Hexagon
                   style={style}
                   type={isPlayerHex ? 'player' : tileInfo.type}
@@ -160,23 +164,19 @@ const GameView = () => {
                 </Hexagon>
               );
 
-              if (isSelected && !isPlayerHex) {
-                return (
-                  <Popover key={`${q}-${r}`} open={isSelected} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
-                    <PopoverTrigger asChild>
-                        {hexContent}
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-2" align="start" side="right">
-                        <div className="flex flex-col gap-2">
-                             <Button size="sm" onClick={() => { handleMoveToHex({q,r}); setSelectedHex(null); }}><Move className="mr-2"/> Move Here</Button>
-                             <Button size="sm" variant="secondary" onClick={() => {setCurrentView({ type: 'region', regionId: `${q}_${r}` }); setSelectedHex(null);}}><Eye className="mr-2"/> View Region</Button>
-                        </div>
-                    </PopoverContent>
-                  </Popover>
-                );
-              }
-
-              return <React.Fragment key={`${q}-${r}`}>{hexContent}</React.Fragment>;
+              return (
+                <Popover key={`${q}-${r}`} open={isSelected && !isPlayerHex} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
+                  <PopoverTrigger asChild>
+                    {hexComponent}
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-2" align="start" side="right">
+                    <div className="flex flex-col gap-2">
+                        <Button size="sm" onClick={() => { handleMoveToHex({q,r}); setSelectedHex(null); }}><Move className="mr-2"/> Move Here</Button>
+                        <Button size="sm" variant="secondary" onClick={() => {setCurrentView({ type: 'region', regionId: `${q}_${r}` }); setSelectedHex(null);}}><Eye className="mr-2"/> View Region</Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )
             })}
           </div>
     </div>
