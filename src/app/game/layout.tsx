@@ -1,3 +1,5 @@
+"use client";
+
 import { GameProvider } from '@/components/game/GameProvider';
 import BottomBar from '@/components/game/BottomBar';
 import {
