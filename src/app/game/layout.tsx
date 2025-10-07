@@ -4,7 +4,7 @@ import {
   Panel,
   PanelGroup,
   PanelResizeHandle,
-} from "@/components/ui/panel-group";
+} from "react-resizable-panels";
 
 
 export default function GameLayout({
