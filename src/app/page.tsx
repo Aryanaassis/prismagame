@@ -1,6 +1,5 @@
 import PlayerProfilePanel from '@/components/game/PlayerProfilePanel';
 import StatsPanel from '@/components/game/StatsPanel';
-import NavigationPanel from '@/components/game/NavigationPanel';
 import ActionLogPanel from '@/components/game/ActionLogPanel';
 import GameView from '@/components/game/GameView';
 import MainActionsPanel from '@/components/game/MainActionsPanel';
@@ -27,7 +26,6 @@ export default function Home() {
 
         {/* Right Column */}
         <div className="hidden md:flex flex-col gap-4 p-4 border-l">
-          <NavigationPanel />
           <ActionLogPanel />
           <Separator />
           <div className="flex flex-col gap-2">
