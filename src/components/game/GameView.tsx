@@ -63,12 +63,8 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested }: { type: 
   </div>
 );
 
-interface GameViewProps {
-  onHexClick: (q: number, r: number) => void;
-}
-
-const GameView = ({ onHexClick }: GameViewProps) => {
-  const { player, strongholds, factions } = usePlayer();
+const GameView = () => {
+  const { player, strongholds, factions, setCurrentView } = usePlayer();
   const radius = 5; 
   const hexSize = 5; // in rem
 
@@ -91,6 +87,10 @@ const GameView = ({ onHexClick }: GameViewProps) => {
     const colors = ['text-blue-400', 'text-red-400', 'text-yellow-400', 'text-purple-400'];
     return colors[index % colors.length] || 'text-white';
   }
+
+  const handleHexClick = (q: number, r: number) => {
+    setCurrentView({ type: 'region', regionId: `${q}_${r}` });
+  };
 
   return (
     <div className="flex-grow flex flex-col h-full">
@@ -138,7 +138,7 @@ const GameView = ({ onHexClick }: GameViewProps) => {
                   type={tileInfo.type}
                   q={q}
                   r={r}
-                  onClick={() => onHexClick(q, r)}
+                  onClick={() => handleHexClick(q, r)}
                   isContested={!!stronghold?.battle}
                 >
                   <div className="z-10 text-white opacity-50">{tileInfo.icon}</div>

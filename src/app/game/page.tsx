@@ -2,27 +2,30 @@
 
 import React from 'react';
 import GameView from "@/components/game/GameView";
-import { useRouter } from 'next/navigation';
+import RegionView from "@/components/game/RegionView";
 import { usePlayer } from '@/contexts/PlayerContext';
 import BattleStatus from '@/components/battle-status';
 
 export default function WorldMapPage() {
-  const router = useRouter();
-  const { player, strongholds } = usePlayer();
+  const { player } = usePlayer();
+  const { currentView } = player;
 
-  const handleHexClick = (q: number, r: number) => {
-    // Navigate to the region view for the clicked hex
-    router.push(`/game/region/${q}_${r}`);
-  };
+  const activeBattle = player.strongholds.find(s => s.battle)?.battle;
 
-  const activeBattle = strongholds.find(s => s.battle)?.battle;
+  const renderView = () => {
+    switch(currentView.type) {
+      case 'region':
+        return <RegionView regionId={currentView.regionId} />;
+      case 'world':
+      default:
+        return <GameView />;
+    }
+  }
 
   return (
     <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative">
        {activeBattle && <BattleStatus />}
-       <GameView
-            onHexClick={handleHexClick}
-          />
+       {renderView()}
     </div>
   );
 }

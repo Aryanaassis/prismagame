@@ -121,6 +121,8 @@ export interface NPC {
   questIds: string[];
 }
 
+export type GameView = { type: 'world' } | { type: 'region', regionId: string };
+
 
 export interface Player {
   id: string;
@@ -150,4 +152,7 @@ export interface Player {
   worldPosition: AxialCoordinates;
   skills: Skill[];
   factionId: string | null;
+  currentView: GameView;
+  factions: Faction[]; // client-side only denormalization
+  strongholds: StrongholdClaim[]; // client-side only denormalization
 }

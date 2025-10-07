@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
   updatePlayer: (updater: (draft: Player) => void) => void;
+  setCurrentView: (view: Player['currentView']) => void;
   handleLevelUp: (currentXp: number, xpGain: number, maxXp: number) => void;
   quests: PlayerQuest[];
   handleUpdateQuests: (action: 'accept' | 'complete', questId: string) => void;

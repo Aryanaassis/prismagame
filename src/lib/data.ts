@@ -295,4 +295,5 @@ export const mockPlayer: Player = {
     { id: 'foraging', name: 'Foraging', value: 1.0 },
   ],
   factionId: null,
+  currentView: { type: 'world' }
 };

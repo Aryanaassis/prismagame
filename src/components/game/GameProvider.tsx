@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -12,6 +12,12 @@ import { PanelLeft } from "lucide-react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
 import QuestsPanel from "@/components/game/QuestsPanel";
+import BottomBar from '@/components/game/BottomBar';
+import {
+  Panel,
+  PanelGroup,
+  PanelResizeHandle,
+} from "react-resizable-panels";
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = React.useState<Player>(mockPlayer);
@@ -25,6 +31,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
   }, []);
+
+  const setCurrentView = React.useCallback((view: Player['currentView']) => {
+    updatePlayer(draft => {
+      draft.currentView = view;
+    });
+  }, [updatePlayer]);
   
   const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     if (currentXp + xpGain >= maxXp) {
@@ -355,8 +367,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
 
   const contextValue = {
-    player,
+    player: { ...player, strongholds },
     updatePlayer,
+    setCurrentView,
     handleLevelUp,
     quests,
     handleUpdateQuests,
@@ -394,7 +407,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
                   <PanelLeft />
               </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-[300px] sm:w-[400px]">
+          <SheetContent side="left" className="w-[300px] sm:w-[400px] p-0">
               <PlayerSidebar />
           </SheetContent>
         </Sheet>
@@ -402,7 +415,21 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           <PlayerSidebar />
         </aside>
         <main className="md:ml-80 h-full flex flex-col">
-            {children}
+            <PanelGroup direction="vertical" className="flex-grow min-h-0">
+                <Panel defaultSize={65} minSize={30}>
+                <div className="h-full w-full overflow-hidden">
+                    {children}
+                </div>
+                </Panel>
+                <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
+                <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
+                </PanelResizeHandle>
+                <Panel defaultSize={35} minSize={20}>
+                <div className="h-full overflow-y-auto">
+                    <BottomBar />
+                </div>
+                </Panel>
+            </PanelGroup>
         </main>
       </div>
     </PlayerContext.Provider>
