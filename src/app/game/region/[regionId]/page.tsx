@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
@@ -34,6 +34,12 @@ export default function RegionView() {
   const [isTrading, setIsTrading] = useState(false);
 
   const [q, r] = (regionId as string).split('_').map(Number);
+  
+  useEffect(() => {
+    updatePlayer(draft => {
+      draft.worldPosition = { q, r };
+    });
+  }, [q, r, updatePlayer]);
   
   const worldHexInfo = getTileInfo(q, r, strongholds);
   const biome = worldHexInfo.type;
@@ -216,6 +222,7 @@ export default function RegionView() {
     }
 
     updatePlayer(draft => {
+      // Consume ingredients
       recipe.inputs.forEach(input => {
         const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
         if (itemIndex > -1) {
@@ -226,6 +233,7 @@ export default function RegionView() {
         }
       });
 
+      // Add output
       const outputItem = recipe.output;
       const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
       if (existingOutputIndex > -1) {
@@ -276,6 +284,18 @@ export default function RegionView() {
           draft.inventory.splice(itemIndex, 1);
         }
         draft.gold += earnings;
+        
+        // Add tax to faction treasury if stronghold is controlled
+        const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
+        if(stronghold && stronghold.factionId) {
+            const tax = Math.floor(earnings * stronghold.taxRate);
+            // This is a client-side simulation. In a real app, this would be a server-side transaction.
+            const faction = draft.factions.find(f => f.id === stronghold.factionId);
+            if(faction) {
+                faction.treasury += tax;
+            }
+        }
+
         toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${earnings} gold.` });
       }
     });

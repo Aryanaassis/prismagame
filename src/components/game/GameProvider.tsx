@@ -123,20 +123,21 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       name,
       tag,
       leaderId: player.id,
+      treasury: 0,
     };
 
-    const newPlayerFaction: PlayerFactionStatus = {
-      playerId: player.id,
-      factionId: newFaction.id,
-      role: 'leader',
-    };
-    
     setFactions(produce(draft => {
         draft.push(newFaction);
     }));
 
     setPlayerFactions(produce(draft => {
-        draft.push(newPlayerFaction);
+        const index = draft.findIndex(pf => pf.playerId === player.id);
+        if (index > -1) {
+            draft[index].factionId = newFaction.id;
+            draft[index].role = 'leader';
+        } else {
+            draft.push({ playerId: player.id, factionId: newFaction.id, role: 'leader' });
+        }
     }));
 
     updatePlayer(draft => {
@@ -149,14 +150,14 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const handleJoinFaction = (factionId: string) => {
     if (player.factionId) return;
 
-     const newPlayerFaction: PlayerFactionStatus = {
-      playerId: player.id,
-      factionId: factionId,
-      role: 'member',
-    };
-
     setPlayerFactions(produce(draft => {
-        draft.push(newPlayerFaction);
+        const index = draft.findIndex(pf => pf.playerId === player.id);
+        if (index > -1) {
+            draft[index].factionId = factionId;
+            draft[index].role = 'member';
+        } else {
+            draft.push({ playerId: player.id, factionId: factionId, role: 'member' });
+        }
     }));
 
     updatePlayer(draft => {
@@ -172,7 +173,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
     setPlayerFactions(produce(draft => {
         const index = draft.findIndex(pf => pf.playerId === player.id);
-        if(index > -1) draft.splice(index, 1);
+        if(index > -1) {
+          draft[index].factionId = null;
+        }
     }));
 
     updatePlayer(draft => {
@@ -180,6 +183,24 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     toast({ title: "You have left your faction." });
+  };
+
+  const updateFaction = (factionId: string, updates: Partial<Faction>) => {
+    setFactions(produce(draft => {
+        const faction = draft.find(f => f.id === factionId);
+        if (faction) {
+            Object.assign(faction, updates);
+        }
+    }));
+  };
+
+  const updatePlayerFactionStatus = (playerId: string, updates: Partial<PlayerFactionStatus>) => {
+      setPlayerFactions(produce(draft => {
+          const playerStatus = draft.find(pf => pf.playerId === playerId);
+          if (playerStatus) {
+              Object.assign(playerStatus, updates);
+          }
+      }));
   };
 
   const handleClaimStronghold = (strongholdId: string) => {
@@ -245,6 +266,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleClaimStronghold,
     handleChallengeStronghold,
     handleContributeToBattle,
+    updateFaction,
+    updatePlayerFactionStatus,
   };
 
   const PlayerSidebar = () => (

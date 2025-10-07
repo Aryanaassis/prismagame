@@ -248,8 +248,8 @@ export const mockNPCs: NPC[] = [
 ];
 
 export const mockFactions: Faction[] = [
-  { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2' },
-  { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3' },
+  { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2', treasury: 1500 },
+  { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3', treasury: 500 },
 ];
 
 export const mockPlayerFactions: PlayerFactionStatus[] = [
@@ -260,7 +260,7 @@ export const mockPlayerFactions: PlayerFactionStatus[] = [
 ];
 
 export const mockStrongholdClaims: StrongholdClaim[] = [
-    { id: '0_0', factionId: null, battle: null },
+    { id: '0_0', factionId: null, battle: null, taxRate: 0.05 },
 ];
 
 
@@ -288,6 +288,7 @@ export const mockPlayer: Player = {
     { id: 'healing-potion', quantity: 3 },
   ],
   position: { q: 0, r: 0 },
+  worldPosition: { q: 0, r: 0 },
   skills: [
     { id: 'woodcutting', name: 'Woodcutting', value: 1.0 },
     { id: 'mining', name: 'Mining', value: 1.0 },

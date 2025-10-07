@@ -3,9 +3,8 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AxialCoordinates, Player, Enemy, StrongholdClaim, Faction } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, Swords, User, ShieldCheck, Shield } from 'lucide-react';
-import { mockEnemies } from '@/lib/data';
+import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
+import { Mountain, Waves, Trees, Leaf, ShieldCheck } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
@@ -25,10 +24,16 @@ export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]
   const controllingFactionId = stronghold?.factionId || null;
 
   if (hasCastle) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
-  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, hasCastle, controllingFactionId };
-  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
-  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle, controllingFactionId };
-  return { type: 'water', icon: <Waves size={24} />, hasCastle, controllingFactionId };
+  
+  // More distinct biome bands based on coordinates
+  if (q > 5 || q < -5 || r > 5 || r < -5) {
+      if (noise > 0.6) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle: false, controllingFactionId: null };
+      if (noise < 0.2) return { type: 'water', icon: <Waves size={24} />, hasCastle: false, controllingFactionId: null };
+  }
+  
+  if (noise > 0.5) return { type: 'forest', icon: <Trees size={24} />, hasCastle: false, controllingFactionId: null };
+  
+  return { type: 'plains', icon: <Leaf size={24} />, hasCastle: false, controllingFactionId: null };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -63,16 +68,18 @@ interface GameViewProps {
 }
 
 const GameView = ({ onHexClick }: GameViewProps) => {
-  const { strongholds, factions } = usePlayer();
+  const { player, strongholds, factions } = usePlayer();
   const radius = 5; 
   const hexSize = 5; // in rem
 
+  const { q: playerQ, r: playerR } = player.worldPosition;
+
   const hexes: (AxialCoordinates & { s: number })[] = [];
   for (let q = -radius; q <= radius; q++) {
-    const r1 = Math.max(-radius, -q - radius);
-    const r2 = Math.min(radius, -q + radius);
-    for (let r = r1; r2 >= r; r++) {
-        hexes.push({ q, r, s: -q-r });
+    for (let r = -radius; r <= radius; r++) {
+        if (q + r >= -radius && q + r <= radius) {
+            hexes.push({ q: playerQ + q, r: playerR + r, s: -(playerQ + q) - (playerR + r) });
+        }
     }
   }
   
@@ -95,7 +102,7 @@ const GameView = ({ onHexClick }: GameViewProps) => {
       <Card className="h-full w-full bg-muted/30 flex flex-col">
         <CardHeader>
           <CardTitle className="text-lg font-headline">World Map</CardTitle>
-          <p className="text-sm text-muted-foreground">Select a region to explore.</p>
+          <p className="text-sm text-muted-foreground">Your position: ({playerQ}, {playerR}). Select a region to explore.</p>
         </CardHeader>
         <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
            <div
@@ -108,8 +115,11 @@ const GameView = ({ onHexClick }: GameViewProps) => {
             {hexes.map(({ q, r }) => {
               const tileInfo = getTileInfo(q, r, strongholds);
               
-              const x = (q * hexWidth * 0.75);
-              const y = (r * hexHeight + q * hexHeight * 0.5);
+              const relativeQ = q - playerQ;
+              const relativeR = r - playerR;
+
+              const x = (relativeQ * hexWidth * 0.75);
+              const y = (relativeR * hexHeight + relativeQ * hexHeight * 0.5);
 
               const style = {
                 width: `${hexWidth}rem`,
@@ -119,8 +129,6 @@ const GameView = ({ onHexClick }: GameViewProps) => {
                 transform: 'translate(-50%, -50%)',
               };
 
-              // For this view, the player's region is what matters, not tile position
-              const isPlayerRegion = false; // We don't show player on world map this way
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
 
               return (

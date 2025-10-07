@@ -19,6 +19,8 @@ interface PlayerContextType {
   handleClaimStronghold: (strongholdId: string) => void;
   handleChallengeStronghold: (strongholdId: string) => void;
   handleContributeToBattle: (strongholdId: string) => void;
+  updateFaction: (factionId: string, updates: Partial<Faction>) => void;
+  updatePlayerFactionStatus: (playerId: string, updates: Partial<PlayerFactionStatus>) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

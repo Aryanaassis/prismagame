@@ -88,11 +88,12 @@ export interface Faction {
   name: string;
   tag: string;
   leaderId: string;
+  treasury: number;
 }
 
 export interface PlayerFactionStatus {
   playerId: string;
-  factionId: string;
+  factionId: string | null;
   role: 'leader' | 'officer' | 'member';
 }
 
@@ -110,6 +111,7 @@ export interface StrongholdClaim {
   id: string; // e.g., "0_0" for the central hex
   factionId: string | null;
   battle: Battle | null;
+  taxRate: number; // 0-10%
 }
 
 export interface NPC {
@@ -145,6 +147,7 @@ export interface Player {
   };
   inventory: InventoryItem[];
   position: AxialCoordinates;
+  worldPosition: AxialCoordinates;
   skills: Skill[];
   factionId: string | null;
 }
