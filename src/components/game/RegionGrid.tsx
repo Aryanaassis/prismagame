@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Player, Enemy, AxialCoordinates, NPC } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, Swords, User, Store, UserSquare } from 'lucide-react';
 import { mockEnemies, mockNPCs } from '@/lib/data';
+import { BiomeType } from './GameView';
 
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
@@ -14,12 +15,11 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
     return x - Math.floor(x);
 }
 
-export const getRegionTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; hasMerchant: boolean, npc: NPC | null } => {
-  const terrainNoise = pseudoRandom(q, r, 'terrain');
-  const enemyNoise = pseudoRandom(q, r, 'enemy');
-  const resourceNoise = pseudoRandom(q,r, 'resource');
-  const poiNoise = pseudoRandom(q, r, 'poi');
-  const npcNoise = pseudoRandom(q, r, 'npc');
+export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; hasMerchant: boolean, npc: NPC | null } => {
+  const terrainNoise = pseudoRandom(q, r, `terrain-${parentBiome}`);
+  const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
+  const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
+  const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
 
   let enemy: Enemy | null = null;
   let type: 'mountain' | 'forest' | 'plains' | 'water';
@@ -27,46 +27,41 @@ export const getRegionTileInfo = (q: number, r: number): { type: string; icon: R
   let icon: React.ReactNode;
   let hasMerchant = false;
   let npc: NPC | null = null;
-
-
-  // Determine Terrain
-  if (terrainNoise > 0.8) {
-    type = 'mountain';
-    icon = <Mountain size={18} />;
-    if (resourceNoise > 0.5) resources.push('stone');
-  } else if (terrainNoise > 0.5) {
-    type = 'forest';
-    icon = <Trees size={18} />;
-    if (resourceNoise > 0.5) resources.push('wood');
-  } else if (terrainNoise > 0.1) {
-    type = 'plains';
-    icon = <Leaf size={18} />;
-    if (resourceNoise > 0.7) resources.push('berries');
-  } else {
-    type = 'water';
-    icon = <Waves size={18} />;
+  
+  switch(parentBiome) {
+    case 'forest':
+        if (terrainNoise > 0.1) {
+            type = 'forest'; icon = <Trees size={18} />;
+            if (resourceNoise > 0.4) resources.push('wood');
+            if (enemyNoise > 0.9) enemy = mockEnemies[0];
+        } else {
+            type = 'plains'; icon = <Leaf size={18} />;
+        }
+        break;
+    case 'mountain':
+        if (terrainNoise > 0.2) {
+            type = 'mountain'; icon = <Mountain size={18} />;
+            if (resourceNoise > 0.3) resources.push('stone');
+        } else {
+            type = 'plains'; icon = <Leaf size={18} />;
+        }
+        break;
+    case 'plains':
+        if (terrainNoise > 0.1) {
+            type = 'plains'; icon = <Leaf size={18} />;
+            if (resourceNoise > 0.8) resources.push('berries');
+            if (poiNoise > 0.98) hasMerchant = true;
+            if (poiNoise < 0.05) npc = mockNPCs[Math.floor(pseudoRandom(q,r, 'npc-select')*mockNPCs.length)];
+        } else {
+            type = 'forest'; icon = <Trees size={18} />;
+        }
+        break;
+    case 'water':
+        type = 'water'; icon = <Waves size={18} />;
+        break;
+    default:
+        type = 'plains'; icon = <Leaf size={18} />;
   }
-
-  // Determine Enemy based on Terrain
-  if (type === 'forest' || type === 'plains') {
-    if (enemyNoise > 0.9) {
-        enemy = mockEnemies.find(e => e.id === 'slime') || null;
-    }
-  }
-
-  // Determine Point of Interest
-  if (type === 'plains' && !enemy) {
-      if (poiNoise > 0.95) {
-        hasMerchant = true;
-      }
-      
-      if (npcNoise > 0.85 && !hasMerchant) {
-        // Simple logic to pick an NPC. Can be expanded.
-        const npcIndex = Math.floor(pseudoRandom(q, r, 'npc-select') * mockNPCs.length);
-        npc = mockNPCs[npcIndex];
-      }
-  }
-
 
   return { type, icon, resources, enemy, hasMerchant, npc };
 };
@@ -83,9 +78,10 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
     player: Player;
     selectedTile: AxialCoordinates | null;
     onTileClick: (coords: AxialCoordinates) => void;
+    biome: BiomeType;
 }
 
-const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: RegionGridProps) => {
+const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome }: RegionGridProps) => {
   const gridSize = 16;
   const tiles = [];
   for (let r = 0; r < gridSize; r++) {
@@ -105,7 +101,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
         }}
     >
     {tiles.map(({ q, r }) => {
-        const tileInfo = getRegionTileInfo(q, r);
+        const tileInfo = getRegionTileInfo(q, r, biome);
         const isPlayerOnTile = player.position.q === q && player.position.r === r;
         const isSelected = selectedTile?.q === q && selectedTile?.r === r;
 

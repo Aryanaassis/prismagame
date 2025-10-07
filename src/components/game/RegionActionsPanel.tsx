@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Swords, Map, Axe, Pickaxe, Hand, Store, UserSquare } from 'lucide-react';
 import { AxialCoordinates, Player, Enemy } from '@/lib/types';
 import { getRegionTileInfo } from './RegionGrid';
+import { BiomeType } from './GameView';
 
 type Resource = "wood" | "stone" | "berries";
 
@@ -13,9 +14,10 @@ interface RegionActionsPanelProps {
   onAttack: (enemy: Enemy) => void;
   onTrade: () => void;
   onTalk: () => void;
+  biome: BiomeType;
 }
 
-const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade, onTalk }: RegionActionsPanelProps) => {
+const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade, onTalk, biome }: RegionActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   const renderContextualActions = () => {
@@ -23,7 +25,7 @@ const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack,
       return <p className="text-center text-muted-foreground col-span-5">Select a tile to see actions.</p>;
     }
 
-    const tileInfo = getRegionTileInfo(selectedTile.q, selectedTile.r);
+    const tileInfo = getRegionTileInfo(selectedTile.q, selectedTile.r, biome);
     const isPlayerOnTile = selectedTile.q === player.position.q && selectedTile.r === player.position.r;
 
     if (!isPlayerOnTile) {

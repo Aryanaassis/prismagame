@@ -18,6 +18,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from "react-resizable-panels";
+import { getTileInfo } from '@/components/game/GameView';
 
 type Resource = "wood" | "stone" | "berries";
 
@@ -26,13 +27,16 @@ export default function RegionView() {
   const params = useParams();
   const { regionId } = params;
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, strongholds } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
   const [isTrading, setIsTrading] = useState(false);
 
   const [q, r] = (regionId as string).split('_').map(Number);
+  
+  const worldHexInfo = getTileInfo(q, r, strongholds);
+  const biome = worldHexInfo.type;
 
   const handleMove = (coords: AxialCoordinates) => {
     updatePlayer((draft) => {
@@ -278,14 +282,14 @@ export default function RegionView() {
   };
 
   const handleTalk = () => {
-    const tileInfo = getRegionTileInfo(player.position.q, player.position.r);
+    const tileInfo = getRegionTileInfo(player.position.q, player.position.r, biome);
     if (tileInfo.npc) {
         setInteractingWithNpc(tileInfo.npc);
         setIsTrading(false);
     }
   };
 
-  const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r);
+  const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r, biome);
   const mainContent = () => {
     if (interactingWithNpc) {
       return <NpcDialogPanel 
@@ -310,6 +314,7 @@ export default function RegionView() {
           player={player}
           selectedTile={selectedTile}
           onTileClick={setSelectedTile}
+          biome={biome}
           className="aspect-square h-full w-auto max-w-full"
         />
       </div>
@@ -328,7 +333,7 @@ export default function RegionView() {
                 <span className="sr-only">Back to World Map</span>
               </Button>
               <div>
-                <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
+                <h1 className="text-lg font-headline text-primary capitalize">Region: The {biome} of ({q}, {r})</h1>
                 <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
               </div>
             </div>
@@ -348,6 +353,7 @@ export default function RegionView() {
               onAttack={handleAttack}
               onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
               onTalk={handleTalk}
+              biome={biome}
             />
             <BottomBar 
               onEquip={handleEquipItem}

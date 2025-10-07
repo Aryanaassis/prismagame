@@ -8,24 +8,27 @@ import { Mountain, Waves, Trees, Leaf, Swords, User, ShieldCheck, Shield } from 
 import { mockEnemies } from '@/lib/data';
 import { usePlayer } from '@/contexts/PlayerContext';
 
-export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; hasCastle: boolean; controllingFactionId: string | null } => {
-  const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
-  const enemyNoise = Math.sin(q * 2.5 + r * 0.5) * Math.cos(r * 1.1 + q * 0.3);
+// A simple pseudo-random generator based on coordinates to keep it deterministic
+const pseudoRandom = (q: number, r: number, seed: string) => {
+    let s = seed.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0);
+    let x = Math.sin(q * 12.9898 + r * 78.233 + s) * 43758.5453;
+    return x - Math.floor(x);
+}
 
+export type BiomeType = "forest" | "plains" | "mountain" | "water";
+
+export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]): { type: BiomeType; icon: React.ReactNode; hasCastle: boolean; controllingFactionId: string | null } => {
+  const noise = pseudoRandom(q, r, 'terrain-main');
+  
   const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
   const hasCastle = !!stronghold;
   const controllingFactionId = stronghold?.factionId || null;
 
-  let enemy: Enemy | null = null;
-  if (enemyNoise > 0.8 && !hasCastle) {
-      enemy = mockEnemies.find(e => e.id === 'slime') || null;
-  }
-
-  if (hasCastle) return { type: 'plains', icon: <Leaf size={24} />, resources: [], enemy: null, hasCastle, controllingFactionId };
-  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, resources: ['wood'], enemy, hasCastle, controllingFactionId };
-  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, resources: ['berries'], enemy, hasCastle, controllingFactionId };
-  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, resources: ['stone', 'iron'], enemy, hasCastle, controllingFactionId };
-  return { type: 'water', icon: <Waves size={24} />, resources: [], enemy: null, hasCastle, controllingFactionId };
+  if (hasCastle) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
+  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, hasCastle, controllingFactionId };
+  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
+  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle, controllingFactionId };
+  return { type: 'water', icon: <Waves size={24} />, hasCastle, controllingFactionId };
 };
 
 const terrainColors: { [key: string]: string } = {
