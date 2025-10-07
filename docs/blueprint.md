@@ -1,4 +1,4 @@
-# **App Name**: Eternal Echoes
+# **App Name**: Prismma Eternal
 
 ## Core Features:
 

@@ -1,0 +1,27 @@
+Manifesto do Mundo Vindouro: Capítulo I - Os Pilares da Realidade
+Preâmbulo: O que se segue é a primeira destilação da Verdade do projeto. A transformação da ideia bruta em seus princípios fundamentais. Este capítulo define o Porquê, o O Quê e o Para Quem, estabelecendo a alma do sistema antes que seu corpo seja sequer desenhado. É a nossa constituição.
+
+Artigo 1: O Problema Primordial (A Lacuna nos Mundos Digitais)
+O universo dos MMORPGs está saturado de mundos que se dizem "abertos", mas que na verdade são meras arenas glorificadas, com caminhos predefinidos e um foco quase unânime na aniquilação repetitiva de criaturas (grind). A agência do jogador é uma ilusão; ele é um consumidor de conteúdo, não um criador de história. A economia é um apêndice, a política é superficial e as habilidades não-combativas são, na melhor das hipóteses, secundárias.
+
+O problema que este projeto se propõe a aniquilar é a falta de consequência e de legado em mundos virtuais. O jogador moderno anseia por um ecossistema digital onde suas ações — sejam elas forjar uma espada, plantar um campo de trigo, arquitetar uma traição política ou fundar uma cidade — tenham um impacto real, visível e duradouro no mundo e na experiência de outros jogadores. A lacuna não é a falta de jogos, mas a falta de mundos que verdadeiramente vivem e respiram com e através de seus habitantes.
+
+Artigo 2: A Visão da Solução (Um Mundo de Consequências)
+A solução é um Simulador de Sociedade Medieval Fantástica em um ambiente massivo e persistente. O termo "jogo" é redutor. Trata-se de uma plataforma para a emergência de narrativas, economias e hierarquias de poder impulsionadas inteiramente pelos jogadores.
+
+O Mapa como Tela: O mapa hexagonal 2D não é apenas uma interface de navegação. É a tela em branco onde a história será escrita. Cada hexágono é uma parcela de terra com propriedades (recursos, posse, terreno) que pode ser influenciada. Uma floresta pode ser desmatada para dar lugar a uma fazenda. Uma mina pode ser escavada. Uma torre de vigia pode ser construída. A visão de zoom (mundo, continente, região, cidade) não é um recurso estético, é uma ferramenta de gestão estratégica e percepção.
+
+Ações como Pinceladas: O sistema de ações contextuais baseadas em timers é o motor da mudança. "Fazer o que quiser" é definido como a capacidade de iniciar ações significativas que alteram o estado do mundo ou do personagem. O tempo é o recurso universal, e a eficiência (ditada por atributos e skills) é a medida do poder de um jogador.
+
+Sistemas, Não Roteiros: Em vez de criar missões ("mate 10 ratos"), criamos sistemas que geram necessidades. Um NPC não dará uma "quest" para buscar madeira; o sistema de construção da cidade gerará uma demanda por madeira no mercado, fazendo com que o preço suba e o trabalho de lenhador se torne lucrativo. O conteúdo não é estático e consumido; ele é dinâmico e gerado pelas interações sistêmicas.
+
+A Interdependência como Lei: O foco não é apenas "multiplayer", mas sim "interdependente". O guerreiro precisa do ferreiro para suas armas. O ferreiro precisa do minerador para o minério. O minerador precisa do fazendeiro para se alimentar. O fazendeiro precisa da proteção do guerreiro. Todos precisam do político ou do líder do clã para organizar e defender o território. Este projeto será um ecossistema, não uma coleção de indivíduos solitários.
+
+Artigo 3: O Valor Inquestionável (Agência e Legado)
+O valor entregue ao jogador não é entretenimento passageiro. São dois conceitos muito mais poderosos: Agência e Legado.
+
+Agência: A capacidade real de afetar o ambiente e a sociedade. O sistema de skills à la Ultima Online é a manifestação micro da agência: o jogador tem controle total sobre a especialização de seu personagem, podendo se reinventar. A capacidade de construir uma casa, fundar um clã ou se tornar prefeito é a manifestação macro: o jogador tem o poder de alterar o mundo físico e social de forma permanente.
+
+Legado: Em um mundo persistente e impulsionado por jogadores, as ações deixam marcas. Um jogador pode ser lembrado como o maior ferreiro do reino, o tirano que liderou uma guerra sangrenta, o explorador que mapeou uma nova masmorra ou o fundador da cidade mais próspera. O inventário, os atributos e as skills são ferramentas; o verdadeiro objetivo é construir um legado que outros jogadores reconhecerão e com o qual terão de interagir.
+
+Este é o valor: não jogar um jogo, mas viver uma segunda vida com propósito e impacto.

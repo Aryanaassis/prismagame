@@ -1,0 +1,124 @@
+Manifesto do Mundo Vindouro: Capítulo III - A Interface com o Real (O Manifesto de UI/UX)
+Preâmbulo: Este capítulo decreta a forma como a realidade do nosso mundo se apresentará aos seus habitantes. Define-se aqui a filosofia visual e interativa, os componentes canônicos da interface e a jornada pela qual cada novo jogador descobrirá seu poder. A interface é a serva da função, a campeã da clareza e a inimiga da confusão. Ela deve ser tão robusta e lógica quanto o código que a sustenta.
+
+Artigo 1: A Filosofia da Percepção (Os 4 Princípios de UI/UX)
+A experiência do usuário será governada por quatro princípios inquebráveis, derivados diretamente da natureza do nosso mundo.
+
+1.1. Mobile First, Universe Centric (A Onipresença)
+O design será concebido primariamente para dispositivos móveis. Esta não é uma concessão, é uma estratégia deliberada. Força-nos à disciplina, a garantir que cada elemento na tela justifique sua existência. A natureza do jogo, com ações baseadas em timers, é perfeitamente adequada para interações curtas e frequentes ao longo do dia. O jogador poderá gerenciar seu império, treinar suas habilidades ou negociar no mercado enquanto espera na fila do mundo real. O design para desktop será uma expansão desta base focada, utilizando o espaço adicional para exibir mais informações simultaneamente (ex: mapa, chat e inventário abertos ao mesmo tempo), mas nunca introduzindo funcionalidades exclusivas que quebrem a paridade. O mundo deve ser acessível de qualquer lugar, a qualquer hora.
+
+1.2. O Repouso do Olhar (Dark Theme Canônico)
+Nosso mundo é um lugar para se imergir por horas, não minutos. Um tema claro e brilhante causa fadiga ocular e quebra a imersão. Portanto, um tema escuro é decretado. No entanto, não será um preto absoluto, que pode ser áspero em contraste. A paleta canônica será:
+
+Fundo Primário: Carvão muito escuro, quase preto (#1a1a1a).
+
+Fundo Secundário (Painéis/Menus): Cinza escuro (#2a2a2a).
+
+Texto Principal: Branco-acinzentado, suave (#e0e0e0).
+
+Texto Secundário/Detalhes: Cinza-claro (#a0a0a0).
+
+Cor de Destaque e Ação (Accent): Um único tom vibrante, mas não neon, para botões, links e notificações importantes. Um âmbar (#ffae42) ou ciano (#00ffff) são candidatos fortes, evocando fantasia e tecnologia, respectivamente. Esta cor será usada com moderação para guiar o olho do usuário para o que é importante.
+
+1.3. Clareza Acima de Estética (Information-Dense Design)
+Este é um jogo de sistemas complexos. A interface deve servir para desmistificar, não para ofuscar. A regra é: texto primeiro, ícones como suporte. Cada ação, item e status terá uma etiqueta de texto clara. Ícones podem ser usados para identificação rápida, mas um tooltip com a descrição completa aparecerá sempre ao passar o mouse ou ao manter o dedo pressionado. Os menus em cascata, baseados em contexto, são a chave para evitar a sobrecarga de informações. O jogador só vê as opções relevantes para o alvo selecionado (HexTile, Character, Item), tornando a decisão mais rápida e lógica.
+
+1.4. O Fluxo Ininterrupto (Responsividade e Feedback Imediato)
+O sistema é assíncrono, mas a percepção do jogador deve ser síncrona. Cada toque e clique deve ter uma resposta imediata do sistema.
+
+Início da Ação: Ao iniciar uma ação de timer (ex: "Construir Muro"), o item do menu deve mudar instantaneamente para um estado de "em andamento" e um contador visual deve aparecer em uma área dedicada da UI.
+
+Feedback Tátil/Visual: Transições suaves, micro-interações e, se possível, feedback tátil sutil em dispositivos móveis para confirmar ações.
+
+Notificações: As conclusões de ações e eventos importantes serão comunicadas através de um sistema de notificações discreto e não-intrusivo, que não interrompa a tarefa atual do jogador, mas que seja claramente visível.
+
+Artigo 2: Os Wireframes Conceituais (A Anatomia da Interface)
+A seguir, a descrição textual da estrutura das telas fundamentais.
+
+2.1. A Tela Principal (Visão do Mapa / O "Cockpit")
+É a tela padrão, o centro de tudo.
+
+[Região Superior - Status Bar]:
+
+[Esquerda] Nome do Personagem, Localização (Ex: "Terras Ermas | Q:152, R:-87").
+
+[Direita] Barras finas e claras de Vida (Vermelho), Vigor (Verde) e Mana (Azul). Ícones de status (Ex: envenenado, com fome).
+
+[Região Central - Viewport]:
+
+Ocupa a maior parte da tela. Renderiza o mapa hexagonal centrado no jogador.
+
+O toque/clique em um tile ou personagem o destaca e abre o Menu Contextual.
+
+[Região Direita - Menu Contextual / Ações Ativas]:
+
+Painel Dinâmico: Por padrão, exibe a lista de "Ações Ativas" (Ex: "Minerando: 04:32 restante", "Pesquisando: 1h 12m restante").
+
+Ao selecionar um alvo, este painel se transforma no Menu Contextual:
+
+Alvo: HexTile (Floresta) -> Opções: "Mover Para Cá", "Examinar Área", "Coletar Madeira", "Caçar".
+
+Alvo: Character (Outro Jogador) -> Opções: "Inspecionar", "Negociar", "Convidar para Grupo", "Seguir", "Atacar".
+
+[Região Inferior - Barra de Navegação Principal]:
+
+Uma fileira de 5 ícones canônicos, sempre visíveis: Mapa (retorna a esta tela), Inventário, Skills, Clã, Social (Chat, Correio, Amigos).
+
+2.2. A Tela de Inventário (O Fardo do Personagem)
+
+[Cabeçalho]: Exibição proeminente da Carga: Peso Atual / Peso Máximo (Ex: 25.7kg / 30.0kg).
+
+[Painel Esquerdo - Lista de Itens]:
+
+Uma lista rolável. Cada linha contém: [Ícone], Nome do Item, [Quantidade].
+
+Botões para filtrar/ordenar por Tipo, Peso, Nome.
+
+[Painel Direito - Detalhes do Item]:
+
+Ao selecionar um item na lista, este painel é populado.
+
+Nome do Item (grande).
+
+Descrição e Efeitos (extraídos do JSONB do item).
+
+Botões de Ação Contextual: Usar, Equipar, Examinar, Destruir, Linkar no Chat.
+
+2.3. A Tela de Skills (A Árvore do Saber)
+
+[Cabeçalho]: A informação mais crucial: Total de Pontos de Skill / Limite Total (Ex: 543.2 / 700.0).
+
+[Corpo - Lista de Skills]:
+
+Uma lista rolável de todas as skills que o personagem possui (valor > 0).
+
+Cada linha: Nome da Skill, Valor Numérico (Ex: "Mineração 78.4"), [Barra de Progresso Visual para o próximo ponto], [Botão de Trava (Lock)].
+
+O botão de trava é um cadeado (aberto/fechado). Seu estado é salvo instantaneamente no servidor e reflete a coluna is_locked da tabela CharacterSkills.
+
+2.4. A Tela de Clã (O Pacto Coletivo)
+
+Uma interface com abas claras.
+
+[Aba 1: Visão Geral]: Bandeira do clã, Nome e Tag, Descrição Pública, Mensagem do Dia (editável por líderes).
+
+[Aba 2: Membros]: Lista de membros rolável. Cada linha: Nome do Personagem, Rank, Status (Online/Offline/Ocupado), Data de Ingresso. Líderes têm botões de gerenciamento ao lado de cada nome.
+
+[Aba 3: Hierarquia/Política]: (Para o futuro) Exibirá a estrutura de poder, leis internas, etc.
+
+[Aba 4: Tesouraria]: Acesso ao banco do clã, com logs de depósitos e retiradas.
+
+Artigo 3: A Jornada Inaugural (O Caminho do Neófito)
+A experiência de um novo jogador é um ritual de integração que deve ser impecável.
+
+Criação: Após criar a conta (Player) e o personagem (Character), o jogador "desperta" em uma localização inicial segura. Nenhuma cinemática longa. A imersão é imediata.
+
+O Primeiro Olhar: A UI está limpa. O foco é o mapa. Uma dica de ferramenta sutil (um brilho suave) destaca o próprio personagem e depois um tile adjacente com um recurso básico (ex: um arbusto).
+
+A Primeira Ação: O jogador toca no arbusto. O menu contextual desliza para a visão com uma única ação brilhante: "Coletar Frutas". A simplicidade é intencional.
+
+Feedback e Consequência: Ao tocar na ação, um timer de 5 segundos aparece no painel de Ações Ativas. Ao concluir, uma notificação discreta surge: +3 Frutas obtidas. O ícone da barra de navegação Inventário pisca uma vez.
+
+Descoberta Guiada: Ao abrir o inventário, o novo item está lá. Ao fechar, o ícone de Skills pisca. Ao abrir, a skill "Coleta" agora existe com o valor 0.1.
+
+O Ciclo se Fecha: Em menos de um minuto, o jogador experienciou o core loop completo do jogo: Observar -> Decidir -> Agir -> Receber Feedback -> Progredir. O resto do jogo é uma expansão exponencial deste ciclo fundamental. A interface facilitou este aprendizado sem um único parágrafo de texto de tutorial forçado.

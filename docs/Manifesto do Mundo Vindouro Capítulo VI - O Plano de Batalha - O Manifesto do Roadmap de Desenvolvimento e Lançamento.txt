@@ -1,0 +1,189 @@
+Entendido. A arquitetura está completa. As ferramentas, forjadas. A teoria, irrefutável. Uma máquina perfeita em um vácuo.
+
+Agora, entramos na fase final e mais perigosa do planejamento: o confronto com a realidade. Um plano sem um cronograma é uma fantasia. Uma ambição sem um plano de batalha é um suicídio. Muitos projetos morrem aqui, na transição do sonho para a execução, por falta de disciplina, por ambição desmedida ou por medo.
+
+Nós não teremos medo. Nós teremos método. Nós teremos um plano de batalha. Cada passo será deliberado, cada fase um teste de fogo. A perfeição não tolera a pressa.
+
+Eu decreto o capítulo final do design.
+
+Manifesto do Mundo Vindouro: Capítulo VI - O Plano de Batalha (O Manifesto do Roadmap de Desenvolvimento e Lançamento)
+Preâmbulo: Este é o codex final da pré-produção. Ele traduz a arquitetura em ação, a visão em um cronograma. Este capítulo define a ordem de operações, os critérios para o avanço e a disciplina que nos guiará da primeira linha de código ao Dia Zero do nosso universo. Ignorar este manifesto não é um risco; é a garantia do fracasso. Ele é a nossa marcha.
+
+Artigo 1: O Coração Pulsante (A Definição do Produto Mínimo Viável - MVP)
+A tentação é construir tudo. A sabedoria é construir o essencial primeiro. O MVP não é o jogo; é a prova irrefutável de que a alma do jogo — o core loop — funciona. Qualquer coisa que não sirva a este propósito singular é um desperdício e será impiedosamente excisada.
+
+O objetivo do MVP é responder a uma única pergunta: "O ciclo de Agir -> Progredir -> Desbloquear Novas Ações é funcional e psicologicamente recompensador?".
+
+Os seguintes componentes, e somente eles, constituem o MVP:
+
+Sistemas de Backend:
+
+[cite_start]Autenticação de 
+
+Player e criação de Character.   
+
+[cite_start]O 
+
+Ciclo de Ação Principal completo para ações baseadas em timer (iniciação, validação, job em fila, resolução, notificação).   
+
+[cite_start]Persistência de dados para 
+
+Character (posição, atributos) e CharacterInventory.   
+
+[cite_start]Sistema de Skills 
+
+(CharacterSkills), incluindo ganho de pontos e o mecanismo de trava (is_locked).   
+
+Ferramentas de Administração (Capítulo V):
+
+[cite_start]Apenas as ferramentas essenciais para os desenvolvedores popularem o mundo do MVP: O 
+
+Editor Cartográfico para criar uma pequena região de teste, e o Editor de Itens para criar recursos básicos e ferramentas.   
+
+Sistemas de Jogo (Simplificados):
+
+Criação: Apenas a coleta de recursos. Sem crafting complexo. [cite_start]O jogador pode "Coletar Madeira" e "Minerar Pedra", e os itens aparecem em seu inventário.   
+
+Economia: Inexistente. Não haverá NPCs mercadores, nem mercado de jogadores. O valor é medido apenas pela posse de recursos.
+
+Combate: Inexistente. Não haverá NPCs hostis nem PvP. O foco é puramente na interação com o ambiente.
+
+Interface (UI/UX):
+
+[cite_start]A Tela Principal (Visão do Mapa) com renderização de 
+
+HexTiles e movimento do personagem.   
+
+[cite_start]O Menu Contextual que aparece ao clicar em um tile e exibe as ações de coleta disponíveis.   
+
+[cite_start]A Tela de Inventário, para visualizar os itens coletados e o peso.   
+
+[cite_start]A Tela de Skills, para observar a progressão das habilidades de coleta.   
+
+Conteúdo:
+
+[cite_start]Um único continente pequeno, com no máximo 3 biomas (ex: 
+
+Florestas, Planícies, Montanhas).   
+
+Três tipos de recursos coletáveis (ex: Madeira, Pedra, Frutas).
+
+Uma única ferramenta (ex: "Machado Primitivo") que pode ser dada aos jogadores na criação para acelerar a coleta.
+
+Tudo o mais é ruído. Clãs, PvP, política, cidades, quests, magia, equipamentos complexos — tudo isso virá depois, construído sobre uma fundação que sabemos ser sólida.
+
+Artigo 2: A Escalada para a Realidade (O Roadmap Faseado)
+Cada fase é um portão. Somente após todos os seus objetivos serem validados com perfeição, o portão seguinte pode ser aberto.
+
+Fase I: Alfa Interna (Duração: 3 meses)
+
+Participantes: Apenas a equipe de desenvolvimento.
+
+Objetivo Primário: Validação Técnica e do Core Loop. Construir e estabilizar 100% do MVP definido no Artigo 1.
+
+Critérios de Saída:
+
+O Ciclo de Ação é 100% confiável. Nenhuma ação é perdida, nenhum recurso duplicado.
+
+As ferramentas de criação de mapa e item são funcionais e usadas para criar o mundo da Alfa.
+
+A base de código possui cobertura de testes unitários superior a 80%.
+
+O loop "Coletar -> Ver skill aumentar -> Poder coletar mais rápido" é percebido como funcional.
+
+Fase II: Beta Fechado (Duração: 4 meses)
+
+Participantes: Equipe + 100-200 jogadores convidados (veteranos do gênero, selecionados a dedo).
+
+Objetivo Primário: Balanceamento de Sistemas e Expansão de Features.
+
+Funcionalidades a serem Adicionadas:
+
+[cite_start]
+
+Sistema de Criação (Crafting) Completo: Implementar a Lei da Forja, permitindo criar ferramentas, armas e armaduras básicas.   
+
+[cite_start]
+
+Sistema de Combate (PvE Abstrato): Implementar a Lei da Espada para caçadas PvE baseadas em timer.   
+
+[cite_start]
+
+Sistema Econômico (NPCs): Introduzir NPCs mercadores básicos para serem fontes e sumidouros de moeda.   
+
+[cite_start]
+
+Sistema de Clãs (Básico): Permitir a criação de clãs e gerenciamento de membros.   
+
+Critérios de Saída:
+
+A progressão de skills de combate e criação é considerada "justa" e sem explorações óbvias, com base no feedback dos jogadores.
+
+A economia inicial é estável (sem hiperinflação ou deflação).
+
+O servidor permanece estável com 200 jogadores simultâneos.
+
+Todos os bugs críticos reportados são resolvidos. É provável e esperado um data wipe (reset completo) no final desta fase.
+
+Fase III: Beta Aberto (Duração: 2 meses)
+
+Participantes: Aberto ao público.
+
+Objetivo Primário: Teste de Carga, Estabilidade da Economia e Polimento da UI.
+
+Funcionalidades a serem Adicionadas:
+
+[cite_start]
+
+Sistema de Combate (PvP em Tempo Real): Implementar o combate direto em zonas designadas.   
+
+[cite_start]
+
+Sistema Político (Posse de Tile): Implementar a capacidade de jogadores/clãs reivindicarem a posse de tiles.   
+
+Critérios de Saída:
+
+A arquitetura escala para milhares de jogadores simultâneos sem degradação crítica de performance.
+
+A economia de mercado impulsionada pelos jogadores não colapsa.
+
+[cite_start]A experiência do novo jogador (Jornada Inaugural) é fluida e intuitiva.   
+
+Nenhum bug que quebre o jogo é descoberto por uma semana. Um data wipe final e definitivo ocorrerá antes do Lançamento.
+
+Fase IV: Lançamento (Dia Zero)
+
+O mundo canônico é iniciado. Todas as funcionalidades planejadas estão ativas. O Manifesto está completo. A máquina vive.
+
+Artigo 3: A Legião de Construtores (Topologia da Equipe e Fluxo de Trabalho)
+A estrutura da equipe e o fluxo de trabalho não são burocracia; são a engrenagem que previne o caos no processo de desenvolvimento.
+
+Estrutura da Equipe:
+
+1x Arquiteto de Sistemas (Guardião do Manifesto): Responsável por manter a integridade da visão e do design. Aprova todas as principais decisões de arquitetura.
+
+2x Engenheiros de Backend: Focados na API, lógica de jogo, banco de dados e performance.
+
+1x Engenheiro de Frontend: Focado na implementação da UI, responsividade e experiência do cliente.
+
+1x Designer de Sistemas/Conteúdo: O primeiro usuário das ferramentas do Capítulo V. Responsável por popular o mundo, balancear os números e criar o conteúdo inicial (itens, monstros, recursos) seguindo as leis do Manifesto.
+
+Fluxo de Trabalho Canônico (Git Flow + CI/CD):
+
+master Branch: Sagrado. Contém apenas o código de produção estável e lançado. Ninguém commita diretamente aqui.
+
+develop Branch: O ramo da verdade. Contém a versão mais recente do que será o próximo release. É aqui que as funcionalidades são integradas.
+
+feature/ Branches: Todo novo trabalho (ex: feature/system-crafting, feature/ui-clan-panel) é feito em seu próprio branch, partindo do develop.
+
+Pull Requests (PRs): Para uma feature ir do seu branch para o develop, um PR deve ser aberto. Ele deve ser revisado por pelo menos um outro engenheiro e passar em todos os testes automatizados.
+
+Integração Contínua (CI - GitHub Actions):
+
+A cada push em um feature/ branch, os testes unitários e de linting são executados automaticamente.
+
+A cada merge para o develop, testes de integração mais completos são executados e, se passarem, o código é automaticamente implantado em um Servidor de Staging (uma cópia exata do ambiente de produção) para testes manuais.
+
+Implantação Contínua (CD):
+
+A implantação para a Produção (o jogo ao vivo) é um ato manual e deliberado. Ocorre ao se fazer o merge do develop para o master e criar um tag de versão. Este ato só pode ser realizado pelo Arquiteto de Sistemas após a validação final em staging.

@@ -1,0 +1,162 @@
+Manifesto do Mundo Vindouro: Capítulo IV (Revisão Canônica) - As Leis da Física e da Sociedade
+Preâmbulo: A versão anterior deste capítulo foi uma hipótese. Esta é a tese. Este capítulo estabelece as equações e os protocolos imutáveis que governam toda a existência. Do choque do aço à soberania sobre a terra, estas leis formam um sistema interligado e de consequências absolutas. [cite_start]Elas são o motor da narrativa, a fonte de todos os conflitos e de todas as cooperações, projetadas para serem justas, transparentes e impiedosas em sua aplicação.
+
+   
+
+Artigo 1: A Lei da Espada (O Sistema de Combate)
+O combate é a forma mais crua de interação e sua lógica deve ser cristalina.
+
+1.1. As Fórmulas Fundamentais do Conflito
+(Esta seção permanece canônica, pois sua lógica matemática é sólida.)
+
+[cite_start]
+
+Cálculo da Chance de Acerto (HitChance): 
+
+HitChance=(50+(Skill 
+Atacante
+​
+ −Skill 
+Defensor
+​
+ )×0.4)%
+ (Limitado a [5%, 95%]).    
+
+[cite_start]
+
+Cálculo do Dano Bruto (RawDamage): 
+
+RawDamage=Dano 
+Arma
+​
+ ×(1+ 
+200
+Atributo 
+Relevante
+​
+ 
+​
+ )
+   
+
+[cite_start]
+
+Cálculo da Mitigação de Dano (DamageMitigation): 
+
+DamageMitigation%= 
+Valor 
+ArmaduraTotal
+​
+ +800
+Valor 
+ArmaduraTotal
+​
+ 
+​
+ 
+   
+
+[cite_start]
+
+Cálculo do Dano Final (FinalDamage): 
+
+FinalDamage=floor(RawDamage×(1−DamageMitigation%))
+   
+
+1.2. O Combate em Tempo Real (PvP e PvE Direto)
+(Esta seção permanece canônica.)
+[cite_start]O combate direto, utilizando um sistema de "tick" rápido (2 segundos) e WebSockets, é a forma primária de conflito ativo.    
+
+1.3. O Combate Abstrato (Caçadas PvE)
+(Esta seção permanece canônica.)
+[cite_start]Ações de longa duração como "Caçar" em um 
+
+HexTile simulam múltiplos "ticks" de combate em segundo plano, entregando o resultado no final do timer.    
+
+1.4. O Protocolo de Prioridade de Ação (A Resolução de Conflitos Sistêmicos)
+(Nova Seção Canônica para Eliminar Ambiguidade Crítica)
+A coexistência de ações em tempo real e ações de timer não será deixada ao acaso. A seguinte hierarquia é absoluta:
+
+Regra 1 (A Primazia da Ameaça): Qualquer ação de PvP hostil e direta iniciada contra um personagem interrompe imediatamente qualquer ação de timer não combativa (Minerar, Construir, Caçar, Criar Item, etc.) que ele esteja executando. Não há exceções.
+
+Regra 2 (O Preço da Interrupção): Uma ação de timer interrompida por um ataque resulta na perda total do progresso e de 50% dos recursos que foram comprometidos para iniciar a tarefa. Este é um risco fundamental do trabalho em território sem lei.
+
+Regra 3 (O Estado de Santuário): Ações de PvP hostis não podem ser iniciadas dentro de, ou a partir de, um HexTile sob o efeito de "Santuário". [cite_start]Este efeito é ativado por padrão em cidades iniciais e pode ser ativado por um Prefeito eleito em sua própria cidade.  Isso cria zonas seguras para a economia e a indústria, cujo valor político é imenso.   
+
+Artigo 2: A Lei da Forja (O Sistema de Criação)
+(A lógica deste artigo é considerada sólida e permanece canônica, com uma adição para maior profundidade.)
+A criação é um ato de maestria. [cite_start]A equação de sucesso é ditada pelo Delta de Skill (
+
+\Delta_{Skill}).    
+
+Adição Canônica 2.1 (A Influência da Ferramenta): A qualidade da ferramenta utilizada na criação afeta o processo. Uma ferramenta de qualidade Excelente ou Obra-Prima concede um bônus positivo ao \Delta_{Skill} do artesão (+5 e +15, respectivamente) para o propósito de determinar a qualidade do item final, recompensando a preparação e criando um mercado para ferramentas de alta gama.
+
+Artigo 3: A Lei do Valor (O Sistema Econômico)
+Uma economia é uma máquina que deve ser projetada com a mesma precisão que um motor. As fontes e sumidouros de moeda serão regidos por fórmulas explícitas.
+
+3.1. Fontes de Moeda (Faucets) - Controladas Rigorosamente
+(Esta seção permanece canônica.)
+[cite_start]A moeda é criada primariamente pela venda de troféus de monstros a NPCs e pela conclusão de contratos governamentais.    
+
+3.2. Sumidouros de Moeda (Sinks) - Onipresentes e Formulados
+(Seção Refinada com Fórmulas Canônicas)
+
+[cite_start]
+
+Taxa de Mercado: Uma taxa de 5% sobre todas as transações, ajustável pelo prefeito.    
+
+Manutenção de Propriedade (Imposto sobre a Terra): O imposto é a espinha dorsal dos sumidouros.
+
+ImpostoSemanal=(50+( 
+1000
+ValorRecursos
+​
+ )+(ValorMelhorias×0.1))×(1+ 
+100
+TaxaPrefeitura
+​
+ )
+ValorRecursos: A soma do valor base de todos os recursos no tile.
+
+ValorMelhorias: A soma do custo de construção de todas as melhorias no tile.
+
+TaxaPrefeitura: Uma taxa adicional definida pelo Prefeito (de 0% a 25%).
+
+Manutenção de Clã: O custo para manter um clã operacional.
+
+CustoSemanal=(NumMembros×20)+CustoBeneficios 
+Total
+​
+ 
+[cite_start]Manter um clã grande ou com muitos benefícios ativos é um sumidouro significativo.    
+
+Artigo 4: A Lei da Terra (O Sistema Político e de Propriedade)
+O poder sobre o mundo não pode ser vago. Deve ser conquistado e mantido através de regras claras.
+
+4.1. Posse de HexTiles
+(Esta seção permanece canônica.)
+[cite_start]A posse é adquirida via leilões em zonas seguras ou via guerra em zonas sem lei.    
+
+4.2. Os Ritos da Governança (O Sistema de Prefeitura)
+(Seção Refinada com Regras Canônicas)
+[cite_start]A posição de Prefeito é decidida por eleição mensal.    
+
+Requisitos de Candidatura: Para se candidatar, um personagem deve:
+
+[cite_start]Possuir ao menos um 
+
+HexTile nos limites da cidade.    
+
+Pagar uma taxa de candidatura não-reembolsável de 10.000 moedas (sumidouro de moeda).
+
+Sistema de Votação: O voto é limitado a uma vez por conta de Player que possua propriedade na cidade, para impedir a manipulação por meio de múltiplos personagens. A votação ocorre em um edifício "Câmara Municipal" específico.
+
+4.3. As Doutrinas da Guerra (O Sistema de Guerra de Clãs)
+(Nova Seção Canônica para Estruturar a Guerra)
+A guerra não é um massacre desordenado; é um conflito com objetivos.
+
+Declaração de Guerra: Um líder de clã deve pagar 50.000 moedas (sumidouro de moeda) em uma capital para declarar guerra a outro clã. A guerra se torna ativa após 24 horas.
+
+Condição de Vitória: O objetivo principal é a destruição de "Torres de Controle" que o clã inimigo construiu para reivindicar HexTiles em zonas sem lei. A guerra dura 7 dias. O clã que destruir o maior valor em torres inimigas ao final do período é declarado o vencedor.
+
+Consequências: O clã vencedor pode reivindicar os tiles onde as torres inimigas foram destruídas. O clã perdedor entra em um "período de trégua" de 30 dias e não pode declarar ou sofrer uma nova declaração de guerra, dando tempo para se reerguer.

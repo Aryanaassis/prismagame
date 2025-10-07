@@ -1,0 +1,90 @@
+Manifesto do Mundo Vindouro: Capítulo V - As Ferramentas da Onipotência (O Manifesto da Administração e Criação)
+Preâmbulo: Este capítulo transcende a criação do jogo para definir a criação do próprio ato de criar. Um universo, por mais perfeitas que sejam suas leis, estagna-se se não puder evoluir. E a evolução sem controle é o caos. Decretamos aqui a arquitetura das ferramentas que permitirão aos Guardiões (Administradores) manter a ordem, a justiça e a evolução perpétua do mundo. Estas não são meras interfaces de administração; são o painel de controle da realidade, o cetro e o pincel dos deuses.
+
+Artigo 1: A Lei da Ordem (O Ecossistema de Moderação e Supervisão)
+A liberdade dos jogadores só pode existir sobre uma base de justiça impiedosa e observação onisciente. O sistema deve ser projetado para tornar a má-fé impossível de esconder e trivial de punir.
+
+1.1. O Painel do Guardião (O Olho Onisciente)
+A interface primária de qualquer administrador. Não é um conjunto de links, mas um dashboard analítico em tempo real que revela a saúde do universo.
+
+Métricas Vitais: Exibição gráfica instantânea de: Jogadores Online, Carga do Servidor (CPU/RAM), Latência Média da API, Novos Registros/24h, Jogadores Ativos/24h.
+
+Balança Econômica: Um monitor dedicado para rastrear a massa monetária total no servidor, a velocidade do dinheiro (volume de trocas), e os maiores "sumidouros" e "fontes" de moeda nas últimas 24 horas. Qualquer desvio anômalo (sugestivo de um bug de duplicação) aciona um alerta vermelho.
+
+Feed de Alertas: Uma lista de eventos que exigem atenção: Contas Sinalizadas por Jogadores, Transações de Alto Valor Atípicas, Falhas de Validação Repetidas de um Único IP, Alertas de Desempenho da Economia.
+
+1.2. O Livro dos Atos (Auditoria Irrefutável)
+Todo ato com consequência deve ser gravado. O sistema de logs não é para debug; é para a justiça.
+
+Estrutura do Log: Cada entrada de log será um documento imutável contendo: Timestamp, ID do Ator (Character), ID do Alvo (se aplicável), Ação Realizada, Coordenadas (q,r), e um Payload JSON com os detalhes (ex: {"item_id": 124, "quantity": 100, "from_character": X, "to_character": Y}).
+
+Ações Logadas Mandatórias: Troca de Itens, Depósito/Retirada do Banco do Clã, Toda Transação de Mercado, Morte de Jogador (PvP), Encantamento/Criação de Item de Alta Qualidade, Alteração de Posse de Tile, Toda Conversa de Chat.
+
+Interface de Consulta: Uma interface de busca poderosa que permite aos Guardiões filtrar os logs por Character, Item ID, Tipo de Ação e intervalo de tempo, reconstruindo a história de qualquer disputa ou suspeita de abuso com precisão absoluta.
+
+1.3. O Cetro da Justiça (Gerenciamento de Entidades)
+A ação disciplinar deve ser precisa, cirúrgica e imediata.
+
+Visualizador de Personagem: Uma visão de "inspeção divina" que exibe tudo sobre um personagem em uma única tela: Inventário Atual (com IDs), Histórico de Skills, Logs de Ações Recentes, Posição Atual no Mapa, Afiliação de Clã e Histórico.
+
+Ferramentas de Intervenção: A partir desta visão, o Guardião terá acesso a botões de ação única, cada um exigindo confirmação dupla:
+
+MUTE (Tempo): Silencia o jogador em todos os canais por uma duração definida.
+
+FREEZE (Tempo): Impede o personagem de realizar qualquer ação.
+
+JAIL: Teleporta o personagem para uma coordenada específica e intransponível (uma prisão), com um timer para liberação.
+
+SUMMON: Teleporta o personagem para a frente do Guardião.
+
+FORCE_DISCONNECT: Desconecta o jogador.
+
+BAN (Conta Player): A penalidade final, que bane a conta Player inteira e todos os Characters associados.
+
+Artigo 2: A Forja da Realidade (O Conjunto de Ferramentas de Criação de Conteúdo)
+A criação de conteúdo não será feita através de inserções diretas no banco de dados – um ato profano e propenso a erros. Será feita através de uma suíte de ferramentas visuais, seguras e lógicas que abstraem a complexidade e garantem a integridade.
+
+2.1. O Editor Cartográfico (O Pincel Divino)
+Uma interface web, renderizada com a mesma tecnologia do cliente do jogo, para a criação e edição do mapa mundial (HexTiles).
+
+Visualização e Seleção: Renderiza o grid hexagonal. Permite zoom in/out e panorâmica. Os Guardiões podem selecionar um único hexágono ou "pintar" a seleção em múltiplos hexágonos.
+
+Paleta de Terreno: Uma paleta com todos os terrain_type definidos. Selecionar um terreno e clicar no mapa atualiza os tiles selecionados.
+
+Editor de Propriedades: Um painel lateral exibe as propriedades do(s) tile(s) selecionado(s):
+
+Coordenadas (q,r): (somente leitura).
+
+Owner ID: Campo para inserir o ID de um Character ou Clan.
+
+Recursos: Uma interface estruturada para editar o JSONB de recursos. Em vez de texto puro, apresenta [Campo: Iron Ore] [Valor: 5000] [Botão: Remover], e um botão [Adicionar Recurso] que abre um dropdown de recursos possíveis. Isso evita erros de sintaxe.
+
+Melhorias: Dropdown para adicionar uma Improvement (Mina, Casa, etc.) ao tile.
+
+2.2. O Compêndio de Entidades (Editores de Protótipos)
+Uma interface unificada baseada em formulários para gerenciar as tabelas de definição: Items, Skills, NPCs.
+
+Estrutura: Um painel de busca à esquerda para encontrar uma entidade existente por nome ou ID. O painel principal é um formulário para criar ou editar a entidade selecionada.
+
+Editor de Item: Campos de texto para item_name, description. Dropdowns para item_type. Campos numéricos para weight. Checkbox para is_stackable.
+
+Editor de Efeitos (JSONB): A peça central. Uma interface que permite adicionar pares chave:valor a partir de uma lista pré-definida de chaves de efeito (damage, heals, armor, strength_bonus, etc.). Garante que apenas efeitos válidos possam ser criados.
+
+Editor de Skill: Campos para skill_name, description e um dropdown para o primary_attribute associado.
+
+Editor de NPC: (Requer a criação de tabelas NPC_Prototypes e NPC_Instances). O formulário define o nome, a aparência, os atributos de combate (se houver) e seu comportamento padrão (estático, patrulha).
+
+2.3. O Tear do Destino (Construtor de Narrativas)
+A ferramenta mais complexa e poderosa, para criar missões, diálogos e eventos sistêmicos sem escrever uma linha de código.
+
+Editor de Diálogo: Uma interface de árvore visual. Cada nó é uma fala do NPC. Os conectores são as opções de resposta do jogador, que levam a outros nós. Nós especiais podem acionar eventos (CHECK_SKILL, GIVE_ITEM, START_QUEST).
+
+Construtor de Missões/Eventos: Define um "Objeto Missão" com os seguintes componentes:
+
+Triggers (Gatilhos): O que inicia a missão. (Ex: Falar com NPC X, Entrar na Região Y, Data/Hora Específica).
+
+Objectives (Objetivos): Uma lista ordenada de tarefas. Cada objetivo é um tipo: FETCH (obter item), KILL (matar X monstros), REACH (ir para coordenada), TALK (falar com NPC).
+
+Conditions (Condições): Requisitos para avançar. (Ex: Skill Mineração > 50.0, Nível > 20).
+
+Rewards (Recompensas): Os resultados da conclusão. (Ex: Item, Moeda, Ganho de Skill, Flag de Reputação).
