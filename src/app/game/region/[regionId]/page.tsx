@@ -232,14 +232,12 @@ export default function RegionView() {
         </div>
       </div>
       <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
-        <div className="w-full h-full aspect-square">
-            <RegionGrid
-              regionId={`${q}_${r}`}
-              player={player}
-              selectedTile={selectedTile}
-              onTileClick={setSelectedTile}
-            />
-          </div>
+        <RegionGrid
+          regionId={`${q}_${r}`}
+          player={player}
+          selectedTile={selectedTile}
+          onTileClick={setSelectedTile}
+        />
       </div>
       <RegionActionsPanel
         selectedTile={selectedTile}

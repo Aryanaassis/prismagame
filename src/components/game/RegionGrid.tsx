@@ -56,7 +56,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "grid bg-black rounded-md w-full h-full",
+            "grid bg-background/50 rounded-md border aspect-square w-full h-full max-w-[90vh] max-h-[90vh]",
             className
         )}
         style={{ 
@@ -72,7 +72,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
         <div
             key={`${q}-${r}`}
             className={cn(
-            'relative flex items-center justify-center border border-white/10 cursor-pointer aspect-square',
+            'relative flex items-center justify-center border border-white/10 cursor-pointer',
             terrainColors[tileInfo.type] || 'bg-muted/10',
             isSelected && 'border-accent ring-2 ring-accent z-10',
             )}
