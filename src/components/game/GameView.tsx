@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
-import { Popover, PopoverContent } from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import HexActions from './HexActions';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
