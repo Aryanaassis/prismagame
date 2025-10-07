@@ -17,6 +17,12 @@ export interface InventoryItem {
     quantity: number;
 }
 
+export interface AxialCoordinates {
+  q: number;
+  r: number;
+}
+
+
 export interface Player {
   id: string;
   name: string;
@@ -40,4 +46,5 @@ export interface Player {
     ring2: Item | null | undefined;
   };
   inventory: (InventoryItem | null)[];
+  position: AxialCoordinates;
 }
