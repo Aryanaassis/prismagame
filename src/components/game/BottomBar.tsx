@@ -1,3 +1,5 @@
+'use client';
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import EquipmentInventoryPanel from './EquipmentInventoryPanel';
 import ChatPanel from './ChatPanel';
