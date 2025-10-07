@@ -3,24 +3,23 @@
 import React, { useState } from "react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
-import GameView, { getTileInfo } from "@/components/game/GameView";
+import GameView from "@/components/game/GameView";
 import MainActionsPanel from "@/components/game/MainActionsPanel";
 import BottomBar from "@/components/game/BottomBar";
-import { AxialCoordinates } from "@/lib/types";
+import { AxialCoordinates, Player } from "@/lib/types";
+import { mockPlayer } from "@/lib/data";
 
 export default function GamePage() {
-  const [playerPosition, setPlayerPosition] = useState<AxialCoordinates>({ q: 0, r: 0 });
+  const [player, setPlayer] = useState<Player>(mockPlayer);
   const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
 
   const handleHexClick = (q: number, r: number) => {
-    // Logic for selecting and moving
-    if (selectedHex && selectedHex.q === q && selectedHex.r === r) {
-      // If clicking the same hex, move the player there (simplified for now)
-      setPlayerPosition({ q, r });
-      setSelectedHex(null); // Deselect after moving
-    } else {
-      setSelectedHex({ q, r });
-    }
+    setSelectedHex({ q, r });
+  };
+
+  const handleMove = (coords: AxialCoordinates) => {
+    setPlayer(prevPlayer => ({ ...prevPlayer, position: coords }));
+    setSelectedHex(null); // Deselect after moving
   };
 
   return (
@@ -35,13 +34,14 @@ export default function GamePage() {
         {/* Center Column */}
         <div className="flex flex-col h-full">
           <GameView
-            centerHex={playerPosition}
+            player={player}
             selectedHex={selectedHex}
             onHexClick={handleHexClick}
           />
           <MainActionsPanel 
             selectedHex={selectedHex}
-            playerPosition={playerPosition}
+            player={player}
+            onMove={handleMove}
           />
         </div>
 

@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AxialCoordinates } from '@/lib/types';
+import { AxialCoordinates, Player } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf } from 'lucide-react';
 
 export const getTileInfo = (q: number, r: number) => {
@@ -40,12 +40,12 @@ const Hexagon = ({ type, q, r, onClick, isSelected }: { type: string; q: number;
 );
 
 interface GameViewProps {
-  centerHex: AxialCoordinates;
+  player: Player;
   selectedHex: AxialCoordinates | null;
   onHexClick: (q: number, r: number) => void;
 }
 
-const GameView = ({ centerHex, selectedHex, onHexClick }: GameViewProps) => {
+const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
   const radius = 5; // The number of rings of hexes around the center
 
   const hexes: AxialCoordinates[] = [];
@@ -56,6 +56,8 @@ const GameView = ({ centerHex, selectedHex, onHexClick }: GameViewProps) => {
       hexes.push({ q, r });
     }
   }
+  
+  const centerHex = player.position;
 
   return (
     <div className="flex-grow p-4 flex flex-col">

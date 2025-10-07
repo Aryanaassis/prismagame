@@ -128,4 +128,5 @@ export const mockPlayer: Player = {
     { id: 'iron-ore', quantity: 15 },
     { id: 'wood-log', quantity: 32 },
   ],
+  position: { q: 0, r: 0 },
 };
