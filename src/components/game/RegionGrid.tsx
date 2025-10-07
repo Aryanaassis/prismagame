@@ -15,19 +15,41 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
 }
 
 export const getRegionTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null } => {
-  const noise = pseudoRandom(q, r, 'terrain');
+  const terrainNoise = pseudoRandom(q, r, 'terrain');
   const enemyNoise = pseudoRandom(q, r, 'enemy');
   const resourceNoise = pseudoRandom(q,r, 'resource');
 
   let enemy: Enemy | null = null;
-  if (enemyNoise > 0.85) {
-      enemy = mockEnemies.find(e => e.id === 'slime') || null;
+  let type: 'mountain' | 'forest' | 'plains' | 'water';
+  let resources: string[] = [];
+  let icon: React.ReactNode;
+
+  // Determine Terrain
+  if (terrainNoise > 0.8) {
+    type = 'mountain';
+    icon = <Mountain size={18} />;
+    resources.push('stone');
+  } else if (terrainNoise > 0.5) {
+    type = 'forest';
+    icon = <Trees size={18} />;
+    resources.push('wood');
+  } else if (terrainNoise > 0.2) {
+    type = 'plains';
+    icon = <Leaf size={18} />;
+    if (resourceNoise > 0.6) resources.push('berries');
+  } else {
+    type = 'water';
+    icon = <Waves size={18} />;
   }
 
-  if (noise > 0.8) return { type: 'mountain', icon: <Mountain size={18} />, resources: ['stone'], enemy: enemyNoise > 0.9 ? enemy : null };
-  if (noise > 0.5) return { type: 'forest', icon: <Trees size={18} />, resources: ['wood'], enemy };
-  if (noise > 0.2) return { type: 'plains', icon: <Leaf size={18} />, resources: resourceNoise > 0.6 ? ['berries'] : [], enemy };
-  return { type: 'water', icon: <Waves size={18} />, resources: [], enemy: null };
+  // Determine Enemy based on Terrain
+  if (type === 'forest' || type === 'plains') {
+    if (enemyNoise > 0.85) {
+        enemy = mockEnemies.find(e => e.id === 'slime') || null;
+    }
+  }
+
+  return { type, icon, resources, enemy };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -56,7 +78,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "grid aspect-square w-auto h-full max-w-full",
+            "grid aspect-square w-full h-auto",
             className
         )}
         style={{ 
