@@ -10,6 +10,7 @@ export interface Item {
     attack?: number;
     defense?: number;
   };
+  value?: number; // Base gold value
 }
 
 export interface InventoryItem {

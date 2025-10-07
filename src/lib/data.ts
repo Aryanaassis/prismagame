@@ -18,6 +18,7 @@ export const mockItems: Item[] = [
     type: 'weapon',
     slot: 'mainHand',
     stats: { attack: 10 },
+    value: 150,
   },
   {
     id: 'stone-sword',
@@ -28,6 +29,7 @@ export const mockItems: Item[] = [
     type: 'weapon',
     slot: 'mainHand',
     stats: { attack: 3 },
+    value: 20,
   },
   {
     id: 'wooden-shield',
@@ -38,6 +40,7 @@ export const mockItems: Item[] = [
     type: 'shield',
     slot: 'offHand',
     stats: { defense: 5 },
+    value: 40,
   },
   {
     id: 'leather-helmet',
@@ -48,6 +51,7 @@ export const mockItems: Item[] = [
     type: 'armor',
     slot: 'head',
     stats: { defense: 2 },
+    value: 30,
   },
   {
     id: 'chainmail-armor',
@@ -58,6 +62,7 @@ export const mockItems: Item[] = [
     type: 'armor',
     slot: 'body',
     stats: { defense: 8 },
+    value: 200,
   },
   {
     id: 'leather-boots',
@@ -68,6 +73,7 @@ export const mockItems: Item[] = [
     type: 'armor',
     slot: 'feet',
     stats: { defense: 1 },
+    value: 25,
   },
   {
     id: 'gold-ring',
@@ -77,6 +83,7 @@ export const mockItems: Item[] = [
     aiHint: 'pixel ring',
     type: 'accessory',
     slot: 'ring1',
+    value: 100,
   },
   {
     id: 'healing-potion',
@@ -85,6 +92,7 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item7/64/64',
     aiHint: 'pixel potion',
     type: 'consumable',
+    value: 15,
   },
   {
     id: 'mana-potion',
@@ -93,6 +101,7 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item8/64/64',
     aiHint: 'pixel potion blue',
     type: 'consumable',
+    value: 20,
   },
   {
     id: 'stone',
@@ -101,6 +110,7 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item9/64/64',
     aiHint: 'pixel rock',
     type: 'resource',
+    value: 2,
   },
   {
     id: 'wood',
@@ -109,6 +119,7 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item10/64/64',
     aiHint: 'pixel wood',
     type: 'resource',
+    value: 1,
   },
   {
     id: 'berries',
@@ -117,6 +128,7 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item11/64/64',
     aiHint: 'pixel berries',
     type: 'consumable',
+    value: 3,
   },
   {
     id: 'slime-gel',
@@ -125,7 +137,15 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item12/64/64',
     aiHint: 'green goo',
     type: 'resource',
+    value: 5,
   }
+];
+
+export const mockMerchantInventory: InventoryItem[] = [
+    { id: 'healing-potion', quantity: 20 },
+    { id: 'mana-potion', quantity: 15 },
+    { id: 'wooden-shield', quantity: 2 },
+    { id: 'leather-helmet', quantity: 3 },
 ];
 
 export const mockEnemies: Enemy[] = [

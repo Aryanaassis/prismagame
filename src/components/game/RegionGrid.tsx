@@ -3,7 +3,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Player, Enemy, AxialCoordinates } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, Swords, User } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, Swords, User, Store } from 'lucide-react';
 import { mockEnemies } from '@/lib/data';
 
 
@@ -14,15 +14,17 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
     return x - Math.floor(x);
 }
 
-export const getRegionTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null } => {
+export const getRegionTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; hasMerchant: boolean } => {
   const terrainNoise = pseudoRandom(q, r, 'terrain');
   const enemyNoise = pseudoRandom(q, r, 'enemy');
   const resourceNoise = pseudoRandom(q,r, 'resource');
+  const poiNoise = pseudoRandom(q, r, 'poi');
 
   let enemy: Enemy | null = null;
   let type: 'mountain' | 'forest' | 'plains' | 'water';
   let resources: string[] = [];
   let icon: React.ReactNode;
+  let hasMerchant = false;
 
   // Determine Terrain
   if (terrainNoise > 0.8) {
@@ -49,7 +51,13 @@ export const getRegionTileInfo = (q: number, r: number): { type: string; icon: R
     }
   }
 
-  return { type, icon, resources, enemy };
+  // Determine Point of Interest
+  if (type === 'plains' && poiNoise > 0.95 && !enemy) {
+    hasMerchant = true;
+  }
+
+
+  return { type, icon, resources, enemy, hasMerchant };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -78,7 +86,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "grid aspect-square w-full h-auto",
+            "grid aspect-square w-auto h-full max-w-full",
             className
         )}
         style={{ 
@@ -102,6 +110,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
             onClick={() => onTileClick({ q, r })}
         >
             <div className="text-white/50 opacity-80">{tileInfo.icon}</div>
+            {tileInfo.hasMerchant && <div className="absolute text-yellow-400"><Store size={16}/></div>}
             {tileInfo.enemy && !isPlayerOnTile && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
             {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
         </div>

@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { Enemy, AxialCoordinates } from '@/lib/types';
+import { Enemy, AxialCoordinates, InventoryItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import RegionGrid from '@/components/game/RegionGrid';
+import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
 import { usePlayer } from '@/contexts/PlayerContext';
 import BottomBar from '@/components/game/BottomBar';
+import TradePanel from '@/components/game/TradePanel';
 import { mockItems, mockRecipes } from '@/lib/data';
 import {
   Panel,
@@ -27,6 +28,7 @@ export default function RegionView() {
   const { player, updatePlayer, handleLevelUp, updateQuestProgress } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
+  const [isTrading, setIsTrading] = useState(false);
 
   const [q, r] = (regionId as string).split('_').map(Number);
 
@@ -35,6 +37,7 @@ export default function RegionView() {
       draft.position = coords;
     });
     setSelectedTile(null);
+    setIsTrading(false);
     toast({
       title: 'Moved',
       description: `You moved to tile (${coords.q}, ${coords.r}).`,
@@ -124,7 +127,7 @@ export default function RegionView() {
     }
   };
 
-  const handleEquipItem = (inventoryItem) => {
+  const handleEquipItem = (inventoryItem: InventoryItem) => {
     const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemToEquip || !itemToEquip.slot) return;
   
@@ -159,7 +162,7 @@ export default function RegionView() {
     });
   };
 
-  const handleUnequipItem = (slot) => {
+  const handleUnequipItem = (slot: keyof Player['equipment']) => {
     const itemToUnequip = player.equipment[slot];
     if (!itemToUnequip) return;
   
@@ -180,7 +183,7 @@ export default function RegionView() {
     });
   };
 
-  const handleCraftItem = (recipe) => {
+  const handleCraftItem = (recipe: typeof mockRecipes[0]) => {
     const hasIngredients = recipe.inputs.every(input => {
       const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
       return itemInInventory && itemInInventory.quantity >= input.quantity;
@@ -223,6 +226,46 @@ export default function RegionView() {
     updateQuestProgress('craft', recipe.id);
   };
 
+  const handleBuyItem = (itemToBuy: InventoryItem) => {
+    const itemDetails = mockItems.find(i => i.id === itemToBuy.id);
+    const cost = (itemDetails?.value ?? 0) * itemToBuy.quantity;
+
+    if (player.gold < cost) {
+      toast({ variant: 'destructive', title: 'Not enough gold!' });
+      return;
+    }
+
+    updatePlayer(draft => {
+      draft.gold -= cost;
+      const existingItem = draft.inventory.find(i => i.id === itemToBuy.id);
+      if (existingItem) {
+        existingItem.quantity += itemToBuy.quantity;
+      } else {
+        draft.inventory.push({ ...itemToBuy });
+      }
+    });
+    toast({ title: 'Purchase successful!', description: `You bought ${itemToBuy.quantity}x ${itemDetails?.name}.` });
+  };
+
+  const handleSellItem = (itemToSell: InventoryItem) => {
+    const itemDetails = mockItems.find(i => i.id === itemToSell.id);
+    const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity; // Sell for 75% of base value
+
+    updatePlayer(draft => {
+      const itemIndex = draft.inventory.findIndex(i => i.id === itemToSell.id);
+      if (itemIndex > -1) {
+        draft.inventory[itemIndex].quantity -= itemToSell.quantity;
+        if (draft.inventory[itemIndex].quantity <= 0) {
+          draft.inventory.splice(itemIndex, 1);
+        }
+        draft.gold += earnings;
+        toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${earnings} gold.` });
+      }
+    });
+  };
+
+  const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r);
+
   return (
     <div className="h-full">
       <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
@@ -237,6 +280,14 @@ export default function RegionView() {
               <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
             </div>
           </div>
+          {isTrading && currentTileInfo.hasMerchant ? (
+              <TradePanel 
+                player={player}
+                onBuy={handleBuyItem}
+                onSell={handleSellItem}
+                onClose={() => setIsTrading(false)}
+              />
+          ) : (
             <RegionGrid
               regionId={`${q}_${r}`}
               player={player}
@@ -244,6 +295,7 @@ export default function RegionView() {
               onTileClick={setSelectedTile}
               className="flex-grow w-full h-full max-w-[min(90vw,90vh)] max-h-[min(90vw,90vh)]"
             />
+          )}
         </Panel>
         <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
           <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
@@ -256,6 +308,7 @@ export default function RegionView() {
               onMove={handleMove}
               onHarvest={handleHarvest}
               onAttack={handleAttack}
+              onTrade={() => setIsTrading(true)}
             />
             <BottomBar 
               onEquip={handleEquipItem}
