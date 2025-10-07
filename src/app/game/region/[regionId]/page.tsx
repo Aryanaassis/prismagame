@@ -130,6 +130,16 @@ export default function RegionView() {
   const handleEquipItem = (inventoryItem: InventoryItem) => {
     const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemToEquip || !itemToEquip.slot) return;
+
+    // Check requirements
+    if (itemToEquip.requirements?.level && player.level < itemToEquip.requirements.level) {
+      toast({
+        variant: "destructive",
+        title: "Cannot Equip Item",
+        description: `You must be level ${itemToEquip.requirements.level} to equip this item.`,
+      });
+      return;
+    }
   
     updatePlayer(draft => {
       const targetSlot = itemToEquip.slot!;

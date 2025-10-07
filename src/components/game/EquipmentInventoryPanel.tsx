@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dices, HelpCircle, Shield, Shirt, Swords, Footprints, Bot, Gem, ShieldOff } from 'lucide-react';
 import { mockItems } from '@/lib/data';
 import { Player, Item, InventoryItem } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 interface EquipmentInventoryPanelProps {
   player: Player;
@@ -26,17 +27,21 @@ const slotIcons: { [key in keyof Player['equipment']]: React.ReactNode } = {
 
 const ItemSlot = ({ 
   item, 
-  quantity, 
+  quantity,
+  playerLevel,
   emptyIcon,
   onClick
 }: { 
   item: Item | null; 
-  quantity?: number; 
+  quantity?: number;
+  playerLevel: number;
   emptyIcon: React.ReactNode;
   onClick?: () => void;
 }) => {
   const isButton = !!onClick;
   const Component = isButton ? 'button' : 'div';
+  
+  const meetsRequirements = !item?.requirements?.level || playerLevel >= item.requirements.level;
 
   return (
     <TooltipProvider>
@@ -44,7 +49,11 @@ const ItemSlot = ({
         <TooltipTrigger asChild>
           <Component
             onClick={onClick}
-            className="aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors relative text-muted-foreground"
+            disabled={isButton && !meetsRequirements}
+            className={cn(
+              "aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors relative text-muted-foreground",
+              !meetsRequirements && "cursor-not-allowed opacity-50"
+            )}
           >
             {item ? (
               <>
@@ -70,7 +79,12 @@ const ItemSlot = ({
                 {item.stats.defense !== undefined && <p>Defense: +{item.stats.defense}</p>}
               </div>
             )}
-            {onClick && item.slot && <p className="mt-2 text-xs font-bold text-accent">Click to Equip</p>}
+            {item.requirements?.level && (
+              <p className={cn("mt-2 text-xs font-bold", meetsRequirements ? "text-muted-foreground" : "text-destructive")}>
+                Requires Level {item.requirements.level}
+              </p>
+            )}
+            {onClick && item.slot && meetsRequirements && <p className="mt-2 text-xs font-bold text-accent">Click to Equip</p>}
             {onClick && !item.slot && <p className="mt-2 text-xs font-bold text-accent">Click to Use</p>}
           </TooltipContent>
         )}
@@ -92,7 +106,8 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInvent
           {Object.entries(player.equipment).map(([slot, item]) => (
             <div key={slot} className="flex flex-col items-center gap-1">
               <ItemSlot 
-                item={item ?? null} 
+                item={item ?? null}
+                playerLevel={player.level}
                 emptyIcon={slotIcons[slot as keyof Player['equipment']]}
                 onClick={item ? () => onUnequip(slot as keyof Player['equipment']) : undefined}
               />
@@ -120,6 +135,7 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInvent
                     key={`${invItem.id}-${index}`} 
                     item={itemDetails ?? null} 
                     quantity={invItem.quantity}
+                    playerLevel={player.level}
                     emptyIcon={<div />}
                     onClick={itemDetails?.slot ? () => onEquip(invItem) : undefined}
                   />
@@ -127,7 +143,7 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInvent
               })}
               {/* Fill remaining slots */}
               {Array.from({ length: 24 - player.inventory.length }).map((_, index) => (
-                <ItemSlot key={`empty-${index}`} item={null} emptyIcon={<div />} />
+                <ItemSlot key={`empty-${index}`} item={null} playerLevel={player.level} emptyIcon={<div />} />
               ))}
             </div>
           </ScrollArea>

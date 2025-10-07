@@ -19,6 +19,7 @@ export const mockItems: Item[] = [
     slot: 'mainHand',
     stats: { attack: 10 },
     value: 150,
+    requirements: { level: 5 },
   },
   {
     id: 'stone-sword',
@@ -63,6 +64,7 @@ export const mockItems: Item[] = [
     slot: 'body',
     stats: { defense: 8 },
     value: 200,
+    requirements: { level: 3 },
   },
   {
     id: 'leather-boots',

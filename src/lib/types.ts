@@ -11,6 +11,9 @@ export interface Item {
     defense?: number;
   };
   value?: number; // Base gold value
+  requirements?: {
+    level?: number;
+  };
 }
 
 export interface InventoryItem {
