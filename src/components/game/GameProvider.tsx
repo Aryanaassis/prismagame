@@ -1,6 +1,6 @@
 "use client";
 
-import React, from 'react';
+import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item } from '@/lib/types';
@@ -12,14 +12,6 @@ import { PanelLeft } from "lucide-react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
 import QuestsPanel from "@/components/game/QuestsPanel";
-import BottomBar from "@/components/game/BottomBar";
-import {
-  Panel,
-  PanelGroup,
-  PanelResizeHandle,
-} from "react-resizable-panels";
-import { cn } from '@/lib/utils';
-
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = React.useState<Player>(mockPlayer);
@@ -396,24 +388,22 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   return (
     <PlayerContext.Provider value={contextValue}>
        <div className="h-screen w-screen bg-background text-foreground font-sans">
-        <PanelGroup direction="horizontal" className="h-full">
-            <Panel defaultSize={25} minSize={20} className="hidden md:block">
-                <aside className="border-r h-full">
-                    <PlayerSidebar />
-                </aside>
-            </Panel>
-            <PanelResizeHandle className="hidden md:flex w-2 items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-col-resize">
-              <div className="h-10 w-1 rounded-full bg-border group-hover:bg-muted-foreground" />
-            </PanelResizeHandle>
-            <Panel>
-                <div className="flex flex-col h-full overflow-hidden">
-                    <div className="flex-grow min-h-0">
-                      {children}
-                    </div>
-                    <BottomBar />
-                </div>
-            </Panel>
-        </PanelGroup>
+         <Sheet>
+          <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden fixed top-4 left-4 z-50 bg-card/80">
+                  <PanelLeft />
+              </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[300px] sm:w-[400px]">
+              <PlayerSidebar />
+          </SheetContent>
+        </Sheet>
+        <aside className="hidden md:block fixed top-0 left-0 w-80 h-full border-r">
+          <PlayerSidebar />
+        </aside>
+        <main className="md:ml-80 h-full flex flex-col">
+            {children}
+        </main>
       </div>
     </PlayerContext.Provider>
   );
