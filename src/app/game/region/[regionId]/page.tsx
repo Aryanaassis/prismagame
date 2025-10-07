@@ -231,41 +231,28 @@ export default function RegionView() {
 
 
   return (
-    <div className="h-full flex flex-col">
-      <PanelGroup direction="vertical" className="flex-grow min-h-0">
-        <Panel defaultSize={65} minSize={20}>
-          <div className="flex flex-col items-center justify-center p-2 md:p-6 h-full">
-            <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
-              <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
-                <ArrowLeft />
-                <span className="sr-only">Back to World Map</span>
-              </Button>
-              <div>
-                <h1 className="text-lg font-headline text-primary capitalize">Region: The {biome} of ({q}, {r})</h1>
-                <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
-              </div>
+    <div className="h-full flex flex-col p-2 md:p-6">
+        <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
+            <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
+            <ArrowLeft />
+            <span className="sr-only">Back to World Map</span>
+            </Button>
+            <div>
+            <h1 className="text-lg font-headline text-primary capitalize">Region: The {biome} of ({q}, {r})</h1>
+            <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
             </div>
-            {mainContent()}
-          </div>
-        </Panel>
-        <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
-          <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
-        </PanelResizeHandle>
-        <Panel>
-          <div className="h-full flex flex-col">
-            <RegionActionsPanel
-              selectedTile={selectedTile}
-              player={player}
-              onMove={handleMove}
-              onHarvest={handleHarvest}
-              onAttack={handleAttack}
-              onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
-              onTalk={handleTalk}
-              biome={biome}
-            />
-          </div>
-        </Panel>
-      </PanelGroup>
+        </div>
+        {mainContent()}
+         <RegionActionsPanel
+            selectedTile={selectedTile}
+            player={player}
+            onMove={handleMove}
+            onHarvest={handleHarvest}
+            onAttack={handleAttack}
+            onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
+            onTalk={handleTalk}
+            biome={biome}
+        />
     </div>
   );
 }
