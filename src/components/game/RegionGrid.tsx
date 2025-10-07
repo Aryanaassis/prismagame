@@ -45,7 +45,7 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: RegionGridProps) => {
-  const gridSize = 10;
+  const gridSize = 16;
   const tiles = [];
   for (let r = 0; r < gridSize; r++) {
     for (let q = 0; q < gridSize; q++) {
@@ -56,7 +56,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "absolute inset-0 grid bg-black rounded-md",
+            "absolute inset-0 grid bg-black rounded-md aspect-square",
             className
         )}
         style={{ 
