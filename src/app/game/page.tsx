@@ -3,9 +3,11 @@
 import React from 'react';
 import GameView from "@/components/game/GameView";
 import { useRouter } from 'next/navigation';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 export default function WorldMapPage() {
   const router = useRouter();
+  const { player } = usePlayer();
 
   const handleHexClick = (q: number, r: number) => {
     // Navigate to the region view for the clicked hex
@@ -15,6 +17,7 @@ export default function WorldMapPage() {
   return (
     <div className="flex-grow p-4 flex flex-col h-full">
        <GameView
+            player={player}
             onHexClick={handleHexClick}
           />
     </div>

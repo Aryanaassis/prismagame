@@ -4,9 +4,8 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates, Player, Enemy } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, Swords } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, Swords, User } from 'lucide-react';
 import { mockEnemies } from '@/lib/data';
-
 
 export const getTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null } => {
   const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
@@ -32,7 +31,7 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, onClick, style }: { type: string; q: number; r: number; onClick: () => void; style: React.CSSProperties }) => (
+const Hexagon = ({ type, q, r, children, onClick, style }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties }) => (
   <div
     className={cn(
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
@@ -45,14 +44,16 @@ const Hexagon = ({ type, q, r, onClick, style }: { type: string; q: number; r: n
     <div className="absolute text-white/20 text-[8px] pointer-events-none">
       {q},{r}
     </div>
+    {children}
   </div>
 );
 
 interface GameViewProps {
+  player: Player;
   onHexClick: (q: number, r: number) => void;
 }
 
-const GameView = ({ onHexClick }: GameViewProps) => {
+const GameView = ({ player, onHexClick }: GameViewProps) => {
   const radius = 5; 
   const hexSize = 5; // in rem
 
@@ -69,7 +70,7 @@ const GameView = ({ onHexClick }: GameViewProps) => {
   const hexHeight = hexSize * Math.sqrt(3) / 2;
 
   return (
-    <div className="flex-grow p-4 flex flex-col h-full">
+    <div className="flex-grow flex flex-col h-full">
       <style jsx global>{`
         .hexagon-clip {
           clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
@@ -102,6 +103,9 @@ const GameView = ({ onHexClick }: GameViewProps) => {
                 transform: 'translate(-50%, -50%)',
               };
 
+              // For this view, the player's region is what matters, not tile position
+              const isPlayerRegion = false; // We don't show player on world map this way
+
               return (
                 <Hexagon
                   key={`${q}-${r}`}
@@ -110,7 +114,9 @@ const GameView = ({ onHexClick }: GameViewProps) => {
                   q={q}
                   r={r}
                   onClick={() => onHexClick(q, r)}
-                />
+                >
+                  <div className="z-10 text-white opacity-50">{tileInfo.icon}</div>
+                </Hexagon>
               );
             })}
           </div>
@@ -119,6 +125,5 @@ const GameView = ({ onHexClick }: GameViewProps) => {
     </div>
   );
 };
-
 
 export default GameView;

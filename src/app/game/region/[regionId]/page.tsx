@@ -5,25 +5,20 @@ import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
-import { Player, Enemy, AxialCoordinates, InventoryItem } from '@/lib/types';
+import { Enemy, AxialCoordinates } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 type Resource = "wood" | "stone" | "berries";
 
-interface RegionViewProps {
-  player: Player;
-  updatePlayer: (updater: (draft: Player) => void) => void;
-  handleLevelUp: (currentXp: number, xpGain: number, maxXp: number) => void;
-  updateQuestProgress: (type: 'harvest' | 'craft' | 'defeat', targetId: string) => void;
-}
-
-export default function RegionView({ player, updatePlayer, handleLevelUp, updateQuestProgress }: RegionViewProps) {
+export default function RegionView() {
   const router = useRouter();
   const params = useParams();
   const { regionId } = params;
   const { toast } = useToast();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
 
