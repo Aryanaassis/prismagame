@@ -56,7 +56,7 @@ interface GameViewProps {
 }
 
 const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
-  const radius = 5; // The number of rings of hexes around the center
+  const radius = 5; 
 
   const hexes: (AxialCoordinates & { s: number })[] = [];
   for (let q = -radius; q <= radius; q++) {
@@ -75,23 +75,24 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
       <style jsx global>{`
         .hexagon-grid {
           display: grid;
-          grid-template-columns: repeat(calc(var(--radius) * 2 + 1), 1fr);
-          width: calc(var(--hex-size) * (var(--radius) * 2 + 1));
+          grid-template-columns: repeat(calc(var(--radius) * 2 + 2), calc(var(--hex-size) * 0.75));
+          grid-template-rows: repeat(calc(var(--radius) * 2 + 2), calc(var(--hex-size) * 0.5));
           filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
         }
         .hexagon-clip-container {
-            grid-column: calc(var(--q) + var(--radius) + 1 - (var(--r-offset) + (var(--r-offset) & 1)) / 2);
-            grid-row: calc(var(--r) + var(--radius) + 1);
-            margin-top: calc(var(--hex-size) * -0.25);
+            grid-column: calc(var(--q) + var(--radius) + 1);
+            grid-row: calc(var(--r) + var(--radius) + 1 + var(--q-offset));
+            width: var(--hex-size);
+            height: calc(var(--hex-size) * 0.866); /* height = width * sqrt(3)/2 */
         }
-         .hexagon-clip-container:nth-child(odd) {
-            margin-left: calc(var(--hex-size) * 0.5);
-         }
+        .hexagon-clip-container:nth-child(even) {
+            margin-top: calc(var(--hex-size) * 0.433); /* height/2 */
+        }
         .hexagon-clip {
           position: relative;
-          width: var(--hex-size);
-          height: calc(var(--hex-size) * 1.1547); /* aspect ratio of a hexagon */
-          clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+          width: 100%;
+          height: 100%;
+          clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
         }
       `}</style>
       <Card className="h-full w-full bg-muted/30 flex flex-col">
@@ -114,7 +115,7 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
               const isPlayerHex = q === 0 && r === 0;
               const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
               const tileInfo = getTileInfo(absoluteQ, absoluteR);
-              const rOffset = q - (q & 1);
+              const qOffset = Math.floor(q/2)
 
               return (
                  <div
@@ -124,7 +125,7 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
                         // @ts-ignore
                         '--q': q,
                         '--r': r,
-                        '--r-offset': rOffset,
+                        '--q-offset': qOffset
                     }}
                  >
                   <Hexagon
