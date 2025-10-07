@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React from 'react';
 import GameView from "@/components/game/GameView";
-import { AxialCoordinates } from "@/lib/types";
 import { useRouter } from 'next/navigation';
 
 export default function WorldMapPage() {

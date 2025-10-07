@@ -3,173 +3,272 @@
 import React, { useState } from "react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
-import BottomBar from "@/components/game/BottomBar";
-import { Item, Player, Skill, Enemy, InventoryItem, Recipe } from "@/lib/types";
-import { mockPlayer, mockItems, mockEnemies, mockRecipes } from "@/lib/data";
+import QuestsPanel from "@/components/game/QuestsPanel";
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from "@/lib/types";
+import { mockPlayer, mockItems, mockRecipes, mockQuests } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
+import { produce } from "immer";
+import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { PanelLeft, BarChart, User, Scroll, Bot } from "lucide-react";
+import { GameBottomBar } from "@/components/game/GameBottomBar";
 
 export default function GameLayout({ children }: { children: React.ReactNode }) {
   const [player, setPlayer] = useState<Player>(mockPlayer);
+  const [quests, setQuests] = useState<PlayerQuest[]>([]);
   const { toast } = useToast();
 
-  const handleUnequipItem = (slot: keyof Player['equipment']) => {
-    setPlayer(prevPlayer => {
-        const itemToUnequip = prevPlayer.equipment[slot];
-        if (!itemToUnequip) return prevPlayer;
+  const updatePlayer = (updater: (draft: Player) => void) => {
+    setPlayer(produce(updater));
+  };
+  
+  const handleLevelUp = (currentXp: number, xpGain: number, maxXp: number) => {
+    if (currentXp + xpGain >= maxXp) {
+      updatePlayer(draft => {
+        draft.level += 1;
+        draft.exp.current = (currentXp + xpGain) % maxXp;
+        draft.exp.max = Math.floor(draft.exp.max * 1.5);
+        draft.attributePoints += 3;
+      });
+      toast({
+        title: "Level Up!",
+        description: `You have reached level ${player.level + 1}! You have 3 new attribute points.`,
+      });
+    } else {
+      updatePlayer(draft => {
+        draft.exp.current += xpGain;
+      });
+    }
+  };
 
-        const newInventory = [...prevPlayer.inventory];
-        const existingItemIndex = newInventory.findIndex(i => i.id === itemToUnequip.id);
-        if (existingItemIndex > -1) {
-            newInventory[existingItemIndex].quantity += 1;
-        } else {
-            newInventory.push({ id: itemToUnequip.id, quantity: 1 });
+  const handleUpdateQuests = (action: 'accept' | 'complete', questId: string) => {
+    setQuests(produce(draft => {
+        if (action === 'accept') {
+            if (!draft.some(q => q.questId === questId)) {
+                draft.push({ questId, status: 'active', progress: {} });
+                toast({ title: "Quest Accepted!", description: `Started: ${mockQuests.find(q=>q.id === questId)?.title}` });
+            }
+        } else if (action === 'complete') {
+            const questIndex = draft.findIndex(q => q.questId === questId);
+            if (questIndex !== -1) {
+                const questDef = mockQuests.find(q => q.id === questId);
+                if (questDef) {
+                    draft[questIndex].status = 'completed';
+                    updatePlayer(playerDraft => {
+                        playerDraft.gold += questDef.rewards.gold;
+                    });
+                    handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
+                    toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+                }
+            }
         }
+    }));
+  };
 
-        const newEquipment = { ...prevPlayer.equipment, [slot]: null };
-
-        toast({
-            title: 'Item Unequipped',
-            description: `${itemToUnequip.name} moved to inventory.`,
+  const updateQuestProgress = (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
+    setQuests(produce(draft => {
+        draft.forEach(playerQuest => {
+            if (playerQuest.status === 'active') {
+                const questDef = mockQuests.find(q => q.id === playerQuest.questId);
+                questDef?.objectives.forEach(obj => {
+                    if (obj.type === type && obj.targetId === targetId) {
+                        const currentProgress = playerQuest.progress[obj.id] || 0;
+                        if (currentProgress < obj.quantity) {
+                            playerQuest.progress[obj.id] = currentProgress + 1;
+                             toast({
+                                title: "Quest Progress",
+                                description: `${questDef.title}: ${obj.description} (${currentProgress + 1}/${obj.quantity})`,
+                            });
+                        }
+                    }
+                });
+            }
         });
-
-        return { ...prevPlayer, equipment: newEquipment, inventory: newInventory };
-    });
+    }));
   };
 
   const handleEquipItem = (inventoryItem: InventoryItem) => {
     const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemToEquip || !itemToEquip.slot) return;
-
-    setPlayer(prevPlayer => {
-        const targetSlot = itemToEquip.slot!;
-        const currentItemInSlot = prevPlayer.equipment[targetSlot];
-
-        const newEquipment = { ...prevPlayer.equipment };
-        const newInventory = [...prevPlayer.inventory];
-
-        if (currentItemInSlot) {
-            const existingIndex = newInventory.findIndex(i => i.id === currentItemInSlot.id);
-            if (existingIndex > -1) {
-                newInventory[existingIndex].quantity += 1;
-            } else {
-                newInventory.push({ id: currentItemInSlot.id, quantity: 1 });
-            }
+  
+    updatePlayer(draft => {
+      const targetSlot = itemToEquip.slot!;
+      const currentItemInSlot = draft.equipment[targetSlot];
+  
+      // If there's an item in the slot, unequip it first
+      if (currentItemInSlot) {
+        const existingIndex = draft.inventory.findIndex(i => i.id === currentItemInSlot.id);
+        if (existingIndex > -1) {
+          draft.inventory[existingIndex].quantity += 1;
+        } else {
+          draft.inventory.push({ id: currentItemInSlot.id, quantity: 1 });
         }
-        
-        newEquipment[targetSlot] = itemToEquip;
-
-        const inventoryItemIndex = newInventory.findIndex(i => i.id === itemToEquip.id);
-        if (inventoryItemIndex > -1) {
-            if (newInventory[inventoryItemIndex].quantity > 1) {
-                newInventory[inventoryItemIndex].quantity -= 1;
-            } else {
-                newInventory.splice(inventoryItemIndex, 1);
-            }
+      }
+      
+      // Equip the new item
+      draft.equipment[targetSlot] = itemToEquip;
+  
+      // Remove the equipped item from inventory
+      const inventoryItemIndex = draft.inventory.findIndex(i => i.id === itemToEquip.id);
+      if (inventoryItemIndex > -1) {
+        if (draft.inventory[inventoryItemIndex].quantity > 1) {
+          draft.inventory[inventoryItemIndex].quantity -= 1;
+        } else {
+          draft.inventory.splice(inventoryItemIndex, 1);
         }
+      }
+    });
 
-        toast({
-            title: 'Item Equipped',
-            description: `${itemToEquip.name} equipped to ${targetSlot}.`,
-        });
-
-        return { ...prevPlayer, equipment: newEquipment, inventory: newInventory };
+    toast({
+      title: 'Item Equipped',
+      description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
     });
   };
 
+  const handleUnequipItem = (slot: keyof Player['equipment']) => {
+    const itemToUnequip = player.equipment[slot];
+    if (!itemToUnequip) return;
+  
+    updatePlayer(draft => {
+      // Add the unequipped item back to inventory
+      const existingItemIndex = draft.inventory.findIndex(i => i.id === itemToUnequip.id);
+      if (existingItemIndex > -1) {
+        draft.inventory[existingItemIndex].quantity += 1;
+      } else {
+        draft.inventory.push({ id: itemToUnequip.id, quantity: 1 });
+      }
+  
+      // Clear the equipment slot
+      draft.equipment[slot] = null;
+    });
+
+    toast({
+      title: 'Item Unequipped',
+      description: `${itemToUnequip.name} moved to inventory.`,
+    });
+  };
+  
   const handleSpendAttributePoint = (stat: 'attack' | 'defense') => {
-    setPlayer(prevPlayer => {
-      if (prevPlayer.attributePoints <= 0) return prevPlayer;
-      
-      const newStats = { ...prevPlayer.stats, [stat]: prevPlayer.stats[stat] + 1 };
-      const newAttributePoints = prevPlayer.attributePoints - 1;
+    if (player.attributePoints <= 0) return;
+    
+    updatePlayer(draft => {
+      draft.stats[stat] += 1;
+      draft.attributePoints -= 1;
+    });
 
-      toast({
-        title: 'Attribute Increased',
-        description: `Your base ${stat} has increased to ${newStats[stat]}.`,
-      });
-
-      return {
-        ...prevPlayer,
-        stats: newStats,
-        attributePoints: newAttributePoints,
-      };
+    toast({
+      title: 'Attribute Increased',
+      description: `Your base ${stat} has increased to ${player.stats[stat] + 1}.`,
     });
   };
 
   const handleCraftItem = (recipe: Recipe) => {
-    setPlayer(prevPlayer => {
-      const hasIngredients = recipe.inputs.every(input => {
-        const itemInInventory = prevPlayer.inventory.find(invItem => invItem.id === input.id);
-        return itemInInventory && itemInInventory.quantity >= input.quantity;
+    const hasIngredients = recipe.inputs.every(input => {
+      const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
+      return itemInInventory && itemInInventory.quantity >= input.quantity;
+    });
+
+    if (!hasIngredients) {
+      toast({
+        variant: "destructive",
+        title: "Crafting Failed",
+        description: "You don't have the required ingredients.",
       });
+      return;
+    }
 
-      if (!hasIngredients) {
-        toast({
-          variant: "destructive",
-          title: "Crafting Failed",
-          description: "You don't have the required ingredients.",
-        });
-        return prevPlayer;
-      }
-
-      const newInventory = [...prevPlayer.inventory];
+    updatePlayer(draft => {
+      // Consume ingredients
       recipe.inputs.forEach(input => {
-        const itemIndex = newInventory.findIndex(invItem => invItem.id === input.id);
+        const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
         if (itemIndex > -1) {
-          newInventory[itemIndex].quantity -= input.quantity;
-          if (newInventory[itemIndex].quantity <= 0) {
-            newInventory.splice(itemIndex, 1);
+          draft.inventory[itemIndex].quantity -= input.quantity;
+          if (draft.inventory[itemIndex].quantity <= 0) {
+            draft.inventory.splice(itemIndex, 1);
           }
         }
       });
 
+      // Add output item
       const outputItem = recipe.output;
-      const existingOutputIndex = newInventory.findIndex(item => item.id === outputItem.id);
+      const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
       if (existingOutputIndex > -1) {
-        newInventory[existingOutputIndex].quantity += outputItem.quantity;
+        draft.inventory[existingOutputIndex].quantity += outputItem.quantity;
       } else {
-        newInventory.push({ ...outputItem });
+        draft.inventory.push({ ...outputItem });
       }
-
-      const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
-
-      toast({
-        title: "Item Crafted!",
-        description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
-      });
-
-      return { ...prevPlayer, inventory: newInventory };
     });
+
+    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
+    toast({
+      title: "Item Crafted!",
+      description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
+    });
+    updateQuestProgress('craft', recipe.id);
   };
   
-    // This function will be passed down to the region view
-    const updatePlayer = (updater: (player: Player) => Player) => {
-        setPlayer(updater);
-    };
+  const childWithProps = React.Children.map(children, child => {
+    if (React.isValidElement(child)) {
+      return React.cloneElement(child, { 
+          player, 
+          updatePlayer, 
+          handleLevelUp,
+          quests,
+          handleUpdateQuests,
+          updateQuestProgress,
+      } as any);
+    }
+    return child;
+  });
 
   return (
     <main className="h-screen w-screen bg-background font-body overflow-hidden">
-      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] grid-rows-[1fr_auto] h-full">
-        {/* Left Column */}
-        <div className="hidden md:flex flex-col gap-4 p-4 border-r">
+      <ProgressBar
+        color="hsl(var(--primary))"
+        height="2px"
+        options={{ showSpinner: false }}
+        shallowRouting
+      />
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] lg:grid-cols-[280px_1fr_280px] grid-rows-[auto_1fr_auto] h-full">
+        
+        {/* Header (Mobile Only) */}
+        <header className="md:hidden flex justify-between items-center p-2 border-b">
+          <PlayerProfilePanel player={player} isMobile={true} />
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <PanelLeft />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="p-0">
+               <div className="flex flex-col gap-4 p-4">
+                  <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
+                  <QuestsPanel quests={quests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+               </div>
+            </SheetContent>
+          </Sheet>
+        </header>
+        
+        {/* Left Column (Desktop) */}
+        <aside className="hidden md:flex flex-col gap-4 p-4 border-r row-span-2">
           <PlayerProfilePanel player={player} />
           <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-        </div>
+        </aside>
 
         {/* Center Column */}
-        <div className="flex flex-col h-full">
-          {React.Children.map(children, child => {
-            if (React.isValidElement(child)) {
-              // @ts-ignore
-              return React.cloneElement(child, { player, updatePlayer });
-            }
-            return child;
-          })}
+        <div className="flex flex-col h-full overflow-y-auto">
+          {childWithProps}
         </div>
+        
+        {/* Right Column (Desktop) */}
+        <aside className="hidden lg:flex flex-col gap-4 p-4 border-l row-span-2">
+           <QuestsPanel quests={quests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+        </aside>
 
-        {/* Bottom Bar takes the full width on all screens */}
-        <div className="col-span-1 md:col-span-2 row-start-2">
-          <BottomBar 
+        {/* Bottom Bar */}
+        <div className="col-span-1 md:col-span-1 lg:col-span-2 row-start-3 md:row-start-2 md:col-start-2 lg:col-start-2">
+           <GameBottomBar 
             player={player} 
             onEquip={handleEquipItem}
             onUnequip={handleUnequipItem}
