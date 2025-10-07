@@ -45,6 +45,7 @@ export interface Player {
   id: string;
   name: string;
   level: number;
+  attributePoints: number;
   hp: { current: number; max: number };
   mp: { current: number; max: number };
   exp: { current: number; max: number };

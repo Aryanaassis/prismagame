@@ -138,6 +138,7 @@ export const mockPlayer: Player = {
   id: 'player-1',
   name: 'Aethelred',
   level: 1,
+  attributePoints: 0,
   hp: { current: 50, max: 50 },
   mp: { current: 20, max: 20 },
   exp: { current: 0, max: 100 },

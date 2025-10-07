@@ -118,14 +118,16 @@ export default function GamePage() {
         let newExp = prev.exp.current + expGained;
         let newLevel = prev.level;
         let newExpMax = prev.exp.max;
+        let newAttributePoints = prev.attributePoints;
 
         if (newExp >= prev.exp.max) {
           newLevel += 1;
           newExp -= prev.exp.max;
           newExpMax = Math.floor(prev.exp.max * 1.5);
+          newAttributePoints += 3;
           toast({
             title: "Level Up!",
-            description: `Congratulations! You have reached level ${newLevel}.`,
+            description: `Congratulations! You have reached level ${newLevel}. You have gained 3 attribute points.`,
           });
         }
         
@@ -144,6 +146,7 @@ export default function GamePage() {
           hp: { ...prev.hp, current: playerHp },
           exp: { current: newExp, max: newExpMax },
           level: newLevel,
+          attributePoints: newAttributePoints,
           gold: prev.gold + goldGained,
           inventory: newInventory,
         };
@@ -220,6 +223,26 @@ const handleEquipItem = (inventoryItem: InventoryItem) => {
     });
 };
 
+const handleSpendAttributePoint = (stat: 'attack' | 'defense') => {
+    setPlayer(prevPlayer => {
+      if (prevPlayer.attributePoints <= 0) return prevPlayer;
+      
+      const newStats = { ...prevPlayer.stats, [stat]: prevPlayer.stats[stat] + 1 };
+      const newAttributePoints = prevPlayer.attributePoints - 1;
+
+      toast({
+        title: 'Attribute Increased',
+        description: `Your base ${stat} has increased to ${newStats[stat]}.`,
+      });
+
+      return {
+        ...prevPlayer,
+        stats: newStats,
+        attributePoints: newAttributePoints,
+      };
+    });
+  };
+
 
   return (
     <main className="h-screen w-screen bg-background font-body overflow-hidden">
@@ -227,7 +250,7 @@ const handleEquipItem = (inventoryItem: InventoryItem) => {
         {/* Left Column */}
         <div className="hidden md:flex flex-col gap-4 p-4 border-r">
           <PlayerProfilePanel player={player} />
-          <StatsPanel player={player} />
+          <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
         </div>
 
         {/* Center Column */}
