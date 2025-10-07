@@ -18,7 +18,7 @@ const StatsPanel = () => {
       <CardContent className="flex flex-col gap-3">
         <StatRow label="Attack" value={player.stats.attack} />
         <StatRow label="Defense" value={player.stats.defense} />
-        <StatRow label="Gold" value={player.gold.toLocaleString()} />
+        <StatRow label="Gold" value={player.gold.toLocaleString('en-US')} />
       </CardContent>
     </Card>
   );

@@ -45,7 +45,7 @@ const PlayerProfilePanel = () => {
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>EXP</span>
-            <span>{player.exp.current.toLocaleString()} / {player.exp.max.toLocaleString()}</span>
+            <span>{player.exp.current.toLocaleString('en-US')} / {player.exp.max.toLocaleString('en-US')}</span>
           </div>
           <Progress value={(player.exp.current / player.exp.max) * 100} aria-label="Experience points" />
         </div>
