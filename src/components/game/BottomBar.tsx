@@ -5,7 +5,7 @@ import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import CraftingPanel from './CraftingPanel';
 import QuestsPanel from './QuestsPanel';
-import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, MapIcon } from 'lucide-react';
+import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, MapIcon, Home } from 'lucide-react';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { mockQuests } from '@/lib/data';
@@ -39,19 +39,11 @@ const NavLink = ({ href, children }: { href: string, children: React.ReactNode }
 
 const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
-  const { player, quests, handleUpdateQuests } = usePlayer();
-  const pathname = usePathname();
+  const { player, quests, handleUpdateQuests, factions } = usePlayer();
+  const playerFaction = factions.find(f => f.id === player.factionId);
 
   return (
     <div className="border-t bg-card flex-shrink-0 p-4">
-        {pathname.startsWith('/game/region') && (
-             <div className="mb-4 flex gap-2">
-                <Link href="/game" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2')}>
-                    <MapIcon /> World Map
-                </Link>
-            </div>
-        )}
-
       <Tabs defaultValue="inventory" className="">
         <TabsList>
           <TabsTrigger value="inventory">
@@ -70,6 +62,13 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
             <Scroll className="mr-2" style={iconStyle} />
             Quests
           </TabsTrigger>
+           {playerFaction && (
+              <TabsTrigger value="faction" asChild>
+                  <Link href="/game/faction" className="flex items-center">
+                    <Home className="mr-2" /> Faction
+                  </Link>
+              </TabsTrigger>
+           )}
           <TabsTrigger value="chat">
             <MessageSquare className="mr-2" style={iconStyle} />
             Chat
@@ -90,6 +89,9 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
         </TabsContent>
          <TabsContent value="quests" className="mt-4">
           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+        </TabsContent>
+        <TabsContent value="faction" className="mt-4">
+          {/* Content will be on the /game/faction page */}
         </TabsContent>
         <TabsContent value="chat" className="mt-4">
           <ChatPanel />

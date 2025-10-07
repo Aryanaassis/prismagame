@@ -72,7 +72,7 @@ const FactionPage = () => {
              <div className="flex flex-col h-full">
                  <div className="p-4 flex-shrink-0">
                     <Button asChild variant="outline">
-                        <Link href="/game"><Home className="mr-2"/>Back to Profile</Link>
+                        <Link href="/game"><Home className="mr-2"/>Back to Map</Link>
                     </Button>
                 </div>
                 <div className="flex-grow p-4 md:p-8 flex items-center justify-center">
@@ -138,7 +138,7 @@ const FactionPage = () => {
                     <CardHeader className="text-center">
                          <div className="inline-block mx-auto mb-4">
                             <Link href="/game" className="text-sm text-muted-foreground hover:text-primary flex items-center gap-2">
-                                <Home /> Back to Profile & Map
+                                <MapPin /> Back to World Map
                             </Link>
                         </div>
                         <div className="inline-block mx-auto p-4 bg-muted rounded-full border mb-4">
