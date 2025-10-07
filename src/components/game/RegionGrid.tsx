@@ -56,7 +56,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "absolute inset-0 grid bg-black rounded-md aspect-square",
+            "grid bg-black rounded-md w-[min(90vw,90vh)] h-[min(90vw,90vh)]",
             className
         )}
         style={{ 
