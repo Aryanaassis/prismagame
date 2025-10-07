@@ -3,15 +3,24 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { AxialCoordinates, Player } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf } from 'lucide-react';
+import { AxialCoordinates, Player, Enemy } from '@/lib/types';
+import { Mountain, Waves, Trees, Leaf, Swords } from 'lucide-react';
+import { mockEnemies } from '@/lib/data';
 
-export const getTileInfo = (q: number, r: number) => {
+
+export const getTileInfo = (q: number, r: number): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null } => {
   const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
-  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, resources: ['wood'] };
-  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, resources: ['berries'] };
-  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, resources: ['stone', 'iron'] };
-  return { type: 'water', icon: <Waves size={24} />, resources: [] };
+  const enemyNoise = Math.sin(q * 2.5 + r * 0.5) * Math.cos(r * 1.1 + q * 0.3);
+
+  let enemy: Enemy | null = null;
+  if (enemyNoise > 0.8) {
+      enemy = mockEnemies.find(e => e.id === 'slime') || null;
+  }
+
+  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, resources: ['wood'], enemy };
+  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, resources: ['berries'], enemy };
+  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, resources: ['stone', 'iron'], enemy };
+  return { type: 'water', icon: <Waves size={24} />, resources: [], enemy: null };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -23,7 +32,7 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, onClick, isSelected }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean }) => (
+const Hexagon = ({ type, q, r, onClick, isSelected, hasEnemy }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean, hasEnemy: boolean }) => (
   <div
     className={cn(
       'hexagon-clip relative flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
@@ -33,6 +42,7 @@ const Hexagon = ({ type, q, r, onClick, isSelected }: { type: string; q: number;
     title={`(${q}, ${r}) - ${type}`}
     onClick={onClick}
   >
+    {hasEnemy && <Swords className="absolute text-red-500/70 z-10" size={16} />}
     <div className="absolute text-white/20 text-[8px] pointer-events-none">
       {q},{r}
     </div>
@@ -93,6 +103,7 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
               const absoluteR = centerHex.r + r;
               const isPlayerHex = q === 0 && r === 0;
               const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
+              const tileInfo = getTileInfo(absoluteQ, absoluteR);
 
               const offsetStyle: React.CSSProperties = {
                 marginTop: `${r * -25}%`, // Overlap hexes vertically
@@ -101,11 +112,12 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
               return (
                  <div style={offsetStyle} key={`${q}-${r}`}>
                   <Hexagon
-                    type={isPlayerHex ? 'player' : getTileInfo(absoluteQ, absoluteR).type}
+                    type={isPlayerHex ? 'player' : tileInfo.type}
                     q={absoluteQ}
                     r={absoluteR}
                     onClick={() => onHexClick(absoluteQ, absoluteR)}
                     isSelected={isSelected}
+                    hasEnemy={!!tileInfo.enemy}
                   />
                  </div>
               );

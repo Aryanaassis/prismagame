@@ -28,6 +28,19 @@ export interface Skill {
   value: number;
 }
 
+export interface Enemy {
+  id: string;
+  name: string;
+  hp: number;
+  attack: number;
+  defense: number;
+  rewards: {
+    exp: number;
+    gold: number;
+    loot: InventoryItem[];
+  };
+}
+
 export interface Player {
   id: string;
   name: string;

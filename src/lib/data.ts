@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -107,39 +107,59 @@ export const mockItems: Item[] = [
     imageUrl: 'https://picsum.photos/seed/item11/64/64',
     aiHint: 'pixel berries',
     type: 'consumable',
+  },
+  {
+    id: 'slime-gel',
+    name: 'Slime Gel',
+    description: 'A sticky, gelatinous substance.',
+    imageUrl: 'https://picsum.photos/seed/item12/64/64',
+    aiHint: 'green goo',
+    type: 'resource',
   }
+];
+
+export const mockEnemies: Enemy[] = [
+  {
+    id: 'slime',
+    name: 'Slime',
+    hp: 20,
+    attack: 5,
+    defense: 0,
+    rewards: {
+      exp: 10,
+      gold: 5,
+      loot: [{ id: 'slime-gel', quantity: 1 }],
+    },
+  },
 ];
 
 
 export const mockPlayer: Player = {
   id: 'player-1',
   name: 'Aethelred',
-  level: 42,
-  hp: { current: 850, max: 1000 },
-  mp: { current: 320, max: 500 },
-  exp: { current: 12345, max: 25000 },
-  stats: { attack: 128, defense: 97 },
-  gold: 4820,
+  level: 1,
+  hp: { current: 50, max: 50 },
+  mp: { current: 20, max: 20 },
+  exp: { current: 0, max: 100 },
+  stats: { attack: 5, defense: 2 },
+  gold: 10,
   equipment: {
-    mainHand: mockItems.find(i => i.id === 'iron-sword'),
-    offHand: mockItems.find(i => i.id === 'wooden-shield'),
-    head: mockItems.find(i => i.id === 'leather-helmet'),
-    body: mockItems.find(i => i.id === 'chainmail-armor'),
+    mainHand: null,
+    offHand: null,
+    head: null,
+    body: null,
     legs: null,
-    feet: mockItems.find(i => i.id === 'leather-boots'),
-    ring1: mockItems.find(i => i.id === 'gold-ring'),
+    feet: null,
+    ring1: null,
     ring2: null,
   },
   inventory: [
     { id: 'healing-potion', quantity: 3 },
-    { id: 'mana-potion', quantity: 2 },
-    { id: 'stone', quantity: 15 },
-    { id: 'wood', quantity: 32 },
   ],
   position: { q: 0, r: 0 },
   skills: [
-    { id: 'woodcutting', name: 'Woodcutting', value: 25.4 },
-    { id: 'mining', name: 'Mining', value: 12.8 },
-    { id: 'foraging', name: 'Foraging', value: 38.1 },
+    { id: 'woodcutting', name: 'Woodcutting', value: 1.0 },
+    { id: 'mining', name: 'Mining', value: 1.0 },
+    { id: 'foraging', name: 'Foraging', value: 1.0 },
   ],
 };

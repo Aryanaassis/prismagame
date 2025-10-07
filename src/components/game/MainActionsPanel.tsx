@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Swords, Map, Scroll, Axe, Pickaxe, Hand } from 'lucide-react';
-import { AxialCoordinates, Player } from '@/lib/types';
+import { AxialCoordinates, Player, Enemy } from '@/lib/types';
 import { getTileInfo } from './GameView';
 
 type Resource = "wood" | "stone" | "berries";
@@ -10,9 +10,10 @@ interface MainActionsPanelProps {
   player: Player;
   onMove: (coords: AxialCoordinates) => void;
   onHarvest: (resource: Resource) => void;
+  onAttack: (enemy: Enemy) => void;
 }
 
-const MainActionsPanel = ({ selectedHex, player, onMove, onHarvest }: MainActionsPanelProps) => {
+const MainActionsPanel = ({ selectedHex, player, onMove, onHarvest, onAttack }: MainActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   const renderContextualActions = () => {
@@ -26,26 +27,19 @@ const MainActionsPanel = ({ selectedHex, player, onMove, onHarvest }: MainAction
     if (!isPlayerOnTile) {
       return <Button size="lg" className="col-span-5" onClick={() => onMove(selectedHex)}><Map className="mr-2" style={iconStyle} /> Move to ({selectedHex.q}, {selectedHex.r})</Button>;
     }
+    
+    const canDoAction = player.hp.current > 0;
 
     return (
       <>
-        {tileInfo.resources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
-        {tileInfo.resources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
-        {tileInfo.resources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
+        {tileInfo.enemy && <Button size="lg" variant="destructive" onClick={() => onAttack(tileInfo.enemy!)} disabled={!canDoAction}><Swords className="mr-2" style={iconStyle} />Attack {tileInfo.enemy.name}</Button>}
+        {tileInfo.resources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')} disabled={!canDoAction}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
+        {tileInfo.resources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')} disabled={!canDoAction}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
+        {tileInfo.resources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')} disabled={!canDoAction}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
         
-        {/* Default actions */}
-        <Button size="lg" variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90">
-          <Swords className="mr-2" style={iconStyle} />
-          Attack
-        </Button>
-        <Button size="lg" variant="secondary">
-          <Scroll className="mr-2" style={iconStyle} />
-          Quests
-        </Button>
-
-        {tileInfo.resources.length === 0 && (
+        {!tileInfo.enemy && tileInfo.resources.length === 0 && (
             <div className="col-span-5 text-center text-muted-foreground pt-2">
-                <p>You are at ({player.position.q}, {player.position.r}). Nothing to harvest here.</p>
+                <p>You are at ({player.position.q}, {player.position.r}). Nothing to do here.</p>
             </div>
         )}
       </>
