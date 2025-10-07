@@ -225,19 +225,18 @@ export default function RegionView() {
 
   return (
     <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
-      <Panel defaultSize={65} minSize={20}>
-        <div className="flex flex-col h-full">
-          <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
-            <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
-              <ArrowLeft />
-              <span className="sr-only">Back to World Map</span>
-            </Button>
-            <div>
-              <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
-              <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
-            </div>
+      <Panel defaultSize={65} minSize={20} className="flex flex-col">
+        <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
+          <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
+            <ArrowLeft />
+            <span className="sr-only">Back to World Map</span>
+          </Button>
+          <div>
+            <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
+            <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
           </div>
-          <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
+        </div>
+        <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
             <RegionGrid
               regionId={`${q}_${r}`}
               player={player}
@@ -245,7 +244,6 @@ export default function RegionView() {
               onTileClick={setSelectedTile}
               className="w-full max-w-[min(90vw,90vh)] max-h-[min(90vw,90vh)]"
             />
-          </div>
         </div>
       </Panel>
       <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
