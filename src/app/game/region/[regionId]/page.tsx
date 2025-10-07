@@ -231,23 +231,23 @@ export default function RegionView() {
           <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
         </div>
       </div>
-      <div className="flex-grow overflow-hidden flex flex-col">
-        <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
+      <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
+          <div className="w-full h-full aspect-square">
             <RegionGrid
               regionId={`${q}_${r}`}
               player={player}
               selectedTile={selectedTile}
               onTileClick={setSelectedTile}
             />
-        </div>
-        <RegionActionsPanel
-          selectedTile={selectedTile}
-          player={player}
-          onMove={handleMove}
-          onHarvest={handleHarvest}
-          onAttack={handleAttack}
-        />
+          </div>
       </div>
+      <RegionActionsPanel
+        selectedTile={selectedTile}
+        player={player}
+        onMove={handleMove}
+        onHarvest={handleHarvest}
+        onAttack={handleAttack}
+      />
       <BottomBar 
         onEquip={handleEquipItem}
         onUnequip={handleUnequipItem}
