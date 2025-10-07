@@ -32,13 +32,14 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, onClick, isSelected, hasEnemy }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean, hasEnemy: boolean }) => (
+const Hexagon = ({ type, q, r, onClick, isSelected, hasEnemy, style }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean, hasEnemy: boolean, style: React.CSSProperties }) => (
   <div
     className={cn(
-      'hexagon-clip relative flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
+      'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
       terrainColors[type] || 'bg-muted/10',
       { [terrainColors['selected']]: isSelected }
     )}
+    style={style}
     title={`(${q}, ${r}) - ${type}`}
     onClick={onClick}
   >
@@ -57,6 +58,7 @@ interface GameViewProps {
 
 const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
   const radius = 5; 
+  const hexSize = 5; // in rem
 
   const hexes: (AxialCoordinates & { s: number })[] = [];
   for (let q = -radius; q <= radius; q++) {
@@ -68,30 +70,14 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
   }
   
   const centerHex = player.position;
-  const hexSize = 5; // in rem
+  
+  const hexWidth = hexSize;
+  const hexHeight = hexSize * Math.sqrt(3) / 2;
 
   return (
     <div className="flex-grow p-4 flex flex-col">
       <style jsx global>{`
-        .hexagon-grid {
-          display: grid;
-          grid-template-columns: repeat(calc(var(--radius) * 2 + 2), calc(var(--hex-size) * 0.75));
-          grid-template-rows: repeat(calc(var(--radius) * 2 + 2), calc(var(--hex-size) * 0.5));
-          filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
-        }
-        .hexagon-clip-container {
-            grid-column: calc(var(--q) + var(--radius) + 1);
-            grid-row: calc(var(--r) + var(--radius) + 1 + var(--q-offset));
-            width: var(--hex-size);
-            height: calc(var(--hex-size) * 0.866); /* height = width * sqrt(3)/2 */
-        }
-        .hexagon-clip-container:nth-child(even) {
-            margin-top: calc(var(--hex-size) * 0.433); /* height/2 */
-        }
         .hexagon-clip {
-          position: relative;
-          width: 100%;
-          height: 100%;
           clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
         }
       `}</style>
@@ -102,41 +88,41 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
         </CardHeader>
         <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
            <div
-            className="hexagon-grid"
+            className="relative"
             style={{
-              // @ts-ignore
-              '--radius': radius,
-              '--hex-size': `${hexSize}rem`,
+              width: `${(radius * 2 + 1) * hexWidth * 0.75}rem`,
+              height: `${(radius * 2 + 1) * hexHeight}rem`,
             }}
           >
-            {hexes.map(({ q, r, s }) => {
+            {hexes.map(({ q, r }) => {
               const absoluteQ = centerHex.q + q;
               const absoluteR = centerHex.r + r;
               const isPlayerHex = q === 0 && r === 0;
               const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
               const tileInfo = getTileInfo(absoluteQ, absoluteR);
-              const qOffset = Math.floor(q/2)
+              
+              const x = (q * hexWidth * 0.75);
+              const y = (r * hexHeight + q * hexHeight * 0.5);
+
+              const style = {
+                width: `${hexWidth}rem`,
+                height: `${hexWidth * 0.866}rem`, // height = width * sqrt(3)/2
+                left: `calc(50% + ${x}rem)`,
+                top: `calc(50% + ${y}rem)`,
+                transform: 'translate(-50%, -50%)',
+              };
 
               return (
-                 <div
-                    key={`${q}-${r}`}
-                    className="hexagon-clip-container"
-                    style={{
-                        // @ts-ignore
-                        '--q': q,
-                        '--r': r,
-                        '--q-offset': qOffset
-                    }}
-                 >
-                  <Hexagon
-                    type={isPlayerHex ? 'player' : tileInfo.type}
-                    q={absoluteQ}
-                    r={absoluteR}
-                    onClick={() => onHexClick(absoluteQ, absoluteR)}
-                    isSelected={isSelected}
-                    hasEnemy={!!tileInfo.enemy}
-                  />
-                 </div>
+                <Hexagon
+                  key={`${q}-${r}`}
+                  style={style}
+                  type={isPlayerHex ? 'player' : tileInfo.type}
+                  q={absoluteQ}
+                  r={absoluteR}
+                  onClick={() => onHexClick(absoluteQ, absoluteR)}
+                  isSelected={isSelected}
+                  hasEnemy={!!tileInfo.enemy}
+                />
               );
             })}
           </div>
