@@ -378,7 +378,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const PlayerSidebar = () => (
-    <div className="flex flex-col gap-4 p-4 h-full overflow-y-auto">
+    <div className="flex flex-col gap-4 p-4 h-full">
         <PlayerProfilePanel player={player} />
         <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
         <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
