@@ -242,7 +242,6 @@ export default function RegionView() {
               player={player}
               selectedTile={selectedTile}
               onTileClick={setSelectedTile}
-              className="w-full max-w-[min(90vw,90vh)] max-h-[min(90vw,90vh)]"
             />
         </div>
       </Panel>
