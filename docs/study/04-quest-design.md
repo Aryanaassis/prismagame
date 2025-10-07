@@ -71,6 +71,7 @@ Este documento esboça a cadeia de missões principal, projetada para guiar o jo
     *   **NPC**: Mestre Ferreiro (em uma cidade ou forte).
     *   **Descrição**: "Para forjar o verdadeiro aço, precisamos de um calor que apenas o carvão das profundezas pode fornecer e de uma tenacidade que só o metal dos golens possui. Enfrente os gigantes de pedra."
     *   **Objetivos**:
+        *   Coletar 10x Carvão Mineral.
         *   Derrotar 1x Golem de Pedra.
         *   Coletar 2x Fragmento de Golem.
     *   **Recompensas**: 500 XP, 250 Moedas, Receita: Lingote de Aço.

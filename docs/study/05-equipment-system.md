@@ -17,13 +17,13 @@ Este sistema permite que os jogadores personalizem seus atributos e aparência e
 ## 3. Análise do Código
 
 - **Estrutura de Dados (`src/lib/types.ts`, `docs/backend.json`)**:
-  - **Implementado**: A interface `Player` em `types.ts` contém uma propriedade opcional `equipment`, que é um objeto mapeando os slots (`mainHand`, `offHand`, `body`) para um objeto `Item`.
+  - **Implementado**: A interface `Player` em `types.ts` contém uma propriedade `equipment`, que é um objeto mapeando os slots para um `Item`.
   - **Implementado**: A interface `Item` inclui propriedades opcionais `slot` e `stats`, permitindo que definamos itens como equipáveis e atribuamos bônus de ataque/defesa a eles.
   - **Alinhamento**: A estrutura de dados está perfeitamente alinhada com a documentação.
 
 - **Página de Equipamento (`src/app/game/equipment/page.tsx`)**:
-  - **Implementado**: Uma nova página dedicada (`/game/equipment`) foi criada e está acessível através de um ícone de `Swords` na barra de navegação principal.
-  - **Implementado**: A página exibe claramente os três slots de equipamento, mostrando o item equipado em cada um ou um estado "Vazio".
+  - **Implementado**: Uma página dedicada (`/game/equipment`) foi criada e está acessível através de um ícone na barra de navegação principal.
+  - **Implementado**: A página exibe claramente os slots de equipamento, mostrando o item equipado em cada um ou um estado "Vazio".
   - **Implementado**: Uma lista de "Itens Equipáveis" é renderizada, mostrando todos os itens do inventário do jogador que possuem uma propriedade `slot` definida.
   - **Alinhamento**: A interface do usuário é clara, intuitiva e cumpre todos os requisitos visuais.
 
@@ -34,8 +34,7 @@ Este sistema permite que os jogadores personalizem seus atributos e aparência e
     3.  Decrementa ou remove o item do inventário do jogador.
   - **Implementado**: A função `handleUnequip` é chamada quando o jogador clica em "Desequipar". Ela executa o processo inverso:
     1.  Adiciona (ou incrementa) o item de volta ao inventário.
-    2.  Remove o item do slot `equipment` no Firestore usando `deleteField`.
-  - **Implementado**: Todas as atualizações no Firestore são feitas de forma otimista e não bloqueante (`updateDocumentNonBlocking`, `deleteDocumentNonBlocking`), garantindo uma experiência de usuário fluida.
+    2.  Remove o item do slot `equipment` no Firestore.
   - **Alinhamento**: A lógica é robusta e implementada corretamente.
 
 - **Integração com o Combate (`src/app/game/map/region/[regionId]/page.tsx`)**:
@@ -47,7 +46,7 @@ Este sistema permite que os jogadores personalizem seus atributos e aparência e
 O sistema de equipamento está em um estado excelente: completo, funcional e totalmente integrado com os outros sistemas principais do jogo (inventário, fabricação e combate). Ele fornece aos jogadores um ciclo de recompensa tangível e uma maneira clara de medir sua progressão.
 
 **Próximos Passos Possíveis:**
+- **Requisitos de Nível/Habilidade**: Implementar requisitos para equipar itens. Por exemplo, uma "Espada de Aço" pode exigir Nível 10 ou 20 pontos em "Maestria em Armas". Isso criaria uma progressão de equipamento mais estruturada e daria mais significado ao sistema de níveis e habilidades.
 - **Mais Slots de Equipamento**: Adicionar mais slots, como "Cabeça", "Pernas", "Pés", "Anel" ou "Amuleto", para permitir uma personalização ainda maior.
-- **Requisitos de Nível/Habilidade**: Implementar requisitos para equipar itens. Por exemplo, uma "Espada de Aço" pode exigir Nível 10 ou 20 pontos em "Maestria em Armas". Isso criaria uma progressão de equipamento mais estruturada.
 - **Aparência Visual do Personagem**: No futuro, o item equipado poderia alterar a aparência do avatar do jogador, fornecendo um feedback visual direto da sua progressão.
 - **Conjuntos de Itens (Set Bonuses)**: Introduzir bônus especiais que são ativados quando um jogador equipa múltiplos itens do mesmo conjunto (ex: Armadura de Ferro Completa).

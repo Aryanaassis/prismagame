@@ -10,7 +10,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   **Pedra (Stone)**: Coletada de rochas de superfície. Comum.
     *   **Sementes de Trigo (Wheat Seeds)**: Encontradas raramente em grama alta.
 *   **Drops de Criaturas (Tier 1)**:
-    *   **Goblin**: Fragmentos de Osso (Bone Shards), Pano Rasgado (Torn Cloth). (Ainda não implementado)
+    *   **Goblin**: Fragmentos de Osso (Bone Shards), Pano Rasgado (Torn Cloth).
 *   **Itens Fabricáveis (Workbench & Kitchen)**:
     *   **Ferramentas de Madeira/Pedra**: Machado de Pedra, Picareta de Pedra. (Necessário para coletar recursos de Tier 2).
     *   **Armas de Madeira/Pedra**: Clava de Madeira, Espada Curta de Pedra.
@@ -38,11 +38,11 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 
 *   **Biomas**: Picos das Montanhas, Cavernas, Pontos de Interesse (POIs) especiais.
 *   **Recursos Naturais**:
-    *   **Carvão (Coal)**: Versão de maior qualidade encontrada em veios profundos (distinto do Carvão feito de madeira). (Ainda não implementado)
+    *   **Carvão Mineral (Coal)**: Versão de maior qualidade encontrada em veios profundos (distinto do Carvão feito de madeira), necessária para aço.
 *   **Drops de Criaturas (Tier 3)**:
     *   **Golem de Pedra (Rock Golem)**: Fragmento de Golem (Golem Fragment), Coração Elemental (Elemental Core - raríssimo).
 *   **Recursos Processados (Forge Avançada)**:
-    *   **Lingote de Aço (Steel Ingot)**: Feito de Lingote de Ferro e Carvão de alta qualidade.
+    *   **Lingote de Aço (Steel Ingot)**: Feito de Lingote de Ferro e Carvão Mineral.
 *   **Itens Fabricáveis (Forge & Workbench Avançados)**:
     *   **Ferramentas de Aço**: Picareta de Aço (necessária para coletar os minérios mais raros).
     *   **Armas de Aço**: Espada Longa de Aço.
@@ -53,7 +53,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 
 A progressão de ferramentas age como um "gate" (portão) para os Tiers de recursos:
 
-1.  **Mãos Nuas**: Pode coletar galhos e pedras soltas (não implementado, mas conceitualmente o início).
+1.  **Mãos Nuas**: Pode coletar galhos e pedras soltas (conceitualmente o início).
 2.  **Ferramentas de Pedra**: Permitem coletar Madeira de forma eficiente e **Minério de Ferro** (Tier 2).
-3.  **Ferramentas de Ferro**: Permitem coletar recursos de Tier 2 de forma mais rápida e coletar os primeiros recursos de Tier 3 (como Carvão de mina).
-4.  **Ferramentas de Aço**: Necessárias para coletar os recursos mais raros e de mais alto nível.
+3.  **Ferramentas de Ferro**: Permitem coletar recursos de Tier 2 de forma mais rápida e coletar os primeiros recursos de Tier 3 (como Carvão Mineral).
+4.  **Ferramentas de Aço**: Necessárias para coletar os recursos mais raros e de mais alto nível (ex: Mithril, Adamantina - futuros).
