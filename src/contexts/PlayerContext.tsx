@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;

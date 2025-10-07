@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Swords, Map, Axe, Pickaxe, Hand, Store } from 'lucide-react';
+import { Swords, Map, Axe, Pickaxe, Hand, Store, UserSquare } from 'lucide-react';
 import { AxialCoordinates, Player, Enemy } from '@/lib/types';
 import { getRegionTileInfo } from './RegionGrid';
 
@@ -12,9 +12,10 @@ interface RegionActionsPanelProps {
   onHarvest: (resource: Resource) => void;
   onAttack: (enemy: Enemy) => void;
   onTrade: () => void;
+  onTalk: () => void;
 }
 
-const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade }: RegionActionsPanelProps) => {
+const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade, onTalk }: RegionActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   const renderContextualActions = () => {
@@ -35,13 +36,14 @@ const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack,
 
     return (
       <>
+        {tileInfo.npc && <Button size="lg" variant="secondary" onClick={onTalk}><UserSquare className="mr-2" style={iconStyle} />Talk to {tileInfo.npc.name}</Button>}
         {tileInfo.hasMerchant && <Button size="lg" variant="secondary" onClick={onTrade}><Store className="mr-2" style={iconStyle} />Trade</Button>}
         {tileInfo.enemy && <Button size="lg" variant="destructive" onClick={() => onAttack(tileInfo.enemy!)} disabled={!canDoAction}><Swords className="mr-2" style={iconStyle} />Attack {tileInfo.enemy.name}</Button>}
         {availableResources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')} disabled={!canDoAction}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
         {availableResources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')} disabled={!canDoAction}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
         {availableResources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')} disabled={!canDoAction}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
         
-        {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.hasMerchant && (
+        {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.hasMerchant && !tileInfo.npc && (
             <div className="col-span-5 text-center text-muted-foreground pt-2">
                 <p>You are at ({player.position.q}, {player.position.r}). Nothing to do here.</p>
             </div>

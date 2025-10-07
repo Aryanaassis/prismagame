@@ -112,6 +112,13 @@ export interface StrongholdClaim {
   battle: Battle | null;
 }
 
+export interface NPC {
+  id: string;
+  name: string;
+  description: string;
+  questIds: string[];
+}
+
 
 export interface Player {
   id: string;

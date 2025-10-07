@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest, Faction, PlayerFactionStatus, StrongholdClaim } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest, Faction, PlayerFactionStatus, StrongholdClaim, NPC } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -226,6 +226,27 @@ export const mockQuests: Quest[] = [
     }
 ];
 
+export const mockNPCs: NPC[] = [
+    {
+        id: 'npc-1',
+        name: 'Old Man Willow',
+        description: 'A weathered old man who seems to know everything about the forests.',
+        questIds: ['gather-wood'],
+    },
+    {
+        id: 'npc-2',
+        name: 'Grizelda the Blacksmith',
+        description: 'A tough-as-nails blacksmith who can teach you a thing or two about crafting.',
+        questIds: ['craft-sword'],
+    },
+     {
+        id: 'npc-3',
+        name: 'Captain Valerius',
+        description: 'The stern captain of the local guard, always looking for recruits to deal with local pests.',
+        questIds: ['defeat-slimes'],
+    }
+];
+
 export const mockFactions: Faction[] = [
   { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2' },
   { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3' },
@@ -265,8 +286,6 @@ export const mockPlayer: Player = {
   },
   inventory: [
     { id: 'healing-potion', quantity: 3 },
-    { id: 'wood', quantity: 5 },
-    { id: 'stone', quantity: 5 },
   ],
   position: { q: 0, r: 0 },
   skills: [

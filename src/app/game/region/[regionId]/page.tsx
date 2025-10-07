@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { Enemy, AxialCoordinates, InventoryItem, Player } from '@/lib/types';
+import { Enemy, AxialCoordinates, InventoryItem, Player, NPC } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
 import { usePlayer } from '@/contexts/PlayerContext';
 import BottomBar from '@/components/game/BottomBar';
 import TradePanel from '@/components/game/TradePanel';
+import NpcDialogPanel from '@/components/game/NpcDialogPanel';
 import { mockItems, mockRecipes } from '@/lib/data';
 import {
   Panel,
@@ -25,9 +26,10 @@ export default function RegionView() {
   const params = useParams();
   const { regionId } = params;
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
+  const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
   const [isTrading, setIsTrading] = useState(false);
 
   const [q, r] = (regionId as string).split('_').map(Number);
@@ -38,6 +40,7 @@ export default function RegionView() {
     });
     setSelectedTile(null);
     setIsTrading(false);
+    setInteractingWithNpc(null);
     toast({
       title: 'Moved',
       description: `You moved to tile (${coords.q}, ${coords.r}).`,
@@ -274,7 +277,45 @@ export default function RegionView() {
     });
   };
 
+  const handleTalk = () => {
+    const tileInfo = getRegionTileInfo(player.position.q, player.position.r);
+    if (tileInfo.npc) {
+        setInteractingWithNpc(tileInfo.npc);
+        setIsTrading(false);
+    }
+  };
+
   const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r);
+  const mainContent = () => {
+    if (interactingWithNpc) {
+      return <NpcDialogPanel 
+                npc={interactingWithNpc}
+                playerQuests={quests}
+                onAcceptQuest={(questId) => handleUpdateQuests('accept', questId)}
+                onClose={() => setInteractingWithNpc(null)}
+              />;
+    }
+    if (isTrading && currentTileInfo.hasMerchant) {
+      return <TradePanel 
+                player={player}
+                onBuy={handleBuyItem}
+                onSell={handleSellItem}
+                onClose={() => setIsTrading(false)}
+              />;
+    }
+    return (
+      <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden">
+        <RegionGrid
+          regionId={`${q}_${r}`}
+          player={player}
+          selectedTile={selectedTile}
+          onTileClick={setSelectedTile}
+          className="aspect-square h-full w-auto max-w-full"
+        />
+      </div>
+    );
+  };
+
 
   return (
     <div className="h-full flex flex-col">
@@ -291,24 +332,7 @@ export default function RegionView() {
                 <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
               </div>
             </div>
-            {isTrading && currentTileInfo.hasMerchant ? (
-                <TradePanel 
-                  player={player}
-                  onBuy={handleBuyItem}
-                  onSell={handleSellItem}
-                  onClose={() => setIsTrading(false)}
-                />
-            ) : (
-              <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden">
-                <RegionGrid
-                  regionId={`${q}_${r}`}
-                  player={player}
-                  selectedTile={selectedTile}
-                  onTileClick={setSelectedTile}
-                  className="aspect-square h-full w-auto max-w-full"
-                />
-              </div>
-            )}
+            {mainContent()}
           </div>
         </Panel>
         <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
@@ -322,7 +346,8 @@ export default function RegionView() {
               onMove={handleMove}
               onHarvest={handleHarvest}
               onAttack={handleAttack}
-              onTrade={() => setIsTrading(true)}
+              onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
+              onTalk={handleTalk}
             />
             <BottomBar 
               onEquip={handleEquipItem}
