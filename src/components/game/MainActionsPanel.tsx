@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Swords, Map, Scroll, Axe, Pickaxe, Hand } from 'lucide-react';
+import { Swords, Map, Axe, Pickaxe, Hand } from 'lucide-react';
 import { AxialCoordinates, Player, Enemy } from '@/lib/types';
 import { getTileInfo } from './GameView';
 
