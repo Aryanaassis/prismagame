@@ -93,6 +93,22 @@ export interface PlayerFactionStatus {
   role: 'leader' | 'officer' | 'member';
 }
 
+export interface Battle {
+  challengerFactionId: string;
+  defenderFactionId: string;
+  startTime: number; // timestamp
+  endTime: number; // timestamp
+  scores: {
+    [factionId: string]: number;
+  };
+}
+
+export interface StrongholdClaim {
+  id: string; // e.g., "0_0" for the central hex
+  factionId: string | null;
+  battle: Battle | null;
+}
+
 
 export interface Player {
   id: string;

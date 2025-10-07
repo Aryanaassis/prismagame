@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus } from '@/lib/types';
-import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions } from '@/lib/data';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle } from '@/lib/types';
+import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const { toast } = useToast();
   const [factions, setFactions] = useState<Faction[]>(mockFactions);
   const [playerFactions, setPlayerFactions] = useState<PlayerFactionStatus[]>(mockPlayerFactions);
+  const [strongholds, setStrongholds] = useState<StrongholdClaim[]>(mockStrongholdClaims);
 
 
   const updatePlayer = (updater: (draft: Player) => void) => {
@@ -181,6 +182,52 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     toast({ title: "You have left your faction." });
   };
 
+  const handleClaimStronghold = (strongholdId: string) => {
+    if (!player.factionId) return;
+
+    setStrongholds(produce(draft => {
+        const stronghold = draft.find(s => s.id === strongholdId);
+        if (stronghold && !stronghold.factionId) {
+            stronghold.factionId = player.factionId;
+            toast({ title: "Territory Claimed!", description: `Your faction now controls stronghold ${strongholdId}.` });
+        }
+    }));
+  };
+
+  const handleChallengeStronghold = (strongholdId: string) => {
+    if (!player.factionId) return;
+
+    setStrongholds(produce(draft => {
+        const stronghold = draft.find(s => s.id === strongholdId);
+        if (stronghold && stronghold.factionId && stronghold.factionId !== player.factionId && !stronghold.battle) {
+            const battle: Battle = {
+                challengerFactionId: player.factionId!,
+                defenderFactionId: stronghold.factionId,
+                startTime: Date.now(),
+                endTime: Date.now() + 5 * 60 * 1000, // 5 minutes
+                scores: {
+                    [player.factionId!]: 0,
+                    [stronghold.factionId]: 0,
+                },
+            };
+            stronghold.battle = battle;
+            toast({ title: "Challenge Issued!", description: `Your faction is challenging for control of stronghold ${strongholdId}. The battle begins now!` });
+        }
+    }));
+  };
+
+  const handleContributeToBattle = (strongholdId: string) => {
+    if (!player.factionId) return;
+
+    setStrongholds(produce(draft => {
+      const stronghold = draft.find(s => s.id === strongholdId);
+      if (stronghold?.battle) {
+        stronghold.battle.scores[player.factionId!] += 10;
+        toast({ title: "You contributed to the battle!", description: "+10 points for your faction." });
+      }
+    }));
+  };
+
 
   const contextValue = {
     player,
@@ -191,9 +238,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     updateQuestProgress,
     factions,
     playerFactions,
+    strongholds,
     handleCreateFaction,
     handleJoinFaction,
     handleLeaveFaction,
+    handleClaimStronghold,
+    handleChallengeStronghold,
+    handleContributeToBattle,
   };
 
   const PlayerSidebar = () => (

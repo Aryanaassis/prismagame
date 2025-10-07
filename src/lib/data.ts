@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest, Faction, PlayerFactionStatus } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest, Faction, PlayerFactionStatus, StrongholdClaim } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -234,6 +234,10 @@ export const mockPlayerFactions: PlayerFactionStatus[] = [
     { playerId: 'player-3', factionId: 'faction-2', role: 'leader' },
     { playerId: 'player-4', factionId: 'faction-1', role: 'member' },
     { playerId: 'player-5', factionId: 'faction-1', role: 'officer' },
+];
+
+export const mockStrongholdClaims: StrongholdClaim[] = [
+    { id: '0_0', factionId: null, battle: null },
 ];
 
 

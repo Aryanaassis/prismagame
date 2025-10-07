@@ -7,24 +7,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Shield, Swords, Users, LogOut, Crown } from 'lucide-react';
-import BottomBar from '@/components/game/BottomBar'; // Assuming you might want the bottom bar here too
+import { Shield, Swords, Users, LogOut, Crown, MapPin, Target } from 'lucide-react';
+import BottomBar from '@/components/game/BottomBar';
+import Link from 'next/link';
 
 const FactionPage = () => {
     const { 
         player, 
         factions, 
         playerFactions, 
+        strongholds,
         handleCreateFaction, 
         handleJoinFaction, 
-        handleLeaveFaction 
+        handleLeaveFaction,
+        handleClaimStronghold,
+        handleChallengeStronghold,
     } = usePlayer();
     
     const [factionName, setFactionName] = useState('');
     const [factionTag, setFactionTag] = useState('');
 
-    const playerFactionInfo = playerFactions.find(pf => pf.playerId === player.id);
-    const factionDetails = factions.find(f => f.id === playerFactionInfo?.factionId);
+    const playerFactionStatus = playerFactions.find(pf => pf.playerId === player.id);
+    const factionDetails = factions.find(f => f.id === playerFactionStatus?.factionId);
     const factionMembers = playerFactions.filter(pf => pf.factionId === factionDetails?.id);
 
     const onCreate = () => {
@@ -90,6 +94,7 @@ const FactionPage = () => {
     }
     
     const isLeader = factionDetails.leaderId === player.id;
+    const controlledStrongholds = strongholds.filter(s => s.factionId === factionDetails.id);
 
     return (
         <div className="flex flex-col h-full">
@@ -100,7 +105,7 @@ const FactionPage = () => {
                             <Shield className="h-12 w-12 text-primary" />
                         </div>
                         <CardTitle className="text-3xl font-headline">{factionDetails.name} [{factionDetails.tag}]</CardTitle>
-                        <CardDescription>Led by {factionMembers.find(m => m.role === 'leader')?.playerId === player.id ? 'You' : factionDetails.leaderId}</CardDescription>
+                        <CardDescription>Led by {factionMembers.find(m => m.playerId === factionDetails.leaderId)?.playerId === player.id ? 'You' : factionDetails.leaderId}</CardDescription>
                     </CardHeader>
                     <CardContent>
                          <Tabs defaultValue="members">
@@ -122,8 +127,39 @@ const FactionPage = () => {
                                     ))}
                                 </div>
                             </TabsContent>
-                             <TabsContent value="territory" className="mt-4 text-center">
-                                <p className="text-muted-foreground">No territory claimed yet.</p>
+                             <TabsContent value="territory" className="mt-4">
+                                <h3 className="font-bold mb-2">Controlled Strongholds</h3>
+                                {controlledStrongholds.length > 0 ? (
+                                    controlledStrongholds.map(s => <div key={s.id}>{s.id}</div>)
+                                ) : <p className="text-sm text-muted-foreground">Your faction controls no territory.</p>}
+                                
+                                <h3 className="font-bold mt-4 mb-2">Contestable Strongholds</h3>
+                                <div className="space-y-2">
+                                {strongholds.map(stronghold => {
+                                    const ownerFaction = factions.find(f => f.id === stronghold.factionId);
+                                    return (
+                                        <div key={stronghold.id} className="p-3 border rounded-lg bg-muted/20 flex justify-between items-center">
+                                            <div>
+                                                <p className="font-bold flex items-center gap-2"><MapPin size={14}/> Stronghold {stronghold.id}</p>
+                                                <p className="text-xs text-muted-foreground ml-6">
+                                                    {ownerFaction ? `Controlled by: ${ownerFaction.name}` : 'Unclaimed'}
+                                                </p>
+                                            </div>
+                                            {isLeader && (
+                                                <>
+                                                    {!stronghold.factionId && <Button size="sm" onClick={() => handleClaimStronghold(stronghold.id)}>Claim</Button>}
+                                                    {stronghold.factionId && stronghold.factionId !== player.factionId && !stronghold.battle && (
+                                                        <Button size="sm" variant="destructive" onClick={() => handleChallengeStronghold(stronghold.id)}><Target size={14} className="mr-2"/> Challenge</Button>
+                                                    )}
+                                                </>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                                </div>
+                                <Button asChild variant="outline" className="mt-4 w-full">
+                                    <Link href="/game"><MapPin className="mr-2" />Go to World Map</Link>
+                                </Button>
                             </TabsContent>
                              <TabsContent value="settings" className="mt-4">
                                 <Button variant="destructive" onClick={handleLeaveFaction} className="w-full">
