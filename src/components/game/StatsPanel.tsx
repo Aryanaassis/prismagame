@@ -13,14 +13,25 @@ const StatRow = ({ label, value }: { label: string; value: string | number }) =>
 );
 
 const StatsPanel = ({ player }: StatsPanelProps) => {
+
+  const totalAttack = Object.values(player.equipment).reduce(
+    (sum, item) => sum + (item?.stats?.attack ?? 0),
+    player.stats.attack
+  );
+
+  const totalDefense = Object.values(player.equipment).reduce(
+    (sum, item) => sum + (item?.stats?.defense ?? 0),
+    player.stats.defense
+  );
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg font-headline">Statistics</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <StatRow label="Attack" value={player.stats.attack} />
-        <StatRow label="Defense" value={player.stats.defense} />
+        <StatRow label="Attack" value={totalAttack} />
+        <StatRow label="Defense" value={totalDefense} />
         <StatRow label="Gold" value={player.gold.toLocaleString('en-US')} />
       </CardContent>
     </Card>

@@ -73,17 +73,15 @@ export default function GamePage() {
     let enemyHp = enemy.hp;
     const combatLog = [];
 
-    const totalPlayerAttack = player.stats.attack + 
-      (player.equipment.mainHand?.stats?.attack ?? 0) + 
-      (player.equipment.offHand?.stats?.attack ?? 0);
+    const totalPlayerAttack = Object.values(player.equipment).reduce(
+      (sum, item) => sum + (item?.stats?.attack ?? 0),
+      player.stats.attack
+    );
       
-    const totalPlayerDefense = player.stats.defense +
-      (player.equipment.mainHand?.stats?.defense ?? 0) +
-      (player.equipment.offHand?.stats?.defense ?? 0) +
-      (player.equipment.head?.stats?.defense ?? 0) +
-      (player.equipment.body?.stats?.defense ?? 0) +
-      (player.equipment.legs?.stats?.defense ?? 0) +
-      (player.equipment.feet?.stats?.defense ?? 0);
+    const totalPlayerDefense = Object.values(player.equipment).reduce(
+      (sum, item) => sum + (item?.stats?.defense ?? 0),
+      player.stats.defense
+    );
 
     while (playerHp > 0 && enemyHp > 0) {
       // Player attacks
@@ -153,6 +151,75 @@ export default function GamePage() {
     }
   };
 
+  const handleUnequipItem = (slot: keyof Player['equipment']) => {
+    setPlayer(prevPlayer => {
+        const itemToUnequip = prevPlayer.equipment[slot];
+        if (!itemToUnequip) return prevPlayer;
+
+        // Add to inventory
+        const newInventory = [...prevPlayer.inventory];
+        const existingItemIndex = newInventory.findIndex(i => i.id === itemToUnequip.id);
+        if (existingItemIndex > -1) {
+            newInventory[existingItemIndex].quantity += 1;
+        } else {
+            newInventory.push({ id: itemToUnequip.id, quantity: 1 });
+        }
+
+        // Remove from equipment
+        const newEquipment = { ...prevPlayer.equipment, [slot]: null };
+
+        toast({
+            title: 'Item Unequipped',
+            description: `${itemToUnequip.name} moved to inventory.`,
+        });
+
+        return { ...prevPlayer, equipment: newEquipment, inventory: newInventory };
+    });
+};
+
+const handleEquipItem = (inventoryItem: InventoryItem) => {
+    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
+    if (!itemToEquip || !itemToEquip.slot) return;
+
+    setPlayer(prevPlayer => {
+        const targetSlot = itemToEquip.slot!;
+        const currentItemInSlot = prevPlayer.equipment[targetSlot];
+
+        const newEquipment = { ...prevPlayer.equipment };
+        const newInventory = [...prevPlayer.inventory];
+
+        // Unequip current item if there is one
+        if (currentItemInSlot) {
+            const existingIndex = newInventory.findIndex(i => i.id === currentItemInSlot.id);
+            if (existingIndex > -1) {
+                newInventory[existingIndex].quantity += 1;
+            } else {
+                newInventory.push({ id: currentItemInSlot.id, quantity: 1 });
+            }
+        }
+        
+        // Equip new item
+        newEquipment[targetSlot] = itemToEquip;
+
+        // Remove from inventory
+        const inventoryItemIndex = newInventory.findIndex(i => i.id === itemToEquip.id);
+        if (inventoryItemIndex > -1) {
+            if (newInventory[inventoryItemIndex].quantity > 1) {
+                newInventory[inventoryItemIndex].quantity -= 1;
+            } else {
+                newInventory.splice(inventoryItemIndex, 1);
+            }
+        }
+
+        toast({
+            title: 'Item Equipped',
+            description: `${itemToEquip.name} equipped to ${targetSlot}.`,
+        });
+
+        return { ...prevPlayer, equipment: newEquipment, inventory: newInventory };
+    });
+};
+
 
   return (
     <main className="h-screen w-screen bg-background font-body overflow-hidden">
@@ -181,7 +248,11 @@ export default function GamePage() {
 
         {/* Bottom Bar takes the full width on all screens */}
         <div className="col-span-1 md:col-span-2 row-start-2">
-          <BottomBar player={player} />
+          <BottomBar 
+            player={player} 
+            onEquip={handleEquipItem}
+            onUnequip={handleUnequipItem}
+          />
         </div>
       </div>
     </main>

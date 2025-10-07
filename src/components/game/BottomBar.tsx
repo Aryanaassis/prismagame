@@ -4,13 +4,15 @@ import ChatPanel from './ChatPanel';
 import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import { Swords, MessageSquare, ScrollText, Star } from 'lucide-react';
-import { Player } from '@/lib/types';
+import { Player, InventoryItem } from '@/lib/types';
 
 interface BottomBarProps {
   player: Player;
+  onEquip: (item: InventoryItem) => void;
+  onUnequip: (slot: keyof Player['equipment']) => void;
 }
 
-const BottomBar = ({ player }: BottomBarProps) => {
+const BottomBar = ({ player, onEquip, onUnequip }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   return (
@@ -35,7 +37,7 @@ const BottomBar = ({ player }: BottomBarProps) => {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inventory">
-          <EquipmentInventoryPanel player={player} />
+          <EquipmentInventoryPanel player={player} onEquip={onEquip} onUnequip={onUnequip} />
         </TabsContent>
         <TabsContent value="skills">
           <SkillsPanel player={player} />
