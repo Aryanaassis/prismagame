@@ -220,8 +220,8 @@ export default function RegionView() {
   };
 
   return (
-    <div className="flex-grow flex flex-col h-full overflow-hidden">
-      <div className="p-4 flex items-center gap-4 border-b">
+    <div className="flex flex-col min-h-0 h-full">
+      <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
         <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
           <ArrowLeft />
           <span className="sr-only">Back to World Map</span>
@@ -233,28 +233,30 @@ export default function RegionView() {
       </div>
       <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
         <div className="relative w-full h-full">
-            <div className="absolute inset-0 flex items-center justify-center">
-                 <RegionGrid
-                    regionId={`${q}_${r}`}
-                    player={player}
-                    selectedTile={selectedTile}
-                    onTileClick={setSelectedTile}
-                />
-            </div>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <RegionGrid
+              regionId={`${q}_${r}`}
+              player={player}
+              selectedTile={selectedTile}
+              onTileClick={setSelectedTile}
+            />
+          </div>
         </div>
       </div>
-      <RegionActionsPanel
-        selectedTile={selectedTile}
-        player={player}
-        onMove={handleMove}
-        onHarvest={handleHarvest}
-        onAttack={handleAttack}
-      />
-      <BottomBar 
-        onEquip={handleEquipItem}
-        onUnequip={handleUnequipItem}
-        onCraft={handleCraftItem}
-      />
+      <div className="flex-shrink-0">
+        <RegionActionsPanel
+          selectedTile={selectedTile}
+          player={player}
+          onMove={handleMove}
+          onHarvest={handleHarvest}
+          onAttack={handleAttack}
+        />
+        <BottomBar 
+          onEquip={handleEquipItem}
+          onUnequip={handleUnequipItem}
+          onCraft={handleCraftItem}
+        />
+      </div>
     </div>
   );
 }
