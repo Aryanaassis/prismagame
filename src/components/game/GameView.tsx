@@ -4,7 +4,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, ShieldCheck } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, ShieldCheck, User } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
@@ -41,7 +41,7 @@ const terrainColors: { [key: string]: string } = {
   water: 'bg-blue-300/20',
   forest: 'bg-green-600/20',
   mountain: 'bg-gray-400/20',
-  player: 'bg-primary',
+  player: 'bg-primary/30',
   selected: 'border-accent',
 };
 
@@ -113,6 +113,7 @@ const GameView = () => {
             }}
           >
             {hexes.map(({ q, r }) => {
+              const isPlayerHex = q === playerQ && r === playerR;
               const tileInfo = getTileInfo(q, r, strongholds);
               
               const relativeQ = q - playerQ;
@@ -135,13 +136,15 @@ const GameView = () => {
                 <Hexagon
                   key={`${q}-${r}`}
                   style={style}
-                  type={tileInfo.type}
+                  type={isPlayerHex ? 'player' : tileInfo.type}
                   q={q}
                   r={r}
                   onClick={() => handleHexClick(q, r)}
                   isContested={!!stronghold?.battle}
                 >
-                  <div className="z-10 text-white opacity-50">{tileInfo.icon}</div>
+                  <div className="z-10 text-white opacity-50">
+                    { isPlayerHex ? <User size={24} /> : tileInfo.icon }
+                  </div>
                   {tileInfo.hasCastle && (
                     <div className={cn("absolute z-20", stronghold?.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
                       <ShieldCheck size={32} />
