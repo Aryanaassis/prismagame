@@ -13,6 +13,12 @@ import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
 import QuestsPanel from "@/components/game/QuestsPanel";
 import BottomBar from "@/components/game/BottomBar";
+import {
+  Panel,
+  PanelGroup,
+  PanelResizeHandle,
+} from "react-resizable-panels";
+
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = useState<Player>(mockPlayer);
@@ -124,7 +130,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="md:grid md:grid-cols-[280px_1fr] h-screen w-screen">
+      <div className="h-screen w-screen">
         
         {/* Header (Mobile Only) */}
         <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
@@ -141,14 +147,25 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           </Sheet>
         </header>
         
-        {/* Left Column (Desktop) */}
-        <aside className="hidden md:block border-r h-full">
-          <PlayerSidebar />
-        </aside>
-
-        {/* Center Column */}
-        <div className="flex flex-col h-full overflow-hidden">
-            {children}
+        <PanelGroup direction="horizontal" className="hidden md:flex h-full w-full">
+            <Panel defaultSize={25} minSize={20}>
+                <aside className="border-r h-full">
+                    <PlayerSidebar />
+                </aside>
+            </Panel>
+            <PanelResizeHandle className="w-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-col-resize">
+              <div className="h-10 w-1 rounded-full bg-border group-hover:bg-muted-foreground" />
+            </PanelResizeHandle>
+            <Panel>
+                <div className="flex flex-col h-full overflow-hidden">
+                    {children}
+                </div>
+            </Panel>
+        </PanelGroup>
+        
+        {/* Mobile content - rendered outside of panel group */}
+        <div className="md:hidden flex flex-col h-[calc(100vh_-_var(--header-height,61px))] overflow-hidden">
+          {children}
         </div>
       </div>
     </PlayerContext.Provider>

@@ -224,46 +224,48 @@ export default function RegionView() {
   };
 
   return (
-    <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
-      <Panel defaultSize={65} minSize={20} className="flex flex-col">
-        <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
-          <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
-            <ArrowLeft />
-            <span className="sr-only">Back to World Map</span>
-          </Button>
-          <div>
-            <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
-            <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
+    <div className="h-full">
+      <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
+        <Panel defaultSize={65} minSize={20} className="flex flex-col">
+          <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
+            <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
+              <ArrowLeft />
+              <span className="sr-only">Back to World Map</span>
+            </Button>
+            <div>
+              <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
+              <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
+            </div>
           </div>
-        </div>
-        <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
-            <RegionGrid
-              regionId={`${q}_${r}`}
-              player={player}
+          <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
+              <RegionGrid
+                regionId={`${q}_${r}`}
+                player={player}
+                selectedTile={selectedTile}
+                onTileClick={setSelectedTile}
+              />
+          </div>
+        </Panel>
+        <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
+          <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
+        </PanelResizeHandle>
+        <Panel>
+          <div className="h-full flex flex-col">
+            <RegionActionsPanel
               selectedTile={selectedTile}
-              onTileClick={setSelectedTile}
+              player={player}
+              onMove={handleMove}
+              onHarvest={handleHarvest}
+              onAttack={handleAttack}
             />
-        </div>
-      </Panel>
-      <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
-        <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
-      </PanelResizeHandle>
-      <Panel>
-        <div className="h-full flex flex-col">
-          <RegionActionsPanel
-            selectedTile={selectedTile}
-            player={player}
-            onMove={handleMove}
-            onHarvest={handleHarvest}
-            onAttack={handleAttack}
-          />
-          <BottomBar 
-            onEquip={handleEquipItem}
-            onUnequip={handleUnequipItem}
-            onCraft={handleCraftItem}
-          />
-        </div>
-      </Panel>
-    </PanelGroup>
+            <BottomBar 
+              onEquip={handleEquipItem}
+              onUnequip={handleUnequipItem}
+              onCraft={handleCraftItem}
+            />
+          </div>
+        </Panel>
+      </PanelGroup>
+    </div>
   );
 }
