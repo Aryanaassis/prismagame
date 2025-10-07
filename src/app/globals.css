@@ -4,24 +4,24 @@
 
 @layer base {
   :root {
-    --background: 210 10% 96%; /* Very light desaturated teal */
-    --foreground: 215 25% 20%;
-    --card: 210 10% 98%;
-    --card-foreground: 215 25% 20%;
-    --popover: 210 10% 98%;
-    --popover-foreground: 215 25% 20%;
-    --primary: 210 25% 58%; /* Dusty teal */
+    --background: 240 5% 96%;
+    --foreground: 240 5% 10%;
+    --card: 240 5% 96%;
+    --card-foreground: 240 5% 10%;
+    --popover: 240 5% 96%;
+    --popover-foreground: 240 5% 10%;
+    --primary: 210 25% 58%;
     --primary-foreground: 210 25% 98%;
-    --secondary: 210 10% 90%;
-    --secondary-foreground: 215 25% 20%;
-    --muted: 210 10% 92%;
-    --muted-foreground: 215 15% 45%;
-    --accent: 45 40% 56%; /* Muted golden yellow */
+    --secondary: 240 5% 90%;
+    --secondary-foreground: 240 5% 10%;
+    --muted: 240 5% 90%;
+    --muted-foreground: 240 5% 45%;
+    --accent: 45 40% 56%;
     --accent-foreground: 45 25% 15%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 210 10% 88%;
-    --input: 210 10% 88%;
+    --border: 240 5% 85%;
+    --input: 240 5% 85%;
     --ring: 210 25% 58%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
@@ -31,25 +31,25 @@
     --radius: 0.5rem;
   }
   .dark {
-    --background: 210 10% 96%; /* Very light desaturated teal for dark mode background */
-    --foreground: 215 25% 20%;
-    --card: 210 10% 98%;
-    --card-foreground: 215 25% 20%;
-    --popover: 210 10% 98%;
-    --popover-foreground: 215 25% 20%;
-    --primary: 210 25% 58%; /* Dusty teal for dark mode primary */
-    --primary-foreground: 210
-    --secondary: 210 10% 90%;
-    --secondary-foreground: 215 25% 20%;
-    --muted: 210 10% 92%;
-    --muted-foreground: 215 15% 45%;
-    --accent: 45 40% 56%; /* Muted golden yellow for dark mode accent */
-    --accent-foreground: 45 25% 15%;
-    --destructive: 0 62.8% 30.6%;
+    --background: 0 0% 10%; /* #1a1a1a - Carvão muito escuro */
+    --foreground: 0 0% 88%; /* #e0e0e0 - Branco-acinzentado */
+    --card: 0 0% 16%; /* #2a2a2a - Cinza escuro */
+    --card-foreground: 0 0% 88%;
+    --popover: 0 0% 16%;
+    --popover-foreground: 0 0% 88%;
+    --primary: 210 25% 58%; /* Dusty teal */
+    --primary-foreground: 210 25% 15%;
+    --secondary: 0 0% 22%;
+    --secondary-foreground: 0 0% 88%;
+    --muted: 0 0% 22%;
+    --muted-foreground: 0 0% 63%; /* #a0a0a0 - Cinza-claro */
+    --accent: 38 98% 63%; /* #ffae42 - Âmbar */
+    --accent-foreground: 38 25% 15%;
+    --destructive: 0 63% 31%;
     --destructive-foreground: 0 0% 98%;
-    --border: 210 10% 88%;
-    --input: 210 10% 88%;
-    --ring: 210 25% 58%;
+    --border: 0 0% 22%;
+    --input: 0 0% 22%;
+    --ring: 38 98% 63%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
