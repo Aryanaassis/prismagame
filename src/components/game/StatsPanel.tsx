@@ -1,5 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { mockPlayer } from '@/lib/data';
+import { Player } from '@/lib/types';
+
+interface StatsPanelProps {
+  player: Player;
+}
 
 const StatRow = ({ label, value }: { label: string; value: string | number }) => (
   <div className="flex justify-between items-center text-sm">
@@ -8,8 +12,7 @@ const StatRow = ({ label, value }: { label: string; value: string | number }) =>
   </div>
 );
 
-const StatsPanel = () => {
-  const player = mockPlayer;
+const StatsPanel = ({ player }: StatsPanelProps) => {
   return (
     <Card>
       <CardHeader>

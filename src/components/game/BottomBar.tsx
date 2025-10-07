@@ -4,9 +4,15 @@ import ChatPanel from './ChatPanel';
 import ActionLogPanel from './ActionLogPanel';
 import InGameAssistant from './InGameAssistant';
 import WorldEvents from './WorldEvents';
-import { Swords, MessageSquare, ScrollText } from 'lucide-react';
+import SkillsPanel from './SkillsPanel';
+import { Swords, MessageSquare, ScrollText, Star } from 'lucide-react';
+import { Player } from '@/lib/types';
 
-const BottomBar = () => {
+interface BottomBarProps {
+  player: Player;
+}
+
+const BottomBar = ({ player }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   return (
@@ -16,6 +22,10 @@ const BottomBar = () => {
           <TabsTrigger value="inventory">
             <Swords className="mr-2" style={iconStyle} />
             Equipment & Inventory
+          </TabsTrigger>
+           <TabsTrigger value="skills">
+            <Star className="mr-2" style={iconStyle} />
+            Skills
           </TabsTrigger>
           <TabsTrigger value="chat">
             <MessageSquare className="mr-2" style={iconStyle} />
@@ -27,7 +37,10 @@ const BottomBar = () => {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inventory">
-          <EquipmentInventoryPanel />
+          <EquipmentInventoryPanel player={player} />
+        </TabsContent>
+        <TabsContent value="skills">
+          <SkillsPanel player={player} />
         </TabsContent>
         <TabsContent value="chat">
           <ChatPanel />

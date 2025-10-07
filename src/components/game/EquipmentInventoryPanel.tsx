@@ -4,7 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dices, HelpCircle } from 'lucide-react';
-import { mockPlayer, mockItems } from '@/lib/data';
+import { mockItems } from '@/lib/data';
+import { Player } from '@/lib/types';
+
+interface EquipmentInventoryPanelProps {
+  player: Player;
+}
 
 const ItemSlot = ({ itemId, quantity, emptyIcon }: { itemId: string | null; quantity?: number; emptyIcon: React.ReactNode }) => {
   const item = mockItems.find(i => i.id === itemId);
@@ -46,9 +51,7 @@ const ItemSlot = ({ itemId, quantity, emptyIcon }: { itemId: string | null; quan
 };
 
 
-const EquipmentInventoryPanel = () => {
-  const player = mockPlayer;
-
+const EquipmentInventoryPanel = ({ player }: EquipmentInventoryPanelProps) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Equipment */}

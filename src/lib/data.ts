@@ -1,4 +1,4 @@
-import { Player, Item } from './types';
+import { Player, Item, InventoryItem, Skill } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -85,21 +85,29 @@ export const mockItems: Item[] = [
     type: 'consumable',
   },
   {
-    id: 'iron-ore',
-    name: 'Iron Ore',
-    description: 'A chunk of raw iron ore.',
+    id: 'stone',
+    name: 'Stone',
+    description: 'A common piece of stone.',
     imageUrl: 'https://picsum.photos/seed/item9/64/64',
     aiHint: 'pixel rock',
     type: 'resource',
   },
   {
-    id: 'wood-log',
-    name: 'Wood Log',
+    id: 'wood',
+    name: 'Wood',
     description: 'A log of wood from a felled tree.',
     imageUrl: 'https://picsum.photos/seed/item10/64/64',
     aiHint: 'pixel wood',
     type: 'resource',
   },
+  {
+    id: 'berries',
+    name: 'Berries',
+    description: 'A handful of wild berries.',
+    imageUrl: 'https://picsum.photos/seed/item11/64/64',
+    aiHint: 'pixel berries',
+    type: 'consumable',
+  }
 ];
 
 
@@ -125,8 +133,13 @@ export const mockPlayer: Player = {
   inventory: [
     { id: 'healing-potion', quantity: 3 },
     { id: 'mana-potion', quantity: 2 },
-    { id: 'iron-ore', quantity: 15 },
-    { id: 'wood-log', quantity: 32 },
+    { id: 'stone', quantity: 15 },
+    { id: 'wood', quantity: 32 },
   ],
   position: { q: 0, r: 0 },
+  skills: [
+    { id: 'woodcutting', name: 'Woodcutting', value: 25.4 },
+    { id: 'mining', name: 'Mining', value: 12.8 },
+    { id: 'foraging', name: 'Foraging', value: 38.1 },
+  ],
 };

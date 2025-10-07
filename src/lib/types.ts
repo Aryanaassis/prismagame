@@ -22,6 +22,11 @@ export interface AxialCoordinates {
   r: number;
 }
 
+export interface Skill {
+  id: 'woodcutting' | 'mining' | 'foraging';
+  name: string;
+  value: number;
+}
 
 export interface Player {
   id: string;
@@ -45,6 +50,7 @@ export interface Player {
     ring1: Item | null | undefined;
     ring2: Item | null | undefined;
   };
-  inventory: (InventoryItem | null)[];
+  inventory: InventoryItem[];
   position: AxialCoordinates;
+  skills: Skill[];
 }

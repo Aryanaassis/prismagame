@@ -3,13 +3,16 @@ import { Swords, Map, Scroll, Axe, Pickaxe, Hand } from 'lucide-react';
 import { AxialCoordinates, Player } from '@/lib/types';
 import { getTileInfo } from './GameView';
 
+type Resource = "wood" | "stone" | "berries";
+
 interface MainActionsPanelProps {
   selectedHex: AxialCoordinates | null;
   player: Player;
   onMove: (coords: AxialCoordinates) => void;
+  onHarvest: (resource: Resource) => void;
 }
 
-const MainActionsPanel = ({ selectedHex, player, onMove }: MainActionsPanelProps) => {
+const MainActionsPanel = ({ selectedHex, player, onMove, onHarvest }: MainActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   const renderContextualActions = () => {
@@ -26,9 +29,9 @@ const MainActionsPanel = ({ selectedHex, player, onMove }: MainActionsPanelProps
 
     return (
       <>
-        {tileInfo.resources.includes('wood') && <Button size="lg" variant="secondary"><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
-        {tileInfo.resources.includes('stone') && <Button size="lg" variant="secondary"><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
-        {tileInfo.resources.includes('berries') && <Button size="lg" variant="secondary"><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
+        {tileInfo.resources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
+        {tileInfo.resources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
+        {tileInfo.resources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
         
         {/* Default actions */}
         <Button size="lg" variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90">

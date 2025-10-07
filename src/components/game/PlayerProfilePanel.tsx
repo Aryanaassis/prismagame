@@ -1,10 +1,14 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { mockPlayer, mockItems } from '@/lib/data';
+import { mockItems } from '@/lib/data';
+import { Player } from '@/lib/types';
 
-const PlayerProfilePanel = () => {
-  const player = mockPlayer;
+interface PlayerProfilePanelProps {
+  player: Player;
+}
+
+const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   const avatar = mockItems.find(img => img.id === 'player-avatar');
 
   return (
