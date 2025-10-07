@@ -179,7 +179,7 @@ const GameView = () => {
 
               if (isSelected && !isPlayerHex) {
                 return (
-                  <Popover open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
+                  <Popover key={`${q}-${r}-popover`} open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
                     <PopoverTrigger asChild>
                         {hexContent}
                     </PopoverTrigger>
