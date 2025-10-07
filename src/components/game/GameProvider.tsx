@@ -38,6 +38,17 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [updatePlayer]);
   
+  const handleMoveToHex = React.useCallback((coords: AxialCoordinates) => {
+    updatePlayer(draft => {
+        draft.worldPosition = coords;
+        draft.position = { q: 0, r: 0 }; // Reset position within new region
+    });
+    toast({
+        title: 'Traveled',
+        description: `You have arrived at region (${coords.q}, ${coords.r})`,
+    });
+  }, [updatePlayer, toast]);
+
   const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     if (currentXp + xpGain >= maxXp) {
       updatePlayer(draft => {
@@ -370,6 +381,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     player: { ...player, strongholds },
     updatePlayer,
     setCurrentView,
+    handleMoveToHex,
     handleLevelUp,
     quests,
     handleUpdateQuests,
@@ -415,21 +427,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           <PlayerSidebar />
         </aside>
         <main className="md:ml-80 h-full flex flex-col">
-            <PanelGroup direction="vertical" className="flex-grow min-h-0">
-                <Panel defaultSize={65} minSize={30}>
-                <div className="h-full w-full overflow-hidden">
-                    {children}
-                </div>
-                </Panel>
-                <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
-                <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
-                </PanelResizeHandle>
-                <Panel defaultSize={35} minSize={20}>
-                <div className="h-full overflow-y-auto">
-                    <BottomBar />
-                </div>
-                </Panel>
-            </PanelGroup>
+            {children}
         </main>
       </div>
     </PlayerContext.Provider>

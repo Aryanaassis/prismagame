@@ -1,11 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, ShieldCheck, User } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
 const pseudoRandom = (q: number, r: number, seed: string) => {
@@ -45,12 +47,13 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, children, onClick, style, isContested }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean }) => (
+const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean }) => (
   <div
     className={cn(
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
       terrainColors[type] || 'bg-muted/10',
-      isContested && 'animate-pulse border-destructive'
+      isContested && 'animate-pulse border-destructive',
+      isSelected && 'border-accent'
     )}
     style={style}
     title={`(${q}, ${r}) - ${type}`}
@@ -64,9 +67,10 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested }: { type: 
 );
 
 const GameView = () => {
-  const { player, strongholds, factions, setCurrentView } = usePlayer();
+  const { player, strongholds, factions, setCurrentView, handleMoveToHex } = usePlayer();
   const radius = 5; 
   const hexSize = 5; // in rem
+  const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
 
   const { q: playerQ, r: playerR } = player.worldPosition;
 
@@ -89,8 +93,26 @@ const GameView = () => {
   }
 
   const handleHexClick = (q: number, r: number) => {
-    setCurrentView({ type: 'region', regionId: `${q}_${r}` });
+    if (q === playerQ && r === playerR) {
+        setCurrentView({ type: 'region', regionId: `${q}_${r}` });
+    } else {
+        setSelectedHex({q, r});
+    }
   };
+
+  const onMove = () => {
+    if (selectedHex) {
+        handleMoveToHex(selectedHex);
+        setSelectedHex(null);
+    }
+  }
+
+  const onView = () => {
+    if(selectedHex) {
+        setCurrentView({ type: 'region', regionId: `${selectedHex.q}_${selectedHex.r}` });
+        setSelectedHex(null);
+    }
+  }
 
   return (
     <div className="flex-grow flex flex-col h-full">
@@ -114,6 +136,7 @@ const GameView = () => {
           >
             {hexes.map(({ q, r }) => {
               const isPlayerHex = q === playerQ && r === playerR;
+              const isSelected = selectedHex?.q === q && selectedHex?.r === r;
               const tileInfo = getTileInfo(q, r, strongholds);
               
               const relativeQ = q - playerQ;
@@ -131,8 +154,8 @@ const GameView = () => {
               };
 
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
-
-              return (
+              
+              const hexContent = (
                 <Hexagon
                   key={`${q}-${r}`}
                   style={style}
@@ -141,6 +164,7 @@ const GameView = () => {
                   r={r}
                   onClick={() => handleHexClick(q, r)}
                   isContested={!!stronghold?.battle}
+                  isSelected={isSelected}
                 >
                   <div className="z-10 text-white opacity-50">
                     { isPlayerHex ? <User size={24} /> : tileInfo.icon }
@@ -152,6 +176,28 @@ const GameView = () => {
                   )}
                 </Hexagon>
               );
+
+              if (isSelected && !isPlayerHex) {
+                return (
+                  <Popover open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
+                    <PopoverTrigger asChild>
+                        {hexContent}
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-2">
+                        <div className="flex flex-col gap-2">
+                            <Button variant="outline" size="sm" onClick={onMove}>
+                                <Move className="mr-2 h-4 w-4" /> Move to Here
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={onView}>
+                                <Eye className="mr-2 h-4 w-4" /> View Region
+                            </Button>
+                        </div>
+                    </PopoverContent>
+                  </Popover>
+                )
+              }
+
+              return hexContent;
             })}
           </div>
         </CardContent>

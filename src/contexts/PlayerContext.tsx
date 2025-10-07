@@ -7,6 +7,7 @@ interface PlayerContextType {
   player: Player;
   updatePlayer: (updater: (draft: Player) => void) => void;
   setCurrentView: (view: Player['currentView']) => void;
+  handleMoveToHex: (coords: AxialCoordinates) => void;
   handleLevelUp: (currentXp: number, xpGain: number, maxXp: number) => void;
   quests: PlayerQuest[];
   handleUpdateQuests: (action: 'accept' | 'complete', questId: string) => void;
