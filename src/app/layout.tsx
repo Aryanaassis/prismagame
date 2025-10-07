@@ -1,6 +1,9 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
+import React, { Suspense } from 'react';
+import ProgressBarProvider from '@/components/layout/ProgressBarProvider';
+
 
 export const metadata: Metadata = {
   title: 'Prismma Eternal',
@@ -19,6 +22,9 @@ export default function RootLayout({
         
       </head>
       <body className="font-sans bg-background text-foreground">
+        <Suspense>
+          <ProgressBarProvider />
+        </Suspense>
         {children}
         <Toaster />
       </body>
