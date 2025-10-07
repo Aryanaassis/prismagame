@@ -2,8 +2,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import EquipmentInventoryPanel from './EquipmentInventoryPanel';
 import ChatPanel from './ChatPanel';
 import ActionLogPanel from './ActionLogPanel';
-import InGameAssistant from './InGameAssistant';
-import WorldEvents from './WorldEvents';
 import SkillsPanel from './SkillsPanel';
 import { Swords, MessageSquare, ScrollText, Star } from 'lucide-react';
 import { Player } from '@/lib/types';
@@ -31,9 +29,9 @@ const BottomBar = ({ player }: BottomBarProps) => {
             <MessageSquare className="mr-2" style={iconStyle} />
             Chat
           </TabsTrigger>
-          <TabsTrigger value="events" className="hidden lg:flex">
+          <TabsTrigger value="logs" className="hidden lg:flex">
             <ScrollText className="mr-2" style={iconStyle} />
-            Events & Logs
+            Logs
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inventory">
@@ -45,13 +43,9 @@ const BottomBar = ({ player }: BottomBarProps) => {
         <TabsContent value="chat">
           <ChatPanel />
         </TabsContent>
-        <TabsContent value="events">
-           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <TabsContent value="logs">
+           <div className="grid grid-cols-1 gap-4">
             <ActionLogPanel />
-            <div className="flex flex-col gap-4">
-              <InGameAssistant />
-              <WorldEvents />
-            </div>
           </div>
         </TabsContent>
       </Tabs>
