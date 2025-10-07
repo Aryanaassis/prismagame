@@ -6,8 +6,8 @@ import StatsPanel from "@/components/game/StatsPanel";
 import GameView, { getTileInfo } from "@/components/game/GameView";
 import MainActionsPanel from "@/components/game/MainActionsPanel";
 import BottomBar from "@/components/game/BottomBar";
-import { AxialCoordinates, Item, Player, Skill, Enemy, InventoryItem } from "@/lib/types";
-import { mockPlayer, mockItems, mockEnemies } from "@/lib/data";
+import { AxialCoordinates, Item, Player, Skill, Enemy, InventoryItem, Recipe } from "@/lib/types";
+import { mockPlayer, mockItems, mockEnemies, mockRecipes } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
 
 type Resource = "wood" | "stone" | "berries";
@@ -243,6 +243,55 @@ const handleSpendAttributePoint = (stat: 'attack' | 'defense') => {
     });
   };
 
+  const handleCraftItem = (recipe: Recipe) => {
+    setPlayer(prevPlayer => {
+      // Check if player has required ingredients
+      const hasIngredients = recipe.inputs.every(input => {
+        const itemInInventory = prevPlayer.inventory.find(invItem => invItem.id === input.id);
+        return itemInInventory && itemInInventory.quantity >= input.quantity;
+      });
+
+      if (!hasIngredients) {
+        toast({
+          variant: "destructive",
+          title: "Crafting Failed",
+          description: "You don't have the required ingredients.",
+        });
+        return prevPlayer;
+      }
+
+      // Consume ingredients
+      const newInventory = [...prevPlayer.inventory];
+      recipe.inputs.forEach(input => {
+        const itemIndex = newInventory.findIndex(invItem => invItem.id === input.id);
+        if (itemIndex > -1) {
+          newInventory[itemIndex].quantity -= input.quantity;
+          if (newInventory[itemIndex].quantity <= 0) {
+            newInventory.splice(itemIndex, 1);
+          }
+        }
+      });
+
+      // Add output item
+      const outputItem = recipe.output;
+      const existingOutputIndex = newInventory.findIndex(item => item.id === outputItem.id);
+      if (existingOutputIndex > -1) {
+        newInventory[existingOutputIndex].quantity += outputItem.quantity;
+      } else {
+        newInventory.push({ ...outputItem });
+      }
+
+      const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
+
+      toast({
+        title: "Item Crafted!",
+        description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
+      });
+
+      return { ...prevPlayer, inventory: newInventory };
+    });
+  };
+
 
   return (
     <main className="h-screen w-screen bg-background font-body overflow-hidden">
@@ -275,6 +324,7 @@ const handleSpendAttributePoint = (stat: 'attack' | 'defense') => {
             player={player} 
             onEquip={handleEquipItem}
             onUnequip={handleUnequipItem}
+            onCraft={handleCraftItem}
           />
         </div>
       </div>

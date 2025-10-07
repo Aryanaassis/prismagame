@@ -3,16 +3,18 @@ import EquipmentInventoryPanel from './EquipmentInventoryPanel';
 import ChatPanel from './ChatPanel';
 import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
-import { Swords, MessageSquare, ScrollText, Star } from 'lucide-react';
-import { Player, InventoryItem } from '@/lib/types';
+import CraftingPanel from './CraftingPanel';
+import { Swords, MessageSquare, ScrollText, Star, Hammer } from 'lucide-react';
+import { Player, InventoryItem, Recipe } from '@/lib/types';
 
 interface BottomBarProps {
   player: Player;
   onEquip: (item: InventoryItem) => void;
   onUnequip: (slot: keyof Player['equipment']) => void;
+  onCraft: (recipe: Recipe) => void;
 }
 
-const BottomBar = ({ player, onEquip, onUnequip }: BottomBarProps) => {
+const BottomBar = ({ player, onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   return (
@@ -26,6 +28,10 @@ const BottomBar = ({ player, onEquip, onUnequip }: BottomBarProps) => {
            <TabsTrigger value="skills">
             <Star className="mr-2" style={iconStyle} />
             Skills
+          </TabsTrigger>
+          <TabsTrigger value="crafting">
+            <Hammer className="mr-2" style={iconStyle} />
+            Crafting
           </TabsTrigger>
           <TabsTrigger value="chat">
             <MessageSquare className="mr-2" style={iconStyle} />
@@ -41,6 +47,9 @@ const BottomBar = ({ player, onEquip, onUnequip }: BottomBarProps) => {
         </TabsContent>
         <TabsContent value="skills">
           <SkillsPanel player={player} />
+        </TabsContent>
+        <TabsContent value="crafting">
+          <CraftingPanel player={player} onCraft={onCraft} />
         </TabsContent>
         <TabsContent value="chat">
           <ChatPanel />

@@ -17,6 +17,19 @@ export interface InventoryItem {
     quantity: number;
 }
 
+export interface Ingredient {
+  id: string;
+  quantity: number;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  description: string;
+  inputs: Ingredient[];
+  output: InventoryItem;
+}
+
 export interface AxialCoordinates {
   q: number;
   r: number;

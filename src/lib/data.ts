@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill, Enemy } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy, Recipe } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -18,6 +18,16 @@ export const mockItems: Item[] = [
     type: 'weapon',
     slot: 'mainHand',
     stats: { attack: 10 },
+  },
+  {
+    id: 'stone-sword',
+    name: 'Stone Sword',
+    description: 'A crude but effective sword made of stone.',
+    imageUrl: 'https://picsum.photos/seed/item13/64/64',
+    aiHint: 'pixel stone sword',
+    type: 'weapon',
+    slot: 'mainHand',
+    stats: { attack: 3 },
   },
   {
     id: 'wooden-shield',
@@ -133,6 +143,19 @@ export const mockEnemies: Enemy[] = [
   },
 ];
 
+export const mockRecipes: Recipe[] = [
+    {
+      id: 'stone-sword',
+      name: 'Stone Sword',
+      description: 'Craft a crude sword from stone and wood.',
+      inputs: [
+        { id: 'stone', quantity: 2 },
+        { id: 'wood', quantity: 1 },
+      ],
+      output: { id: 'stone-sword', quantity: 1 },
+    },
+];
+
 
 export const mockPlayer: Player = {
   id: 'player-1',
@@ -156,6 +179,8 @@ export const mockPlayer: Player = {
   },
   inventory: [
     { id: 'healing-potion', quantity: 3 },
+    { id: 'wood', quantity: 5 },
+    { id: 'stone', quantity: 5 },
   ],
   position: { q: 0, r: 0 },
   skills: [
