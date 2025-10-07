@@ -133,14 +133,19 @@ export default function RegionView() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="flex-grow flex items-center justify-center relative p-2 md:p-6 overflow-hidden">
-            <RegionGrid
-              className="aspect-square"
-              regionId={`${q}_${r}`}
-              player={player}
-              selectedTile={selectedTile}
-              onTileClick={setSelectedTile}
-            />
+        <CardContent className="flex-grow relative p-2 md:p-6">
+          <div className="relative w-full h-full">
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="relative w-full h-full max-w-[calc(100vh-250px)] max-h-full aspect-square">
+                 <RegionGrid
+                    regionId={`${q}_${r}`}
+                    player={player}
+                    selectedTile={selectedTile}
+                    onTileClick={setSelectedTile}
+                  />
+              </div>
+            </div>
+          </div>
         </CardContent>
          <RegionActionsPanel
           selectedTile={selectedTile}
