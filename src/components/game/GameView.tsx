@@ -2,37 +2,40 @@
 
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
 const pseudoRandom = (q: number, r: number, seed: string) => {
-    let s = seed.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0);
-    let x = Math.sin(q * 12.9898 + r * 78.233 + s) * 43758.5453;
-    return x - Math.floor(x);
-}
+  let s = seed.split('').reduce((a, b) => {
+    a = ((a << 5) - a) + b.charCodeAt(0);
+    return a & a;
+  }, 0);
+  let x = Math.sin(q * 12.9898 + r * 78.233 + s) * 43758.5453;
+  return x - Math.floor(x);
+};
 
-export type BiomeType = "forest" | "plains" | "mountain" | "water";
+export type BiomeType = 'forest' | 'plains' | 'mountain' | 'water';
 
 export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]): { type: BiomeType; icon: React.ReactNode; hasCastle: boolean; controllingFactionId: string | null } => {
   const noise = pseudoRandom(q, r, 'terrain-main');
-  
+
   const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
   const hasCastle = !!stronghold;
   const controllingFactionId = stronghold?.factionId || null;
 
   if (hasCastle) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
-  
-  // More distinct biome bands based on coordinates
+
   if (q > 5 || q < -5 || r > 5 || r < -5) {
-      if (noise > 0.6) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle: false, controllingFactionId: null };
-      if (noise < 0.2) return { type: 'water', icon: <Waves size={24} />, hasCastle: false, controllingFactionId: null };
+    if (noise > 0.6) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle: false, controllingFactionId: null };
+    if (noise < 0.2) return { type: 'water', icon: <Waves size={24} />, hasCastle: false, controllingFactionId: null };
   }
-  
+
   if (noise > 0.5) return { type: 'forest', icon: <Trees size={24} />, hasCastle: false, controllingFactionId: null };
-  
+
   return { type: 'plains', icon: <Leaf size={24} />, hasCastle: false, controllingFactionId: null };
 };
 
@@ -48,10 +51,10 @@ const terrainColors: { [key: string]: string } = {
 const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean }) => (
   <div
     className={cn(
-      'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
+      'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2',
       terrainColors[type] || 'bg-muted/10',
       isContested && 'animate-pulse border-destructive',
-      isSelected && 'border-accent'
+      isSelected ? 'border-accent' : 'border-transparent'
     )}
     style={style}
     title={`(${q}, ${r}) - ${type}`}
@@ -64,27 +67,33 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
   </div>
 );
 
-interface GameViewProps {
-  selectedHex: AxialCoordinates | null;
-  onHexClick: (coords: AxialCoordinates) => void;
-}
 
-const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
-  const { player, strongholds, factions } = usePlayer();
-  const radius = 5; 
+const GameView = () => {
+  const { player, strongholds, factions, handleMoveToHex, setCurrentView } = usePlayer();
+  const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
+
+  const radius = 5;
   const hexSize = 5; // in rem
 
   const { q: playerQ, r: playerR } = player.worldPosition;
 
+  const handleHexClick = (coords: AxialCoordinates) => {
+    if (coords.q === player.worldPosition.q && coords.r === player.worldPosition.r) {
+      setCurrentView({ type: 'region', regionId: `${coords.q}_${coords.r}` });
+    } else {
+      setSelectedHex(coords);
+    }
+  };
+
   const hexes: (AxialCoordinates & { s: number })[] = [];
   for (let q = -radius; q <= radius; q++) {
     for (let r = -radius; r <= radius; r++) {
-        if (q + r >= -radius && q + r <= radius) {
-            hexes.push({ q: playerQ + q, r: playerR + r, s: -(playerQ + q) - (playerR + r) });
-        }
+      if (q + r >= -radius && q + r <= radius) {
+        hexes.push({ q: playerQ + q, r: playerR + r, s: -(playerQ + q) - (playerR + r) });
+      }
     }
   }
-  
+
   const hexWidth = hexSize;
   const hexHeight = hexSize * Math.sqrt(3) / 2;
 
@@ -92,22 +101,17 @@ const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
     const index = factions.findIndex(f => f.id === factionId);
     const colors = ['text-blue-400', 'text-red-400', 'text-yellow-400', 'text-purple-400'];
     return colors[index % colors.length] || 'text-white';
-  }
+  };
 
   return (
-    <div className="flex-grow flex flex-col h-full">
+    <div className="flex-grow flex flex-col h-full items-center justify-center">
       <style jsx global>{`
         .hexagon-clip {
           clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
         }
       `}</style>
-      <Card className="h-full w-full bg-muted/30 flex flex-col">
-        <CardHeader>
-          <CardTitle className="text-lg font-headline">World Map</CardTitle>
-          <p className="text-sm text-muted-foreground">Your position: ({playerQ}, {playerR}). Select a region to explore.</p>
-        </CardHeader>
-        <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
-           <div
+        <p className="text-sm text-muted-foreground mb-4">Your position: ({playerQ}, {playerR}). Select a region to explore.</p>
+        <div
             className="relative"
             style={{
               width: `${(radius * 2 + 1) * hexWidth * 0.75}rem`,
@@ -118,7 +122,7 @@ const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
               const isPlayerHex = q === playerQ && r === playerR;
               const isSelected = selectedHex?.q === q && selectedHex?.r === r;
               const tileInfo = getTileInfo(q, r, strongholds);
-              
+
               const relativeQ = q - playerQ;
               const relativeR = r - playerR;
 
@@ -135,19 +139,18 @@ const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
 
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
               
-              return (
-                <Hexagon
-                  key={`${q}-${r}`}
+              const hexContent = (
+                 <Hexagon
                   style={style}
                   type={isPlayerHex ? 'player' : tileInfo.type}
                   q={q}
                   r={r}
-                  onClick={() => onHexClick({ q, r })}
+                  onClick={() => handleHexClick({ q, r })}
                   isContested={!!stronghold?.battle}
                   isSelected={isSelected}
                 >
                   <div className="z-10 text-white opacity-50">
-                    { isPlayerHex ? <User size={24} /> : tileInfo.icon }
+                    {isPlayerHex ? <User size={24} /> : tileInfo.icon}
                   </div>
                   {tileInfo.hasCastle && (
                     <div className={cn("absolute z-20", stronghold?.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
@@ -156,10 +159,26 @@ const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
                   )}
                 </Hexagon>
               );
+
+              if (isSelected && !isPlayerHex) {
+                return (
+                  <Popover key={`${q}-${r}`} open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
+                    <PopoverTrigger asChild>
+                        {hexContent}
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-2" align="start" side="right">
+                        <div className="flex flex-col gap-2">
+                             <Button size="sm" onClick={() => { handleMoveToHex({q,r}); setSelectedHex(null); }}><Move className="mr-2"/> Move Here</Button>
+                             <Button size="sm" variant="secondary" onClick={() => setCurrentView({ type: 'region', regionId: `${q}_${r}` })}><Eye className="mr-2"/> View Region</Button>
+                        </div>
+                    </PopoverContent>
+                  </Popover>
+                );
+              }
+
+              return <React.Fragment key={`${q}-${r}`}>{hexContent}</React.Fragment>;
             })}
           </div>
-        </CardContent>
-      </Card>
     </div>
   );
 };
