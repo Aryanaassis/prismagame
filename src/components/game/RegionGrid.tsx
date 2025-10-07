@@ -37,14 +37,14 @@ const terrainColors: { [key: string]: string } = {
   mountain: 'bg-gray-400/20 hover:bg-gray-400/30',
 };
 
-interface RegionGridProps {
+interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
     regionId: string;
     player: Player;
     selectedTile: AxialCoordinates | null;
     onTileClick: (coords: AxialCoordinates) => void;
 }
 
-const RegionGrid = ({ regionId, player, selectedTile, onTileClick }: RegionGridProps) => {
+const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: RegionGridProps) => {
   const gridSize = 10;
   const tiles = [];
   for (let r = 0; r < gridSize; r++) {
@@ -54,37 +54,38 @@ const RegionGrid = ({ regionId, player, selectedTile, onTileClick }: RegionGridP
   }
 
   return (
-    <div className="w-full h-full bg-black rounded-md">
-        <div 
-            className="grid w-full h-full"
-            style={{ 
-                gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
-                gridTemplateRows: `repeat(${gridSize}, 1fr)`,
-            }}
-        >
-        {tiles.map(({ q, r }) => {
-            const tileInfo = getRegionTileInfo(q, r);
-            const isPlayerOnTile = player.position.q === q && player.position.r === r;
-            const isSelected = selectedTile?.q === q && selectedTile?.r === r;
+    <div 
+        className={cn(
+            "grid bg-black rounded-md w-full max-w-full max-h-full",
+            className
+        )}
+        style={{ 
+            gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
+            gridTemplateRows: `repeat(${gridSize}, 1fr)`,
+        }}
+    >
+    {tiles.map(({ q, r }) => {
+        const tileInfo = getRegionTileInfo(q, r);
+        const isPlayerOnTile = player.position.q === q && player.position.r === r;
+        const isSelected = selectedTile?.q === q && selectedTile?.r === r;
 
-            return (
-            <div
-                key={`${q}-${r}`}
-                className={cn(
-                'relative flex items-center justify-center border border-white/10 cursor-pointer',
-                terrainColors[tileInfo.type] || 'bg-muted/10',
-                isSelected && 'border-accent ring-2 ring-accent z-10',
-                )}
-                title={`(${q}, ${r}) - ${tileInfo.type}`}
-                onClick={() => onTileClick({ q, r })}
-            >
-                <div className="text-white/50 opacity-80">{tileInfo.icon}</div>
-                {tileInfo.enemy && !isPlayerOnTile && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
-                {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
-            </div>
-            );
-        })}
+        return (
+        <div
+            key={`${q}-${r}`}
+            className={cn(
+            'relative flex items-center justify-center border border-white/10 cursor-pointer',
+            terrainColors[tileInfo.type] || 'bg-muted/10',
+            isSelected && 'border-accent ring-2 ring-accent z-10',
+            )}
+            title={`(${q}, ${r}) - ${tileInfo.type}`}
+            onClick={() => onTileClick({ q, r })}
+        >
+            <div className="text-white/50 opacity-80">{tileInfo.icon}</div>
+            {tileInfo.enemy && !isPlayerOnTile && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
+            {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
         </div>
+        );
+    })}
     </div>
   );
 };
