@@ -56,7 +56,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick }: 
   return (
     <div 
         className={cn(
-            "grid aspect-square w-auto h-full max-w-full bg-background/50 rounded-md border",
+            "grid aspect-square w-auto h-full max-w-full",
             className
         )}
         style={{ 
