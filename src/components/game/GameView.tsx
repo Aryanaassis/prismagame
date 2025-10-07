@@ -32,18 +32,16 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, onClick, isSelected, hasEnemy, style }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean, hasEnemy: boolean, style: React.CSSProperties }) => (
+const Hexagon = ({ type, q, r, onClick, style }: { type: string; q: number; r: number; onClick: () => void; style: React.CSSProperties }) => (
   <div
     className={cn(
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
       terrainColors[type] || 'bg-muted/10',
-      { [terrainColors['selected']]: isSelected }
     )}
     style={style}
     title={`(${q}, ${r}) - ${type}`}
     onClick={onClick}
   >
-    {hasEnemy && <Swords className="absolute text-red-500/70 z-10" size={16} />}
     <div className="absolute text-white/20 text-[8px] pointer-events-none">
       {q},{r}
     </div>
@@ -51,12 +49,10 @@ const Hexagon = ({ type, q, r, onClick, isSelected, hasEnemy, style }: { type: s
 );
 
 interface GameViewProps {
-  player: Player;
-  selectedHex: AxialCoordinates | null;
   onHexClick: (q: number, r: number) => void;
 }
 
-const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
+const GameView = ({ onHexClick }: GameViewProps) => {
   const radius = 5; 
   const hexSize = 5; // in rem
 
@@ -69,13 +65,11 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
     }
   }
   
-  const centerHex = player.position;
-  
   const hexWidth = hexSize;
   const hexHeight = hexSize * Math.sqrt(3) / 2;
 
   return (
-    <div className="flex-grow p-4 flex flex-col">
+    <div className="flex-grow p-4 flex flex-col h-full">
       <style jsx global>{`
         .hexagon-clip {
           clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
@@ -83,8 +77,8 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
       `}</style>
       <Card className="h-full w-full bg-muted/30 flex flex-col">
         <CardHeader>
-          <CardTitle className="text-lg font-headline">Whispering Woods</CardTitle>
-          <p className="text-sm text-muted-foreground">Region: Eldoria (Player at: {centerHex.q},{centerHex.r})</p>
+          <CardTitle className="text-lg font-headline">World Map</CardTitle>
+          <p className="text-sm text-muted-foreground">Select a region to explore.</p>
         </CardHeader>
         <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
            <div
@@ -95,18 +89,14 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
             }}
           >
             {hexes.map(({ q, r }) => {
-              const absoluteQ = centerHex.q + q;
-              const absoluteR = centerHex.r + r;
-              const isPlayerHex = q === 0 && r === 0;
-              const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
-              const tileInfo = getTileInfo(absoluteQ, absoluteR);
+              const tileInfo = getTileInfo(q, r);
               
               const x = (q * hexWidth * 0.75);
               const y = (r * hexHeight + q * hexHeight * 0.5);
 
               const style = {
                 width: `${hexWidth}rem`,
-                height: `${hexWidth * 0.866}rem`, // height = width * sqrt(3)/2
+                height: `${hexWidth * 0.866}rem`,
                 left: `calc(50% + ${x}rem)`,
                 top: `calc(50% + ${y}rem)`,
                 transform: 'translate(-50%, -50%)',
@@ -116,12 +106,10 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
                 <Hexagon
                   key={`${q}-${r}`}
                   style={style}
-                  type={isPlayerHex ? 'player' : tileInfo.type}
-                  q={absoluteQ}
-                  r={absoluteR}
-                  onClick={() => onHexClick(absoluteQ, absoluteR)}
-                  isSelected={isSelected}
-                  hasEnemy={!!tileInfo.enemy}
+                  type={tileInfo.type}
+                  q={q}
+                  r={r}
+                  onClick={() => onHexClick(q, r)}
                 />
               );
             })}
