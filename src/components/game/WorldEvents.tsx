@@ -38,24 +38,26 @@ export default function WorldEvents() {
     };
 
     return (
-        <div className="flex flex-col gap-2">
-            <Button variant="outline" onClick={handleGenerateEvent} disabled={isLoading}>
-                <Zap className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                Trigger World Event (Admin)
-            </Button>
-            {event && (
-                <Card className="bg-secondary">
-                    <CardHeader>
-                        <CardTitle className="text-primary">{event.eventName}</CardTitle>
-                        <CardDescription>Regions: {event.affectedRegions}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="text-sm space-y-2">
-                        <p>{event.eventDescription}</p>
-                        {event.ruleChanges !== "None" && <p><strong>Rule Changes:</strong> {event.ruleChanges}</p>}
-                        {event.biomeChanges !== "None" && <p><strong>Biome Changes:</strong> {event.biomeChanges}</p>}
-                    </CardContent>
-                </Card>
-            )}
-        </div>
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-lg font-headline">Narrative Engine (Admin)</CardTitle>
+                <CardDescription>Trigger a new world event.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button variant="outline" onClick={handleGenerateEvent} disabled={isLoading} className="w-full">
+                    <Zap className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                    Trigger World Event
+                </Button>
+                {event && (
+                    <div className="p-3 mt-4 border bg-secondary rounded-lg text-sm">
+                        <p className="font-bold text-primary">{event.eventName}</p>
+                        <p className="text-xs text-muted-foreground">Regions: {event.affectedRegions}</p>
+                        <p className="mt-2">{event.eventDescription}</p>
+                        {event.ruleChanges !== "None" && <p className="mt-2"><strong>Rule Changes:</strong> {event.ruleChanges}</p>}
+                        {event.biomeChanges !== "None" && <p className="mt-2"><strong>Biome Changes:</strong> {event.biomeChanges}</p>}
+                    </div>
+                )}
+            </CardContent>
+        </Card>
     );
 }

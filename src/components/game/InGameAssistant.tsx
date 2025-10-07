@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from '@/hooks/use-toast';
 import { fetchExplorationTip } from '@/app/actions';
 import { ExplorationTipOutput } from '@/ai/flows/in-game-exploration-assistant';
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function InGameAssistant() {
     const { toast } = useToast();
@@ -37,34 +37,23 @@ export default function InGameAssistant() {
     };
 
     return (
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button variant="outline" onClick={handleGetTip} disabled={isLoading}>
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-lg font-headline">In-Game Assistant</CardTitle>
+                <CardDescription>Get a hint from the world's echoes.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button variant="outline" onClick={handleGetTip} disabled={isLoading} className="w-full">
                     <Wand2 className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                    Exploration Tip
+                    Get Exploration Tip
                 </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Whispers on the Wind...</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        An ethereal voice suggests a path for you to take.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                {tip ? (
-                    <div className="p-4 my-4 border bg-muted/50 rounded-lg">
-                        <p className="font-bold">Go to: {tip.suggestedLocation}</p>
-                        <p className="mt-2 text-sm text-muted-foreground">{tip.reason}</p>
-                    </div>
-                ) : (
-                    <div className="flex justify-center items-center h-24">
-                        <Wand2 className="h-8 w-8 animate-pulse text-muted-foreground" />
+                {tip && (
+                     <div className="p-3 mt-4 border bg-muted/50 rounded-lg text-sm">
+                        <p className="font-bold text-accent">Go to: {tip.suggestedLocation}</p>
+                        <p className="mt-2 text-muted-foreground">{tip.reason}</p>
                     </div>
                 )}
-                <AlertDialogFooter>
-                    <AlertDialogAction>Heed the advice</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+            </CardContent>
+        </Card>
     );
 }
