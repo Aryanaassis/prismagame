@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from 'react';
+import React, from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item } from '@/lib/types';
@@ -22,19 +22,19 @@ import { cn } from '@/lib/utils';
 
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
-  const [player, setPlayer] = useState<Player>(mockPlayer);
-  const [quests, setQuests] = useState<PlayerQuest[]>([]);
+  const [player, setPlayer] = React.useState<Player>(mockPlayer);
+  const [quests, setQuests] = React.useState<PlayerQuest[]>([]);
   const { toast } = useToast();
-  const [factions, setFactions] = useState<Faction[]>(mockFactions);
-  const [playerFactions, setPlayerFactions] = useState<PlayerFactionStatus[]>(mockPlayerFactions);
-  const [strongholds, setStrongholds] = useState<StrongholdClaim[]>(mockStrongholdClaims);
+  const [factions, setFactions] = React.useState<Faction[]>(mockFactions);
+  const [playerFactions, setPlayerFactions] = React.useState<PlayerFactionStatus[]>(mockPlayerFactions);
+  const [strongholds, setStrongholds] = React.useState<StrongholdClaim[]>(mockStrongholdClaims);
 
 
-  const updatePlayer = useCallback((updater: (draft: Player) => void) => {
+  const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
   }, []);
   
-  const handleLevelUp = useCallback((currentXp: number, xpGain: number, maxXp: number) => {
+  const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     if (currentXp + xpGain >= maxXp) {
       updatePlayer(draft => {
         draft.level += 1;
@@ -53,7 +53,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [player.level, updatePlayer, toast]);
 
-  const handleUpdateQuests = useCallback((action: 'accept' | 'complete', questId: string) => {
+  const handleUpdateQuests = React.useCallback((action: 'accept' | 'complete', questId: string) => {
     setQuests(produce(draft => {
         if (action === 'accept') {
             if (!draft.some(q => q.questId === questId)) {
@@ -80,7 +80,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [handleLevelUp, player.exp.current, player.exp.max, toast, updatePlayer]);
 
-  const updateQuestProgress = useCallback((type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
+  const updateQuestProgress = React.useCallback((type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
     setQuests(produce(draft => {
         draft.forEach(playerQuest => {
             if (playerQuest.status === 'active') {
@@ -102,7 +102,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [toast]);
 
-  const handleSpendAttributePoint = useCallback((stat: 'attack' | 'defense') => {
+  const handleSpendAttributePoint = React.useCallback((stat: 'attack' | 'defense') => {
     if (player.attributePoints <= 0) return;
     
     updatePlayer(draft => {
@@ -116,7 +116,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [player.attributePoints, player.stats, toast, updatePlayer]);
 
-  const handleCreateFaction = useCallback((name: string, tag: string) => {
+  const handleCreateFaction = React.useCallback((name: string, tag: string) => {
     if (player.factionId) return; // Already in a faction
 
     const newFaction: Faction = {
@@ -148,7 +148,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     toast({ title: "Faction Created", description: `You have founded ${name}.` });
   }, [player.id, player.factionId, toast, updatePlayer]);
 
-  const handleJoinFaction = useCallback((factionId: string) => {
+  const handleJoinFaction = React.useCallback((factionId: string) => {
     if (player.factionId) return;
 
     setPlayerFactions(produce(draft => {
@@ -169,7 +169,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     toast({ title: "Faction Joined", description: `You have joined ${faction?.name}.` });
   }, [player.id, player.factionId, factions, toast, updatePlayer]);
 
-  const handleLeaveFaction = useCallback(() => {
+  const handleLeaveFaction = React.useCallback(() => {
     if (!player.factionId) return;
 
     setPlayerFactions(produce(draft => {
@@ -186,7 +186,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     toast({ title: "You have left your faction." });
   }, [player.id, player.factionId, toast, updatePlayer]);
 
-  const updateFaction = useCallback((factionId: string, updates: Partial<Faction>) => {
+  const updateFaction = React.useCallback((factionId: string, updates: Partial<Faction>) => {
     setFactions(produce(draft => {
         const faction = draft.find(f => f.id === factionId);
         if (faction) {
@@ -195,7 +195,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, []);
 
-  const updatePlayerFactionStatus = useCallback((playerId: string, updates: Partial<PlayerFactionStatus>) => {
+  const updatePlayerFactionStatus = React.useCallback((playerId: string, updates: Partial<PlayerFactionStatus>) => {
       setPlayerFactions(produce(draft => {
           const playerStatus = draft.find(pf => pf.playerId === playerId);
           if (playerStatus) {
@@ -204,7 +204,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       }));
   }, []);
 
-  const handleClaimStronghold = useCallback((strongholdId: string) => {
+  const handleClaimStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
 
     setStrongholds(produce(draft => {
@@ -216,7 +216,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [player.factionId, toast]);
 
-  const handleChallengeStronghold = useCallback((strongholdId: string) => {
+  const handleChallengeStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
 
     setStrongholds(produce(draft => {
@@ -238,7 +238,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [player.factionId, toast]);
 
-  const handleContributeToBattle = useCallback((strongholdId: string) => {
+  const handleContributeToBattle = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
 
     setStrongholds(produce(draft => {
@@ -250,7 +250,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [player.factionId, toast]);
 
-  const handleEquipItem = useCallback((inventoryItem: InventoryItem) => {
+  const handleEquipItem = React.useCallback((inventoryItem: InventoryItem) => {
     const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemToEquip || !itemToEquip.slot) return;
 
@@ -295,7 +295,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [player.level, toast, updatePlayer]);
 
-  const handleUnequipItem = useCallback((slot: keyof Player['equipment']) => {
+  const handleUnequipItem = React.useCallback((slot: keyof Player['equipment']) => {
     const itemToUnequip = player.equipment[slot];
     if (!itemToUnequip) return;
   
@@ -316,7 +316,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [player.equipment, toast, updatePlayer]);
 
-  const handleCraftItem = useCallback((recipe: Recipe) => {
+  const handleCraftItem = React.useCallback((recipe: Recipe) => {
     const hasIngredients = recipe.inputs.every(input => {
       const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
       return itemInInventory && itemInInventory.quantity >= input.quantity;
