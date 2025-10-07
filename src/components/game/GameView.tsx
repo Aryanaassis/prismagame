@@ -58,30 +58,40 @@ interface GameViewProps {
 const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
   const radius = 5; // The number of rings of hexes around the center
 
-  const hexes: AxialCoordinates[] = [];
+  const hexes: (AxialCoordinates & { s: number })[] = [];
   for (let q = -radius; q <= radius; q++) {
     const r1 = Math.max(-radius, -q - radius);
     const r2 = Math.min(radius, -q + radius);
     for (let r = r1; r2 >= r; r++) {
-      hexes.push({ q, r });
+        hexes.push({ q, r, s: -q-r });
     }
   }
   
   const centerHex = player.position;
+  const hexSize = 5; // in rem
 
   return (
     <div className="flex-grow p-4 flex flex-col">
       <style jsx global>{`
         .hexagon-grid {
           display: grid;
-          grid-template-columns: repeat(var(--grid-cols, 1), auto);
-          transform: rotate(-30deg) skew(30deg);
+          grid-template-columns: repeat(calc(var(--radius) * 2 + 1), 1fr);
+          width: calc(var(--hex-size) * (var(--radius) * 2 + 1));
+          filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
         }
+        .hexagon-clip-container {
+            grid-column: calc(var(--q) + var(--radius) + 1 - (var(--r-offset) + (var(--r-offset) & 1)) / 2);
+            grid-row: calc(var(--r) + var(--radius) + 1);
+            margin-top: calc(var(--hex-size) * -0.25);
+        }
+         .hexagon-clip-container:nth-child(odd) {
+            margin-left: calc(var(--hex-size) * 0.5);
+         }
         .hexagon-clip {
-          clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
-          transform: skew(-30deg) rotate(60deg) scale(1.02);
-          width: calc(100% / var(--hex-size-factor, 1) * 1.15); /* Adjust width */
-          padding-bottom: calc(100% / var(--hex-size-factor, 1) * 1); /* Adjust height for aspect ratio */
+          position: relative;
+          width: var(--hex-size);
+          height: calc(var(--hex-size) * 1.1547); /* aspect ratio of a hexagon */
+          clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
         }
       `}</style>
       <Card className="h-full w-full bg-muted/30 flex flex-col">
@@ -90,27 +100,33 @@ const GameView = ({ player, selectedHex, onHexClick }: GameViewProps) => {
           <p className="text-sm text-muted-foreground">Region: Eldoria (Player at: {centerHex.q},{centerHex.r})</p>
         </CardHeader>
         <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
-          <div
+           <div
             className="hexagon-grid"
             style={{
               // @ts-ignore
-              '--grid-cols': radius * 2 + 1,
-              '--hex-size-factor': (radius * 2 + 1) * 0.75, // Empirically determined factor
+              '--radius': radius,
+              '--hex-size': `${hexSize}rem`,
             }}
           >
-            {hexes.map(({ q, r }) => {
+            {hexes.map(({ q, r, s }) => {
               const absoluteQ = centerHex.q + q;
               const absoluteR = centerHex.r + r;
               const isPlayerHex = q === 0 && r === 0;
               const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
               const tileInfo = getTileInfo(absoluteQ, absoluteR);
-
-              const offsetStyle: React.CSSProperties = {
-                marginTop: `${r * -25}%`, // Overlap hexes vertically
-              };
+              const rOffset = q - (q & 1);
 
               return (
-                 <div style={offsetStyle} key={`${q}-${r}`}>
+                 <div
+                    key={`${q}-${r}`}
+                    className="hexagon-clip-container"
+                    style={{
+                        // @ts-ignore
+                        '--q': q,
+                        '--r': r,
+                        '--r-offset': rOffset,
+                    }}
+                 >
                   <Hexagon
                     type={isPlayerHex ? 'player' : tileInfo.type}
                     q={absoluteQ}
