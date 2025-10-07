@@ -54,7 +54,7 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2',
       terrainColors[type] || 'bg-muted/10',
       isContested && 'animate-pulse border-destructive',
-      isSelected ? 'border-accent' : 'border-transparent'
+      isSelected ? 'border-accent ring-2 ring-accent z-20' : 'border-transparent'
     )}
     style={style}
     title={`(${q}, ${r}) - ${type}`}
@@ -162,14 +162,14 @@ const GameView = () => {
 
               if (isSelected && !isPlayerHex) {
                 return (
-                  <Popover key={`${q}-${r}`} open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
+                  <Popover key={`${q}-${r}`} open={isSelected} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
                     <PopoverTrigger asChild>
                         {hexContent}
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-2" align="start" side="right">
                         <div className="flex flex-col gap-2">
                              <Button size="sm" onClick={() => { handleMoveToHex({q,r}); setSelectedHex(null); }}><Move className="mr-2"/> Move Here</Button>
-                             <Button size="sm" variant="secondary" onClick={() => setCurrentView({ type: 'region', regionId: `${q}_${r}` })}><Eye className="mr-2"/> View Region</Button>
+                             <Button size="sm" variant="secondary" onClick={() => {setCurrentView({ type: 'region', regionId: `${q}_${r}` }); setSelectedHex(null);}}><Eye className="mr-2"/> View Region</Button>
                         </div>
                     </PopoverContent>
                   </Popover>
