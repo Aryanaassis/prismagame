@@ -14,32 +14,17 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '../ui/button';
 
-interface BottomBarProps {
-  onEquip: (item: InventoryItem) => void;
-  onUnequip: (slot: keyof Player['equipment']) => void;
-  onCraft: (recipe: Recipe) => void;
-}
-
-const NavLink = ({ href, children }: { href: string, children: React.ReactNode }) => {
-    const pathname = usePathname();
-    const isActive = pathname === href;
-    return (
-        <Link 
-            href={href} 
-            className={cn(
-                buttonVariants({ variant: isActive ? 'outline' : 'ghost', size: 'sm' }),
-                'gap-2',
-                {'bg-accent text-accent-foreground': isActive}
-            )}
-        >
-            {children}
-        </Link>
-    )
-}
-
-const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
+const BottomBar = () => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
-  const { player, quests, handleUpdateQuests, factions } = usePlayer();
+  const { 
+    player, 
+    quests, 
+    handleUpdateQuests, 
+    factions,
+    handleEquipItem,
+    handleUnequipItem,
+    handleCraftItem,
+  } = usePlayer();
   const playerFaction = factions.find(f => f.id === player.factionId);
 
   return (
@@ -62,13 +47,6 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
             <Scroll className="mr-2" style={iconStyle} />
             Quests
           </TabsTrigger>
-           {playerFaction && (
-              <TabsTrigger value="faction" asChild>
-                  <Link href="/game/faction" className="flex items-center">
-                    <Home className="mr-2" /> Faction
-                  </Link>
-              </TabsTrigger>
-           )}
           <TabsTrigger value="chat">
             <MessageSquare className="mr-2" style={iconStyle} />
             Chat
@@ -79,19 +57,16 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inventory" className="mt-4">
-          <EquipmentInventoryPanel player={player} onEquip={onEquip} onUnequip={onUnequip} />
+          <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} />
         </TabsContent>
         <TabsContent value="skills" className="mt-4">
           <SkillsPanel player={player} />
         </TabsContent>
         <TabsContent value="crafting" className="mt-4">
-          <CraftingPanel player={player} onCraft={onCraft} />
+          <CraftingPanel player={player} onCraft={handleCraftItem} />
         </TabsContent>
          <TabsContent value="quests" className="mt-4">
           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-        </TabsContent>
-        <TabsContent value="faction" className="mt-4">
-          {/* Content will be on the /game/faction page */}
         </TabsContent>
         <TabsContent value="chat" className="mt-4">
           <ChatPanel />

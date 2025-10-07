@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -18,6 +18,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from "react-resizable-panels";
+import { cn } from '@/lib/utils';
 
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
@@ -249,6 +250,117 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [player.factionId, toast]);
 
+  const handleEquipItem = useCallback((inventoryItem: InventoryItem) => {
+    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
+    if (!itemToEquip || !itemToEquip.slot) return;
+
+    // Check requirements
+    if (itemToEquip.requirements?.level && player.level < itemToEquip.requirements.level) {
+      toast({
+        variant: "destructive",
+        title: "Cannot Equip Item",
+        description: `You must be level ${itemToEquip.requirements.level} to equip this item.`,
+      });
+      return;
+    }
+  
+    updatePlayer(draft => {
+      const targetSlot = itemToEquip.slot!;
+      const currentItemInSlot = draft.equipment[targetSlot];
+  
+      if (currentItemInSlot) {
+        const existingIndex = draft.inventory.findIndex(i => i.id === currentItemInSlot.id);
+        if (existingIndex > -1) {
+          draft.inventory[existingIndex].quantity += 1;
+        } else {
+          draft.inventory.push({ id: currentItemInSlot.id, quantity: 1 });
+        }
+      }
+      
+      draft.equipment[targetSlot] = itemToEquip;
+  
+      const inventoryItemIndex = draft.inventory.findIndex(i => i.id === itemToEquip.id);
+      if (inventoryItemIndex > -1) {
+        if (draft.inventory[inventoryItemIndex].quantity > 1) {
+          draft.inventory[inventoryItemIndex].quantity -= 1;
+        } else {
+          draft.inventory.splice(inventoryItemIndex, 1);
+        }
+      }
+    });
+
+    toast({
+      title: 'Item Equipped',
+      description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
+    });
+  }, [player.level, toast, updatePlayer]);
+
+  const handleUnequipItem = useCallback((slot: keyof Player['equipment']) => {
+    const itemToUnequip = player.equipment[slot];
+    if (!itemToUnequip) return;
+  
+    updatePlayer(draft => {
+      const existingItemIndex = draft.inventory.findIndex(i => i.id === itemToUnequip.id);
+      if (existingItemIndex > -1) {
+        draft.inventory[existingItemIndex].quantity += 1;
+      } else {
+        draft.inventory.push({ id: itemToUnequip.id, quantity: 1 });
+      }
+  
+      draft.equipment[slot] = undefined;
+    });
+
+    toast({
+      title: 'Item Unequipped',
+      description: `${itemToUnequip.name} moved to inventory.`,
+    });
+  }, [player.equipment, toast, updatePlayer]);
+
+  const handleCraftItem = useCallback((recipe: Recipe) => {
+    const hasIngredients = recipe.inputs.every(input => {
+      const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
+      return itemInInventory && itemInInventory.quantity >= input.quantity;
+    });
+
+    if (!hasIngredients) {
+      toast({
+        variant: "destructive",
+        title: "Crafting Failed",
+        description: "You don't have the required ingredients.",
+      });
+      return;
+    }
+
+    updatePlayer(draft => {
+      // Consume ingredients
+      recipe.inputs.forEach(input => {
+        const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
+        if (itemIndex > -1) {
+          draft.inventory[itemIndex].quantity -= input.quantity;
+          if (draft.inventory[itemIndex].quantity <= 0) {
+            draft.inventory.splice(itemIndex, 1);
+          }
+        }
+      });
+
+      // Add output
+      const outputItem = recipe.output;
+      const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
+      if (existingOutputIndex > -1) {
+        draft.inventory[existingOutputIndex].quantity += outputItem.quantity;
+      } else {
+        draft.inventory.push({ ...outputItem });
+      }
+    });
+
+    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
+    toast({
+      title: "Item Crafted!",
+      description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
+    });
+    updateQuestProgress('craft', recipe.id);
+  }, [player.inventory, toast, updatePlayer, updateQuestProgress]);
+
 
   const contextValue = {
     player,
@@ -268,6 +380,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleContributeToBattle,
     updateFaction,
     updatePlayerFactionStatus,
+    handleEquipItem,
+    handleUnequipItem,
+    handleCraftItem,
   };
 
   const PlayerSidebar = () => (
@@ -292,7 +407,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             </PanelResizeHandle>
             <Panel>
                 <div className="flex flex-col h-full overflow-hidden">
-                    {children}
+                    <div className="flex-grow min-h-0">
+                      {children}
+                    </div>
+                    <BottomBar />
                 </div>
             </Panel>
         </PanelGroup>

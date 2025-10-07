@@ -9,7 +9,6 @@ import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
 import { usePlayer } from '@/contexts/PlayerContext';
-import BottomBar from '@/components/game/BottomBar';
 import TradePanel from '@/components/game/TradePanel';
 import NpcDialogPanel from '@/components/game/NpcDialogPanel';
 import { mockItems, mockRecipes } from '@/lib/data';
@@ -140,117 +139,6 @@ export default function RegionView() {
     }
   };
 
-  const handleEquipItem = (inventoryItem: InventoryItem) => {
-    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
-    if (!itemToEquip || !itemToEquip.slot) return;
-
-    // Check requirements
-    if (itemToEquip.requirements?.level && player.level < itemToEquip.requirements.level) {
-      toast({
-        variant: "destructive",
-        title: "Cannot Equip Item",
-        description: `You must be level ${itemToEquip.requirements.level} to equip this item.`,
-      });
-      return;
-    }
-  
-    updatePlayer(draft => {
-      const targetSlot = itemToEquip.slot!;
-      const currentItemInSlot = draft.equipment[targetSlot];
-  
-      if (currentItemInSlot) {
-        const existingIndex = draft.inventory.findIndex(i => i.id === currentItemInSlot.id);
-        if (existingIndex > -1) {
-          draft.inventory[existingIndex].quantity += 1;
-        } else {
-          draft.inventory.push({ id: currentItemInSlot.id, quantity: 1 });
-        }
-      }
-      
-      draft.equipment[targetSlot] = itemToEquip;
-  
-      const inventoryItemIndex = draft.inventory.findIndex(i => i.id === itemToEquip.id);
-      if (inventoryItemIndex > -1) {
-        if (draft.inventory[inventoryItemIndex].quantity > 1) {
-          draft.inventory[inventoryItemIndex].quantity -= 1;
-        } else {
-          draft.inventory.splice(inventoryItemIndex, 1);
-        }
-      }
-    });
-
-    toast({
-      title: 'Item Equipped',
-      description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
-    });
-  };
-
-  const handleUnequipItem = (slot: keyof Player['equipment']) => {
-    const itemToUnequip = player.equipment[slot];
-    if (!itemToUnequip) return;
-  
-    updatePlayer(draft => {
-      const existingItemIndex = draft.inventory.findIndex(i => i.id === itemToUnequip.id);
-      if (existingItemIndex > -1) {
-        draft.inventory[existingItemIndex].quantity += 1;
-      } else {
-        draft.inventory.push({ id: itemToUnequip.id, quantity: 1 });
-      }
-  
-      draft.equipment[slot] = undefined;
-    });
-
-    toast({
-      title: 'Item Unequipped',
-      description: `${itemToUnequip.name} moved to inventory.`,
-    });
-  };
-
-  const handleCraftItem = (recipe: typeof mockRecipes[0]) => {
-    const hasIngredients = recipe.inputs.every(input => {
-      const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
-      return itemInInventory && itemInInventory.quantity >= input.quantity;
-    });
-
-    if (!hasIngredients) {
-      toast({
-        variant: "destructive",
-        title: "Crafting Failed",
-        description: "You don't have the required ingredients.",
-      });
-      return;
-    }
-
-    updatePlayer(draft => {
-      // Consume ingredients
-      recipe.inputs.forEach(input => {
-        const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
-        if (itemIndex > -1) {
-          draft.inventory[itemIndex].quantity -= input.quantity;
-          if (draft.inventory[itemIndex].quantity <= 0) {
-            draft.inventory.splice(itemIndex, 1);
-          }
-        }
-      });
-
-      // Add output
-      const outputItem = recipe.output;
-      const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
-      if (existingOutputIndex > -1) {
-        draft.inventory[existingOutputIndex].quantity += outputItem.quantity;
-      } else {
-        draft.inventory.push({ ...outputItem });
-      }
-    });
-
-    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
-    toast({
-      title: "Item Crafted!",
-      description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
-    });
-    updateQuestProgress('craft', recipe.id);
-  };
-
   const handleBuyItem = (itemToBuy: InventoryItem) => {
     const itemDetails = mockItems.find(i => i.id === itemToBuy.id);
     const cost = (itemDetails?.value ?? 0) * itemToBuy.quantity;
@@ -374,11 +262,6 @@ export default function RegionView() {
               onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
               onTalk={handleTalk}
               biome={biome}
-            />
-            <BottomBar 
-              onEquip={handleEquipItem}
-              onUnequip={handleUnequipItem}
-              onCraft={handleCraftItem}
             />
           </div>
         </Panel>

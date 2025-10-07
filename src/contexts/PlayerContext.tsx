@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -21,6 +21,9 @@ interface PlayerContextType {
   handleContributeToBattle: (strongholdId: string) => void;
   updateFaction: (factionId: string, updates: Partial<Faction>) => void;
   updatePlayerFactionStatus: (playerId: string, updates: Partial<PlayerFactionStatus>) => void;
+  handleEquipItem: (item: InventoryItem) => void;
+  handleUnequipItem: (slot: keyof Player['equipment']) => void;
+  handleCraftItem: (recipe: Recipe) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
