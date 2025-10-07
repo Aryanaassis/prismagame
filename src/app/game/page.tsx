@@ -5,6 +5,8 @@ import GameView from "@/components/game/GameView";
 import RegionView from "@/components/game/RegionView";
 import { usePlayer } from '@/contexts/PlayerContext';
 import BattleStatus from '@/components/battle-status';
+import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import BottomBar from '@/components/game/BottomBar';
 
 export default function WorldMapPage() {
   const { player } = usePlayer();
@@ -23,9 +25,17 @@ export default function WorldMapPage() {
   }
 
   return (
-    <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative">
-       {activeBattle && <BattleStatus />}
-       {renderView()}
-    </div>
+    <PanelGroup direction="vertical">
+      <Panel>
+        <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative">
+          {activeBattle && <BattleStatus />}
+          {renderView()}
+        </div>
+      </Panel>
+      <PanelResizeHandle className="h-1 bg-border/50 hover:bg-border transition-colors" />
+      <Panel collapsible defaultSize={30} minSize={25}>
+        <BottomBar />
+      </Panel>
+    </PanelGroup>
   );
 }
