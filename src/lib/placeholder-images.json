@@ -1,3 +1,70 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "player-avatar",
+      "description": "Pixel art portrait of the player character.",
+      "imageUrl": "https://picsum.photos/seed/avatar1/100/100",
+      "imageHint": "pixel character"
+    },
+    {
+      "id": "iron-sword",
+      "description": "A basic but reliable iron sword.",
+      "imageUrl": "https://picsum.photos/seed/item1/64/64",
+      "imageHint": "pixel sword"
+    },
+    {
+      "id": "wooden-shield",
+      "description": "A simple shield made of wood.",
+      "imageUrl": "https://picsum.photos/seed/item2/64/64",
+      "imageHint": "pixel shield"
+    },
+    {
+      "id": "leather-helmet",
+      "description": "A helmet made of hardened leather.",
+      "imageUrl": "https://picsum.photos/seed/item3/64/64",
+      "imageHint": "pixel helmet"
+    },
+    {
+      "id": "chainmail-armor",
+      "description": "Armor made of interlocking metal rings.",
+      "imageUrl": "https://picsum.photos/seed/item4/64/64",
+      "imageHint": "pixel armor"
+    },
+    {
+      "id": "leather-boots",
+      "description": "Sturdy boots for long journeys.",
+      "imageUrl": "https://picsum.photos/seed/item5/64/64",
+      "imageHint": "pixel boots"
+    },
+    {
+      "id": "gold-ring",
+      "description": "A simple gold ring.",
+      "imageUrl": "https://picsum.photos/seed/item6/64/64",
+      "imageHint": "pixel ring"
+    },
+    {
+      "id": "healing-potion",
+      "description": "A potion that restores health.",
+      "imageUrl": "https://picsum.photos/seed/item7/64/64",
+      "imageHint": "pixel potion"
+    },
+    {
+      "id": "mana-potion",
+      "description": "A potion that restores mana.",
+      "imageUrl": "https://picsum.photos/seed/item8/64/64",
+      "imageHint": "pixel potion blue"
+    },
+    {
+      "id": "iron-ore",
+      "description": "A chunk of raw iron ore.",
+      "imageUrl": "https://picsum.photos/seed/item9/64/64",
+      "imageHint": "pixel rock"
+    },
+    {
+      "id": "wood-log",
+      "description": "A log of wood.",
+      "imageUrl": "https://picsum.photos/seed/item10/64/64",
+      "imageHint": "pixel wood"
+    }
+  ]
 }
