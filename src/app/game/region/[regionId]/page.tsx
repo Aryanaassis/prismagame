@@ -10,6 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import RegionGrid from '@/components/game/RegionGrid';
 import RegionActionsPanel from '@/components/game/RegionActionsPanel';
 import { usePlayer } from '@/contexts/PlayerContext';
+import BottomBar from '@/components/game/BottomBar';
+import { mockItems, mockRecipes } from '@/lib/data';
 
 type Resource = "wood" | "stone" | "berries";
 
@@ -118,37 +120,139 @@ export default function RegionView() {
     }
   };
 
+  const handleEquipItem = (inventoryItem) => {
+    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
+    if (!itemToEquip || !itemToEquip.slot) return;
+  
+    updatePlayer(draft => {
+      const targetSlot = itemToEquip.slot!;
+      const currentItemInSlot = draft.equipment[targetSlot];
+  
+      if (currentItemInSlot) {
+        const existingIndex = draft.inventory.findIndex(i => i.id === currentItemInSlot.id);
+        if (existingIndex > -1) {
+          draft.inventory[existingIndex].quantity += 1;
+        } else {
+          draft.inventory.push({ id: currentItemInSlot.id, quantity: 1 });
+        }
+      }
+      
+      draft.equipment[targetSlot] = itemToEquip;
+  
+      const inventoryItemIndex = draft.inventory.findIndex(i => i.id === itemToEquip.id);
+      if (inventoryItemIndex > -1) {
+        if (draft.inventory[inventoryItemIndex].quantity > 1) {
+          draft.inventory[inventoryItemIndex].quantity -= 1;
+        } else {
+          draft.inventory.splice(inventoryItemIndex, 1);
+        }
+      }
+    });
+
+    toast({
+      title: 'Item Equipped',
+      description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
+    });
+  };
+
+  const handleUnequipItem = (slot) => {
+    const itemToUnequip = player.equipment[slot];
+    if (!itemToUnequip) return;
+  
+    updatePlayer(draft => {
+      const existingItemIndex = draft.inventory.findIndex(i => i.id === itemToUnequip.id);
+      if (existingItemIndex > -1) {
+        draft.inventory[existingItemIndex].quantity += 1;
+      } else {
+        draft.inventory.push({ id: itemToUnequip.id, quantity: 1 });
+      }
+  
+      draft.equipment[slot] = undefined;
+    });
+
+    toast({
+      title: 'Item Unequipped',
+      description: `${itemToUnequip.name} moved to inventory.`,
+    });
+  };
+
+  const handleCraftItem = (recipe) => {
+    const hasIngredients = recipe.inputs.every(input => {
+      const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
+      return itemInInventory && itemInInventory.quantity >= input.quantity;
+    });
+
+    if (!hasIngredients) {
+      toast({
+        variant: "destructive",
+        title: "Crafting Failed",
+        description: "You don't have the required ingredients.",
+      });
+      return;
+    }
+
+    updatePlayer(draft => {
+      recipe.inputs.forEach(input => {
+        const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
+        if (itemIndex > -1) {
+          draft.inventory[itemIndex].quantity -= input.quantity;
+          if (draft.inventory[itemIndex].quantity <= 0) {
+            draft.inventory.splice(itemIndex, 1);
+          }
+        }
+      });
+
+      const outputItem = recipe.output;
+      const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
+      if (existingOutputIndex > -1) {
+        draft.inventory[existingOutputIndex].quantity += outputItem.quantity;
+      } else {
+        draft.inventory.push({ ...outputItem });
+      }
+    });
+
+    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
+    toast({
+      title: "Item Crafted!",
+      description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
+    });
+    updateQuestProgress('craft', recipe.id);
+  };
+
   return (
-    <div className="flex-grow p-4 flex flex-col h-full">
-      <Card className="h-full w-full bg-muted/30 flex flex-col">
-        <CardHeader>
-          <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
-              <ArrowLeft />
-              <span className="sr-only">Back to World Map</span>
-            </Button>
-            <div>
-              <CardTitle className="text-lg font-headline">Region: The Whispering Glade</CardTitle>
-              <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex-grow overflow-hidden p-2 md:p-6">
-           <RegionGrid
+    <div className="flex-grow flex flex-col h-full overflow-hidden">
+      <div className="p-4 flex items-center gap-4 border-b">
+        <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
+          <ArrowLeft />
+          <span className="sr-only">Back to World Map</span>
+        </Button>
+        <div>
+          <h1 className="text-lg font-headline text-primary">Region: The Whispering Glade</h1>
+          <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
+        </div>
+      </div>
+      <div className="flex-grow overflow-hidden flex flex-col">
+        <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
+            <RegionGrid
               regionId={`${q}_${r}`}
               player={player}
               selectedTile={selectedTile}
               onTileClick={setSelectedTile}
             />
-        </CardContent>
-         <RegionActionsPanel
+        </div>
+        <RegionActionsPanel
           selectedTile={selectedTile}
           player={player}
           onMove={handleMove}
           onHarvest={handleHarvest}
           onAttack={handleAttack}
         />
-      </Card>
+      </div>
+      <BottomBar 
+        onEquip={handleEquipItem}
+        onUnequip={handleUnequipItem}
+        onCraft={handleCraftItem}
+      />
     </div>
   );
 }

@@ -21,7 +21,7 @@ const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const { player, quests, handleUpdateQuests } = usePlayer();
 
   return (
-    <div className="border-t bg-card">
+    <div className="border-t bg-card flex-shrink-0">
       <Tabs defaultValue="inventory" className="p-4">
         <TabsList className="mb-4">
           <TabsTrigger value="inventory">

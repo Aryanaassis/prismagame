@@ -91,67 +91,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   };
 
-  const handleEquipItem = (inventoryItem: InventoryItem) => {
-    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
-    if (!itemToEquip || !itemToEquip.slot) return;
-  
-    updatePlayer(draft => {
-      const targetSlot = itemToEquip.slot!;
-      const currentItemInSlot = draft.equipment[targetSlot];
-  
-      // If there's an item in the slot, unequip it first
-      if (currentItemInSlot) {
-        const existingIndex = draft.inventory.findIndex(i => i.id === currentItemInSlot.id);
-        if (existingIndex > -1) {
-          draft.inventory[existingIndex].quantity += 1;
-        } else {
-          draft.inventory.push({ id: currentItemInSlot.id, quantity: 1 });
-        }
-      }
-      
-      // Equip the new item
-      draft.equipment[targetSlot] = itemToEquip;
-  
-      // Remove the equipped item from inventory
-      const inventoryItemIndex = draft.inventory.findIndex(i => i.id === itemToEquip.id);
-      if (inventoryItemIndex > -1) {
-        if (draft.inventory[inventoryItemIndex].quantity > 1) {
-          draft.inventory[inventoryItemIndex].quantity -= 1;
-        } else {
-          draft.inventory.splice(inventoryItemIndex, 1);
-        }
-      }
-    });
-
-    toast({
-      title: 'Item Equipped',
-      description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
-    });
-  };
-
-  const handleUnequipItem = (slot: keyof Player['equipment']) => {
-    const itemToUnequip = player.equipment[slot];
-    if (!itemToUnequip) return;
-  
-    updatePlayer(draft => {
-      // Add the unequipped item back to inventory
-      const existingItemIndex = draft.inventory.findIndex(i => i.id === itemToUnequip.id);
-      if (existingItemIndex > -1) {
-        draft.inventory[existingItemIndex].quantity += 1;
-      } else {
-        draft.inventory.push({ id: itemToUnequip.id, quantity: 1 });
-      }
-  
-      // Clear the equipment slot
-      draft.equipment[slot] = undefined;
-    });
-
-    toast({
-      title: 'Item Unequipped',
-      description: `${itemToUnequip.name} moved to inventory.`,
-    });
-  };
-  
   const handleSpendAttributePoint = (stat: 'attack' | 'defense') => {
     if (player.attributePoints <= 0) return;
     
@@ -166,51 +105,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
-  const handleCraftItem = (recipe: Recipe) => {
-    const hasIngredients = recipe.inputs.every(input => {
-      const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
-      return itemInInventory && itemInInventory.quantity >= input.quantity;
-    });
-
-    if (!hasIngredients) {
-      toast({
-        variant: "destructive",
-        title: "Crafting Failed",
-        description: "You don't have the required ingredients.",
-      });
-      return;
-    }
-
-    updatePlayer(draft => {
-      // Consume ingredients
-      recipe.inputs.forEach(input => {
-        const itemIndex = draft.inventory.findIndex(invItem => invItem.id === input.id);
-        if (itemIndex > -1) {
-          draft.inventory[itemIndex].quantity -= input.quantity;
-          if (draft.inventory[itemIndex].quantity <= 0) {
-            draft.inventory.splice(itemIndex, 1);
-          }
-        }
-      });
-
-      // Add output item
-      const outputItem = recipe.output;
-      const existingOutputIndex = draft.inventory.findIndex(item => item.id === outputItem.id);
-      if (existingOutputIndex > -1) {
-        draft.inventory[existingOutputIndex].quantity += outputItem.quantity;
-      } else {
-        draft.inventory.push({ ...outputItem });
-      }
-    });
-
-    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
-    toast({
-      title: "Item Crafted!",
-      description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
-    });
-    updateQuestProgress('craft', recipe.id);
-  };
-  
   const contextValue = {
     player,
     updatePlayer,
@@ -220,9 +114,17 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     updateQuestProgress,
   };
 
+  const PlayerSidebar = () => (
+    <div className="flex flex-col gap-4 p-4 h-full overflow-y-auto">
+        <PlayerProfilePanel player={player} />
+        <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
+        <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+    </div>
+  );
+
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] h-screen">
+      <div className="md:grid md:grid-cols-[280px_1fr] h-screen w-screen">
         
         {/* Header (Mobile Only) */}
         <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
@@ -233,33 +135,20 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
                 <PanelLeft />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="p-0">
-               <div className="flex flex-col gap-4 p-4 overflow-y-auto">
-                  <PlayerProfilePanel player={player} />
-                  <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-                  <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-               </div>
+            <SheetContent side="left" className="p-0 w-[280px] sm:w-[320px]">
+               <PlayerSidebar />
             </SheetContent>
           </Sheet>
         </header>
         
         {/* Left Column (Desktop) */}
-        <aside className="hidden md:flex flex-col gap-4 p-4 border-r h-screen overflow-y-auto">
-          <PlayerProfilePanel player={player} />
-          <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+        <aside className="hidden md:block border-r h-full">
+          <PlayerSidebar />
         </aside>
 
         {/* Center Column */}
         <div className="flex flex-col h-full overflow-hidden">
-          <div className="flex-grow overflow-y-auto">
             {children}
-          </div>
-          <BottomBar 
-            onEquip={handleEquipItem}
-            onUnequip={handleUnequipItem}
-            onCraft={handleCraftItem}
-          />
         </div>
       </div>
     </PlayerContext.Provider>
