@@ -4,18 +4,21 @@ import ChatPanel from './ChatPanel';
 import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import CraftingPanel from './CraftingPanel';
-import { Swords, MessageSquare, ScrollText, Star, Hammer } from 'lucide-react';
-import { Player, InventoryItem, Recipe } from '@/lib/types';
+import QuestsPanel from './QuestsPanel';
+import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll } from 'lucide-react';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
+import { usePlayer } from '@/contexts/PlayerContext';
+import { mockQuests } from '@/lib/data';
 
 interface BottomBarProps {
-  player: Player;
   onEquip: (item: InventoryItem) => void;
   onUnequip: (slot: keyof Player['equipment']) => void;
   onCraft: (recipe: Recipe) => void;
 }
 
-const BottomBar = ({ player, onEquip, onUnequip, onCraft }: BottomBarProps) => {
+const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
+  const { player, quests, handleUpdateQuests } = usePlayer();
 
   return (
     <div className="border-t bg-card">
@@ -23,7 +26,7 @@ const BottomBar = ({ player, onEquip, onUnequip, onCraft }: BottomBarProps) => {
         <TabsList className="mb-4">
           <TabsTrigger value="inventory">
             <Swords className="mr-2" style={iconStyle} />
-            Equipment & Inventory
+            Equipment
           </TabsTrigger>
            <TabsTrigger value="skills">
             <Star className="mr-2" style={iconStyle} />
@@ -32,6 +35,10 @@ const BottomBar = ({ player, onEquip, onUnequip, onCraft }: BottomBarProps) => {
           <TabsTrigger value="crafting">
             <Hammer className="mr-2" style={iconStyle} />
             Crafting
+          </TabsTrigger>
+           <TabsTrigger value="quests">
+            <Scroll className="mr-2" style={iconStyle} />
+            Quests
           </TabsTrigger>
           <TabsTrigger value="chat">
             <MessageSquare className="mr-2" style={iconStyle} />
@@ -50,6 +57,9 @@ const BottomBar = ({ player, onEquip, onUnequip, onCraft }: BottomBarProps) => {
         </TabsContent>
         <TabsContent value="crafting">
           <CraftingPanel player={player} onCraft={onCraft} />
+        </TabsContent>
+         <TabsContent value="quests">
+          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
         </TabsContent>
         <TabsContent value="chat">
           <ChatPanel />

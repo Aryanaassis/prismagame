@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, createContext } from 'react';
+import React, { useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
@@ -222,9 +222,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] lg:grid-cols-[280px_1fr_280px] grid-rows-[auto_1fr_auto] h-full">
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] lg:grid-cols-[280px_1fr_280px] h-full">
+        
         {/* Header (Mobile Only) */}
-        <header className="md:hidden flex justify-between items-center p-2 border-b">
+        <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
           <PlayerProfilePanel player={player} />
           <Sheet>
             <SheetTrigger asChild>
@@ -242,30 +243,27 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         </header>
         
         {/* Left Column (Desktop) */}
-        <aside className="hidden md:flex flex-col gap-4 p-4 border-r row-span-2">
+        <aside className="hidden md:flex flex-col gap-4 p-4 border-r">
           <PlayerProfilePanel player={player} />
           <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
         </aside>
 
         {/* Center Column */}
-        <div className="flex flex-col h-full overflow-y-auto">
-          {children}
-        </div>
-        
-        {/* Right Column (Desktop) */}
-        <aside className="hidden lg:flex flex-col gap-4 p-4 border-l row-span-2">
-           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-        </aside>
-
-        {/* Bottom Bar */}
-        <div className="col-span-1 md:col-span-1 lg:col-span-2 row-start-3 md:row-start-2 md:col-start-2 lg:col-start-2">
-           <BottomBar 
-            player={player} 
+        <div className="flex flex-col h-full overflow-hidden">
+          <div className="flex-grow overflow-y-auto">
+            {children}
+          </div>
+          <BottomBar 
             onEquip={handleEquipItem}
             onUnequip={handleUnequipItem}
             onCraft={handleCraftItem}
           />
         </div>
+        
+        {/* Right Column (Desktop) */}
+        <aside className="hidden lg:flex flex-col gap-4 p-4 border-l">
+           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+        </aside>
       </div>
     </PlayerContext.Provider>
   );

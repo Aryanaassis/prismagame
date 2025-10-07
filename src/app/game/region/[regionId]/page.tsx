@@ -133,7 +133,7 @@ export default function RegionView() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="flex-grow flex items-center justify-center relative">
+        <CardContent className="flex-grow flex items-center justify-center relative p-2 md:p-6">
           <RegionGrid
             regionId={`${q}_${r}`}
             player={player}
