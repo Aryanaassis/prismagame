@@ -1,55 +1,48 @@
 import { Button } from '@/components/ui/button';
-import { Swords, Map, Axe, Pickaxe, Hand } from 'lucide-react';
-import { AxialCoordinates, Player, Enemy } from '@/lib/types';
+import { Map, Eye } from 'lucide-react';
+import { AxialCoordinates, Player } from '@/lib/types';
 import { getTileInfo } from './GameView';
-
-type Resource = "wood" | "stone" | "berries";
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface MainActionsPanelProps {
   selectedHex: AxialCoordinates | null;
   player: Player;
   onMove: (coords: AxialCoordinates) => void;
-  onHarvest: (resource: Resource) => void;
-  onAttack: (enemy: Enemy) => void;
+  onView: (coords: AxialCoordinates) => void;
 }
 
-const MainActionsPanel = ({ selectedHex, player, onMove, onHarvest, onAttack }: MainActionsPanelProps) => {
+const MainActionsPanel = ({ selectedHex, player, onMove, onView }: MainActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
+  const { strongholds } = usePlayer();
 
   const renderContextualActions = () => {
     if (!selectedHex) {
-      return <p className="text-center text-muted-foreground col-span-5">Select a tile to see actions.</p>;
+      return <p className="text-center text-muted-foreground col-span-5">Select a tile on the map to see actions.</p>;
     }
 
-    const tileInfo = getTileInfo(selectedHex.q, selectedHex.r);
-    const isPlayerOnTile = selectedHex.q === player.position.q && selectedHex.r === player.position.r;
+    const tileInfo = getTileInfo(selectedHex.q, selectedHex.r, strongholds);
+    const isPlayerOnTile = selectedHex.q === player.worldPosition.q && selectedHex.r === player.worldPosition.r;
 
-    if (!isPlayerOnTile) {
-      return <Button size="lg" className="col-span-5" onClick={() => onMove(selectedHex)}><Map className="mr-2" style={iconStyle} /> Move to ({selectedHex.q}, {selectedHex.r})</Button>;
+    if (isPlayerOnTile) {
+       return <Button size="lg" className="col-span-5" onClick={() => onView(selectedHex)}><Eye className="mr-2" style={iconStyle} /> Enter Region</Button>;
     }
     
-    const canDoAction = player.hp.current > 0;
-
     return (
       <>
-        {tileInfo.enemy && <Button size="lg" variant="destructive" onClick={() => onAttack(tileInfo.enemy!)} disabled={!canDoAction}><Swords className="mr-2" style={iconStyle} />Attack {tileInfo.enemy.name}</Button>}
-        {tileInfo.resources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')} disabled={!canDoAction}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
-        {tileInfo.resources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')} disabled={!canDoAction}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
-        {tileInfo.resources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')} disabled={!canDoAction}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
-        
-        {!tileInfo.enemy && tileInfo.resources.length === 0 && (
-            <div className="col-span-5 text-center text-muted-foreground pt-2">
-                <p>You are at ({player.position.q}, {player.position.r}). Nothing to do here.</p>
-            </div>
-        )}
+        <div className="col-span-3">
+            <h3 className="font-bold">Region ({selectedHex.q}, {selectedHex.r})</h3>
+            <p className="text-sm text-muted-foreground capitalize">Biome: {tileInfo.type}</p>
+        </div>
+        <Button size="lg" className="col-span-1" onClick={() => onMove(selectedHex)}><Map className="mr-2" style={iconStyle} /> Move</Button>
+        <Button size="lg" variant="secondary" className="col-span-1" onClick={() => onView(selectedHex)}><Eye className="mr-2" style={iconStyle} /> View</Button>
       </>
     );
   };
 
 
   return (
-    <div className="flex-shrink-0 p-4 border-t bg-card">
-      <div className="grid grid-cols-5 gap-2 items-center">
+    <div className="flex-shrink-0 p-4 border-t bg-card h-full flex items-center justify-center">
+      <div className="grid grid-cols-5 gap-4 items-center w-full max-w-2xl">
         {renderContextualActions()}
       </div>
     </div>

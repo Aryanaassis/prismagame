@@ -6,8 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button } from '@/components/ui/button';
 
 // A simple pseudo-random generator based on coordinates to keep it deterministic
 const pseudoRandom = (q: number, r: number, seed: string) => {
@@ -66,11 +64,15 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
   </div>
 );
 
-const GameView = () => {
-  const { player, strongholds, factions, setCurrentView, handleMoveToHex } = usePlayer();
+interface GameViewProps {
+  selectedHex: AxialCoordinates | null;
+  onHexClick: (coords: AxialCoordinates) => void;
+}
+
+const GameView = ({ selectedHex, onHexClick }: GameViewProps) => {
+  const { player, strongholds, factions } = usePlayer();
   const radius = 5; 
   const hexSize = 5; // in rem
-  const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
 
   const { q: playerQ, r: playerR } = player.worldPosition;
 
@@ -90,28 +92,6 @@ const GameView = () => {
     const index = factions.findIndex(f => f.id === factionId);
     const colors = ['text-blue-400', 'text-red-400', 'text-yellow-400', 'text-purple-400'];
     return colors[index % colors.length] || 'text-white';
-  }
-
-  const handleHexClick = (q: number, r: number) => {
-    if (q === playerQ && r === playerR) {
-        setCurrentView({ type: 'region', regionId: `${q}_${r}` });
-    } else {
-        setSelectedHex({q, r});
-    }
-  };
-
-  const onMove = () => {
-    if (selectedHex) {
-        handleMoveToHex(selectedHex);
-        setSelectedHex(null);
-    }
-  }
-
-  const onView = () => {
-    if(selectedHex) {
-        setCurrentView({ type: 'region', regionId: `${selectedHex.q}_${selectedHex.r}` });
-        setSelectedHex(null);
-    }
   }
 
   return (
@@ -155,14 +135,14 @@ const GameView = () => {
 
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
               
-              const hexContent = (
+              return (
                 <Hexagon
                   key={`${q}-${r}`}
                   style={style}
                   type={isPlayerHex ? 'player' : tileInfo.type}
                   q={q}
                   r={r}
-                  onClick={() => handleHexClick(q, r)}
+                  onClick={() => onHexClick({ q, r })}
                   isContested={!!stronghold?.battle}
                   isSelected={isSelected}
                 >
@@ -176,28 +156,6 @@ const GameView = () => {
                   )}
                 </Hexagon>
               );
-
-              if (isSelected && !isPlayerHex) {
-                return (
-                  <Popover key={`${q}-${r}-popover`} open={true} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
-                    <PopoverTrigger asChild>
-                        {hexContent}
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-2">
-                        <div className="flex flex-col gap-2">
-                            <Button variant="outline" size="sm" onClick={onMove}>
-                                <Move className="mr-2 h-4 w-4" /> Move to Here
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={onView}>
-                                <Eye className="mr-2 h-4 w-4" /> View Region
-                            </Button>
-                        </div>
-                    </PopoverContent>
-                  </Popover>
-                )
-              }
-
-              return hexContent;
             })}
           </div>
         </CardContent>
