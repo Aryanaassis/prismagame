@@ -240,7 +240,7 @@ export default function RegionView() {
           <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
             <div className="relative w-full h-full">
               <div className="absolute inset-0 flex items-center justify-center">
-                 <RegionGrid
+                <RegionGrid
                   regionId={`${q}_${r}`}
                   player={player}
                   selectedTile={selectedTile}
