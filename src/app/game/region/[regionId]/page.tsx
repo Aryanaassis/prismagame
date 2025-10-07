@@ -226,8 +226,8 @@ export default function RegionView() {
   return (
     <div className="h-full">
       <PanelGroup direction="vertical" className="flex flex-col min-h-0 h-full">
-        <Panel defaultSize={65} minSize={20} className="flex flex-col">
-          <div className="p-4 flex items-center gap-4 border-b flex-shrink-0">
+        <Panel defaultSize={65} minSize={20} className="flex flex-col items-center justify-center p-2 md:p-6 overflow-hidden">
+          <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
             <Button variant="outline" size="icon" onClick={() => router.push('/game')}>
               <ArrowLeft />
               <span className="sr-only">Back to World Map</span>
@@ -237,14 +237,13 @@ export default function RegionView() {
               <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
             </div>
           </div>
-          <div className="flex-grow flex items-center justify-center overflow-hidden p-2 md:p-6">
-              <RegionGrid
-                regionId={`${q}_${r}`}
-                player={player}
-                selectedTile={selectedTile}
-                onTileClick={setSelectedTile}
-              />
-          </div>
+            <RegionGrid
+              regionId={`${q}_${r}`}
+              player={player}
+              selectedTile={selectedTile}
+              onTileClick={setSelectedTile}
+              className="flex-grow"
+            />
         </Panel>
         <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
           <div className="w-10 h-1 rounded-full bg-border group-hover:bg-muted-foreground" />
