@@ -54,6 +54,32 @@ export interface Enemy {
   };
 }
 
+export interface QuestObjective {
+  id: string;
+  description: string;
+  type: 'harvest' | 'craft' | 'defeat';
+  targetId: string; // e.g. 'wood', 'stone-sword', 'slime'
+  quantity: number;
+}
+
+export interface Quest {
+  id: string;
+  title: string;
+  description: string;
+  objectives: QuestObjective[];
+  rewards: {
+    exp: number;
+    gold: number;
+  };
+}
+
+export interface PlayerQuest {
+  questId: string;
+  status: 'active' | 'completed';
+  progress: { [objectiveId: string]: number };
+}
+
+
 export interface Player {
   id: string;
   name: string;
@@ -68,14 +94,14 @@ export interface Player {
   };
   gold: number;
   equipment: {
-    mainHand: Item | null | undefined;
-    offHand: Item | null | undefined;
-    head: Item | null | undefined;
-    body: Item | null | undefined;
-    legs: Item | null | undefined;
-    feet: Item | null | undefined;
-    ring1: Item | null | undefined;
-    ring2: Item | null | undefined;
+    mainHand?: Item | null;
+    offHand?: Item | null;
+    head?: Item | null;
+    body?: Item | null;
+    legs?: Item | null;
+    feet?: Item | null;
+    ring1?: Item | null;
+    ring2?: Item | null;
   };
   inventory: InventoryItem[];
   position: AxialCoordinates;

@@ -1,4 +1,4 @@
-import { Player, Item, InventoryItem, Skill, Enemy, Recipe } from './types';
+import { Player, Item, InventoryItem, Skill, Enemy, Recipe, Quest } from './types';
 
 export const mockItems: Item[] = [
   {
@@ -154,6 +154,36 @@ export const mockRecipes: Recipe[] = [
       ],
       output: { id: 'stone-sword', quantity: 1 },
     },
+];
+
+export const mockQuests: Quest[] = [
+    {
+        id: 'gather-wood',
+        title: 'A New Beginning',
+        description: 'Gather some wood to start crafting.',
+        objectives: [
+            { id: 'obj1', description: 'Gather 5 Wood', type: 'harvest', targetId: 'wood', quantity: 5 }
+        ],
+        rewards: { exp: 25, gold: 10 }
+    },
+    {
+        id: 'craft-sword',
+        title: 'First Blade',
+        description: 'Craft a Stone Sword to defend yourself.',
+        objectives: [
+            { id: 'obj1', description: 'Craft a Stone Sword', type: 'craft', targetId: 'stone-sword', quantity: 1 }
+        ],
+        rewards: { exp: 50, gold: 20 }
+    },
+    {
+        id: 'defeat-slimes',
+        title: 'Pest Control',
+        description: 'The area is overrun with slimes. Defeat some to make it safer.',
+        objectives: [
+            { id: 'obj1', description: 'Defeat 3 Slimes', type: 'defeat', targetId: 'slime', quantity: 3 }
+        ],
+        rewards: { exp: 75, gold: 50 }
+    }
 ];
 
 

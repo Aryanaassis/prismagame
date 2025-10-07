@@ -12,7 +12,7 @@ import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { PanelLeft, BarChart, User, Scroll, Bot } from "lucide-react";
-import { GameBottomBar } from "@/components/game/GameBottomBar";
+import BottomBar from "@/components/game/BottomBar";
 
 export default function GameLayout({ children }: { children: React.ReactNode }) {
   const [player, setPlayer] = useState<Player>(mockPlayer);
@@ -46,8 +46,11 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
     setQuests(produce(draft => {
         if (action === 'accept') {
             if (!draft.some(q => q.questId === questId)) {
-                draft.push({ questId, status: 'active', progress: {} });
-                toast({ title: "Quest Accepted!", description: `Started: ${mockQuests.find(q=>q.id === questId)?.title}` });
+                const questDef = mockQuests.find(q=>q.id === questId);
+                if (questDef) {
+                  draft.push({ questId, status: 'active', progress: {} });
+                  toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+                }
             }
         } else if (action === 'complete') {
             const questIndex = draft.findIndex(q => q.questId === questId);
@@ -140,7 +143,7 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
       }
   
       // Clear the equipment slot
-      draft.equipment[slot] = null;
+      draft.equipment[slot] = undefined;
     });
 
     toast({
@@ -234,7 +237,7 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
         
         {/* Header (Mobile Only) */}
         <header className="md:hidden flex justify-between items-center p-2 border-b">
-          <PlayerProfilePanel player={player} isMobile={true} />
+          <PlayerProfilePanel player={player} />
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon">
@@ -244,7 +247,7 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
             <SheetContent side="right" className="p-0">
                <div className="flex flex-col gap-4 p-4">
                   <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-                  <QuestsPanel quests={quests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+                  <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
                </div>
             </SheetContent>
           </Sheet>
@@ -263,12 +266,12 @@ export default function GameLayout({ children }: { children: React.ReactNode }) 
         
         {/* Right Column (Desktop) */}
         <aside className="hidden lg:flex flex-col gap-4 p-4 border-l row-span-2">
-           <QuestsPanel quests={quests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
         </aside>
 
         {/* Bottom Bar */}
         <div className="col-span-1 md:col-span-1 lg:col-span-2 row-start-3 md:row-start-2 md:col-start-2 lg:col-start-2">
-           <GameBottomBar 
+           <BottomBar 
             player={player} 
             onEquip={handleEquipItem}
             onUnequip={handleUnequipItem}
