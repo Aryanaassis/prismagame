@@ -242,7 +242,7 @@ export default function RegionView() {
               player={player}
               selectedTile={selectedTile}
               onTileClick={setSelectedTile}
-              className="flex-grow"
+              className="flex-grow w-full h-full max-w-[min(90vw,90vh)] max-h-[min(90vw,90vh)]"
             />
         </Panel>
         <PanelResizeHandle className="h-2 flex items-center justify-center bg-transparent group transition-colors hover:bg-muted/50 active:bg-muted cursor-row-resize">
