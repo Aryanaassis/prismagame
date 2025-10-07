@@ -3,18 +3,24 @@
 import React, { useState } from "react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
-import GameView from "@/components/game/GameView";
+import GameView, { getTileInfo } from "@/components/game/GameView";
 import MainActionsPanel from "@/components/game/MainActionsPanel";
 import BottomBar from "@/components/game/BottomBar";
 import { AxialCoordinates } from "@/lib/types";
 
 export default function GamePage() {
   const [playerPosition, setPlayerPosition] = useState<AxialCoordinates>({ q: 0, r: 0 });
+  const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
 
   const handleHexClick = (q: number, r: number) => {
-    // For now, any click moves the player.
-    // Later, this will be restricted to adjacent hexes and involve travel time.
-    setPlayerPosition({ q, r });
+    // Logic for selecting and moving
+    if (selectedHex && selectedHex.q === q && selectedHex.r === r) {
+      // If clicking the same hex, move the player there (simplified for now)
+      setPlayerPosition({ q, r });
+      setSelectedHex(null); // Deselect after moving
+    } else {
+      setSelectedHex({ q, r });
+    }
   };
 
   return (
@@ -30,9 +36,13 @@ export default function GamePage() {
         <div className="flex flex-col h-full">
           <GameView
             centerHex={playerPosition}
+            selectedHex={selectedHex}
             onHexClick={handleHexClick}
           />
-          <MainActionsPanel />
+          <MainActionsPanel 
+            selectedHex={selectedHex}
+            playerPosition={playerPosition}
+          />
         </div>
 
         {/* Bottom Bar takes the full width on all screens */}

@@ -4,29 +4,31 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AxialCoordinates } from '@/lib/types';
+import { Mountain, Waves, Trees, Leaf } from 'lucide-react';
+
+export const getTileInfo = (q: number, r: number) => {
+  const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
+  if (noise > 0.6) return { type: 'forest', icon: <Trees size={24} />, resources: ['wood'] };
+  if (noise > 0.3) return { type: 'plains', icon: <Leaf size={24} />, resources: ['berries'] };
+  if (noise < -0.5) return { type: 'mountain', icon: <Mountain size={24} />, resources: ['stone', 'iron'] };
+  return { type: 'water', icon: <Waves size={24} />, resources: [] };
+};
 
 const terrainColors: { [key: string]: string } = {
-  grass: 'bg-green-300/20',
+  plains: 'bg-green-300/20',
   water: 'bg-blue-300/20',
   forest: 'bg-green-600/20',
   mountain: 'bg-gray-400/20',
   player: 'bg-primary',
+  selected: 'border-accent',
 };
 
-// Simple procedural generation for variety
-const getTileType = (q: number, r: number) => {
-  const noise = Math.sin(q * 1.2 + r * 0.2) * Math.cos(r * 0.7 + q * 0.1);
-  if (noise > 0.6) return 'forest';
-  if (noise > 0.3) return 'grass';
-  if (noise < -0.5) return 'mountain';
-  return 'water';
-};
-
-const Hexagon = ({ type, q, r, onClick }: { type: string; q: number; r: number; onClick: () => void }) => (
+const Hexagon = ({ type, q, r, onClick, isSelected }: { type: string; q: number; r: number; onClick: () => void; isSelected: boolean }) => (
   <div
     className={cn(
-      'hexagon-clip relative flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer',
-      terrainColors[type] || 'bg-muted/10'
+      'hexagon-clip relative flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2 border-transparent',
+      terrainColors[type] || 'bg-muted/10',
+      { [terrainColors['selected']]: isSelected }
     )}
     title={`(${q}, ${r}) - ${type}`}
     onClick={onClick}
@@ -39,10 +41,11 @@ const Hexagon = ({ type, q, r, onClick }: { type: string; q: number; r: number; 
 
 interface GameViewProps {
   centerHex: AxialCoordinates;
+  selectedHex: AxialCoordinates | null;
   onHexClick: (q: number, r: number) => void;
 }
 
-const GameView = ({ centerHex, onHexClick }: GameViewProps) => {
+const GameView = ({ centerHex, selectedHex, onHexClick }: GameViewProps) => {
   const radius = 5; // The number of rings of hexes around the center
 
   const hexes: AxialCoordinates[] = [];
@@ -72,7 +75,7 @@ const GameView = ({ centerHex, onHexClick }: GameViewProps) => {
       <Card className="h-full w-full bg-muted/30 flex flex-col">
         <CardHeader>
           <CardTitle className="text-lg font-headline">Whispering Woods</CardTitle>
-          <p className="text-sm text-muted-foreground">Region: Eldoria (Hex: {centerHex.q},{centerHex.r})</p>
+          <p className="text-sm text-muted-foreground">Region: Eldoria (Player at: {centerHex.q},{centerHex.r})</p>
         </CardHeader>
         <CardContent className="flex-grow flex items-center justify-center p-2 md:p-6 overflow-hidden">
           <div
@@ -87,6 +90,7 @@ const GameView = ({ centerHex, onHexClick }: GameViewProps) => {
               const absoluteQ = centerHex.q + q;
               const absoluteR = centerHex.r + r;
               const isPlayerHex = q === 0 && r === 0;
+              const isSelected = selectedHex?.q === absoluteQ && selectedHex?.r === absoluteR;
 
               const offsetStyle: React.CSSProperties = {
                 marginTop: `${r * -25}%`, // Overlap hexes vertically
@@ -95,10 +99,11 @@ const GameView = ({ centerHex, onHexClick }: GameViewProps) => {
               return (
                  <div style={offsetStyle} key={`${q}-${r}`}>
                   <Hexagon
-                    type={isPlayerHex ? 'player' : getTileType(absoluteQ, absoluteR)}
+                    type={isPlayerHex ? 'player' : getTileInfo(absoluteQ, absoluteR).type}
                     q={absoluteQ}
                     r={absoluteR}
                     onClick={() => onHexClick(absoluteQ, absoluteR)}
+                    isSelected={isSelected}
                   />
                  </div>
               );
