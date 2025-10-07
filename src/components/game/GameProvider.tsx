@@ -222,7 +222,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] lg:grid-cols-[280px_1fr_280px] h-full">
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] h-full">
         
         {/* Header (Mobile Only) */}
         <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
@@ -233,8 +233,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
                 <PanelLeft />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="p-0">
-               <div className="flex flex-col gap-4 p-4">
+            <SheetContent side="left" className="p-0">
+               <div className="flex flex-col gap-4 p-4 overflow-y-auto">
+                  <PlayerProfilePanel player={player} />
                   <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
                   <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
                </div>
@@ -246,6 +247,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         <aside className="hidden md:flex flex-col gap-4 p-4 border-r">
           <PlayerProfilePanel player={player} />
           <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
+          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
         </aside>
 
         {/* Center Column */}
@@ -259,11 +261,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             onCraft={handleCraftItem}
           />
         </div>
-        
-        {/* Right Column (Desktop) */}
-        <aside className="hidden lg:flex flex-col gap-4 p-4 border-l">
-           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-        </aside>
       </div>
     </PlayerContext.Provider>
   );
