@@ -56,11 +56,10 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested }: { type: 
 );
 
 interface GameViewProps {
-  player: Player;
   onHexClick: (q: number, r: number) => void;
 }
 
-const GameView = ({ player, onHexClick }: GameViewProps) => {
+const GameView = ({ onHexClick }: GameViewProps) => {
   const { strongholds, factions } = usePlayer();
   const radius = 5; 
   const hexSize = 5; // in rem

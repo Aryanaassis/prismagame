@@ -3,6 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { mockItems } from '@/lib/data';
 import { Player } from '@/lib/types';
+import Link from 'next/link';
+import { Shield } from 'lucide-react';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface PlayerProfilePanelProps {
   player: Player;
@@ -10,6 +13,8 @@ interface PlayerProfilePanelProps {
 
 const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   const avatar = mockItems.find(img => img.id === 'player-avatar');
+  const { factions } = usePlayer();
+  const playerFaction = factions.find(f => f.id === player.factionId);
 
   return (
     <Card>
@@ -27,7 +32,14 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
           )}
         </div>
         <div>
-          <CardTitle className="font-headline">{player.name}</CardTitle>
+          <CardTitle className="font-headline flex items-center gap-2">
+            {player.name}
+            {playerFaction && (
+                 <Link href="/game/faction" title={`View Faction: ${playerFaction.name}`}>
+                    <Shield className="h-5 w-5 text-primary hover:text-accent transition-colors" />
+                </Link>
+            )}
+          </CardTitle>
           <p className="text-muted-foreground">Level {player.level}</p>
         </div>
       </CardHeader>

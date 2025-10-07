@@ -5,7 +5,7 @@ import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import CraftingPanel from './CraftingPanel';
 import QuestsPanel from './QuestsPanel';
-import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, Shield } from 'lucide-react';
+import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, MapIcon } from 'lucide-react';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { mockQuests } from '@/lib/data';
@@ -40,13 +40,17 @@ const NavLink = ({ href, children }: { href: string, children: React.ReactNode }
 const BottomBar = ({ onEquip, onUnequip, onCraft }: BottomBarProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
   const { player, quests, handleUpdateQuests } = usePlayer();
+  const pathname = usePathname();
 
   return (
     <div className="border-t bg-card flex-shrink-0 p-4">
-        <div className="mb-4 flex gap-2">
-            <NavLink href="/game/region/0_0"><Swords className="h-4 w-4" /> Game</NavLink>
-            <NavLink href="/game/faction"><Shield className="h-4 w-4" /> Faction</NavLink>
-        </div>
+        {pathname.startsWith('/game/region') && (
+             <div className="mb-4 flex gap-2">
+                <Link href="/game" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2')}>
+                    <MapIcon /> World Map
+                </Link>
+            </div>
+        )}
 
       <Tabs defaultValue="inventory" className="">
         <TabsList>

@@ -21,7 +21,6 @@ export default function WorldMapPage() {
     <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative">
        {activeBattle && <BattleStatus />}
        <GameView
-            player={player}
             onHexClick={handleHexClick}
           />
     </div>
