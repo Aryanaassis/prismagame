@@ -222,7 +222,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <PlayerContext.Provider value={contextValue}>
-      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] h-full">
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] h-screen">
         
         {/* Header (Mobile Only) */}
         <header className="md:hidden flex justify-between items-center p-2 border-b col-span-1">
@@ -244,7 +244,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         </header>
         
         {/* Left Column (Desktop) */}
-        <aside className="hidden md:flex flex-col gap-4 p-4 border-r">
+        <aside className="hidden md:flex flex-col gap-4 p-4 border-r h-screen overflow-y-auto">
           <PlayerProfilePanel player={player} />
           <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />

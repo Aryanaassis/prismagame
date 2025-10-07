@@ -40,7 +40,7 @@ const QuestsPanel = ({ quests, playerQuests, onUpdateQuests }: QuestsPanelProps)
             <TabsTrigger value="available" className="flex-1">Available</TabsTrigger>
             <TabsTrigger value="completed" className="flex-1">Completed</TabsTrigger>
           </TabsList>
-          <ScrollArea className="flex-grow mt-4 h-48 pr-2">
+          <ScrollArea className="flex-grow mt-4 pr-2">
             <TabsContent value="active">
               <div className="space-y-4">
                 {activeQuests.length > 0 ? activeQuests.map(pq => {
