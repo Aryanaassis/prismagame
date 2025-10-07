@@ -1,37 +1,28 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Dices, Gem, HelpCircle, Shield, Sparkles } from 'lucide-react';
+import { Dices, HelpCircle } from 'lucide-react';
+import { mockPlayer, mockItems } from '@/lib/data';
 
-const equipmentSlots = [
-  { type: 'Weapon', id: 'iron-sword' },
-  { type: 'Shield', id: 'wooden-shield' },
-  { type: 'Head', id: 'leather-helmet' },
-  { type: 'Body', id: 'chainmail-armor' },
-  { type: 'Legs', id: null },
-  { type: 'Feet', id: 'leather-boots' },
-  { type: 'Ring 1', id: 'gold-ring' },
-  { type: 'Ring 2', id: null },
-];
+const ItemSlot = ({ itemId, quantity, emptyIcon }: { itemId: string | null; quantity?: number; emptyIcon: React.ReactNode }) => {
+  const item = mockItems.find(i => i.id === itemId);
 
-const inventoryItems = [
-  'healing-potion', 'mana-potion', 'iron-ore', 'wood-log',
-  'healing-potion', 'healing-potion', 'iron-ore', null,
-  null, null, null, null,
-];
-
-const ItemSlot = ({ itemId, emptyIcon }: { itemId: string | null; emptyIcon: React.ReactNode }) => {
-  const item = PlaceHolderImages.find(img => img.id === itemId);
   return (
     <TooltipProvider>
       <Tooltip delayDuration={100}>
         <TooltipTrigger asChild>
-          <div className="aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors">
+          <div className="aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors relative">
             {item ? (
-              <Image src={item.imageUrl} alt={item.description} width={48} height={48} className="pixelated" data-ai-hint={item.imageHint} />
+              <>
+                <Image src={item.imageUrl} alt={item.name} width={48} height={48} className="pixelated" data-ai-hint={item.aiHint} />
+                {quantity && quantity > 1 && (
+                  <div className="absolute bottom-1 right-1 text-xs font-bold text-white bg-black/50 px-1 rounded">
+                    {quantity}
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-muted-foreground">{emptyIcon}</div>
             )}
@@ -39,8 +30,14 @@ const ItemSlot = ({ itemId, emptyIcon }: { itemId: string | null; emptyIcon: Rea
         </TooltipTrigger>
         {item && (
           <TooltipContent>
-            <p className="font-bold">{item.description}</p>
-            <p className="text-sm text-muted-foreground">A basic item.</p>
+            <p className="font-bold">{item.name}</p>
+            <p className="text-sm text-muted-foreground">{item.description}</p>
+            {item.stats && (
+              <div className="mt-2 text-xs">
+                {item.stats.attack && <p>Attack: +{item.stats.attack}</p>}
+                {item.stats.defense && <p>Defense: +{item.stats.defense}</p>}
+              </div>
+            )}
           </TooltipContent>
         )}
       </Tooltip>
@@ -48,7 +45,10 @@ const ItemSlot = ({ itemId, emptyIcon }: { itemId: string | null; emptyIcon: Rea
   );
 };
 
+
 const EquipmentInventoryPanel = () => {
+  const player = mockPlayer;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Equipment */}
@@ -56,11 +56,11 @@ const EquipmentInventoryPanel = () => {
         <CardHeader>
           <CardTitle className="text-lg font-headline">Equipment</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-4 sm:grid-cols-4 gap-4">
-          {equipmentSlots.map(slot => (
-            <div key={slot.type} className="flex flex-col items-center gap-1">
-              <ItemSlot itemId={slot.id} emptyIcon={<HelpCircle size={24} />} />
-              <p className="text-xs text-muted-foreground">{slot.type}</p>
+        <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          {Object.entries(player.equipment).map(([slot, item]) => (
+            <div key={slot} className="flex flex-col items-center gap-1">
+              <ItemSlot itemId={item?.id ?? null} emptyIcon={<HelpCircle size={24} />} />
+              <p className="text-xs text-muted-foreground capitalize">{slot}</p>
             </div>
           ))}
         </CardContent>
@@ -72,14 +72,17 @@ const EquipmentInventoryPanel = () => {
           <CardTitle className="text-lg font-headline">Inventory (Backpack)</CardTitle>
           <div className="flex gap-2">
             <Button variant="outline" size="sm"><Dices className="mr-2 h-4 w-4" />Sort</Button>
-            <Button variant="destructive" size="sm">Sell All</Button>
           </div>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-48">
             <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 pr-4">
-              {inventoryItems.map((itemId, index) => (
-                <ItemSlot key={index} itemId={itemId} emptyIcon={<div />} />
+              {player.inventory.map((item, index) => (
+                <ItemSlot key={index} itemId={item?.id ?? null} quantity={item?.quantity} emptyIcon={<div />} />
+              ))}
+              {/* Fill remaining slots */}
+              {Array.from({ length: 24 - player.inventory.length }).map((_, index) => (
+                <ItemSlot key={`empty-${index}`} itemId={null} emptyIcon={<div />} />
               ))}
             </div>
           </ScrollArea>

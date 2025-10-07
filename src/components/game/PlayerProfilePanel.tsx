@@ -1,10 +1,11 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { mockPlayer, mockItems } from '@/lib/data';
 
 const PlayerProfilePanel = () => {
-  const avatar = PlaceHolderImages.find(img => img.id === 'player-avatar');
+  const player = mockPlayer;
+  const avatar = mockItems.find(img => img.id === 'player-avatar');
 
   return (
     <Card>
@@ -13,40 +14,40 @@ const PlayerProfilePanel = () => {
           {avatar && (
             <Image
               src={avatar.imageUrl}
-              alt="Player Avatar"
+              alt={avatar.name}
               width={80}
               height={80}
               className="pixelated object-cover"
-              data-ai-hint={avatar.imageHint}
+              data-ai-hint={avatar.aiHint}
             />
           )}
         </div>
         <div>
-          <CardTitle className="font-headline">Aethelred</CardTitle>
-          <p className="text-muted-foreground">Level 42</p>
+          <CardTitle className="font-headline">{player.name}</CardTitle>
+          <p className="text-muted-foreground">Level {player.level}</p>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>HP</span>
-            <span>850 / 1000</span>
+            <span>{player.hp.current} / {player.hp.max}</span>
           </div>
-          <Progress value={85} aria-label="Health points" />
+          <Progress value={(player.hp.current / player.hp.max) * 100} aria-label="Health points" />
         </div>
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>MP</span>
-            <span>320 / 500</span>
+            <span>{player.mp.current} / {player.mp.max}</span>
           </div>
-          <Progress value={64} aria-label="Mana points" />
+          <Progress value={(player.mp.current / player.mp.max) * 100} aria-label="Mana points" />
         </div>
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>EXP</span>
-            <span>12,345 / 25,000</span>
+            <span>{player.exp.current.toLocaleString()} / {player.exp.max.toLocaleString()}</span>
           </div>
-          <Progress value={49} aria-label="Experience points" />
+          <Progress value={(player.exp.current / player.exp.max) * 100} aria-label="Experience points" />
         </div>
       </CardContent>
     </Card>
