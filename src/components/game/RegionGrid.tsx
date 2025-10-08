@@ -16,7 +16,6 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
 }
 
 export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; npc: NPC | null } => {
-  const terrainNoise = pseudoRandom(q, r, `terrain-${parentBiome}`);
   const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
   const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
   const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
@@ -31,31 +30,43 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
     case 'forest':
         type = 'forest'; 
         icon = <Trees size={18} />;
-        if (resourceNoise > 0.4) resources.push('wood');
-        if (enemyNoise > 0.95) enemy = mockEnemies.find(e => e.id === 'wolf') || null;
-        else if (enemyNoise > 0.8) enemy = mockEnemies.find(e => e.id === 'goblin') || null;
-        if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-1'); // Old Man Willow
+        if (resourceNoise > 0.4) resources.push('wood'); // Abundant
+        if (resourceNoise < 0.3) resources.push('berries'); // Common
+        
+        if (enemyNoise > 0.95) enemy = mockEnemies.find(e => e.id === 'wolf') || null; // Uncommon
+        else if (enemyNoise > 0.8) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Common
+
+        if (poiNoise > 0.95) npc = mockNPCs.find(n => n.id === 'npc-1'); // Old Man Willow (Eremita)
         break;
+
     case 'mountain':
         type = 'mountain'; 
         icon = <Mountain size={18} />;
-        if (resourceNoise > 0.3) resources.push('stone');
-        if (resourceNoise > 0.6) resources.push('iron-ore');
-        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'rock-golem') || null;
-        if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-2'); // Grizelda
+        if (resourceNoise > 0.2) resources.push('stone'); // Abundant
+        if (resourceNoise > 0.6) resources.push('iron-ore'); // Common
+        
+        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'rock-golem') || null; // Rare
+
+        if (poiNoise > 0.95) npc = mockNPCs.find(n => n.id === 'npc-2'); // Grizelda (Ferreiro)
         break;
+
     case 'plains':
         type = 'plains'; 
         icon = <Leaf size={18} />;
-        if (resourceNoise > 0.8) resources.push('berries');
-        if (poiNoise > 0.98) npc = mockNPCs.find(n => n.id === 'npc-4'); // Silas the Merchant
-        else if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius
-        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null;
+        if (resourceNoise > 0.8) resources.push('berries'); // Common
+        if (resourceNoise < 0.2) resources.push('stone'); // Uncommon
+
+        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Uncommon
+        
+        if (poiNoise > 0.98) npc = mockNPCs.find(n => n.id === 'npc-4'); // Silas the Wanderer (Mercador)
+        else if (poiNoise > 0.9) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius (Guarda)
         break;
+
     case 'water':
         type = 'water'; 
         icon = <Waves size={18} />;
         break;
+        
     default:
         type = 'plains'; 
         icon = <Leaf size={18} />;
