@@ -40,7 +40,7 @@ export interface AxialCoordinates {
 }
 
 export interface Skill {
-  id: 'woodcutting' | 'mining' | 'foraging';
+  id: 'woodcutting' | 'mining' | 'foraging' | 'hunting';
   name: string;
   value: number;
 }
@@ -123,6 +123,11 @@ export interface NPC {
 
 export type GameView = { type: 'world' } | { type: 'region', regionId: string };
 
+export interface PlayerAction {
+    type: 'hunting';
+    startTime: number;
+    endTime: number;
+}
 
 export interface Player {
   id: string;
@@ -155,4 +160,5 @@ export interface Player {
   currentView: GameView;
   factions: Faction[]; // client-side only denormalization
   strongholds: StrongholdClaim[]; // client-side only denormalization
+  currentAction: PlayerAction | null;
 }

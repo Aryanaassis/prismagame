@@ -3,8 +3,8 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates } from '@/lib/types';
-import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims } from '@/lib/data';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction } from '@/lib/types';
+import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -376,9 +376,69 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     updateQuestProgress('craft', recipe.id);
   }, [player.inventory, toast, updatePlayer, updateQuestProgress]);
 
+  const handleStartHunting = React.useCallback(() => {
+    if (player.currentAction) return;
+
+    const huntDuration = 30 * 1000; // 30 seconds
+    const newAction: PlayerAction = {
+      type: 'hunting',
+      startTime: Date.now(),
+      endTime: Date.now() + huntDuration,
+    };
+    
+    updatePlayer(draft => {
+      draft.currentAction = newAction;
+    });
+
+    toast({
+      title: "You begin hunting...",
+      description: `The hunt will take ${huntDuration / 1000} seconds.`
+    });
+
+    setTimeout(() => {
+        const huntingSkill = player.skills.find(s => s.id === 'hunting')?.value || 1;
+        const roll = Math.random() * huntingSkill;
+        let gainedExp = 0;
+        let gainedGold = 0;
+        let loot: InventoryItem[] = [];
+
+        if (roll > 5) { // High success
+            gainedExp = 20;
+            gainedGold = 15;
+            loot.push({ id: 'slime-gel', quantity: 2 });
+            toast({ title: "A successful hunt!", description: `You found valuable loot.` });
+        } else if (roll > 2) { // Success
+            gainedExp = 10;
+            gainedGold = 5;
+            loot.push({ id: 'slime-gel', quantity: 1 });
+            toast({ title: "Hunt finished.", description: `You found something.` });
+        } else { // Fail
+            toast({ variant: 'destructive', title: "Hunt was uneventful.", description: "You found nothing." });
+        }
+
+        updatePlayer(draft => {
+            draft.gold += gainedGold;
+            loot.forEach(lootItem => {
+                const existingItem = draft.inventory.find(i => i.id === lootItem.id);
+                if (existingItem) {
+                    existingItem.quantity += lootItem.quantity;
+                } else {
+                    draft.inventory.push({ ...lootItem });
+                }
+            });
+            const skill = draft.skills.find(s => s.id === 'hunting');
+            if(skill) skill.value += 0.5;
+            draft.currentAction = null;
+        });
+        handleLevelUp(player.exp.current, gainedExp, player.exp.max);
+        
+    }, huntDuration);
+
+  }, [player, toast, updatePlayer, handleLevelUp]);
+
 
   const contextValue = {
-    player: { ...player, strongholds },
+    player: { ...player, strongholds, factions }, // Pass down denormalized data
     updatePlayer,
     setCurrentView,
     handleMoveToHex,
@@ -400,6 +460,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleEquipItem,
     handleUnequipItem,
     handleCraftItem,
+    handleStartHunting,
   };
 
   const PlayerSidebar = () => (

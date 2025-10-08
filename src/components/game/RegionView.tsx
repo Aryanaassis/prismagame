@@ -21,7 +21,7 @@ interface RegionViewProps {
 
 export default function RegionView({ regionId }: RegionViewProps) {
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
@@ -246,6 +246,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
             onAttack={handleAttack}
             onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
             onTalk={handleTalk}
+            onHunt={handleStartHunting}
             biome={biome}
         />
     </div>

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Swords, Map, Axe, Pickaxe, Hand, Store, UserSquare } from 'lucide-react';
+import { Swords, Map, Axe, Pickaxe, Hand, Store, UserSquare, Crosshair } from 'lucide-react';
 import { AxialCoordinates, Player, Enemy } from '@/lib/types';
 import { getRegionTileInfo } from './RegionGrid';
 import { BiomeType } from './GameView';
@@ -14,10 +14,11 @@ interface RegionActionsPanelProps {
   onAttack: (enemy: Enemy) => void;
   onTrade: () => void;
   onTalk: () => void;
+  onHunt: () => void;
   biome: BiomeType;
 }
 
-const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade, onTalk, biome }: RegionActionsPanelProps) => {
+const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack, onTrade, onTalk, onHunt, biome }: RegionActionsPanelProps) => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
 
   const renderContextualActions = () => {
@@ -32,24 +33,32 @@ const RegionActionsPanel = ({ selectedTile, player, onMove, onHarvest, onAttack,
       return <Button size="lg" className="col-span-5" onClick={() => onMove(selectedTile)}><Map className="mr-2" style={iconStyle} /> Move to ({selectedTile.q}, {selectedTile.r})</Button>;
     }
     
-    const canDoAction = player.hp.current > 0;
+    const canDoAction = player.hp.current > 0 && !player.currentAction;
+    const canHunt = ['forest', 'plains'].includes(biome) && !tileInfo.enemy && !tileInfo.hasMerchant && !tileInfo.npc;
+
 
     const availableResources = tileInfo.resources.filter(res => ['wood', 'stone', 'berries'].includes(res)) as Resource[];
 
     return (
       <>
-        {tileInfo.npc && <Button size="lg" variant="secondary" onClick={onTalk}><UserSquare className="mr-2" style={iconStyle} />Talk to {tileInfo.npc.name}</Button>}
-        {tileInfo.hasMerchant && <Button size="lg" variant="secondary" onClick={onTrade}><Store className="mr-2" style={iconStyle} />Trade</Button>}
+        {tileInfo.npc && <Button size="lg" variant="secondary" onClick={onTalk} disabled={!canDoAction}><UserSquare className="mr-2" style={iconStyle} />Talk to {tileInfo.npc.name}</Button>}
+        {tileInfo.hasMerchant && <Button size="lg" variant="secondary" onClick={onTrade} disabled={!canDoAction}><Store className="mr-2" style={iconStyle} />Trade</Button>}
         {tileInfo.enemy && <Button size="lg" variant="destructive" onClick={() => onAttack(tileInfo.enemy!)} disabled={!canDoAction}><Swords className="mr-2" style={iconStyle} />Attack {tileInfo.enemy.name}</Button>}
         {availableResources.includes('wood') && <Button size="lg" variant="secondary" onClick={() => onHarvest('wood')} disabled={!canDoAction}><Axe className="mr-2" style={iconStyle} />Chop Wood</Button>}
         {availableResources.includes('stone') && <Button size="lg" variant="secondary" onClick={() => onHarvest('stone')} disabled={!canDoAction}><Pickaxe className="mr-2" style={iconStyle} />Mine Stone</Button>}
         {availableResources.includes('berries') && <Button size="lg" variant="secondary" onClick={() => onHarvest('berries')} disabled={!canDoAction}><Hand className="mr-2" style={iconStyle} />Forage Berries</Button>}
+        {canHunt && <Button size="lg" variant="secondary" onClick={onHunt} disabled={!canDoAction}><Crosshair className="mr-2" style={iconStyle} />Hunt</Button>}
         
-        {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.hasMerchant && !tileInfo.npc && (
+        {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.hasMerchant && !tileInfo.npc && !canHunt && (
             <div className="col-span-5 text-center text-muted-foreground pt-2">
                 <p>You are at ({player.position.q}, {player.position.r}). Nothing to do here.</p>
             </div>
         )}
+         {player.currentAction && (
+             <div className="col-span-5 text-center text-accent pt-2 animate-pulse">
+                <p>Hunting...</p>
+            </div>
+         )}
       </>
     );
   };

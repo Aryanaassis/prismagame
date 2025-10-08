@@ -6,6 +6,7 @@ import { Player } from '@/lib/types';
 import Link from 'next/link';
 import { Shield } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { useState, useEffect } from 'react';
 
 interface PlayerProfilePanelProps {
   player: Player;
@@ -15,6 +16,24 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   const avatar = mockItems.find(img => img.id === 'player-avatar');
   const { factions } = usePlayer();
   const playerFaction = factions.find(f => f.id === player.factionId);
+  const [actionProgress, setActionProgress] = useState(0);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (player.currentAction) {
+      interval = setInterval(() => {
+        const now = Date.now();
+        const { startTime, endTime } = player.currentAction;
+        const totalDuration = endTime - startTime;
+        const elapsed = now - startTime;
+        const progress = Math.min(100, (elapsed / totalDuration) * 100);
+        setActionProgress(progress);
+      }, 100);
+    } else {
+      setActionProgress(0);
+    }
+    return () => clearInterval(interval);
+  }, [player.currentAction]);
 
   return (
     <Card>
@@ -44,6 +63,14 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {player.currentAction && (
+          <div>
+            <div className="flex justify-between text-sm mb-1">
+              <span className="capitalize animate-pulse">{player.currentAction.type}...</span>
+            </div>
+            <Progress value={actionProgress} className="h-2" />
+          </div>
+        )}
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>HP</span>

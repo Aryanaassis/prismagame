@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -26,6 +26,7 @@ interface PlayerContextType {
   handleEquipItem: (item: InventoryItem) => void;
   handleUnequipItem: (slot: keyof Player['equipment']) => void;
   handleCraftItem: (recipe: Recipe) => void;
+  handleStartHunting: () => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

@@ -293,7 +293,9 @@ export const mockPlayer: Player = {
     { id: 'woodcutting', name: 'Woodcutting', value: 1.0 },
     { id: 'mining', name: 'Mining', value: 1.0 },
     { id: 'foraging', name: 'Foraging', value: 1.0 },
+    { id: 'hunting', name: 'Hunting', value: 1.0 },
   ],
   factionId: null,
-  currentView: { type: 'world' }
+  currentView: { type: 'world' },
+  currentAction: null,
 };
