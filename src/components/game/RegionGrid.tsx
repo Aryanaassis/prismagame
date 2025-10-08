@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import React from 'react';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
             if (resourceNoise > 0.4) resources.push('wood');
             if (enemyNoise > 0.95) enemy = mockEnemies.find(e => e.id === 'wolf') || null;
             else if (enemyNoise > 0.8) enemy = mockEnemies.find(e => e.id === 'goblin') || null;
+            if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-1'); // Old Man Willow
         } else {
             type = 'plains'; icon = <Leaf size={18} />;
         }
@@ -45,6 +46,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
             if (resourceNoise > 0.3) resources.push('stone');
             if (resourceNoise > 0.6) resources.push('iron-ore');
             if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'rock-golem') || null;
+            if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-2'); // Grizelda
         } else {
             type = 'plains'; icon = <Leaf size={18} />;
         }
@@ -54,7 +56,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
             type = 'plains'; icon = <Leaf size={18} />;
             if (resourceNoise > 0.8) resources.push('berries');
             if (poiNoise > 0.98) hasMerchant = true;
-            if (poiNoise < 0.05) npc = mockNPCs[Math.floor(pseudoRandom(q,r, 'npc-select')*mockNPCs.length)];
+            if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius
             if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null;
         } else {
             type = 'forest'; icon = <Trees size={18} />;

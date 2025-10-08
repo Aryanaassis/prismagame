@@ -231,7 +231,7 @@ export const mockNPCs: NPC[] = [
         id: 'npc-2',
         name: 'Grizelda the Blacksmith',
         description: 'A tough-as-nails blacksmith who can teach you a thing or two about crafting.',
-        questIds: ['craft-pickaxe', 'forge-ingots'],
+        questIds: ['craft-pickaxe', 'forge-ingots', 'mine-iron'],
     },
      {
         id: 'npc-3',
