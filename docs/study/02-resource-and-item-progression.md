@@ -17,43 +17,69 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   **Armaduras Leves**: Armadura de Pano (usando Torn Cloth).
     *   **Comida Básica**: Pão (usando Trigo).
 
-## Tier 2: A Era do Ferro (Níveis 10-25)
+## Tier 2: A Era do Couro (Níveis 10-20)
 
-*   **Biomas**: Montanhas Baixas, Florestas Densas.
-*   **Recursos Naturais**:
-    *   **Minério de Ferro (Iron Ore)**: Encontrado em veios de minério nas montanhas. Requer Picareta de Pedra ou melhor.
+*   **Biomas**: Florestas Densas.
 *   **Drops de Criaturas (Tier 2)**:
     *   **Lobo (Wolf)**: Pele de Lobo (Wolf Pelt), Dente de Lobo (Wolf Fang).
+*   **Itens Fabricáveis (Workbench)**:
+    *   **Armaduras Médias**: Armadura de Couro (usando Pele de Lobo).
+
+## Tier 3: A Era do Ferro (Níveis 20-30)
+
+*   **Biomas**: Montanhas Baixas.
+*   **Recursos Naturais**:
+    *   **Minério de Ferro (Iron Ore)**: Encontrado em veios de minério nas montanhas. Requer Picareta de Pedra ou melhor.
 *   **Recursos Processados (Forge)**:
     *   **Carvão (Charcoal)**: Feito de Madeira.
     *   **Lingote de Ferro (Iron Ingot)**: Feito de Minério de Ferro e Carvão.
-    *   **Placa de Ferro (Iron Plate)**: Feita de Lingotes de Ferro.
 *   **Itens Fabricáveis (Forge & Workbench)**:
-    *   **Ferramentas de Ferro**: Machado de Ferro, Picareta de Ferro. (Permitem coleta mais rápida e acesso a recursos de Tier 3).
+    *   **Ferramentas de Ferro**: Machado de Ferro, Picareta de Ferro.
     *   **Armas de Ferro**: Espada de Ferro, Machado de Ferro.
-    *   **Armaduras Médias**: Armadura de Couro (usando Pele de Lobo), Armadura de Placas de Ferro.
-    *   **Componentes**: Mecanismo Básico (usando Lingotes de Ferro e Madeira).
+    *   **Armaduras de Placas**: Armadura de Placas de Ferro.
 
-## Tier 3: A Era do Aço e Artefatos (Níveis 25+)
+## Tier 4: A Era do Aço (Níveis 30-40)
 
-*   **Biomas**: Picos das Montanhas, Cavernas, Pontos de Interesse (POIs) especiais.
+*   **Biomas**: Picos das Montanhas, Cavernas.
 *   **Recursos Naturais**:
-    *   **Carvão Mineral (Coal)**: Versão de maior qualidade encontrada em veios profundos (distinto do Carvão feito de madeira), necessária para aço.
-*   **Drops de Criaturas (Tier 3)**:
-    *   **Golem de Pedra (Rock Golem)**: Fragmento de Golem (Golem Fragment), Coração Elemental (Elemental Core - raríssimo).
+    *   **Carvão Mineral (Coal)**: Versão de maior qualidade do carvão.
+*   **Drops de Criaturas (Tier 3-4)**:
+    *   **Golem de Pedra (Rock Golem)**: Fragmento de Golem (Golem Fragment).
 *   **Recursos Processados (Forge Avançada)**:
     *   **Lingote de Aço (Steel Ingot)**: Feito de Lingote de Ferro e Carvão Mineral.
-*   **Itens Fabricáveis (Forge & Workbench Avançados)**:
-    *   **Ferramentas de Aço**: Picareta de Aço (necessária para coletar os minérios mais raros).
-    *   **Armas de Aço**: Espada Longa de Aço.
-    *   **Armaduras Pesadas**: Armadura de Aço, Escudo de Golem (usando Fragmentos de Golem).
-    *   **Consumíveis Avançados (Alchemy Table)**: Poções de Força, Poções de Pele de Pedra (Stoneskin).
+*   **Itens Fabricáveis (Forge Avançada)**:
+    *   **Ferramentas de Aço**, **Armas de Aço**, **Armaduras Pesadas de Aço**.
+
+## Tier 5: A Era da Obsidiana (Níveis 40-50)
+
+*   **Biomas**: Ilhas Vulcânicas.
+*   **Recursos Naturais**:
+    *   **Obsidiana Bruta (Raw Obsidian)**: Coletada de fluxos de lava resfriados. Requer Picareta de Aço.
+*   **Itens Fabricáveis**:
+    *   Armas de Obsidiana (maior dano, menor durabilidade).
+
+## Tier 6: A Era Glacial (Níveis 50-60)
+
+*   **Biomas**: Tundra, Picos Congelados.
+*   **Recursos Naturais**:
+    *   **Gelo Eterno (Froststeel Ore)**: Um minério encontrado congelado em geleiras.
+*   **Drops de Criaturas (Tier 6)**:
+    *   **Lobo-Gélido (Frost Wolf)**: Pele de Lobo Gélido.
+*   **Itens Fabricáveis**:
+    *   Equipamentos de Gelo Eterno (com resistência a frio).
+    *   Armadura de Pele de Lobo Gélido.
+
+## Tier 7-10: Eras Míticas (Níveis 60+)
+
+*   **Recursos**: Mithril, Adamantina, Essência Etérea, Fragmentos Lendários.
+*   **Itens**: Equipamentos de fim de jogo, artefatos e itens lendários que exigem múltiplos recursos raros de diferentes biomas de alto nível.
 
 ## Resumo da Progressão de Ferramentas
 
 A progressão de ferramentas age como um "gate" (portão) para os Tiers de recursos:
 
-1.  **Mãos Nuas**: Pode coletar galhos e pedras soltas (conceitualmente o início).
-2.  **Ferramentas de Pedra**: Permitem coletar Madeira de forma eficiente e **Minério de Ferro** (Tier 2).
-3.  **Ferramentas de Ferro**: Permitem coletar recursos de Tier 2 de forma mais rápida e coletar os primeiros recursos de Tier 3 (como Carvão Mineral).
-4.  **Ferramentas de Aço**: Necessárias para coletar os recursos mais raros e de mais alto nível (ex: Mithril, Adamantina - futuros).
+1.  **Mãos Nuas**: Pode coletar galhos e pedras soltas.
+2.  **Ferramentas de Pedra**: Permitem coletar Madeira e **Minério de Ferro** (Tier 3).
+3.  **Ferramentas de Ferro**: Permitem coletar recursos até o **Carvão Mineral** (Tier 4).
+4.  **Ferramentas de Aço**: Necessárias para **Obsidiana** (Tier 5) e **Gelo Eterno** (Tier 6).
+5.  **Ferramentas de Mithril/Adamantina**: Necessárias para os recursos mais raros do fim de jogo (Tier 8+).
