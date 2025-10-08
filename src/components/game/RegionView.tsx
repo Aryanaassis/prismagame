@@ -169,7 +169,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
         draft.gold += earnings;
         
         // Add tax to faction treasury if stronghold is controlled
-        const stronghold = player.strongholds.find(s => s.id === `${q}_${r}`);
+        const stronghold = draft.strongholds.find(s => s.id === `${q}_${r}`);
         if(stronghold && stronghold.factionId) {
             const tax = Math.floor(earnings * stronghold.taxRate);
             // This is a client-side simulation. In a real app, this would be a server-side transaction.
@@ -202,7 +202,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
                 onClose={() => setInteractingWithNpc(null)}
               />;
     }
-    if (isTrading && currentTileInfo.hasMerchant) {
+    if (isTrading && currentTileInfo.npc?.profession === 'Merchant') {
       return <TradePanel 
                 player={player}
                 onBuy={handleBuyItem}

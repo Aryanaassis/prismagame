@@ -15,7 +15,7 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
     return x - Math.floor(x);
 }
 
-export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; hasMerchant: boolean, npc: NPC | null } => {
+export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; npc: NPC | null } => {
   const terrainNoise = pseudoRandom(q, r, `terrain-${parentBiome}`);
   const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
   const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
@@ -25,7 +25,6 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
   let type: 'mountain' | 'forest' | 'plains' | 'water';
   let resources: string[] = [];
   let icon: React.ReactNode;
-  let hasMerchant = false;
   let npc: NPC | null = null;
   
   switch(parentBiome) {
@@ -55,8 +54,8 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
         if (terrainNoise > 0.1) {
             type = 'plains'; icon = <Leaf size={18} />;
             if (resourceNoise > 0.8) resources.push('berries');
-            if (poiNoise > 0.98) hasMerchant = true;
-            if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius
+            if (poiNoise > 0.98) npc = mockNPCs.find(n => n.id === 'npc-4'); // Silas the Merchant
+            else if (poiNoise < 0.05) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius
             if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null;
         } else {
             type = 'forest'; icon = <Trees size={18} />;
@@ -69,7 +68,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
         type = 'plains'; icon = <Leaf size={18} />;
   }
 
-  return { type, icon, resources, enemy, hasMerchant, npc };
+  return { type, icon, resources, enemy, npc };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -123,8 +122,8 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
             onClick={() => onTileClick({ q, r })}
         >
             <div className="text-white/50 opacity-80">{tileInfo.icon}</div>
-            {tileInfo.hasMerchant && <div className="absolute text-yellow-400"><Store size={16}/></div>}
-            {tileInfo.npc && <div className="absolute text-cyan-300"><UserSquare size={16}/></div>}
+            {tileInfo.npc?.profession === 'Merchant' && <div className="absolute text-yellow-400"><Store size={16}/></div>}
+            {tileInfo.npc && tileInfo.npc.profession !== 'Merchant' && <div className="absolute text-cyan-300"><UserSquare size={16}/></div>}
             {tileInfo.enemy && !isPlayerOnTile && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
             {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
         </div>

@@ -226,18 +226,28 @@ export const mockNPCs: NPC[] = [
         name: 'Old Man Willow',
         description: 'A weathered old man who seems to know everything about the forests.',
         questIds: ['gather-wood', 'hunt-wolves'],
+        profession: 'Herbalist',
     },
     {
         id: 'npc-2',
         name: 'Grizelda the Blacksmith',
         description: 'A tough-as-nails blacksmith who can teach you a thing or two about crafting.',
-        questIds: ['craft-pickaxe', 'forge-ingots', 'mine-iron'],
+        questIds: ['craft-pickaxe', 'forge-ingots', 'mine-iron', 'defeat-golem'],
+        profession: 'Blacksmith',
     },
      {
         id: 'npc-3',
         name: 'Captain Valerius',
         description: 'The stern captain of the local guard, always looking for recruits to deal with local pests.',
-        questIds: ['clear-goblins', 'defeat-golem'],
+        questIds: ['clear-goblins'],
+        profession: 'Guard',
+    },
+    {
+        id: 'npc-4',
+        name: 'Silas the Wanderer',
+        description: 'A traveling merchant with goods from all corners of the world.',
+        questIds: [],
+        profession: 'Merchant',
     }
 ];
 
@@ -266,7 +276,10 @@ export const mockPlayer: Player = {
   hp: { current: 50, max: 50 },
   mp: { current: 20, max: 20 },
   exp: { current: 0, max: 100 },
-  stats: { attack: 5, defense: 2 },
+  stats: {
+    attack: 5,
+    defense: 2,
+  },
   gold: 10,
   equipment: {
     mainHand: null,

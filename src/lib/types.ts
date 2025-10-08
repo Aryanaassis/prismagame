@@ -119,6 +119,7 @@ export interface NPC {
   name: string;
   description: string;
   questIds: string[];
+  profession: 'Blacksmith' | 'Guard' | 'Herbalist' | 'Merchant' | 'Mystic';
 }
 
 export type GameView = { type: 'world' } | { type: 'region', regionId: string };
