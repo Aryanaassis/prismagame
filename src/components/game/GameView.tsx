@@ -59,9 +59,6 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
     style={style}
     onClick={onClick}
   >
-    <div className="absolute text-white/20 text-[8px] pointer-events-none">
-      {q},{r}
-    </div>
     {children}
   </div>
 );
