@@ -46,6 +46,7 @@ export interface Skill {
   id: 'woodcutting' | 'mining' | 'foraging' | 'hunting' | 'swordsmanship' | 'defense' | 'blacksmithing' | 'armorcrafting' | 'leatherworking';
   name: string;
   value: number;
+  isLocked: boolean;
 }
 
 export interface Enemy {
@@ -180,6 +181,7 @@ export interface Player {
   position: AxialCoordinates;
   worldPosition: AxialCoordinates;
   skills: Skill[];
+  skillPointsCap: number;
   factionId: string | null;
   currentView: GameView;
   factions: Faction[]; // client-side only denormalization

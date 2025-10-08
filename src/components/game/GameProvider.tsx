@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -33,7 +33,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   const addLog = React.useCallback((message: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour12: false });
-    setLogs(prevLogs => [...prevLogs, { time, message }]);
+    setLogs(prevLogs => [{ time, message },...prevLogs, ]);
   }, []);
 
   const addChatMessage = React.useCallback((message: ChatMessage) => {
@@ -90,7 +90,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             addLog(message);
         }, 0);
     }
-}, [updatePlayer, toast, player.exp.current, player.exp.max, addLog]);
+}, [updatePlayer, toast, addLog]);
 
   const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
     let questDef: Quest | undefined;
@@ -504,7 +504,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             }
 
             const currentSkill = draft.skills.find(s => s.id === skillId);
-            if (currentSkill) {
+            if (currentSkill && !currentSkill.isLocked) {
                 currentSkill.value += 0.1;
             }
             
@@ -547,8 +547,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     addLog(startMessage);
 
     setTimeout(() => {
-        const huntingSkill = player.skills.find(s => s.id === 'hunting')?.value || 1;
-        const roll = Math.random() * huntingSkill;
+        const huntingSkill = player.skills.find(s => s.id === 'hunting');
+        const roll = Math.random() * (huntingSkill?.value || 1);
         let gainedExp = 0;
         let gainedGold = 0;
         let loot: InventoryItem[] = [];
@@ -583,7 +583,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
                 }
             });
             const skill = draft.skills.find(s => s.id === 'hunting');
-            if(skill) skill.value += 0.5;
+            if(skill && !skill.isLocked) skill.value += 0.5;
             draft.currentAction = null;
         });
         handleLevelUp(player.exp.current, gainedExp, player.exp.max);
@@ -592,6 +592,20 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   }, [player, toast, updatePlayer, handleLevelUp, addLog]);
 
+  const toggleSkillLock = React.useCallback((skillId: Skill['id']) => {
+    updatePlayer(draft => {
+      const skill = draft.skills.find(s => s.id === skillId);
+      if (skill) {
+        skill.isLocked = !skill.isLocked;
+        const status = skill.isLocked ? "locked" : "unlocked";
+        addLog(`Skill <strong>${skill.name}</strong> is now ${status}.`);
+        toast({
+          title: `Skill ${status}`,
+          description: `You will ${skill.isLocked ? 'no longer' : 'now'} gain experience in ${skill.name}.`
+        });
+      }
+    });
+  }, [updatePlayer, addLog, toast]);
 
   const contextValue = {
     player: { ...player, strongholds, factions }, // Pass down denormalized data
@@ -620,6 +634,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleStartHarvesting,
     handleUseItem,
     handleSpendAttributePoint,
+    toggleSkillLock,
     logs,
     addLog,
     chatMessages,
@@ -640,7 +655,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           <AccordionItem value="skills">
             <AccordionTrigger>Skills</AccordionTrigger>
             <AccordionContent>
-              <SkillsPanel player={player} />
+              <SkillsPanel player={player} onToggleLock={toggleSkillLock} />
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="quests">
