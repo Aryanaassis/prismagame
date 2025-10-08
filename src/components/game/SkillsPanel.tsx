@@ -1,22 +1,36 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Player } from '@/lib/types';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface SkillsPanelProps {
   player: Player;
 }
 
 const SkillRow = ({ name, value }: { name: string; value: number }) => {
-  const integerPart = Math.floor(value);
-  const fractionalPart = (value - integerPart) * 100;
+  const level = Math.floor(value);
+  const progressPercentage = (value - level) * 100;
+  const progressValue = Math.round(progressPercentage);
 
   return (
-    <div>
-      <div className="flex justify-between text-sm mb-1">
-        <span className="font-medium">{name}</span>
-        <span className="text-muted-foreground">{value.toFixed(1)}</span>
-      </div>
-      <Progress value={fractionalPart} aria-label={`${name} skill progress`} />
+    <div className="flex items-center gap-4 text-sm">
+      <span className="font-medium w-28 truncate" title={name}>{name}</span>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger className="w-full">
+            <Progress value={progressPercentage} aria-label={`${name} skill progress`} />
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Progresso: {progressValue} / 100</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+      <span className="text-muted-foreground font-bold w-16 text-right">Nível {level}</span>
     </div>
   );
 };
@@ -25,9 +39,9 @@ const SkillsPanel = ({ player }: SkillsPanelProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg font-headline">Skills</CardTitle>
+        <CardTitle className="text-lg font-headline">Habilidades</CardTitle>
       </CardHeader>
-      <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
+      <CardContent className="flex flex-col gap-4">
         {player.skills.map(skill => (
           <SkillRow key={skill.id} name={skill.name} value={skill.value} />
         ))}
