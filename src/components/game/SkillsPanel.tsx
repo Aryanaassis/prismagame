@@ -22,7 +22,7 @@ const SkillRow = ({ name, value }: { name: string; value: number }) => {
       <span className="font-medium w-28 truncate" title={name}>{name}</span>
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger className="flex-grow">
+          <TooltipTrigger className="w-full">
             <Progress value={progressPercentage} aria-label={`${name} skill progress`} />
           </TooltipTrigger>
           <TooltipContent>
@@ -30,7 +30,7 @@ const SkillRow = ({ name, value }: { name: string; value: number }) => {
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
-      <span className="text-muted-foreground font-bold w-16 text-right">Nível {level}</span>
+      <span className="font-bold w-16 text-right">{level}</span>
     </div>
   );
 };
@@ -42,6 +42,11 @@ const SkillsPanel = ({ player }: SkillsPanelProps) => {
         <CardTitle className="text-lg font-headline">Habilidades</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground px-1">
+          <span className="font-medium w-28">Habilidade</span>
+          <span className="font-medium w-full text-center">Progresso</span>
+          <span className="font-bold w-16 text-right">Nível</span>
+        </div>
         {player.skills.map(skill => (
           <SkillRow key={skill.id} name={skill.name} value={skill.value} />
         ))}
