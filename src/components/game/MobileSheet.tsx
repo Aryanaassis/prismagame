@@ -20,11 +20,14 @@ export default function MobileSheet({ children }: { children: React.ReactNode })
           </Button>
         </div>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[60%] p-0 border-t">
+      <SheetContent side="bottom" className="h-[60%] flex flex-col pt-4">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 h-2 w-16 rounded-full bg-muted" />
         <SheetHeader className="sr-only">
           <SheetTitle>Game Panel</SheetTitle>
         </SheetHeader>
-        {children}
+        <div className="flex-grow min-h-0">
+          {children}
+        </div>
       </SheetContent>
     </Sheet>
   )
