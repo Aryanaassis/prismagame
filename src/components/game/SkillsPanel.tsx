@@ -22,7 +22,7 @@ const SkillRow = ({ name, value }: { name: string; value: number }) => {
       <span className="font-medium w-28 truncate" title={name}>{name}</span>
       <TooltipProvider>
         <Tooltip>
-          <TooltipTrigger className="w-full">
+          <TooltipTrigger className="flex-grow">
             <Progress value={progressPercentage} aria-label={`${name} skill progress`} />
           </TooltipTrigger>
           <TooltipContent>
