@@ -48,7 +48,7 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean }) => (
+const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected, title }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean; title: string }) => (
   <div
     className={cn(
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2',
@@ -57,7 +57,7 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
       isSelected ? 'border-accent ring-2 ring-accent z-10' : 'border-transparent'
     )}
     style={style}
-    title={`(${q}, ${r}) - ${type}`}
+    title={title}
     onClick={onClick}
   >
     <div className="absolute text-white/20 text-[8px] pointer-events-none">
@@ -159,7 +159,14 @@ const GameView = () => {
               };
 
               const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
+              let inactivityText = 'Untouched';
+              if (stronghold?.lastActivityAt) {
+                  const days = Math.floor((Date.now() - stronghold.lastActivityAt) / (1000 * 60 * 60 * 24));
+                  inactivityText = `Inactive for ${days} days`;
+              }
               
+              const title = `(${q}, ${r}) - ${tileInfo.type} - ${inactivityText}`;
+
               return (
                  <Hexagon
                   key={`${q}-${r}`}
@@ -170,6 +177,7 @@ const GameView = () => {
                   onClick={() => handleHexClick({ q, r })}
                   isContested={!!stronghold?.battle}
                   isSelected={isSelected}
+                  title={title}
                 >
                   <div className="z-10 text-white opacity-50">
                     {isPlayerHex ? <User size={24} /> : tileInfo.icon}

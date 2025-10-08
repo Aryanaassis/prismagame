@@ -9,7 +9,7 @@ export const mockItems: Item[] = [
   { id: 'stone', name: 'Stone', description: 'A common piece of stone.', imageUrl: 'https://picsum.photos/seed/item9/64/64', aiHint: 'pixel rock', type: 'resource', value: 2 },
   { id: 'bone-shards', name: 'Bone Shards', description: 'Sharp fragments of bone from a defeated creature.', imageUrl: 'https://picsum.photos/seed/item14/64/64', aiHint: 'pixel bone', type: 'resource', value: 3 },
   { id: 'torn-cloth', name: 'Torn Cloth', description: 'A scrap of rough, torn cloth.', imageUrl: 'https://picsum.photos/seed/item15/64/64', aiHint: 'pixel cloth', type: 'resource', value: 2 },
-  { id: 'berries', name: 'Berries', description: 'A handful of wild berries.', imageUrl: 'https://picsum.photos/seed/item11/64/64', aiHint: 'pixel berries', type: 'consumable', value: 3 },
+  { id: 'berries', name: 'Berries', description: 'A handful of wild berries.', imageUrl: 'https://picsum.photos/seed/item11/64/64', aiHint: 'pixel berries', type: 'consumable', value: 3, effects: { heal: 5 } },
   { id: 'stone-axe', name: 'Stone Axe', description: 'A crude axe for chopping weak trees.', imageUrl: 'https://picsum.photos/seed/item16/64/64', aiHint: 'pixel axe', type: 'weapon', slot: 'mainHand', stats: { attack: 2 }, value: 15 },
   { id: 'stone-pickaxe', name: 'Stone Pickaxe', description: 'A crude pickaxe for mining soft rock.', imageUrl: 'https://picsum.photos/seed/item17/64/64', aiHint: 'pixel pickaxe', type: 'weapon', slot: 'mainHand', stats: { attack: 1 }, value: 15 },
   { id: 'cloth-armor', name: 'Cloth Armor', description: 'Simple armor made from scraps of cloth.', imageUrl: 'https://picsum.photos/seed/item18/64/64', aiHint: 'pixel tunic', type: 'armor', slot: 'body', stats: { defense: 2 }, value: 20 },
@@ -102,6 +102,16 @@ export const mockRecipes: Recipe[] = [
       output: { id: 'stone-sword', quantity: 1 },
     },
     {
+      id: 'stone-pickaxe',
+      name: 'Stone Pickaxe',
+      description: 'Craft a crude pickaxe for mining.',
+      inputs: [
+        { id: 'stone', quantity: 2 },
+        { id: 'wood', quantity: 1 },
+      ],
+      output: { id: 'stone-pickaxe', quantity: 1 },
+    },
+    {
       id: 'cloth-armor',
       name: 'Cloth Armor',
       description: 'Craft simple armor from cloth scraps.',
@@ -186,7 +196,6 @@ export const mockQuests: Quest[] = [
         description: 'As florestas densas são território dos lobos. Suas peles são perfeitas para armaduras melhores.',
         objectives: [
             { id: 'obj1', description: 'Derrotar 5 Lobos', type: 'defeat', targetId: 'wolf', quantity: 5 },
-            { id: 'obj2', description: 'Coletar 3 Peles de Lobo', type: 'harvest', targetId: 'wolf-pelt', quantity: 3 },
         ],
         rewards: { exp: 100, gold: 80 }
     },
@@ -264,7 +273,7 @@ export const mockPlayerFactions: PlayerFactionStatus[] = [
 ];
 
 export const mockStrongholdClaims: StrongholdClaim[] = [
-    { id: '0_0', factionId: null, battle: null, taxRate: 0.05 },
+    { id: '0_0', factionId: null, battle: null, taxRate: 0.05, lastActivityAt: null },
 ];
 
 
@@ -295,6 +304,7 @@ export const mockPlayer: Player = {
   },
   inventory: [
     { id: 'healing-potion', quantity: 3 },
+    { id: 'berries', quantity: 5 },
   ],
   position: { q: 0, r: 0 },
   worldPosition: { q: 0, r: 0 },

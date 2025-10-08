@@ -115,6 +115,7 @@ export interface StrongholdClaim {
   factionId: string | null;
   battle: Battle | null;
   taxRate: number; // 0-10%
+  lastActivityAt: number | null; // Timestamp of the last significant player action
 }
 
 export interface NPC {
