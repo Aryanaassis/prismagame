@@ -26,8 +26,8 @@ Este documento detalha as criaturas, seus habitats, comportamentos e o papel que
 
 *   **Nível**: 20-28
 *   **Bioma**: Montanhas Altas, Cavernas Profundas.
-*   **Loot**: Fragmento de Golem, Minério de Ferro, Coração Elemental (raro).
-*   **Papel**: Atuar como um "chefe" regional e fornecer materiais para equipamentos de Aço.
+*   **Loot**: **Fragmento de Golem (Golem Fragment)**, Minério de Ferro, Coração Elemental (raro).
+*   **Papel**: Atuar como um "chefe" regional e fornecer o material **(Fragmento de Golem)** necessário para fabricar ferramentas de Aço (Tier 4).
 
 ---
 

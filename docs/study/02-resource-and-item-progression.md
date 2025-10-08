@@ -12,7 +12,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Drops de Criaturas (Tier 1)**:
     *   **Goblin**: Fragmentos de Osso (Bone Shards), Pano Rasgado (Torn Cloth).
 *   **Itens Fabricáveis (Workbench & Kitchen)**:
-    *   **Ferramentas de Madeira/Pedra**: Machado de Pedra, Picareta de Pedra. (Necessário para coletar recursos de Tier 2).
+    *   **Ferramentas de Pedra**: Machado de Pedra, Picareta de Pedra. (Necessário para coletar recursos de Tier 3).
     *   **Armas de Madeira/Pedra**: Clava de Madeira, Espada Curta de Pedra.
     *   **Armaduras Leves**: Armadura de Pano (usando Torn Cloth).
     *   **Comida Básica**: Pão (usando Trigo).
@@ -48,7 +48,8 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Recursos Processados (Forge Avançada)**:
     *   **Lingote de Aço (Steel Ingot)**: Feito de Lingote de Ferro e Carvão Mineral.
 *   **Itens Fabricáveis (Forge Avançada)**:
-    *   **Ferramentas de Aço**, **Armas de Aço**, **Armaduras Pesadas de Aço**.
+    *   **Ferramentas de Aço**: Fabricadas com Lingotes de Aço e **Fragmentos de Golem**.
+    *   **Armas de Aço**, **Armaduras Pesadas de Aço**.
 
 ## Tier 5: Mestre (Níveis 40-50)
 
@@ -62,11 +63,11 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 
 *   **Biomas**: Tundra, Picos Congelados.
 *   **Recursos Naturais**:
-    *   **Gelo Eterno (Froststeel Ore)**: Um minério encontrado congelado em geleiras.
+    *   **Minério Gélido (Froststeel Ore)**: Um minério encontrado congelado em geleiras. Requer Picareta de Aço ou melhor.
 *   **Drops de Criaturas (Tier 6)**:
     *   **Lobo-Gélido (Frost Wolf)**: Pele de Lobo Gélido.
 *   **Itens Fabricáveis**:
-    *   Equipamentos de Gelo Eterno (com resistência a frio).
+    *   Equipamentos de Aço Gélido (com resistência a frio).
     *   Armadura de Pele de Lobo Gélido.
 
 ## Tiers 7-10: Lendário, Mítico, Épico e Divino (Níveis 60+)
@@ -81,5 +82,5 @@ A progressão de ferramentas age como um "gate" (portão) para os Tiers de recur
 1.  **Mãos Nuas**: Pode coletar galhos e pedras soltas.
 2.  **Ferramentas de Pedra**: Permitem coletar Madeira e **Minério de Ferro** (Tier 3).
 3.  **Ferramentas de Ferro**: Permitem coletar recursos até o **Carvão Mineral** (Tier 4).
-4.  **Ferramentas de Aço**: Necessárias para **Obsidiana** (Tier 5) e **Gelo Eterno** (Tier 6).
+4.  **Ferramentas de Aço**: Necessárias para **Obsidiana** (Tier 5) e **Minério Gélido** (Tier 6).
 5.  **Ferramentas de Mithril/Adamantina**: Necessárias para os recursos mais raros do fim de jogo (Tier 8+).
