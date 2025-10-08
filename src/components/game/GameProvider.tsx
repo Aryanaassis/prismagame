@@ -51,60 +51,61 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     if (currentXp + xpGain >= maxXp) {
-      updatePlayer(draft => {
-        draft.level += 1;
-        draft.exp.current = (currentXp + xpGain) % maxXp;
-        draft.exp.max = Math.floor(draft.exp.max * 1.5);
-        draft.attributePoints += 3;
-      });
-      toast({
-        title: "Level Up!",
-        description: `You have reached level ${player.level + 1}! You have 3 new attribute points.`,
-      });
+        let newLevel = 0;
+        updatePlayer(draft => {
+            draft.level += 1;
+            newLevel = draft.level;
+            draft.exp.current = (currentXp + xpGain) % maxXp;
+            draft.exp.max = Math.floor(draft.exp.max * 1.5);
+            draft.attributePoints += 3;
+        });
+        toast({
+            title: "Level Up!",
+            description: `You have reached level ${newLevel}! You have 3 new attribute points.`,
+        });
     } else {
-      updatePlayer(draft => {
-        draft.exp.current += xpGain;
-      });
+        updatePlayer(draft => {
+            draft.exp.current += xpGain;
+        });
     }
-  }, [player.level, updatePlayer, toast]);
+}, [updatePlayer, toast]);
 
   const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
     let questDef: Quest | undefined;
-    
+    let shouldComplete = false;
+
     setQuests(produce(draft => {
-        if (action === 'accept') {
-            if (!draft.some(q => q.questId === questId)) {
-                questDef = mockQuests.find(q => q.id === questId);
-                if (questDef) {
-                  draft.push({ questId, status: 'active', progress: {} });
-                }
-            }
-        } else if (action === 'complete') {
-            const questIndex = draft.findIndex(q => q.questId === questId);
-            if (questIndex !== -1) {
-                questDef = mockQuests.find(q => q.id === questId);
-                if (questDef) {
-                    draft[questIndex].status = 'completed';
-                    updatePlayer(playerDraft => {
-                        playerDraft.gold += questDef!.rewards.gold;
-                    });
-                    handleLevelUp(player.exp.current, questDef!.rewards.exp, player.exp.max);
-                }
-            }
+      if (action === 'accept') {
+        if (!draft.some(q => q.questId === questId)) {
+          questDef = mockQuests.find(q => q.id === questId);
+          if (questDef) {
+            draft.push({ questId, status: 'active', progress: {} });
+          }
         }
+      } else if (action === 'complete') {
+        const questIndex = draft.findIndex(q => q.questId === questId);
+        if (questIndex !== -1) {
+          questDef = mockQuests.find(q => q.id === questId);
+          if (questDef) {
+            draft[questIndex].status = 'completed';
+            shouldComplete = true; // Flag to process rewards outside produce
+          }
+        }
+      }
     }));
 
-    // Asynchronously call toast outside of the state update
-    await new Promise(resolve => setTimeout(resolve, 0));
-
-    if (questDef) {
-      if (action === 'accept') {
-        toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
-      } else if (action === 'complete') {
-        toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
-      }
+    // Handle effects outside of the synchronous state update
+    if (shouldComplete && questDef) {
+      updatePlayer(playerDraft => {
+        playerDraft.gold += questDef!.rewards.gold;
+      });
+      handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
+      toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+    } else if (action === 'accept' && questDef) {
+      toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
     }
-  }, [handleLevelUp, player.exp, toast, updatePlayer]);
+  }, [quests, updatePlayer, handleLevelUp, toast, player.exp.current, player.exp.max]);
+
 
   const updateQuestProgress = React.useCallback(async (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
     setQuests(produce(draft => {
@@ -394,10 +395,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     if (!itemDetails || itemDetails.type !== 'consumable') return;
 
     let healAmount = 0;
-
+    
     updatePlayer(draft => {
-        if (itemDetails.id === 'healing-potion') {
-            healAmount = 25;
+        if (itemDetails.effects?.heal) {
+            healAmount = itemDetails.effects.heal;
             draft.hp.current = Math.min(draft.hp.max, draft.hp.current + healAmount);
         }
         // Future items like 'mana-potion' would go here
@@ -412,7 +413,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     if (healAmount > 0) {
-      toast({ title: "You used a Healing Potion", description: `You recovered ${healAmount} HP.`});
+      toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
     }
   }, [updatePlayer, toast]);
 
@@ -535,5 +536,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     </PlayerContext.Provider>
   );
 };
+
+    
 
     
