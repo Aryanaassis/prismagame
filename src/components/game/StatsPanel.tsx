@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Player } from '@/lib/types';
-import { PlusCircle, Coins } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 
 interface StatsPanelProps {
   player: Player;
@@ -81,7 +81,6 @@ const StatsPanel = ({ player, onSpendAttributePoint }: StatsPanelProps) => {
           onIncrement={() => onSpendAttributePoint('defense')}
           canIncrement={canSpendPoints}
         />
-        <StatRow label="Gold" value={player.gold.toLocaleString('en-US')} icon={<Coins size={14} className="text-yellow-400"/>} />
       </CardContent>
     </Card>
   );
