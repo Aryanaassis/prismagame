@@ -393,11 +393,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     const itemDetails = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemDetails || itemDetails.type !== 'consumable') return;
 
+    let healAmount = 0;
+
     updatePlayer(draft => {
         if (itemDetails.id === 'healing-potion') {
-            const healAmount = 25;
+            healAmount = 25;
             draft.hp.current = Math.min(draft.hp.max, draft.hp.current + healAmount);
-            toast({ title: "You used a Healing Potion", description: `You recovered ${healAmount} HP.`});
         }
         // Future items like 'mana-potion' would go here
 
@@ -409,6 +410,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             }
         }
     });
+
+    if (healAmount > 0) {
+      toast({ title: "You used a Healing Potion", description: `You recovered ${healAmount} HP.`});
+    }
   }, [updatePlayer, toast]);
 
   const handleStartHunting = React.useCallback(() => {
@@ -530,3 +535,5 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     </PlayerContext.Provider>
   );
 };
+
+    
