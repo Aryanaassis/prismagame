@@ -18,6 +18,7 @@ import {
   PanelGroup,
   PanelResizeHandle,
 } from "react-resizable-panels";
+import { ScrollArea } from '../ui/scroll-area';
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = React.useState<Player>(mockPlayer);
@@ -52,6 +53,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     let leveledUp = false;
     let newLevel = 0;
+    
     updatePlayer(draft => {
         if (currentXp + xpGain >= maxXp) {
             draft.level += 1;
@@ -66,12 +68,14 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     if (leveledUp) {
-        toast({
-            title: "Level Up!",
-            description: `You have reached level ${newLevel}! You have 3 new attribute points.`,
-        });
+        setTimeout(() => {
+             toast({
+                title: "Level Up!",
+                description: `You have reached level ${newLevel}! You have 3 new attribute points.`,
+            });
+        }, 0);
     }
-}, [updatePlayer, toast]);
+}, [updatePlayer, toast, player.exp.current, player.exp.max]);
 
   const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
     let questDef: Quest | undefined;
@@ -421,7 +425,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   
     if (healAmount > 0) {
-      // Defer the toast to avoid updating state during render
       setTimeout(() => {
         toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
       }, 0);
@@ -519,11 +522,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const PlayerSidebar = () => (
-    <div className="flex flex-col gap-4 p-4 h-full">
-        <PlayerProfilePanel player={player} />
-        <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-        <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-    </div>
+    <ScrollArea className="h-full">
+      <div className="flex flex-col gap-4 p-4">
+          <PlayerProfilePanel player={player} />
+          <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
+          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+      </div>
+    </ScrollArea>
   );
 
   return (
