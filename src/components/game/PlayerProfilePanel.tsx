@@ -4,7 +4,7 @@ import { Progress } from '@/components/ui/progress';
 import { mockItems } from '@/lib/data';
 import { Player } from '@/lib/types';
 import Link from 'next/link';
-import { Shield } from 'lucide-react';
+import { Shield, Coins } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useState, useEffect } from 'react';
 
@@ -92,6 +92,12 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
             <span>{player.exp.current.toLocaleString('en-US')} / {player.exp.max.toLocaleString('en-US')}</span>
           </div>
           <Progress value={(player.exp.current / player.exp.max) * 100} aria-label="Experience points" />
+        </div>
+         <div className="border-t pt-3 mt-1">
+            <div className="flex justify-between items-center text-sm">
+                <span className="text-muted-foreground font-medium flex items-center gap-2"><Coins size={14}/> Gold</span>
+                <span className="font-bold text-lg text-yellow-400">{player.gold.toLocaleString('en-US')}</span>
+            </div>
         </div>
       </CardContent>
     </Card>
