@@ -40,7 +40,7 @@ export interface AxialCoordinates {
 }
 
 export interface Skill {
-  id: 'woodcutting' | 'mining' | 'foraging' | 'hunting';
+  id: 'woodcutting' | 'mining' | 'foraging' | 'hunting' | 'swordsmanship' | 'defense' | 'blacksmithing' | 'armorcrafting' | 'leatherworking';
   name: string;
   value: number;
 }

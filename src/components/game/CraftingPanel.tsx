@@ -14,6 +14,20 @@ interface CraftingPanelProps {
 
 const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
 
+  const canCraft = (recipe: Recipe) => {
+    // Check for required items
+    const hasItems = recipe.inputs.every(input => {
+        const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
+        return itemInInventory && itemInInventory.quantity >= input.quantity;
+    });
+
+    // In a real implementation, you'd check skill requirements here
+    // const hasSkills = recipe.skillRequirements.every(req => { ... });
+    
+    return hasItems; // && hasSkills
+  }
+
+
   return (
     <Card>
       <CardHeader>
@@ -23,10 +37,7 @@ const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
         <ScrollArea className="h-48 pr-4">
           <div className="flex flex-col gap-4">
             {mockRecipes.map(recipe => {
-              const canCraft = recipe.inputs.every(input => {
-                const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
-                return itemInInventory && itemInInventory.quantity >= input.quantity;
-              });
+              const canCraftRecipe = canCraft(recipe);
               const outputItem = mockItems.find(i => i.id === recipe.output.id);
 
               return (
@@ -61,7 +72,7 @@ const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
                       </div>
                     </div>
                   </div>
-                  <Button onClick={() => onCraft(recipe)} disabled={!canCraft}>
+                  <Button onClick={() => onCraft(recipe)} disabled={!canCraftRecipe}>
                     <Hammer className="mr-2 h-4 w-4" /> Craft
                   </Button>
                 </div>

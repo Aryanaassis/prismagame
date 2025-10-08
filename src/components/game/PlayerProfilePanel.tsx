@@ -67,6 +67,7 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="capitalize animate-pulse">{player.currentAction.type}...</span>
+              <span className="text-muted-foreground">{actionProgress.toFixed(0)}%</span>
             </div>
             <Progress value={actionProgress} className="h-2" />
           </div>
