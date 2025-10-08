@@ -46,7 +46,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
     });
   };
 
-  const handleHarvest = (resource: Resource) => {
+  const handleHarvest = async (resource: Resource) => {
     updatePlayer((draft) => {
       const existingResource = draft.inventory.find((item) => item.id === resource);
       if (existingResource) {
@@ -65,10 +65,10 @@ export default function RegionView({ regionId }: RegionViewProps) {
       title: 'Resource Gathered',
       description: `You gathered 1 ${resource}. Your ${resource === 'wood' ? 'woodcutting' : resource === 'stone' ? 'mining' : 'foraging'} skill increased.`,
     });
-    updateQuestProgress('harvest', resource);
+    await updateQuestProgress('harvest', resource);
   };
 
-  const handleAttack = (enemy: Enemy) => {
+  const handleAttack = async (enemy: Enemy) => {
     const totalAttack = Object.values(player.equipment).reduce(
         (sum, item) => sum + (item?.stats?.attack ?? 0),
         player.stats.attack
@@ -116,7 +116,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
             title: `You defeated the ${enemy.name}!`,
             description: `You gained ${rewards.exp} EXP and ${rewards.gold} Gold.`,
         });
-        updateQuestProgress('defeat', enemy.id);
+        await updateQuestProgress('defeat', enemy.id);
     } else {
         updatePlayer(draft => {
             draft.hp.current = 0;

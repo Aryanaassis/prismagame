@@ -95,27 +95,31 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [handleLevelUp, player.exp.current, player.exp.max, toast, updatePlayer]);
 
-  const updateQuestProgress = React.useCallback((type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
-    setQuests(produce(draft => {
-        draft.forEach(playerQuest => {
-            if (playerQuest.status === 'active') {
-                const questDef = mockQuests.find(q => q.id === playerQuest.questId);
-                questDef?.objectives.forEach(obj => {
-                    if (obj.type === type && obj.targetId === targetId) {
-                        const currentProgress = playerQuest.progress[obj.id] || 0;
-                        if (currentProgress < obj.quantity) {
-                            playerQuest.progress[obj.id] = currentProgress + 1;
-                             toast({
-                                title: "Quest Progress",
-                                description: `${questDef.title}: ${obj.description} (${currentProgress + 1}/${obj.quantity})`,
-                            });
-                        }
-                    }
-                });
+  const updateQuestProgress = React.useCallback(async (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
+    const updatedQuests = produce(quests, draft => {
+      draft.forEach(playerQuest => {
+        if (playerQuest.status === 'active') {
+          const questDef = mockQuests.find(q => q.id === playerQuest.questId);
+          questDef?.objectives.forEach(obj => {
+            if (obj.type === type && obj.targetId === targetId) {
+              const currentProgress = playerQuest.progress[obj.id] || 0;
+              if (currentProgress < obj.quantity) {
+                playerQuest.progress[obj.id] = currentProgress + 1;
+                // Use setTimeout to defer toast notification outside of current render cycle
+                setTimeout(() => {
+                  toast({
+                    title: "Quest Progress",
+                    description: `${questDef.title}: ${obj.description} (${currentProgress + 1}/${obj.quantity})`,
+                  });
+                }, 0);
+              }
             }
-        });
-    }));
-  }, [toast]);
+          });
+        }
+      });
+    });
+    setQuests(updatedQuests);
+  }, [quests, toast]);
 
   const handleSpendAttributePoint = React.useCallback((stat: 'attack' | 'defense') => {
     if (player.attributePoints <= 0) return;
