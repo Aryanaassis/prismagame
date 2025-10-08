@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
@@ -68,32 +68,43 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [player.level, updatePlayer, toast]);
 
-  const handleUpdateQuests = React.useCallback((action: 'accept' | 'complete', questId: string) => {
+  const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
+    let questDef: Quest | undefined;
+    
     setQuests(produce(draft => {
         if (action === 'accept') {
             if (!draft.some(q => q.questId === questId)) {
-                const questDef = mockQuests.find(q=>q.id === questId);
+                questDef = mockQuests.find(q => q.id === questId);
                 if (questDef) {
                   draft.push({ questId, status: 'active', progress: {} });
-                  toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
                 }
             }
         } else if (action === 'complete') {
             const questIndex = draft.findIndex(q => q.questId === questId);
             if (questIndex !== -1) {
-                const questDef = mockQuests.find(q => q.id === questId);
+                questDef = mockQuests.find(q => q.id === questId);
                 if (questDef) {
                     draft[questIndex].status = 'completed';
                     updatePlayer(playerDraft => {
-                        playerDraft.gold += questDef.rewards.gold;
+                        playerDraft.gold += questDef!.rewards.gold;
                     });
-                    handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
-                    toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+                    handleLevelUp(player.exp.current, questDef!.rewards.exp, player.exp.max);
                 }
             }
         }
     }));
-  }, [handleLevelUp, player.exp.current, player.exp.max, toast, updatePlayer]);
+
+    // Asynchronously call toast outside of the state update
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    if (questDef) {
+      if (action === 'accept') {
+        toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+      } else if (action === 'complete') {
+        toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+      }
+    }
+  }, [handleLevelUp, player.exp, toast, updatePlayer]);
 
   const updateQuestProgress = React.useCallback(async (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
     const updatedQuests = produce(quests, draft => {
