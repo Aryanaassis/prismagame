@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -50,22 +50,25 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   }, [updatePlayer, toast]);
 
   const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
-    if (currentXp + xpGain >= maxXp) {
-        let newLevel = 0;
-        updatePlayer(draft => {
+    let leveledUp = false;
+    let newLevel = 0;
+    updatePlayer(draft => {
+        if (currentXp + xpGain >= maxXp) {
             draft.level += 1;
             newLevel = draft.level;
             draft.exp.current = (currentXp + xpGain) % maxXp;
             draft.exp.max = Math.floor(draft.exp.max * 1.5);
             draft.attributePoints += 3;
-        });
+            leveledUp = true;
+        } else {
+            draft.exp.current += xpGain;
+        }
+    });
+
+    if (leveledUp) {
         toast({
             title: "Level Up!",
             description: `You have reached level ${newLevel}! You have 3 new attribute points.`,
-        });
-    } else {
-        updatePlayer(draft => {
-            draft.exp.current += xpGain;
         });
     }
 }, [updatePlayer, toast]);
@@ -94,15 +97,20 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       }
     }));
 
-    // Handle effects outside of the synchronous state update
-    if (shouldComplete && questDef) {
-      updatePlayer(playerDraft => {
-        playerDraft.gold += questDef!.rewards.gold;
-      });
-      handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
-      toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
-    } else if (action === 'accept' && questDef) {
-      toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+    if (questDef) {
+      if (shouldComplete) {
+        // Use a separate async function to handle post-state-update logic
+        const processCompletion = async () => {
+          updatePlayer(playerDraft => {
+            playerDraft.gold += questDef!.rewards.gold;
+          });
+          handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
+          toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+        };
+        await processCompletion();
+      } else if (action === 'accept') {
+        toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+      }
     }
   }, [quests, updatePlayer, handleLevelUp, toast, player.exp.current, player.exp.max]);
 
@@ -131,7 +139,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     }));
   }, [toast]);
 
-  const handleSpendAttributePoint = React.useCallback((stat: 'attack' | 'defense') => {
+  const handleSpendAttributePoint = React.useCallback((stat: Attribute) => {
     if (player.attributePoints <= 0) return;
     
     updatePlayer(draft => {
@@ -345,7 +353,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [player.equipment, toast, updatePlayer]);
 
-  const handleCraftItem = React.useCallback((recipe: Recipe) => {
+  const handleCraftItem = React.useCallback(async (recipe: Recipe) => {
     const hasIngredients = recipe.inputs.every(input => {
       const itemInInventory = player.inventory.find(invItem => invItem.id === input.id);
       return itemInInventory && itemInInventory.quantity >= input.quantity;
@@ -387,35 +395,39 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       title: "Item Crafted!",
       description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
     });
-    updateQuestProgress('craft', recipe.id);
+    await updateQuestProgress('craft', recipe.id);
   }, [player.inventory, toast, updatePlayer, updateQuestProgress]);
 
   const handleUseItem = React.useCallback((inventoryItem: InventoryItem) => {
     const itemDetails = mockItems.find(i => i.id === inventoryItem.id);
     if (!itemDetails || itemDetails.type !== 'consumable') return;
-
+  
     let healAmount = 0;
     
     updatePlayer(draft => {
-        if (itemDetails.effects?.heal) {
-            healAmount = itemDetails.effects.heal;
-            draft.hp.current = Math.min(draft.hp.max, draft.hp.current + healAmount);
+      if (itemDetails.effects?.heal) {
+        healAmount = itemDetails.effects.heal;
+        draft.hp.current = Math.min(draft.hp.max, draft.hp.current + healAmount);
+      }
+      // Future items like 'mana-potion' would go here
+  
+      const itemIndex = draft.inventory.findIndex(i => i.id === inventoryItem.id);
+      if (itemIndex > -1) {
+        draft.inventory[itemIndex].quantity -= 1;
+        if (draft.inventory[itemIndex].quantity === 0) {
+          draft.inventory.splice(itemIndex, 1);
         }
-        // Future items like 'mana-potion' would go here
-
-        const itemIndex = draft.inventory.findIndex(i => i.id === inventoryItem.id);
-        if (itemIndex > -1) {
-            draft.inventory[itemIndex].quantity -= 1;
-            if (draft.inventory[itemIndex].quantity === 0) {
-                draft.inventory.splice(itemIndex, 1);
-            }
-        }
+      }
     });
-
+  
     if (healAmount > 0) {
-      toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
+      // Defer the toast to avoid updating state during render
+      setTimeout(() => {
+        toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
+      }, 0);
     }
   }, [updatePlayer, toast]);
+
 
   const handleStartHunting = React.useCallback(() => {
     if (player.currentAction) return;
@@ -503,6 +515,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleCraftItem,
     handleStartHunting,
     handleUseItem,
+    handleSpendAttributePoint,
   };
 
   const PlayerSidebar = () => (
@@ -536,7 +549,3 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     </PlayerContext.Provider>
   );
 };
-
-    
-
-    

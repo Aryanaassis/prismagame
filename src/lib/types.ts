@@ -133,6 +133,8 @@ export interface PlayerAction {
     endTime: number;
 }
 
+export type Attribute = 'strength' | 'dexterity' | 'intelligence' | 'constitution';
+
 export interface Player {
   id: string;
   name: string;
@@ -142,8 +144,10 @@ export interface Player {
   mp: { current: number; max: number };
   exp: { current: number; max: number };
   stats: {
-    attack: number;
-    defense: number;
+    strength: number;
+    dexterity: number;
+    intelligence: number;
+    constitution: number;
   };
   gold: number;
   equipment: {

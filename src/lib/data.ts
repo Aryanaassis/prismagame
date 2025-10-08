@@ -277,8 +277,10 @@ export const mockPlayer: Player = {
   mp: { current: 20, max: 20 },
   exp: { current: 0, max: 100 },
   stats: {
-    attack: 5,
-    defense: 2,
+    strength: 10,
+    dexterity: 10,
+    intelligence: 10,
+    constitution: 10,
   },
   gold: 10,
   equipment: {
@@ -309,5 +311,7 @@ export const mockPlayer: Player = {
   ],
   factionId: null,
   currentView: { type: 'world' },
+  factions: [],
+  strongholds: [],
   currentAction: null,
 };

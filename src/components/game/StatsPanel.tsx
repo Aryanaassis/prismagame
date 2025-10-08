@@ -1,11 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Player } from '@/lib/types';
-import { PlusCircle } from 'lucide-react';
+import { Player, Attribute } from '@/lib/types';
+import { PlusCircle, Swords, Shield, Zap, Heart, Brain, Bone } from 'lucide-react';
 
 interface StatsPanelProps {
   player: Player;
-  onSpendAttributePoint: (stat: 'attack' | 'defense') => void;
+  onSpendAttributePoint: (stat: Attribute) => void;
 }
 
 const StatRow = ({
@@ -26,7 +26,7 @@ const StatRow = ({
   <div className="flex justify-between items-center text-sm">
     <div className="flex items-center gap-2">
        {icon}
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground capitalize">{label}</span>
       {canIncrement && (
         <Button variant="ghost" size="icon" className="h-5 w-5" onClick={onIncrement}>
           <PlusCircle className="h-4 w-4 text-accent" />
@@ -35,7 +35,7 @@ const StatRow = ({
     </div>
     <span className="font-medium">
       {value}
-      {baseValue !== undefined && value !== baseValue ? (
+      {baseValue !== undefined && value !== baseValue && baseValue > 0 ? (
         <span className="text-xs text-green-400 ml-1">({baseValue})</span>
       ) : null}
     </span>
@@ -46,12 +46,12 @@ const StatsPanel = ({ player, onSpendAttributePoint }: StatsPanelProps) => {
 
   const totalAttack = Object.values(player.equipment).reduce(
     (sum, item) => sum + (item?.stats?.attack ?? 0),
-    player.stats.attack
+    player.stats.strength // Attack is derived from strength
   );
 
   const totalDefense = Object.values(player.equipment).reduce(
     (sum, item) => sum + (item?.stats?.defense ?? 0),
-    player.stats.defense
+    player.stats.constitution // Defense is derived from constitution
   );
   
   const canSpendPoints = player.attributePoints > 0;
@@ -59,7 +59,7 @@ const StatsPanel = ({ player, onSpendAttributePoint }: StatsPanelProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg font-headline">Statistics</CardTitle>
+        <CardTitle className="text-lg font-headline">Attributes</CardTitle>
         {player.attributePoints > 0 && (
           <p className="text-sm text-accent animate-pulse">
             You have {player.attributePoints} attribute points to spend.
@@ -67,20 +67,31 @@ const StatsPanel = ({ player, onSpendAttributePoint }: StatsPanelProps) => {
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <StatRow 
-          label="Attack" 
-          value={totalAttack} 
-          baseValue={player.stats.attack}
-          onIncrement={() => onSpendAttributePoint('attack')}
-          canIncrement={canSpendPoints} 
-        />
-        <StatRow 
-          label="Defense" 
-          value={totalDefense} 
-          baseValue={player.stats.defense}
-          onIncrement={() => onSpendAttributePoint('defense')}
-          canIncrement={canSpendPoints}
-        />
+        {(Object.keys(player.stats) as Attribute[]).map(stat => (
+            <StatRow 
+                key={stat}
+                label={stat}
+                value={player.stats[stat]}
+                onIncrement={() => onSpendAttributePoint(stat)}
+                canIncrement={canSpendPoints}
+            />
+        ))}
+
+        <div className="border-t pt-3 mt-1 space-y-3">
+            <h4 className="text-sm font-medium text-center text-muted-foreground">Combat Stats</h4>
+            <StatRow 
+                label="Total Attack" 
+                value={totalAttack} 
+                baseValue={player.stats.strength}
+                icon={<Swords />}
+            />
+            <StatRow 
+                label="Total Defense" 
+                value={totalDefense} 
+                baseValue={player.stats.constitution}
+                icon={<Shield />}
+            />
+        </div>
       </CardContent>
     </Card>
   );
