@@ -20,16 +20,16 @@ Nosso design é centrado em um ciclo de jogo fundamental:
 
 Para estruturar essa progressão, todo o conteúdo (recursos, criaturas, itens, missões) será organizado em "Tiers". Um jogador progride de um Tier para o outro.
 
-*   **Tier 1 (Iniciante)**: Focado nas planícies e florestas iniciais. Recursos: Madeira, Pedra. Inimigos: Goblins.
-*   **Tier 2 (Intermediário Baixo)**: Leva o jogador para florestas mais densas. Recursos: Couro. Inimigos: Lobos.
-*   **Tier 3 (Intermediário)**: Expande para as montanhas baixas. Recursos: Minério de Ferro. Inimigos: Golems de Pedra.
-*   **Tier 4 (Intermediário Alto)**: Exploração de pântanos e áreas úmidas. Recursos: Ervas raras, couros exóticos. Inimigos: Criaturas do pântano.
-*   **Tier 5 (Avançado Baixo)**: Aventura nos desertos áridos. Recursos: Minerais especiais, Cactos. Sobrevivência ao calor.
-*   **Tier 6 (Avançado)**: Viagem para a tundra e biomas gelados. Recursos: Minérios glaciais. Inimigos: Bestas resistentes ao frio. Requer equipamento térmico.
-*   **Tier 7 (Avançado Alto)**: Descoberta de ilhas vulcânicas. Recursos: Obsidiana, enxofre. Inimigos: Elementais de fogo.
-*   **Tier 8 (Mestre)**: Exploração das profundezas subterrâneas (Underdark). Recursos: Mithril, Adamantina. Inimigos: Criaturas da escuridão.
-*   **Tier 9 (Grande Mestre)**: Acesso a planos astrais ou áreas magicamente corrompidas. Recursos: Essências etéreas. Inimigos: Seres mágicos.
-*   **Tier 10 (Lendário)**: O Coração do Mundo. Desafios de fim de jogo, chefes mundiais. Recursos: Materiais lendários únicos para os melhores itens.
+*   **Tier 1 (A Era do Sobrevivente)**: Foco em sobrevivência básica nas planícies e florestas iniciais. Recursos: Madeira, Pedra. Inimigos: Goblins.
+*   **Tier 2 (A Era do Caçador)**: O jogador domina as florestas densas. Recursos: Couro. Inimigos: Lobos.
+*   **Tier 3 (A Era do Ferro)**: Expansão para as montanhas e o domínio da forja. Recursos: Minério de Ferro. Inimigos: Golems de Pedra.
+*   **Tier 4 (A Era do Aço)**: Conquista dos picos e cavernas profundas. Recursos: Ervas raras, couros exóticos. Inimigos: Criaturas do pântano.
+*   **Tier 5 (A Era do Deserto)**: Sobrevivência e exploração em desertos áridos. Recursos: Minerais especiais, Cactos.
+*   **Tier 6 (A Era do Gelo)**: Viagem para a tundra e biomas congelados. Recursos: Minérios glaciais.
+*   **Tier 7 (A Era Vulcânica)**: Conquista de ilhas vulcânicas perigosas. Recursos: Obsidiana, enxofre. Inimigos: Elementais de fogo.
+*   **Tier 8 (A Era das Profundezas)**: Exploração do subterrâneo (Underdark). Recursos: Mithril, Adamantina.
+*   **Tier 9 (A Era Arcana)**: Acesso a planos astrais ou áreas magicamente corrompidas. Recursos: Essências etéreas.
+*   **Tier 10 (A Era Lendária)**: Conquista do Coração do Mundo. Desafios de fim de jogo e materiais únicos.
 
 ## 4. Harmonia entre Sistemas
 
