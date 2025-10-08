@@ -22,7 +22,7 @@ const NpcDialogPanel = ({ npc, playerQuests, onAcceptQuest, onClose }: NpcDialog
     npc.questIds.includes(q.id) && playerQuests.some(pq => pq.questId === q.id && pq.status === 'completed')
   );
 
-  const activeQuestsForNpc = mockQuests.filter(q => 
+  const activeQuests = mockQuests.filter(q => 
     npc.questIds.includes(q.id) && playerQuests.some(pq => pq.questId === q.id && pq.status === 'active')
   );
 
