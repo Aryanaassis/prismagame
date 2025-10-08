@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute, HarvestableResource } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute, HarvestableResource, LogMessage, ChatMessage } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -30,6 +30,10 @@ interface PlayerContextType {
   handleStartHarvesting: (resource: HarvestableResource, onComplete: () => void) => void;
   handleUseItem: (item: InventoryItem) => void;
   handleSpendAttributePoint: (stat: Attribute) => void;
+  logs: LogMessage[];
+  addLog: (message: string) => void;
+  chatMessages: ChatMessage[];
+  addChatMessage: (message: ChatMessage) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

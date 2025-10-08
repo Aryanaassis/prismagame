@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -13,14 +13,13 @@ import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
 import QuestsPanel from "@/components/game/QuestsPanel";
 import SkillsPanel from "@/components/game/SkillsPanel";
-import BottomBar from '@/components/game/BottomBar';
-import {
-  Panel,
-  PanelGroup,
-  PanelResizeHandle,
-} from "react-resizable-panels";
 import { ScrollArea } from '../ui/scroll-area';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
+
+const initialChatMessages: ChatMessage[] = [
+    { sender: 'System', text: 'Welcome to Prismma Eternal!', color: 'text-yellow-400' },
+    { sender: 'Elara', text: 'Anyone want to group up for the Spider Queen?', color: 'text-blue-300' },
+];
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = React.useState<Player>(mockPlayer);
@@ -29,7 +28,17 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [factions, setFactions] = React.useState<Faction[]>(mockFactions);
   const [playerFactions, setPlayerFactions] = React.useState<PlayerFactionStatus[]>(mockPlayerFactions);
   const [strongholds, setStrongholds] = React.useState<StrongholdClaim[]>(mockStrongholdClaims);
+  const [logs, setLogs] = React.useState<LogMessage[]>([]);
+  const [chatMessages, setChatMessages] = React.useState<ChatMessage[]>(initialChatMessages);
 
+  const addLog = React.useCallback((message: string) => {
+    const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+    setLogs(prevLogs => [...prevLogs, { time, message }]);
+  }, []);
+
+  const addChatMessage = React.useCallback((message: ChatMessage) => {
+    setChatMessages(prevMessages => [...prevMessages, message]);
+  }, []);
 
   const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
@@ -46,11 +55,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         draft.worldPosition = coords;
         draft.position = { q: 0, r: 0 }; // Reset position within new region
     });
+    const message = `You have arrived at region <strong>(${coords.q}, ${coords.r})</strong>.`;
     toast({
         title: 'Traveled',
         description: `You have arrived at region (${coords.q}, ${coords.r})`,
     });
-  }, [updatePlayer, toast]);
+    addLog(message);
+  }, [updatePlayer, toast, addLog]);
 
  const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     let leveledUp = false;
@@ -70,14 +81,16 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     if (leveledUp) {
+        const message = `You have reached level <strong>${newLevel}</strong>! You have 3 new attribute points.`;
         setTimeout(() => {
              toast({
                 title: "Level Up!",
                 description: `You have reached level ${newLevel}! You have 3 new attribute points.`,
             });
+            addLog(message);
         }, 0);
     }
-}, [updatePlayer, toast, player.exp.current, player.exp.max]);
+}, [updatePlayer, toast, player.exp.current, player.exp.max, addLog]);
 
   const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
     let questDef: Quest | undefined;
@@ -107,6 +120,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     
     if (questAccepted && questDef) {
         toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+        addLog(`Quest Accepted: <strong>${questDef.title}</strong>`);
     }
 
     if (shouldComplete && questDef) {
@@ -116,11 +130,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             playerDraft.gold += questDef!.rewards.gold;
           });
           handleLevelUp(player.exp.current, questDef.rewards.exp, player.exp.max);
+          const message = `Quest Complete: <strong>${questDef.title}</strong>. Rewards: ${questDef.rewards.exp} EXP, ${questDef.rewards.gold} Gold.`;
           toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
+          addLog(message);
         };
         await processCompletion();
     }
-  }, [quests, updatePlayer, handleLevelUp, toast, player.exp.current, player.exp.max]);
+  }, [quests, updatePlayer, handleLevelUp, toast, player.exp.current, player.exp.max, addLog]);
 
 
   const updateQuestProgress = React.useCallback(async (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
@@ -133,11 +149,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
               const currentProgress = playerQuest.progress[obj.id] || 0;
               if (currentProgress < obj.quantity) {
                 playerQuest.progress[obj.id] = currentProgress + 1;
+                const message = `${questDef.title}: ${obj.description} (${currentProgress + 1}/${obj.quantity})`;
                 setTimeout(() => {
                   toast({
                     title: "Quest Progress",
-                    description: `${questDef.title}: ${obj.description} (${currentProgress + 1}/${obj.quantity})`,
+                    description: message,
                   });
+                   addLog(`Quest Progress: ${message}`);
                 }, 0);
               }
             }
@@ -145,7 +163,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         }
       });
     }));
-  }, [toast]);
+  }, [toast, addLog]);
 
   const handleSpendAttributePoint = React.useCallback((stat: Attribute) => {
     if (player.attributePoints <= 0) return;
@@ -155,11 +173,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       draft.attributePoints -= 1;
     });
 
+    const message = `Your base <strong>${stat}</strong> has increased to ${player.stats[stat] + 1}.`;
     toast({
       title: 'Attribute Increased',
       description: `Your base ${stat} has increased to ${player.stats[stat] + 1}.`,
     });
-  }, [player.attributePoints, player.stats, toast, updatePlayer]);
+    addLog(message);
+  }, [player.attributePoints, player.stats, toast, updatePlayer, addLog]);
 
   const handleCreateFaction = React.useCallback((name: string, tag: string) => {
     if (player.factionId) return; // Already in a faction
@@ -191,7 +211,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     toast({ title: "Faction Created", description: `You have founded ${name}.` });
-  }, [player.id, player.factionId, toast, updatePlayer]);
+    addLog(`You have founded the faction: <strong>${name}</strong>.`);
+  }, [player.id, player.factionId, toast, updatePlayer, addLog]);
 
   const handleJoinFaction = React.useCallback((factionId: string) => {
     if (player.factionId) return;
@@ -212,10 +233,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     
     const faction = factions.find(f => f.id === factionId);
     toast({ title: "Faction Joined", description: `You have joined ${faction?.name}.` });
-  }, [player.id, player.factionId, factions, toast, updatePlayer]);
+    addLog(`You have joined <strong>${faction?.name}</strong>.`);
+  }, [player.id, player.factionId, factions, toast, updatePlayer, addLog]);
 
   const handleLeaveFaction = React.useCallback(() => {
     if (!player.factionId) return;
+    const faction = factions.find(f => f.id === player.factionId);
+
 
     setPlayerFactions(produce(draft => {
         const index = draft.findIndex(pf => pf.playerId === player.id);
@@ -229,7 +253,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     toast({ title: "You have left your faction." });
-  }, [player.id, player.factionId, toast, updatePlayer]);
+    addLog(`You have left <strong>${faction?.name}</strong>.`);
+  }, [player.id, player.factionId, toast, updatePlayer, addLog, factions]);
 
   const updateFaction = React.useCallback((factionId: string, updates: Partial<Faction>) => {
     setFactions(produce(draft => {
@@ -257,9 +282,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         if (stronghold && !stronghold.factionId) {
             stronghold.factionId = player.factionId;
             toast({ title: "Territory Claimed!", description: `Your faction now controls stronghold ${strongholdId}.` });
+            addLog(`Your faction now controls <strong>stronghold ${strongholdId}</strong>.`);
         }
     }));
-  }, [player.factionId, toast]);
+  }, [player.factionId, toast, addLog]);
 
   const handleChallengeStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
@@ -279,9 +305,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             };
             stronghold.battle = battle;
             toast({ title: "Challenge Issued!", description: `Your faction is challenging for control of stronghold ${strongholdId}. The battle begins now!` });
+            addLog(`Your faction is challenging for control of <strong>stronghold ${strongholdId}</strong>.`);
         }
     }));
-  }, [player.factionId, toast]);
+  }, [player.factionId, toast, addLog]);
 
   const handleContributeToBattle = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
@@ -291,9 +318,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       if (stronghold?.battle) {
         stronghold.battle.scores[player.factionId!] += 10;
         toast({ title: "You contributed to the battle!", description: "+10 points for your faction." });
+        addLog(`You fought for your faction, gaining <strong>10 points</strong>.`);
       }
     }));
-  }, [player.factionId, toast]);
+  }, [player.factionId, toast, addLog]);
 
   const handleEquipItem = React.useCallback((inventoryItem: InventoryItem) => {
     const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
@@ -338,7 +366,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       title: 'Item Equipped',
       description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
     });
-  }, [player.level, toast, updatePlayer]);
+    addLog(`Equipped <strong>${itemToEquip.name}</strong>.`);
+  }, [player.level, toast, updatePlayer, addLog]);
 
   const handleUnequipItem = React.useCallback((slot: keyof Player['equipment']) => {
     const itemToUnequip = player.equipment[slot];
@@ -359,7 +388,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       title: 'Item Unequipped',
       description: `${itemToUnequip.name} moved to inventory.`,
     });
-  }, [player.equipment, toast, updatePlayer]);
+    addLog(`Unequipped <strong>${itemToUnequip.name}</strong>.`);
+  }, [player.equipment, toast, updatePlayer, addLog]);
 
   const handleCraftItem = React.useCallback(async (recipe: Recipe) => {
     const hasIngredients = recipe.inputs.every(input => {
@@ -403,8 +433,9 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       title: "Item Crafted!",
       description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
     });
+    addLog(`Crafted <strong>${craftedItemDetails?.name}</strong>.`);
     await updateQuestProgress('craft', recipe.id);
-  }, [player.inventory, toast, updatePlayer, updateQuestProgress]);
+  }, [player.inventory, toast, updatePlayer, updateQuestProgress, addLog]);
 
   const handleUseItem = React.useCallback((inventoryItem: InventoryItem) => {
     const itemDetails = mockItems.find(i => i.id === inventoryItem.id);
@@ -429,11 +460,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   
     if (healAmount > 0) {
+        const message = `You recovered <strong>${healAmount} HP</strong>.`;
         setTimeout(() => {
           toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
+          addLog(message);
         }, 0);
     }
-  }, [updatePlayer, toast]);
+  }, [updatePlayer, toast, addLog]);
 
     const handleStartHarvesting = React.useCallback((resource: HarvestableResource, onComplete: () => void) => {
     if (player.currentAction) return;
@@ -451,14 +484,16 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       draft.currentAction = newAction;
     });
 
+    const startMessage = `You begin ${actionType}...`;
     toast({
-      title: `You begin ${actionType}...`,
+      title: startMessage,
       description: `This will take ${harvestDuration / 1000} seconds.`
     });
+    addLog(startMessage);
+
 
     setTimeout(async () => {
         const skillId = newAction.type;
-        const skill = player.skills.find(s => s.id === skillId);
         
         updatePlayer(draft => {
             const existingResource = draft.inventory.find((item) => item.id === resource);
@@ -476,16 +511,18 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             draft.currentAction = null;
         });
 
+        const successMessage = `You gathered 1 <strong>${resource}</strong>. Your ${skillId} skill increased.`;
         toast({
           title: 'Resource Gathered',
           description: `You gathered 1 ${resource}. Your ${skillId} skill increased.`,
         });
+        addLog(successMessage);
 
         await updateQuestProgress('harvest', resource);
         onComplete();
     }, harvestDuration);
 
-  }, [player, toast, updatePlayer, updateQuestProgress]);
+  }, [player, toast, updatePlayer, updateQuestProgress, addLog]);
 
 
   const handleStartHunting = React.useCallback(() => {
@@ -502,10 +539,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       draft.currentAction = newAction;
     });
 
+    const startMessage = "You begin hunting...";
     toast({
-      title: "You begin hunting...",
+      title: startMessage,
       description: `The hunt will take ${huntDuration / 1000} seconds.`
     });
+    addLog(startMessage);
 
     setTimeout(() => {
         const huntingSkill = player.skills.find(s => s.id === 'hunting')?.value || 1;
@@ -513,20 +552,25 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         let gainedExp = 0;
         let gainedGold = 0;
         let loot: InventoryItem[] = [];
+        let outcomeMessage = '';
 
         if (roll > 5) { // High success
             gainedExp = 20;
             gainedGold = 15;
             loot.push({ id: 'slime-gel', quantity: 2 });
-            toast({ title: "A successful hunt!", description: `You found valuable loot.` });
+            outcomeMessage = 'A successful hunt! You found valuable loot.';
+            toast({ title: outcomeMessage, description: `+${gainedExp} EXP, +${gainedGold} Gold` });
         } else if (roll > 2) { // Success
             gainedExp = 10;
             gainedGold = 5;
             loot.push({ id: 'slime-gel', quantity: 1 });
-            toast({ title: "Hunt finished.", description: `You found something.` });
+            outcomeMessage = 'Hunt finished. You found something.';
+            toast({ title: outcomeMessage, description: `+${gainedExp} EXP, +${gainedGold} Gold` });
         } else { // Fail
-            toast({ variant: 'destructive', title: "Hunt was uneventful.", description: "You found nothing." });
+            outcomeMessage = "The hunt was uneventful. You found nothing.";
+            toast({ variant: 'destructive', title: outcomeMessage });
         }
+        addLog(outcomeMessage);
 
         updatePlayer(draft => {
             draft.gold += gainedGold;
@@ -546,7 +590,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         
     }, huntDuration);
 
-  }, [player, toast, updatePlayer, handleLevelUp]);
+  }, [player, toast, updatePlayer, handleLevelUp, addLog]);
 
 
   const contextValue = {
@@ -576,6 +620,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleStartHarvesting,
     handleUseItem,
     handleSpendAttributePoint,
+    logs,
+    addLog,
+    chatMessages,
+    addChatMessage
   };
 
   const PlayerSidebar = () => (

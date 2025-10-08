@@ -140,6 +140,17 @@ export interface PlayerAction {
 
 export type Attribute = 'strength' | 'dexterity' | 'intelligence' | 'constitution';
 
+export interface LogMessage {
+  time: string;
+  message: string;
+}
+
+export interface ChatMessage {
+  sender: string;
+  text: string;
+  color: string;
+}
+
 export interface Player {
   id: string;
   name: string;

@@ -21,7 +21,7 @@ interface RegionViewProps {
 
 export default function RegionView({ regionId }: RegionViewProps) {
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
@@ -54,10 +54,12 @@ export default function RegionView({ regionId }: RegionViewProps) {
     setSelectedTile(null);
     setIsTrading(false);
     setInteractingWithNpc(null);
+    const message = `You moved to tile <strong>(${coords.q}, ${coords.r})</strong>.`;
     toast({
       title: 'Moved',
       description: `You moved to tile (${coords.q}, ${coords.r}).`,
     });
+    addLog(message);
   };
 
   const handleHarvest = (resource: HarvestableResource, tileCoords: AxialCoordinates) => {
@@ -103,20 +105,22 @@ export default function RegionView({ regionId }: RegionViewProps) {
 
     let playerHP = player.hp.current;
     let enemyHP = enemy.hp;
-    let log: string[] = [];
+    let battleLog: string[] = [];
 
     while (playerHP > 0 && enemyHP > 0) {
         // Player attacks
         const playerDamage = Math.max(1, totalAttack - enemy.defense);
         enemyHP -= playerDamage;
-        log.push(`You hit ${enemy.name} for ${playerDamage} damage.`);
+        battleLog.push(`You hit <strong>${enemy.name}</strong> for ${playerDamage} damage.`);
         if (enemyHP <= 0) break;
 
         // Enemy attacks
         const enemyDamage = Math.max(1, enemy.attack - totalDefense);
         playerHP -= enemyDamage;
-        log.push(`${enemy.name} hits you for ${enemyDamage} damage.`);
+        battleLog.push(`<strong>${enemy.name}</strong> hits you for ${enemyDamage} damage.`);
     }
+
+    battleLog.forEach(log => addLog(log));
 
     if (playerHP > 0) {
         const rewards = enemy.rewards;
@@ -141,20 +145,24 @@ export default function RegionView({ regionId }: RegionViewProps) {
         
         handleLevelUp(player.exp.current, rewards.exp, player.exp.max);
         
+        const successMessage = `You defeated the <strong>${enemy.name}</strong>! You gained ${rewards.exp} EXP and ${rewards.gold} Gold.`;
         toast({
             title: `You defeated the ${enemy.name}!`,
             description: `You gained ${rewards.exp} EXP and ${rewards.gold} Gold.`,
         });
+        addLog(successMessage);
         await updateQuestProgress('defeat', enemy.id);
     } else {
         updatePlayer(draft => {
             draft.hp.current = 0;
         });
+        const defeatMessage = "You have been defeated!";
         toast({
             variant: 'destructive',
-            title: 'You have been defeated!',
+            title: defeatMessage,
             description: 'You should rest to recover your health.',
         });
+        addLog(`<span class="text-destructive">${defeatMessage}</span>`);
     }
   };
 
@@ -176,7 +184,9 @@ export default function RegionView({ regionId }: RegionViewProps) {
         draft.inventory.push({ ...itemToBuy });
       }
     });
+    const message = `You bought ${itemToBuy.quantity}x <strong>${itemDetails?.name}</strong>.`;
     toast({ title: 'Purchase successful!', description: `You bought ${itemToBuy.quantity}x ${itemDetails?.name}.` });
+    addLog(message);
   };
 
   const handleSellItem = (itemToSell: InventoryItem) => {
@@ -198,10 +208,14 @@ export default function RegionView({ regionId }: RegionViewProps) {
             const faction = draft.factions.find(f => f.id === stronghold.factionId);
             if(faction) {
                 faction.treasury += tax;
+                if (tax > 0) {
+                  addLog(`Your faction earned ${tax} gold in taxes from your trade.`);
+                }
             }
         }
-
+        const message = `You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${earnings} gold.`;
         toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${earnings} gold.` });
+        addLog(message);
       }
     });
   };
@@ -212,6 +226,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
     if (tileInfo.npc) {
         handleMove(selectedTile);
         setInteractingWithNpc(tileInfo.npc);
+        addLog(`You start a conversation with <strong>${tileInfo.npc.name}</strong>.`);
     }
   };
   
@@ -271,6 +286,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
                     onTrade={() => {
                         handleMove(selectedTile);
                         setIsTrading(true);
+                        addLog("You approach the merchant.");
                     }}
                     onHunt={handleStartHunting}
                 />
