@@ -31,10 +31,6 @@ const BottomBar = () => {
             <Swords className="mr-2" style={iconStyle} />
             Equipment
           </TabsTrigger>
-           <TabsTrigger value="skills">
-            <Star className="mr-2" style={iconStyle} />
-            Skills
-          </TabsTrigger>
           <TabsTrigger value="crafting">
             <Hammer className="mr-2" style={iconStyle} />
             Crafting
@@ -54,9 +50,6 @@ const BottomBar = () => {
         </TabsList>
         <TabsContent value="inventory" className="mt-4">
           <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} onUse={handleUseItem} />
-        </TabsContent>
-        <TabsContent value="skills" className="mt-4">
-          <SkillsPanel player={player} />
         </TabsContent>
         <TabsContent value="crafting" className="mt-4">
           <CraftingPanel player={player} onCraft={handleCraftItem} />

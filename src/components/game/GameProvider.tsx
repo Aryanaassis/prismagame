@@ -12,6 +12,7 @@ import { PanelLeft } from "lucide-react";
 import PlayerProfilePanel from "@/components/game/PlayerProfilePanel";
 import StatsPanel from "@/components/game/StatsPanel";
 import QuestsPanel from "@/components/game/QuestsPanel";
+import SkillsPanel from "@/components/game/SkillsPanel";
 import BottomBar from '@/components/game/BottomBar';
 import {
   Panel,
@@ -19,6 +20,7 @@ import {
   PanelResizeHandle,
 } from "react-resizable-panels";
 import { ScrollArea } from '../ui/scroll-area';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = React.useState<Player>(mockPlayer);
@@ -50,7 +52,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [updatePlayer, toast]);
 
-  const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
+ const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     let leveledUp = false;
     let newLevel = 0;
     
@@ -80,6 +82,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const handleUpdateQuests = React.useCallback(async (action: 'accept' | 'complete', questId: string) => {
     let questDef: Quest | undefined;
     let shouldComplete = false;
+    let questAccepted = false;
 
     setQuests(produce(draft => {
       if (action === 'accept') {
@@ -87,6 +90,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           questDef = mockQuests.find(q => q.id === questId);
           if (questDef) {
             draft.push({ questId, status: 'active', progress: {} });
+            questAccepted = true;
           }
         }
       } else if (action === 'complete') {
@@ -100,9 +104,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         }
       }
     }));
+    
+    if (questAccepted && questDef) {
+        toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
+    }
 
-    if (questDef) {
-      if (shouldComplete) {
+    if (shouldComplete && questDef) {
         // Use a separate async function to handle post-state-update logic
         const processCompletion = async () => {
           updatePlayer(playerDraft => {
@@ -112,9 +119,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           toast({ title: "Quest Complete!", description: `+${questDef.rewards.exp} EXP, +${questDef.rewards.gold} Gold` });
         };
         await processCompletion();
-      } else if (action === 'accept') {
-        toast({ title: "Quest Accepted!", description: `Started: ${questDef.title}` });
-      }
     }
   }, [quests, updatePlayer, handleLevelUp, toast, player.exp.current, player.exp.max]);
 
@@ -524,9 +528,27 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const PlayerSidebar = () => (
     <ScrollArea className="h-full">
       <div className="flex flex-col gap-4 p-4">
-          <PlayerProfilePanel player={player} />
-          <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
-          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+        <PlayerProfilePanel player={player} />
+        <Accordion type="multiple" defaultValue={['attributes']} className="w-full">
+          <AccordionItem value="attributes">
+            <AccordionTrigger>Attributes</AccordionTrigger>
+            <AccordionContent>
+              <StatsPanel player={player} onSpendAttributePoint={handleSpendAttributePoint} />
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="skills">
+            <AccordionTrigger>Skills</AccordionTrigger>
+            <AccordionContent>
+              <SkillsPanel player={player} />
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="quests">
+            <AccordionTrigger>Quests</AccordionTrigger>
+            <AccordionContent>
+              <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       </div>
     </ScrollArea>
   );
