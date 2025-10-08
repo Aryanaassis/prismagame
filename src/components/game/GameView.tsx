@@ -145,6 +145,7 @@ const GameView = () => {
               const isPlayerHex = q === playerQ && r === playerR;
               const isSelected = selectedHex?.q === q && selectedHex?.r === r;
               const tileInfo = getTileInfo(q, r, strongholds);
+              const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
 
               const relativeQ = q - playerQ;
               const relativeR = r - playerR;
@@ -168,7 +169,7 @@ const GameView = () => {
                   q={q}
                   r={r}
                   onClick={() => handleHexClick({ q, r })}
-                  isContested={!!strongholds.find(s => s.id === `${q}_${r}`)?.battle}
+                  isContested={!!stronghold?.battle}
                   isSelected={isSelected}
                 >
                   <div className="z-10 text-white opacity-50">
