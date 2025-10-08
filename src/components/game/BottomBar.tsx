@@ -24,8 +24,8 @@ const BottomBar = () => {
   } = usePlayer();
   
   return (
-    <div className="border-t bg-card flex-shrink-0 p-4">
-      <Tabs defaultValue="inventory" className="">
+    <div className="border-t bg-card flex-shrink-0 p-4 h-full">
+      <Tabs defaultValue="inventory" className="h-full flex flex-col">
         <TabsList>
           <TabsTrigger value="inventory">
             <Swords className="mr-2" style={iconStyle} />
@@ -48,20 +48,20 @@ const BottomBar = () => {
             Logs
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="inventory" className="mt-4">
+        <TabsContent value="inventory" className="mt-4 flex-grow">
           <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} onUse={handleUseItem} />
         </TabsContent>
-        <TabsContent value="crafting" className="mt-4">
+        <TabsContent value="crafting" className="mt-4 flex-grow">
           <CraftingPanel player={player} onCraft={handleCraftItem} />
         </TabsContent>
-         <TabsContent value="quests" className="mt-4">
+         <TabsContent value="quests" className="mt-4 flex-grow">
           <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
         </TabsContent>
-        <TabsContent value="chat" className="mt-4">
+        <TabsContent value="chat" className="mt-4 flex-grow">
           <ChatPanel />
         </TabsContent>
-        <TabsContent value="logs" className="mt-4">
-           <div className="grid grid-cols-1 gap-4">
+        <TabsContent value="logs" className="mt-4 flex-grow">
+           <div className="grid grid-cols-1 gap-4 h-full">
             <ActionLogPanel />
           </div>
         </TabsContent>
