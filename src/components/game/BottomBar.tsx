@@ -26,7 +26,7 @@ const BottomBar = () => {
   return (
     <div className="border-t bg-card flex-shrink-0 p-4 h-full">
       <Tabs defaultValue="inventory" className="h-full flex flex-col">
-        <TabsList>
+        <TabsList className="flex-shrink-0">
           <TabsTrigger value="inventory">
             <Swords className="mr-2" style={iconStyle} />
             Equipment
@@ -48,23 +48,25 @@ const BottomBar = () => {
             Logs
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="inventory" className="mt-4 flex-grow">
-          <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} onUse={handleUseItem} />
-        </TabsContent>
-        <TabsContent value="crafting" className="mt-4 flex-grow">
-          <CraftingPanel player={player} onCraft={handleCraftItem} />
-        </TabsContent>
-         <TabsContent value="quests" className="mt-4 flex-grow">
-          <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
-        </TabsContent>
-        <TabsContent value="chat" className="mt-4 flex-grow">
-          <ChatPanel />
-        </TabsContent>
-        <TabsContent value="logs" className="mt-4 flex-grow">
-           <div className="grid grid-cols-1 gap-4 h-full">
-            <ActionLogPanel />
-          </div>
-        </TabsContent>
+        <div className="flex-grow mt-4 overflow-y-auto">
+            <TabsContent value="inventory">
+              <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} onUse={handleUseItem} />
+            </TabsContent>
+            <TabsContent value="crafting">
+              <CraftingPanel player={player} onCraft={handleCraftItem} />
+            </TabsContent>
+            <TabsContent value="quests">
+              <QuestsPanel quests={mockQuests} playerQuests={quests} onUpdateQuests={handleUpdateQuests} />
+            </TabsContent>
+            <TabsContent value="chat">
+              <ChatPanel />
+            </TabsContent>
+            <TabsContent value="logs">
+               <div className="grid grid-cols-1 gap-4 h-full">
+                <ActionLogPanel />
+              </div>
+            </TabsContent>
+        </div>
       </Tabs>
     </div>
   );

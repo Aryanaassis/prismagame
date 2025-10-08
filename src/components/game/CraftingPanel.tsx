@@ -34,52 +34,50 @@ const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
         <CardTitle className="text-lg font-headline">Crafting</CardTitle>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="h-48 pr-4">
-          <div className="flex flex-col gap-4">
-            {mockRecipes.map(recipe => {
-              const canCraftRecipe = canCraft(recipe);
-              const outputItem = mockItems.find(i => i.id === recipe.output.id);
+        <div className="flex flex-col gap-4">
+          {mockRecipes.map(recipe => {
+            const canCraftRecipe = canCraft(recipe);
+            const outputItem = mockItems.find(i => i.id === recipe.output.id);
 
-              return (
-                <div key={recipe.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-muted/50 rounded-md border border-dashed flex items-center justify-center relative">
-                      {outputItem && <Image src={outputItem.imageUrl} alt={outputItem.name} width={36} height={36} className="pixelated" data-ai-hint={outputItem.aiHint} />}
-                    </div>
-                    <div>
-                      <p className="font-bold">{recipe.name}</p>
-                      <div className="text-xs text-muted-foreground flex gap-2">
-                        {recipe.inputs.map(input => {
-                          const requiredItem = mockItems.find(i => i.id === input.id);
-                          const hasAmount = player.inventory.find(i => i.id === input.id)?.quantity || 0;
-                          const hasEnough = hasAmount >= input.quantity;
-                          return (
-                            <TooltipProvider key={input.id}>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <span className={`flex items-center gap-1 ${hasEnough ? 'text-green-400' : 'text-red-400'}`}>
-                                            {hasEnough ? <CheckCircle size={12} /> : <XCircle size={12} />}
-                                            {input.quantity}x {requiredItem?.name}
-                                        </span>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>Required: {input.quantity}, Have: {hasAmount}</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                          );
-                        })}
-                      </div>
+            return (
+              <div key={recipe.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-muted/50 rounded-md border border-dashed flex items-center justify-center relative">
+                    {outputItem && <Image src={outputItem.imageUrl} alt={outputItem.name} width={36} height={36} className="pixelated" data-ai-hint={outputItem.aiHint} />}
+                  </div>
+                  <div>
+                    <p className="font-bold">{recipe.name}</p>
+                    <div className="text-xs text-muted-foreground flex gap-2">
+                      {recipe.inputs.map(input => {
+                        const requiredItem = mockItems.find(i => i.id === input.id);
+                        const hasAmount = player.inventory.find(i => i.id === input.id)?.quantity || 0;
+                        const hasEnough = hasAmount >= input.quantity;
+                        return (
+                          <TooltipProvider key={input.id}>
+                              <Tooltip>
+                                  <TooltipTrigger asChild>
+                                      <span className={`flex items-center gap-1 ${hasEnough ? 'text-green-400' : 'text-red-400'}`}>
+                                          {hasEnough ? <CheckCircle size={12} /> : <XCircle size={12} />}
+                                          {input.quantity}x {requiredItem?.name}
+                                      </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                      <p>Required: {input.quantity}, Have: {hasAmount}</p>
+                                  </TooltipContent>
+                              </Tooltip>
+                          </TooltipProvider>
+                        );
+                      })}
                     </div>
                   </div>
-                  <Button onClick={() => onCraft(recipe)} disabled={!canCraftRecipe}>
-                    <Hammer className="mr-2 h-4 w-4" /> Craft
-                  </Button>
                 </div>
-              );
-            })}
-          </div>
-        </ScrollArea>
+                <Button onClick={() => onCraft(recipe)} disabled={!canCraftRecipe}>
+                  <Hammer className="mr-2 h-4 w-4" /> Craft
+                </Button>
+              </div>
+            );
+          })}
+        </div>
       </CardContent>
     </Card>
   );

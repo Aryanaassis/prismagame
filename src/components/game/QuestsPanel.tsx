@@ -26,6 +26,8 @@ const QuestsPanel = ({ quests, playerQuests, onUpdateQuests }: QuestsPanelProps)
 
   const activeQuests = playerQuests.filter(pq => pq.status === 'active');
   const completedQuests = playerQuests.filter(pq => pq.status === 'completed');
+  const availableQuests = quests.filter(q => !playerQuests.some(pq => pq.questId === q.id));
+
 
   return (
     <Card className="flex-grow flex flex-col min-h-0">
@@ -35,9 +37,10 @@ const QuestsPanel = ({ quests, playerQuests, onUpdateQuests }: QuestsPanelProps)
       </CardHeader>
       <CardContent className="flex-grow flex flex-col min-h-0">
         <Tabs defaultValue="active" className="flex flex-col flex-grow">
-          <TabsList className="w-full grid grid-cols-2">
-            <TabsTrigger value="active" className="flex-1">Active</TabsTrigger>
-            <TabsTrigger value="completed" className="flex-1">Completed</TabsTrigger>
+          <TabsList className="w-full grid grid-cols-3">
+            <TabsTrigger value="active">Active</TabsTrigger>
+            <TabsTrigger value="available">Available</TabsTrigger>
+            <TabsTrigger value="completed">Completed</TabsTrigger>
           </TabsList>
           <div className="flex-grow mt-4 overflow-hidden">
             <ScrollArea className="h-full pr-2">
@@ -71,6 +74,19 @@ const QuestsPanel = ({ quests, playerQuests, onUpdateQuests }: QuestsPanelProps)
                       </div>
                     )
                   }) : <p className="text-center text-muted-foreground text-sm">No active quests. Explore the world and talk to people to find quests.</p>}
+                </div>
+              </TabsContent>
+               <TabsContent value="available">
+                <div className="space-y-4">
+                  {availableQuests.length > 0 ? availableQuests.map(quest => (
+                    <div key={quest.id} className="p-3 border rounded-lg bg-muted/20">
+                      <p className="font-bold">{quest.title}</p>
+                      <p className="text-xs text-muted-foreground mb-2">{quest.description}</p>
+                      <Button className="w-full mt-2" size="sm" onClick={() => onUpdateQuests('accept', quest.id)}>
+                        <Check className="mr-2 h-4 w-4" /> Accept Quest
+                      </Button>
+                    </div>
+                  )) : <p className="text-center text-muted-foreground text-sm">No new quests available right now.</p>}
                 </div>
               </TabsContent>
               <TabsContent value="completed">

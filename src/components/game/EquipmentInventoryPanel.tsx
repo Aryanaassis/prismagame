@@ -132,7 +132,7 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: Equipmen
           </div>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-48">
+          <ScrollArea className="h-auto">
             <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 pr-4">
               {player.inventory.map((invItem, index) => {
                 const itemDetails = mockItems.find(i => i.id === invItem.id);
