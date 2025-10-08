@@ -30,12 +30,6 @@ export default function RegionView({ regionId }: RegionViewProps) {
 
   const [q, r] = (regionId as string).split('_').map(Number);
   
-  useEffect(() => {
-    updatePlayer(draft => {
-      draft.worldPosition = { q, r };
-    });
-  }, [q, r, updatePlayer]);
-  
   const worldHexInfo = getTileInfo(q, r, player.strongholds);
   const biome = worldHexInfo.type;
 
