@@ -21,6 +21,9 @@ export default function MobileSheet({ children }: { children: React.ReactNode })
         </div>
       </SheetTrigger>
       <SheetContent side="bottom" className="h-[60%] p-0 border-t">
+        <SheetHeader className="sr-only">
+          <SheetTitle>Game Panel</SheetTitle>
+        </SheetHeader>
         {children}
       </SheetContent>
     </Sheet>
