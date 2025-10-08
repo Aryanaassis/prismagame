@@ -16,7 +16,8 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
 }
 
 export interface TileInfo {
-  type: string;
+  type: 'mountain' | 'forest' | 'plains' | 'water';
+  baseType: 'mountain' | 'forest' | 'plains' | 'water';
   icon: React.ReactNode;
   resources: string[];
   enemy: Enemy | null;
@@ -34,12 +35,21 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
   let icon: React.ReactNode;
   let npc: NPC | null = null;
   
+  const addResources = (resource: string, chance: number, maxCount: number) => {
+    if (resourceNoise > (1 - chance)) {
+      const count = Math.floor(pseudoRandom(q, r, `count-${resource}`) * maxCount) + 1;
+      for (let i = 0; i < count; i++) {
+        resources.push(resource);
+      }
+    }
+  };
+  
   switch(parentBiome) {
     case 'forest':
         type = 'forest'; 
         icon = <Trees size={18} />;
-        if (resourceNoise > 0.4) resources.push('wood'); // Abundant
-        if (resourceNoise < 0.3) resources.push('berries'); // Common
+        addResources('wood', 0.6, 3); // 60% chance for 1-3 wood
+        addResources('berries', 0.3, 2); // 30% chance for 1-2 berries
         
         if (enemyNoise > 0.95) enemy = mockEnemies.find(e => e.id === 'wolf') || null; // Uncommon
         else if (enemyNoise > 0.8) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Common
@@ -50,9 +60,9 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
     case 'mountain':
         type = 'mountain'; 
         icon = <Mountain size={18} />;
-        if (resourceNoise > 0.2) resources.push('stone'); // Abundant
-        if (resourceNoise > 0.6) resources.push('iron-ore'); // Common
-        
+        addResources('stone', 0.8, 3); // 80% chance for 1-3 stone
+        addResources('iron-ore', 0.4, 2); // 40% chance for 1-2 iron
+
         if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'rock-golem') || null; // Rare
 
         if (poiNoise > 0.95) npc = mockNPCs.find(n => n.id === 'npc-2'); // Grizelda (Ferreiro)
@@ -61,8 +71,8 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
     case 'plains':
         type = 'plains'; 
         icon = <Leaf size={18} />;
-        if (resourceNoise > 0.8) resources.push('berries'); // Common
-        if (resourceNoise < 0.2) resources.push('stone'); // Uncommon
+        addResources('berries', 0.2, 2); // 20% chance for 1-2 berries
+        if (resourceNoise < 0.2) resources.push('stone');
 
         if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Uncommon
         
@@ -80,7 +90,19 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
         icon = <Leaf size={18} />;
   }
 
-  return { type, icon, resources, enemy, npc };
+  const baseType = type;
+
+  // Determine the primary displayed type/icon based on content
+  if (resources.includes('wood')) {
+    type = 'forest';
+    icon = <Trees size={18} />;
+  } else if (resources.includes('iron-ore') || resources.includes('stone')) {
+    type = 'mountain';
+    icon = <Mountain size={18} />;
+  }
+
+
+  return { type, baseType, icon, resources, enemy, npc };
 };
 
 const terrainColors: { [key: string]: string } = {

@@ -127,7 +127,7 @@ export interface NPC {
 
 export type GameView = { type: 'world' } | { type: 'region', regionId: string };
 
-export type HarvestableResource = 'wood' | 'stone' | 'berries';
+export type HarvestableResource = 'wood' | 'stone' | 'berries' | 'iron-ore';
 export type PlayerActionType = 'hunting' | 'mining' | 'woodcutting' | 'foraging';
 
 

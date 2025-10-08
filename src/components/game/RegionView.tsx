@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trees, Mountain, Leaf, Waves } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
@@ -68,6 +68,22 @@ export default function RegionView({ regionId }: RegionViewProps) {
                 const resourceIndex = tile.resources.indexOf(resource);
                 if (resourceIndex > -1) {
                     tile.resources.splice(resourceIndex, 1);
+                }
+
+                // Check if this was the last resource of this type
+                const remainingResources = tile.resources.filter(r => r === resource).length;
+                if (remainingResources === 0 && !tile.enemy && !tile.npc) {
+                   // All resources gone, revert to base terrain
+                   const hasOtherResources = tile.resources.length > 0;
+                   if (!hasOtherResources) {
+                     tile.type = tile.baseType;
+                     switch (tile.baseType) {
+                       case 'forest': tile.icon = <Trees size={18} />; break;
+                       case 'mountain': tile.icon = <Mountain size={18} />; break;
+                       case 'plains': tile.icon = <Leaf size={18} />; break;
+                       case 'water': tile.icon = <Waves size={18} />; break;
+                     }
+                   }
                 }
             }
         }));
