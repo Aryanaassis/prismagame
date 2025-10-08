@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { Enemy, AxialCoordinates, InventoryItem, Player, NPC } from '@/lib/types';
+import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
 import { usePlayer } from '@/contexts/PlayerContext';
@@ -15,15 +15,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import TileActions from './TileActions';
 import { produce } from 'immer';
 
-type Resource = "wood" | "stone" | "berries";
-
 interface RegionViewProps {
     regionId: string;
 }
 
 export default function RegionView({ regionId }: RegionViewProps) {
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
@@ -62,32 +60,25 @@ export default function RegionView({ regionId }: RegionViewProps) {
     });
   };
 
-  const handleHarvest = async (resource: Resource) => {
-    updatePlayer((draft) => {
-      const existingResource = draft.inventory.find((item) => item.id === resource);
-      if (existingResource) {
-        existingResource.quantity += 1;
-      } else {
-        draft.inventory.push({ id: resource, quantity: 1 });
-      }
-      
-      const skillId = resource === 'wood' ? 'woodcutting' : resource === 'stone' ? 'mining' : 'foraging';
-      const skill = draft.skills.find(s => s.id === skillId);
-      if (skill) {
-        skill.value += 0.1;
-      }
-    });
-    toast({
-      title: 'Resource Gathered',
-      description: `You gathered 1 ${resource}. Your ${resource === 'wood' ? 'woodcutting' : resource === 'stone' ? 'mining' : 'foraging'} skill increased.`,
-    });
-    await updateQuestProgress('harvest', resource);
+  const handleHarvest = (resource: HarvestableResource, tileCoords: AxialCoordinates) => {
+      handleStartHarvesting(resource, () => {
+        setTiles(produce(draft => {
+            if (tileCoords.r < draft.length && tileCoords.q < draft[tileCoords.r].length) {
+                const tile = draft[tileCoords.r][tileCoords.q];
+                const resourceIndex = tile.resources.indexOf(resource);
+                if (resourceIndex > -1) {
+                    tile.resources.splice(resourceIndex, 1);
+                }
+            }
+        }));
+      });
   };
+
 
   const handleAttack = async (enemy: Enemy) => {
     const totalAttack = Object.values(player.equipment).reduce(
         (sum, item) => sum + (item?.stats?.attack ?? 0),
-        player.stats.attack
+        player.stats.strength
     );
     const totalDefense = Object.values(player.equipment).reduce(
         (sum, item) => sum + (item?.stats?.defense ?? 0),

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute, HarvestableResource } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -27,6 +27,7 @@ interface PlayerContextType {
   handleUnequipItem: (slot: keyof Player['equipment']) => void;
   handleCraftItem: (recipe: Recipe) => void;
   handleStartHunting: () => void;
+  handleStartHarvesting: (resource: HarvestableResource, onComplete: () => void) => void;
   handleUseItem: (item: InventoryItem) => void;
   handleSpendAttributePoint: (stat: Attribute) => void;
 }

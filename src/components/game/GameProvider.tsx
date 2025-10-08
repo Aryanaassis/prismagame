@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -429,11 +429,63 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   
     if (healAmount > 0) {
-      setTimeout(() => {
-        toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
-      }, 0);
+        setTimeout(() => {
+          toast({ title: `You used a ${itemDetails.name}`, description: `You recovered ${healAmount} HP.`});
+        }, 0);
     }
   }, [updatePlayer, toast]);
+
+    const handleStartHarvesting = React.useCallback((resource: HarvestableResource, onComplete: () => void) => {
+    if (player.currentAction) return;
+
+    const actionType: PlayerActionType = resource === 'wood' ? 'woodcutting' : resource === 'stone' ? 'mining' : 'foraging';
+    const harvestDuration = 10 * 1000; // 10 seconds
+
+    const newAction: PlayerAction = {
+      type: actionType,
+      startTime: Date.now(),
+      endTime: Date.now() + harvestDuration,
+    };
+    
+    updatePlayer(draft => {
+      draft.currentAction = newAction;
+    });
+
+    toast({
+      title: `You begin ${actionType}...`,
+      description: `This will take ${harvestDuration / 1000} seconds.`
+    });
+
+    setTimeout(async () => {
+        const skillId = newAction.type;
+        const skill = player.skills.find(s => s.id === skillId);
+        
+        updatePlayer(draft => {
+            const existingResource = draft.inventory.find((item) => item.id === resource);
+            if (existingResource) {
+                existingResource.quantity += 1;
+            } else {
+                draft.inventory.push({ id: resource, quantity: 1 });
+            }
+
+            const currentSkill = draft.skills.find(s => s.id === skillId);
+            if (currentSkill) {
+                currentSkill.value += 0.1;
+            }
+            
+            draft.currentAction = null;
+        });
+
+        toast({
+          title: 'Resource Gathered',
+          description: `You gathered 1 ${resource}. Your ${skillId} skill increased.`,
+        });
+
+        await updateQuestProgress('harvest', resource);
+        onComplete();
+    }, harvestDuration);
+
+  }, [player, toast, updatePlayer, updateQuestProgress]);
 
 
   const handleStartHunting = React.useCallback(() => {
@@ -521,6 +573,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleUnequipItem,
     handleCraftItem,
     handleStartHunting,
+    handleStartHarvesting,
     handleUseItem,
     handleSpendAttributePoint,
   };
