@@ -107,7 +107,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   }, [handleLevelUp, player.exp, toast, updatePlayer]);
 
   const updateQuestProgress = React.useCallback(async (type: 'harvest' | 'craft' | 'defeat', targetId: string) => {
-    const updatedQuests = produce(quests, draft => {
+    setQuests(produce(draft => {
       draft.forEach(playerQuest => {
         if (playerQuest.status === 'active') {
           const questDef = mockQuests.find(q => q.id === playerQuest.questId);
@@ -116,7 +116,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
               const currentProgress = playerQuest.progress[obj.id] || 0;
               if (currentProgress < obj.quantity) {
                 playerQuest.progress[obj.id] = currentProgress + 1;
-                // Use setTimeout to defer toast notification outside of current render cycle
                 setTimeout(() => {
                   toast({
                     title: "Quest Progress",
@@ -128,9 +127,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           });
         }
       });
-    });
-    setQuests(updatedQuests);
-  }, [quests, toast]);
+    }));
+  }, [toast]);
 
   const handleSpendAttributePoint = React.useCallback((stat: 'attack' | 'defense') => {
     if (player.attributePoints <= 0) return;
@@ -391,6 +389,28 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     updateQuestProgress('craft', recipe.id);
   }, [player.inventory, toast, updatePlayer, updateQuestProgress]);
 
+  const handleUseItem = React.useCallback((inventoryItem: InventoryItem) => {
+    const itemDetails = mockItems.find(i => i.id === inventoryItem.id);
+    if (!itemDetails || itemDetails.type !== 'consumable') return;
+
+    updatePlayer(draft => {
+        if (itemDetails.id === 'healing-potion') {
+            const healAmount = 25;
+            draft.hp.current = Math.min(draft.hp.max, draft.hp.current + healAmount);
+            toast({ title: "You used a Healing Potion", description: `You recovered ${healAmount} HP.`});
+        }
+        // Future items like 'mana-potion' would go here
+
+        const itemIndex = draft.inventory.findIndex(i => i.id === inventoryItem.id);
+        if (itemIndex > -1) {
+            draft.inventory[itemIndex].quantity -= 1;
+            if (draft.inventory[itemIndex].quantity === 0) {
+                draft.inventory.splice(itemIndex, 1);
+            }
+        }
+    });
+  }, [updatePlayer, toast]);
+
   const handleStartHunting = React.useCallback(() => {
     if (player.currentAction) return;
 
@@ -476,6 +496,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleUnequipItem,
     handleCraftItem,
     handleStartHunting,
+    handleUseItem,
   };
 
   const PlayerSidebar = () => (

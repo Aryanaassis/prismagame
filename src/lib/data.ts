@@ -33,7 +33,7 @@ export const mockItems: Item[] = [
   { id: 'steel-sword', name: 'Steel Sword', description: 'A well-balanced and sharp steel sword.', imageUrl: 'https://picsum.photos/seed/item28/64/64', aiHint: 'steel sword', type: 'weapon', slot: 'mainHand', stats: { attack: 20 }, value: 500, requirements: { level: 20 } },
 
   // Generic/Other
-  { id: 'healing-potion', name: 'Healing Potion', description: 'A potion that restores a small amount of health.', imageUrl: 'https://picsum.photos/seed/item7/64/64', aiHint: 'pixel potion', type: 'consumable', value: 15 },
+  { id: 'healing-potion', name: 'Healing Potion', description: 'A potion that restores a small amount of health.', imageUrl: 'https://picsum.photos/seed/item7/64/64', aiHint: 'pixel potion', type: 'consumable', value: 15, effects: { heal: 25 } },
   { id: 'mana-potion', name: 'Mana Potion', description: 'A potion that restores a small amount of mana.', imageUrl: 'https://picsum.photos/seed/item8/64/64', aiHint: 'pixel potion blue', type: 'consumable', value: 20 },
   { id: 'slime-gel', name: 'Slime Gel', description: 'A sticky, gelatinous substance.', imageUrl: 'https://picsum.photos/seed/item12/64/64', aiHint: 'green goo', type: 'resource', value: 5 },
   { id: 'wooden-shield', name: 'Wooden Shield', description: 'A simple shield made of wood.', imageUrl: 'https://picsum.photos/seed/item2/64/64', aiHint: 'pixel shield', type: 'shield', slot: 'offHand', stats: { defense: 5 }, value: 40 },

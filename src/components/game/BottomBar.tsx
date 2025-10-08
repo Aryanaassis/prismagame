@@ -20,6 +20,7 @@ const BottomBar = () => {
     handleEquipItem,
     handleUnequipItem,
     handleCraftItem,
+    handleUseItem,
   } = usePlayer();
   
   return (
@@ -52,7 +53,7 @@ const BottomBar = () => {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="inventory" className="mt-4">
-          <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} />
+          <EquipmentInventoryPanel player={player} onEquip={handleEquipItem} onUnequip={handleUnequipItem} onUse={handleUseItem} />
         </TabsContent>
         <TabsContent value="skills" className="mt-4">
           <SkillsPanel player={player} />

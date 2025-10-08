@@ -10,6 +10,9 @@ export interface Item {
     attack?: number;
     defense?: number;
   };
+  effects?: {
+    heal?: number;
+  };
   value?: number; // Base gold value
   requirements?: {
     level?: number;

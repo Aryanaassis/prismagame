@@ -12,6 +12,7 @@ interface EquipmentInventoryPanelProps {
   player: Player;
   onEquip: (item: InventoryItem) => void;
   onUnequip: (slot: keyof Player['equipment']) => void;
+  onUse: (item: InventoryItem) => void;
 }
 
 const slotIcons: { [key in keyof Player['equipment']]: React.ReactNode } = {
@@ -79,13 +80,18 @@ const ItemSlot = ({
                 {item.stats.defense !== undefined && <p>Defense: +{item.stats.defense}</p>}
               </div>
             )}
+             {item.effects && (
+              <div className="mt-2 text-xs text-green-400">
+                {item.effects.heal && <p>Heals {item.effects.heal} HP</p>}
+              </div>
+            )}
             {item.requirements?.level && (
               <p className={cn("mt-2 text-xs font-bold", meetsRequirements ? "text-muted-foreground" : "text-destructive")}>
                 Requires Level {item.requirements.level}
               </p>
             )}
             {onClick && item.slot && meetsRequirements && <p className="mt-2 text-xs font-bold text-accent">Click to Equip</p>}
-            {onClick && !item.slot && <p className="mt-2 text-xs font-bold text-accent">Click to Use</p>}
+            {onClick && item.type === 'consumable' && <p className="mt-2 text-xs font-bold text-accent">Click to Use</p>}
           </TooltipContent>
         )}
       </Tooltip>
@@ -94,7 +100,7 @@ const ItemSlot = ({
 };
 
 
-const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInventoryPanelProps) => {
+const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: EquipmentInventoryPanelProps) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Equipment */}
@@ -130,6 +136,12 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInvent
             <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 pr-4">
               {player.inventory.map((invItem, index) => {
                 const itemDetails = mockItems.find(i => i.id === invItem.id);
+                const getAction = () => {
+                    if (!itemDetails) return undefined;
+                    if (itemDetails.slot) return () => onEquip(invItem);
+                    if (itemDetails.type === 'consumable') return () => onUse(invItem);
+                    return undefined;
+                }
                 return (
                   <ItemSlot 
                     key={`${invItem.id}-${index}`} 
@@ -137,7 +149,7 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip }: EquipmentInvent
                     quantity={invItem.quantity}
                     playerLevel={player.level}
                     emptyIcon={<div />}
-                    onClick={itemDetails?.slot ? () => onEquip(invItem) : undefined}
+                    onClick={getAction()}
                   />
                 )
               })}

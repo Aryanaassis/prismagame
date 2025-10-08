@@ -27,6 +27,7 @@ interface PlayerContextType {
   handleUnequipItem: (slot: keyof Player['equipment']) => void;
   handleCraftItem: (recipe: Recipe) => void;
   handleStartHunting: () => void;
+  handleUseItem: (item: InventoryItem) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
