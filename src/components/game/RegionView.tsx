@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
+import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
 import { usePlayer } from '@/contexts/PlayerContext';
 import TradePanel from '@/components/game/TradePanel';
 import NpcDialogPanel from '@/components/game/NpcDialogPanel';
 import { mockItems } from '@/lib/data';
-import { getTileInfo } from '@/components/game/GameView';
+import { getTileInfo as getWorldTileInfo, BiomeType } from '@/components/game/GameView';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import TileActions from './TileActions';
+import { produce } from 'immer';
 
 type Resource = "wood" | "stone" | "berries";
 
@@ -27,11 +28,26 @@ export default function RegionView({ regionId }: RegionViewProps) {
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
   const [isTrading, setIsTrading] = useState(false);
+  const [tiles, setTiles] = useState<TileInfo[][]>([]);
+
 
   const [q, r] = (regionId as string).split('_').map(Number);
   
-  const worldHexInfo = getTileInfo(q, r, player.strongholds);
+  const worldHexInfo = getWorldTileInfo(q, r, player.strongholds);
   const biome = worldHexInfo.type;
+
+  useEffect(() => {
+    const gridSize = 16;
+    const initialTiles: TileInfo[][] = [];
+    for (let row = 0; row < gridSize; row++) {
+        const tileRow: TileInfo[] = [];
+        for (let col = 0; col < gridSize; col++) {
+            tileRow.push(getRegionTileInfo(col, row, biome));
+        }
+        initialTiles.push(tileRow);
+    }
+    setTiles(initialTiles);
+  }, [biome]);
 
   const handleMove = (coords: AxialCoordinates) => {
     updatePlayer((draft) => {
@@ -75,7 +91,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
     );
     const totalDefense = Object.values(player.equipment).reduce(
         (sum, item) => sum + (item?.stats?.defense ?? 0),
-        player.stats.defense
+        player.stats.constitution
     );
 
     let playerHP = player.hp.current;
@@ -109,6 +125,12 @@ export default function RegionView({ regionId }: RegionViewProps) {
                 }
             });
         });
+
+        setTiles(produce(draft => {
+            if (player.position.r < draft.length && player.position.q < draft[player.position.r].length) {
+                draft[player.position.r][player.position.q].enemy = null;
+            }
+        }));
         
         handleLevelUp(player.exp.current, rewards.exp, player.exp.max);
         
@@ -178,10 +200,11 @@ export default function RegionView({ regionId }: RegionViewProps) {
   };
 
   const handleTalk = () => {
-    const tileInfo = getRegionTileInfo(player.position.q, player.position.r, biome);
+    if (!selectedTile) return;
+    const tileInfo = tiles[selectedTile.r][selectedTile.q];
     if (tileInfo.npc) {
+        handleMove(selectedTile);
         setInteractingWithNpc(tileInfo.npc);
-        setIsTrading(false);
     }
   };
   
@@ -193,7 +216,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
     }
   };
 
-  const currentTileInfo = selectedTile ? getRegionTileInfo(selectedTile.q, selectedTile.r, biome) : null;
+  const currentTileInfo = selectedTile ? tiles[selectedTile.r]?.[selectedTile.q] : null;
 
   const mainContent = () => {
     if (interactingWithNpc) {
@@ -220,6 +243,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
           selectedTile={selectedTile}
           onTileClick={handleTileClick}
           biome={biome}
+          tiles={tiles}
           className="aspect-square h-full w-auto max-w-full"
         />
          <Popover open={!!selectedTile} onOpenChange={(isOpen) => !isOpen && setSelectedTile(null)}>
@@ -236,10 +260,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
                     onMove={() => handleMove(selectedTile)}
                     onHarvest={handleHarvest}
                     onAttack={() => handleAttack(currentTileInfo.enemy!)}
-                    onTalk={() => {
-                        handleMove(selectedTile);
-                        setInteractingWithNpc(currentTileInfo.npc!);
-                    }}
+                    onTalk={handleTalk}
                     onTrade={() => {
                         handleMove(selectedTile);
                         setIsTrading(true);

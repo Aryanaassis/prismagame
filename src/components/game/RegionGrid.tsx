@@ -15,7 +15,15 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
     return x - Math.floor(x);
 }
 
-export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): { type: string; icon: React.ReactNode; resources: string[]; enemy: Enemy | null; npc: NPC | null } => {
+export interface TileInfo {
+  type: string;
+  icon: React.ReactNode;
+  resources: string[];
+  enemy: Enemy | null;
+  npc: NPC | null;
+}
+
+export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): TileInfo => {
   const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
   const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
   const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
@@ -88,16 +96,13 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
     selectedTile: AxialCoordinates | null;
     onTileClick: (coords: AxialCoordinates) => void;
     biome: BiomeType;
+    tiles: TileInfo[][];
 }
 
-const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome }: RegionGridProps) => {
+const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome, tiles }: RegionGridProps) => {
   const gridSize = 16;
-  const tiles = [];
-  for (let r = 0; r < gridSize; r++) {
-    for (let q = 0; q < gridSize; q++) {
-      tiles.push({ q, r });
-    }
-  }
+  
+  if (tiles.length === 0) return null; // Don't render until tiles are generated
 
   return (
     <div 
@@ -109,8 +114,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
             gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
         }}
     >
-    {tiles.map(({ q, r }) => {
-        const tileInfo = getRegionTileInfo(q, r, biome);
+    {tiles.flatMap((row, r) => row.map((tileInfo, q) => {
         const isPlayerOnTile = player.position.q === q && player.position.r === r;
         const isSelected = selectedTile?.q === q && selectedTile?.r === r;
 
@@ -128,11 +132,11 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
             <div className="text-white/50 opacity-80">{tileInfo.icon}</div>
             {tileInfo.npc?.profession === 'Merchant' && <div className="absolute text-yellow-400"><Store size={16}/></div>}
             {tileInfo.npc && tileInfo.npc.profession !== 'Merchant' && <div className="absolute text-cyan-300"><UserSquare size={16}/></div>}
-            {tileInfo.enemy && !isPlayerOnTile && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
+            {tileInfo.enemy && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
             {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
         </div>
         );
-    })}
+    }))}
     </div>
   );
 };

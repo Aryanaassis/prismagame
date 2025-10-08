@@ -3,17 +3,9 @@
 import { Button } from '@/components/ui/button';
 import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare } from 'lucide-react';
 import { AxialCoordinates, Enemy, NPC, Player } from '@/lib/types';
-import { BiomeType } from './GameView';
+import { TileInfo } from './RegionGrid';
 
 type Resource = "wood" | "stone" | "berries";
-
-interface TileInfo {
-  type: string;
-  icon: React.ReactNode;
-  resources: string[];
-  enemy: Enemy | null;
-  npc: NPC | null;
-}
 
 interface TileActionsProps {
   player: Player;
