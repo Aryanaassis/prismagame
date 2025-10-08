@@ -2,7 +2,7 @@
 
 Este documento detalha a progressão de recursos e itens fabricáveis através dos Tiers de conteúdo.
 
-## Tier 1: A Era do Sobrevivente (Níveis 1-10)
+## Tier 1: Iniciante (Níveis 1-10)
 
 *   **Biomas**: Planícies, Florestas Iniciais.
 *   **Recursos Naturais**:
@@ -17,7 +17,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   **Armaduras Leves**: Armadura de Pano (usando Torn Cloth).
     *   **Comida Básica**: Pão (usando Trigo).
 
-## Tier 2: A Era do Caçador (Níveis 10-20)
+## Tier 2: Intermediário (Níveis 10-20)
 
 *   **Biomas**: Florestas Densas.
 *   **Drops de Criaturas (Tier 2)**:
@@ -25,7 +25,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Itens Fabricáveis (Workbench)**:
     *   **Armaduras Médias**: Armadura de Couro (usando Pele de Lobo).
 
-## Tier 3: A Era do Ferro (Níveis 20-30)
+## Tier 3: Avançado (Níveis 20-30)
 
 *   **Biomas**: Montanhas Baixas.
 *   **Recursos Naturais**:
@@ -38,7 +38,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   **Armas de Ferro**: Espada de Ferro, Machado de Ferro.
     *   **Armaduras de Placas**: Armadura de Placas de Ferro.
 
-## Tier 4: A Era do Aço (Níveis 30-40)
+## Tier 4: Perito (Níveis 30-40)
 
 *   **Biomas**: Picos das Montanhas, Cavernas.
 *   **Recursos Naturais**:
@@ -50,7 +50,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Itens Fabricáveis (Forge Avançada)**:
     *   **Ferramentas de Aço**, **Armas de Aço**, **Armaduras Pesadas de Aço**.
 
-## Tier 5: A Era do Deserto (Níveis 40-50)
+## Tier 5: Mestre (Níveis 40-50)
 
 *   **Biomas**: Ilhas Vulcânicas.
 *   **Recursos Naturais**:
@@ -58,7 +58,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Itens Fabricáveis**:
     *   Armas de Obsidiana (maior dano, menor durabilidade).
 
-## Tier 6: A Era do Gelo (Níveis 50-60)
+## Tier 6: Herói (Níveis 50-60)
 
 *   **Biomas**: Tundra, Picos Congelados.
 *   **Recursos Naturais**:
@@ -69,7 +69,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   Equipamentos de Gelo Eterno (com resistência a frio).
     *   Armadura de Pele de Lobo Gélido.
 
-## Tiers 7-10: Eras Míticas (Níveis 60+)
+## Tiers 7-10: Lendário, Mítico, Épico e Divino (Níveis 60+)
 
 *   **Recursos**: Mithril, Adamantina, Essência Etérea, Fragmentos Lendários.
 *   **Itens**: Equipamentos de fim de jogo, artefatos e itens lendários que exigem múltiplos recursos raros de diferentes biomas de alto nível.

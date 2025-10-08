@@ -20,16 +20,16 @@ Nosso design é centrado em um ciclo de jogo fundamental:
 
 Para estruturar essa progressão, todo o conteúdo (recursos, criaturas, itens, missões) será organizado em "Tiers". Um jogador progride de um Tier para o outro.
 
-*   **Tier 1 (A Era do Sobrevivente)**: Foco em sobrevivência básica nas planícies e florestas iniciais. Recursos: Madeira, Pedra. Inimigos: Goblins.
-*   **Tier 2 (A Era do Caçador)**: O jogador domina as florestas densas. Recursos: Couro. Inimigos: Lobos.
-*   **Tier 3 (A Era do Ferro)**: Expansão para as montanhas e o domínio da forja. Recursos: Minério de Ferro. Inimigos: Golems de Pedra.
-*   **Tier 4 (A Era do Aço)**: Conquista dos picos e cavernas profundas. Recursos: Ervas raras, couros exóticos. Inimigos: Criaturas do pântano.
-*   **Tier 5 (A Era do Deserto)**: Sobrevivência e exploração em desertos áridos. Recursos: Minerais especiais, Cactos.
-*   **Tier 6 (A Era do Gelo)**: Viagem para a tundra e biomas congelados. Recursos: Minérios glaciais.
-*   **Tier 7 (A Era Vulcânica)**: Conquista de ilhas vulcânicas perigosas. Recursos: Obsidiana, enxofre. Inimigos: Elementais de fogo.
-*   **Tier 8 (A Era das Profundezas)**: Exploração do subterrâneo (Underdark). Recursos: Mithril, Adamantina.
-*   **Tier 9 (A Era Arcana)**: Acesso a planos astrais ou áreas magicamente corrompidas. Recursos: Essências etéreas.
-*   **Tier 10 (A Era Lendária)**: Conquista do Coração do Mundo. Desafios de fim de jogo e materiais únicos.
+*   **Tier 1 (Iniciante)**: Foco em sobrevivência básica nas planícies e florestas iniciais. Recursos: Madeira, Pedra. Inimigos: Goblins.
+*   **Tier 2 (Intermediário)**: O jogador domina as florestas densas. Recursos: Couro. Inimigos: Lobos.
+*   **Tier 3 (Avançado)**: Expansão para as montanhas e o domínio da forja. Recursos: Minério de Ferro. Inimigos: Golems de Pedra.
+*   **Tier 4 (Perito)**: Conquista dos picos e cavernas profundas. Recursos: Ervas raras, couros exóticos. Inimigos: Criaturas do pântano.
+*   **Tier 5 (Mestre)**: Sobrevivência e exploração em desertos áridos. Recursos: Minerais especiais, Cactos.
+*   **Tier 6 (Herói)**: Viagem para a tundra e biomas congelados. Recursos: Minérios glaciais.
+*   **Tier 7 (Lendário)**: Conquista de ilhas vulcânicas perigosas. Recursos: Obsidiana, enxofre. Inimigos: Elementais de fogo.
+*   **Tier 8 (Mítico)**: Exploração do subterrâneo (Underdark). Recursos: Mithril, Adamantina.
+*   **Tier 9 (Épico)**: Acesso a planos astrais ou áreas magicamente corrompidas. Recursos: Essências etéreas.
+*   **Tier 10 (Divino)**: Conquista do Coração do Mundo. Desafios de fim de jogo e materiais únicos.
 
 ## 4. Harmonia entre Sistemas
 
