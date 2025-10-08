@@ -3,15 +3,31 @@
 
 import { Button } from '@/components/ui/button';
 import { Eye, Move } from 'lucide-react';
+import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
+import { BiomeType } from './GameView';
 
 interface HexActionsProps {
+  coords: AxialCoordinates;
+  tileInfo: { type: BiomeType };
+  stronghold: StrongholdClaim | null | undefined;
   onMove: () => void;
   onView: () => void;
 }
 
-const HexActions = ({ onMove, onView }: HexActionsProps) => {
+const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActionsProps) => {
+  let inactivityText = 'Untouched';
+  if (stronghold?.lastActivityAt) {
+      const days = Math.floor((Date.now() - stronghold.lastActivityAt) / (1000 * 60 * 60 * 24));
+      inactivityText = `Inactive for ${days} days`;
+  }
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 p-2">
+      <div className="border-b pb-2 mb-2 text-center">
+        <p className="font-bold">Region ({coords.q}, {coords.r})</p>
+        <p className="text-sm capitalize text-muted-foreground">{tileInfo.type}</p>
+        <p className="text-xs text-muted-foreground/80">{inactivityText}</p>
+      </div>
       <Button size="sm" onClick={onMove}>
         <Move className="mr-2" /> Move Here
       </Button>

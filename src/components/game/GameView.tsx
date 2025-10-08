@@ -48,7 +48,7 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected, title }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean; title: string }) => (
+const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean; }) => (
   <div
     className={cn(
       'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2',
@@ -57,7 +57,6 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
       isSelected ? 'border-accent ring-2 ring-accent z-10' : 'border-transparent'
     )}
     style={style}
-    title={title}
     onClick={onClick}
   >
     <div className="absolute text-white/20 text-[8px] pointer-events-none">
@@ -123,6 +122,9 @@ const GameView = () => {
     const colors = ['text-blue-400', 'text-red-400', 'text-yellow-400', 'text-purple-400'];
     return colors[index % colors.length] || 'text-white';
   };
+  
+  const selectedHexInfo = selectedHex ? getTileInfo(selectedHex.q, selectedHex.r, strongholds) : null;
+  const selectedStronghold = selectedHex ? strongholds.find(s => s.id === `${selectedHex!.q}_${selectedHex!.r}`) : null;
 
   return (
     <div className="flex-grow flex flex-col h-full items-center justify-center">
@@ -158,15 +160,6 @@ const GameView = () => {
                 transform: 'translate(-50%, -50%)',
               };
 
-              const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
-              let inactivityText = 'Untouched';
-              if (stronghold?.lastActivityAt) {
-                  const days = Math.floor((Date.now() - stronghold.lastActivityAt) / (1000 * 60 * 60 * 24));
-                  inactivityText = `Inactive for ${days} days`;
-              }
-              
-              const title = `(${q}, ${r}) - ${tileInfo.type} - ${inactivityText}`;
-
               return (
                  <Hexagon
                   key={`${q}-${r}`}
@@ -175,9 +168,8 @@ const GameView = () => {
                   q={q}
                   r={r}
                   onClick={() => handleHexClick({ q, r })}
-                  isContested={!!stronghold?.battle}
+                  isContested={!!strongholds.find(s => s.id === `${q}_${r}`)?.battle}
                   isSelected={isSelected}
-                  title={title}
                 >
                   <div className="z-10 text-white opacity-50">
                     {isPlayerHex ? <User size={24} /> : tileInfo.icon}
@@ -195,9 +187,12 @@ const GameView = () => {
               <PopoverTrigger asChild>
                 <div style={popoverStyle} />
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-2" align="start" side="right">
-                {selectedHex && (
+              <PopoverContent className="w-auto p-0" align="start" side="right">
+                {selectedHex && selectedHexInfo && (
                   <HexActions
+                    coords={selectedHex}
+                    tileInfo={selectedHexInfo}
+                    stronghold={selectedStronghold}
                     onMove={() => {
                       handleMoveToHex(selectedHex);
                       setSelectedHex(null);
