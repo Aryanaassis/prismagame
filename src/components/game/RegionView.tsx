@@ -6,12 +6,13 @@ import { ArrowLeft } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo } from '@/components/game/RegionGrid';
-import RegionActionsPanel from '@/components/game/RegionActionsPanel';
 import { usePlayer } from '@/contexts/PlayerContext';
 import TradePanel from '@/components/game/TradePanel';
 import NpcDialogPanel from '@/components/game/NpcDialogPanel';
 import { mockItems } from '@/lib/data';
 import { getTileInfo } from '@/components/game/GameView';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import TileActions from './TileActions';
 
 type Resource = "wood" | "stone" | "berries";
 
@@ -168,11 +169,9 @@ export default function RegionView({ regionId }: RegionViewProps) {
         }
         draft.gold += earnings;
         
-        // Add tax to faction treasury if stronghold is controlled
         const stronghold = draft.strongholds.find(s => s.id === `${q}_${r}`);
         if(stronghold && stronghold.factionId) {
             const tax = Math.floor(earnings * stronghold.taxRate);
-            // This is a client-side simulation. In a real app, this would be a server-side transaction.
             const faction = draft.factions.find(f => f.id === stronghold.factionId);
             if(faction) {
                 faction.treasury += tax;
@@ -191,8 +190,17 @@ export default function RegionView({ regionId }: RegionViewProps) {
         setIsTrading(false);
     }
   };
+  
+  const handleTileClick = (coords: AxialCoordinates) => {
+    if (selectedTile && selectedTile.q === coords.q && selectedTile.r === coords.r) {
+      setSelectedTile(null); // Deselect if clicking the same tile
+    } else {
+      setSelectedTile(coords);
+    }
+  };
 
-  const currentTileInfo = getRegionTileInfo(player.position.q, player.position.r, biome);
+  const currentTileInfo = selectedTile ? getRegionTileInfo(selectedTile.q, selectedTile.r, biome) : null;
+
   const mainContent = () => {
     if (interactingWithNpc) {
       return <NpcDialogPanel 
@@ -202,7 +210,7 @@ export default function RegionView({ regionId }: RegionViewProps) {
                 onClose={() => setInteractingWithNpc(null)}
               />;
     }
-    if (isTrading && currentTileInfo.npc?.profession === 'Merchant') {
+    if (isTrading) {
       return <TradePanel 
                 player={player}
                 onBuy={handleBuyItem}
@@ -211,22 +219,49 @@ export default function RegionView({ regionId }: RegionViewProps) {
               />;
     }
     return (
-      <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden">
+      <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden p-4 relative">
         <RegionGrid
           regionId={`${q}_${r}`}
           player={player}
           selectedTile={selectedTile}
-          onTileClick={setSelectedTile}
+          onTileClick={handleTileClick}
           biome={biome}
           className="aspect-square h-full w-auto max-w-full"
         />
+         <Popover open={!!selectedTile} onOpenChange={(isOpen) => !isOpen && setSelectedTile(null)}>
+            <PopoverTrigger asChild>
+                {/* This is a virtual trigger. We control the popover programmatically. */}
+                <div />
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-2" align="center" side="bottom">
+            {currentTileInfo && selectedTile && (
+                <TileActions
+                    player={player}
+                    tileInfo={currentTileInfo}
+                    tileCoords={selectedTile}
+                    onMove={() => handleMove(selectedTile)}
+                    onHarvest={handleHarvest}
+                    onAttack={() => handleAttack(currentTileInfo.enemy!)}
+                    onTalk={() => {
+                        handleMove(selectedTile);
+                        setInteractingWithNpc(currentTileInfo.npc!);
+                    }}
+                    onTrade={() => {
+                        handleMove(selectedTile);
+                        setIsTrading(true);
+                    }}
+                    onHunt={handleStartHunting}
+                />
+            )}
+            </PopoverContent>
+        </Popover>
       </div>
     );
   };
 
 
   return (
-    <div className="h-full flex flex-col p-2 md:p-6">
+    <div className="h-full flex flex-col">
         <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
             <Button variant="outline" size="icon" onClick={() => setCurrentView({ type: 'world' })}>
             <ArrowLeft />
@@ -238,17 +273,6 @@ export default function RegionView({ regionId }: RegionViewProps) {
             </div>
         </div>
         {mainContent()}
-         <RegionActionsPanel
-            selectedTile={selectedTile}
-            player={player}
-            onMove={handleMove}
-            onHarvest={handleHarvest}
-            onAttack={handleAttack}
-            onTrade={() => { setIsTrading(true); setInteractingWithNpc(null); }}
-            onTalk={handleTalk}
-            onHunt={handleStartHunting}
-            biome={biome}
-        />
     </div>
   );
 }

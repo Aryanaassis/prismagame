@@ -7,14 +7,9 @@ import ActionLogPanel from './ActionLogPanel';
 import SkillsPanel from './SkillsPanel';
 import CraftingPanel from './CraftingPanel';
 import QuestsPanel from './QuestsPanel';
-import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll, MapIcon, Home } from 'lucide-react';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest } from '@/lib/types';
+import { Swords, MessageSquare, ScrollText, Star, Hammer, Scroll } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { mockQuests } from '@/lib/data';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/utils';
-import { buttonVariants } from '../ui/button';
 
 const BottomBar = () => {
   const iconStyle = { shapeRendering: 'crisp-edges' };
@@ -22,13 +17,11 @@ const BottomBar = () => {
     player, 
     quests, 
     handleUpdateQuests, 
-    factions,
     handleEquipItem,
     handleUnequipItem,
     handleCraftItem,
   } = usePlayer();
-  const playerFaction = factions.find(f => f.id === player.factionId);
-
+  
   return (
     <div className="border-t bg-card flex-shrink-0 p-4">
       <Tabs defaultValue="inventory" className="">
