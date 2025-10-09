@@ -4,126 +4,151 @@ Este documento detalha as criaturas, seus habitats, comportamentos e o papel que
 
 ---
 
-### **Tier 1: Goblin**
+### **Tier 1: Planícies & Florestas Iniciais**
 
-*   **Nível**: 1-5
-*   **Bioma**: Planícies, Florestas Iniciais.
-*   **Loot**: 
-    *   **Pano Rasgado (Torn Cloth)**: Material fundamental para a primeira armadura (Cloth Armor).
-    *   **Fragmentos de Osso (Bone Shards)**: Usado em receitas de armas e flechas primitivas.
-*   **Papel no Ciclo de Jogo**:
-    *   **Introdução ao Combate**: O Goblin é o primeiro inimigo que o jogador enfrenta, ensinando as mecânicas básicas de combate sem uma penalidade severa.
-    *   **Primeiro "Gear Check"**: Fornece os materiais para a primeira atualização de equipamento (Armadura de Pano), demonstrando o ciclo de `Derrotar -> Coletar Loot -> Fabricar`.
+O primeiro tier introduz o jogador aos conceitos básicos de combate e coleta de materiais para os primeiros equipamentos. As criaturas são relativamente fracas e diretas.
 
----
+1.  **Goblin**
+    *   **Nível**: 1-5
+    *   **Comportamento**: Agressivo. Ataca à vista.
+    *   **Loot**: Pano Rasgado (Torn Cloth), Fragmentos de Osso (Bone Shards).
+    *   **Papel**: Introdução ao combate. Fornece materiais para a primeira armadura (Cloth Armor).
 
-### **Tier 1: Javali Selvagem (Wild Boar)**
+2.  **Javali Selvagem (Wild Boar)**
+    *   **Nível**: 2-6
+    *   **Comportamento**: Neutro. Ataca apenas se provocado.
+    *   **Loot**: Pele de Javali (Boar Hide), Carne Crua (Raw Meat).
+    *   **Papel**: Introduz comportamento não-hostil. Oferece uma rota de crafting alternativa (armadura de couro rústica).
 
-*   **Nível**: 3-6
-*   **Bioma**: Florestas Iniciais.
-*   **Comportamento**: Neutro. Ataca apenas se o jogador se aproximar muito ou atacar primeiro.
-*   **Loot**: 
-    *   **Pele de Javali (Boar Hide)**: Uma alternativa mais resistente que o pano, usada para criar armaduras de couro rústicas.
-    *   **Carne Crua (Raw Meat)**: Pode ser cozida para criar comida que recupera mais vida.
-*   **Papel no Ciclo de Jogo**:
-    *   **Introdução ao Comportamento**: Ensina que nem todas as criaturas são imediatamente hostis.
-    *   **Rota de Crafting Alternativa**: Oferece uma primeira visão sobre a especialização, permitindo que jogadores focados em caça obtenham uma armadura de couro básica antes dos jogadores que focam em combate contra humanoides (Goblins).
+3.  **Ladrão Goblin (Goblin Thug)**
+    *   **Nível**: 3-7
+    *   **Comportamento**: Agressivo. Prioriza jogadores com mais ouro.
+    *   **Loot**: Pano Rasgado (Torn Cloth), Moedas de Cobre (raro), Adaga Rústica (muito raro).
+    *   **Papel**: Variante do Goblin que introduz a ideia de inimigos com comportamentos específicos e drops mais valiosos.
 
----
+4.  **Filhote de Lobo (Wolf Pup)**
+    *   **Nível**: 4-8
+    *   **Comportamento**: Agressivo, mas tende a fugir se estiver com pouca vida.
+    *   **Loot**: Pele de Filhote de Lobo (Wolf Pup Pelt - inferior à do Lobo de Tier 2), Dente Pequeno (Small Fang).
+    *   **Papel**: Prepara o jogador para o combate contra os Lobos de Tier 2, introduzindo seus padrões de ataque de forma mais branda.
 
-### **Tier 2: Lobo (Wolf)**
-
-*   **Nível**: 8-12
-*   **Bioma**: Florestas Densas.
-*   **Loot**: 
-    *   **Pele de Lobo (Wolf Pelt)**: Recurso chave para a fabricação da Armadura de Couro (Leather Armor), a primeira melhoria significativa de defesa.
-    *   **Dente de Lobo (Wolf Fang)**: Usado para fabricar armas de perfuração ou itens decorativos.
-*   **Papel no Ciclo de Jogo**:
-    *   **Aumento de Dificuldade**: Mais rápido e mais forte que o Goblin, exige que o jogador tenha pelo menos a armadura básica do Tier 1 para lutar eficientemente.
-    *   **Introdução à Especialização de Bioma**: Ensina que diferentes biomas abrigam criaturas com loots específicos, incentivando a exploração.
+5.  **Abelha Gigante (Giant Bee)**
+    *   **Nível**: 3-6
+    *   **Comportamento**: Defensiva. Ataca em enxame se uma for atacada perto de uma colmeia.
+    *   **Loot**: Ferrão de Abelha (Bee Stinger), Mel (Honey - consumível de cura).
+    *   **Papel**: Introduz inimigos voadores e o conceito de combate em enxame. O mel é um dos primeiros consumíveis de cura fabricáveis.
 
 ---
 
-### **Tier 2: Aranha Gigante (Giant Spider)**
+### **Tier 2: Florestas Densas**
 
-*   **Nível**: 10-15
-*   **Bioma**: Florestas Densas, Cavernas Iniciais.
-*   **Habilidades**: Pode cuspir teias que causam lentidão (debuff).
-*   **Loot**: 
-    *   **Seda de Aranha (Spider Silk)**: Material leve e resistente, usado para fabricar armaduras de couro para "rogues" ou arcos.
-    *   **Veneno de Aranha (Spider Venom)**: Ingrediente para poções de veneno ou antídotos.
-*   **Papel no Ciclo de Jogo**:
-    *   **Introdução a Debuffs**: Força o jogador a aprender a lidar com efeitos negativos de status.
-    *   **Diversificação de Builds**: A Seda de Aranha permite a criação de equipamentos que favorecem estilos de jogo mais ágeis (destreza), em contraste com o couro padrão que é mais generalista.
+O segundo tier aumenta a dificuldade, exigindo que o jogador tenha dominado o básico e fabricado equipamentos de Tier 1. As criaturas começam a ter habilidades especiais.
 
----
+1.  **Lobo (Wolf)**
+    *   **Nível**: 8-12
+    *   **Comportamento**: Agressivo. Caça em matilhas.
+    *   **Loot**: Pele de Lobo (Wolf Pelt), Dente de Lobo (Wolf Fang).
+    *   **Papel**: "Gear check" principal do Tier 2. Fornece material para a armadura de couro padrão.
 
-### **Tier 3: Golem de Pedra (Rock Golem)**
+2.  **Aranha Gigante (Giant Spider)**
+    *   **Nível**: 10-15
+    *   **Comportamento**: Agressivo. Pode prender jogadores com teias (debuff de lentidão).
+    *   **Loot**: Seda de Aranha (Spider Silk), Veneno de Aranha (Spider Venom).
+    *   **Papel**: Introduz debuffs. A seda permite a criação de armaduras de agilidade (rogue-like).
 
-*   **Nível**: 20-28
-*   **Bioma**: Montanhas Altas, Cavernas Profundas.
-*   **Loot**: 
-    *   **Fragmento de Golem (Golem Fragment)**: Drop essencial e o "portão" para o próximo tier de fabricação. É um reagente obrigatório para forjar ferramentas de Aço (Steel Tools), que são necessárias para coletar recursos de Tiers mais altos.
-    *   **Minério de Ferro**: Drop comum, suplementando a mineração.
-    *   **Coração Elemental (raro)**: Item raro usado em encantamentos ou receitas de fim de jogo.
-*   **Papel no Ciclo de Jogo**:
-    *   **"Chefe" Regional**: Atua como um desafio de progressão. O jogador precisa ter dominado o Tier 3 (equipamento de Ferro) para derrotá-lo de forma consistente.
-    *   **Portão de Progressão (Gear Gate)**: A necessidade do `Fragmento de Golem` para as ferramentas de Aço força o jogador a dominar o combate do Tier 3 antes de poder explorar eficientemente os recursos do Tier 4/5.
+3.  **Urso-Coruja (Owlbear)**
+    *   **Nível**: 15-20 (Elite)
+    *   **Comportamento**: Territorial. Ataca se o jogador chegar muito perto de seu covil. Lento, mas poderoso.
+    *   **Loot**: Pena de Urso-Coruja (Owlbear Feather - para flechas especiais), Garra de Urso-Coruja (Owlbear Claw - para armas).
+    *   **Papel**: Inimigo de elite do bioma. Exige que o jogador tenha o melhor equipamento do Tier 2. Atua como um "mini-chefe".
 
----
+4.  **Sapo Gigante (Giant Toad)**
+    *   **Nível**: 9-14
+    *   **Comportamento**: Agressivo. Usa sua língua para atacar à distância.
+    *   **Loot**: Pele de Sapo (Toad Skin - resistente à água), Língua de Sapo (Toad Tongue - reagente alquímico).
+    *   **Papel**: Introduz o combate à distância por parte dos inimigos, forçando o jogador a se movimentar.
 
-### **Tier 4: Basilisco do Pântano (Swamp Basilisk)**
-
-*   **Nível**: 30-38
-*   **Bioma**: Pântanos.
-*   **Habilidades**: Ataque venenoso que causa dano ao longo do tempo (DoT).
-*   **Loot**: 
-    *   **Couro de Basilisco (Basilisk Hide)**: Usado para fabricar armaduras com resistência a veneno.
-    *   **Glândula de Veneno (Poison Gland)**: Permite aos jogadores aplicar veneno em suas próprias armas.
-*   **Papel no Ciclo de Jogo**:
-    *   **Introdução a Novas Mecânicas**: Força o jogador a lidar com efeitos de status (DoT) e a valorizar equipamentos com resistências específicas, em vez de apenas defesa bruta.
-    *   **Criação de Consumíveis**: A Glândula de Veneno abre um novo leque de opções de fabricação (poções de antídoto, óleos para armas).
+5.  **Espírito da Floresta (Sprite)**
+    *   **Nível**: 12-16
+    *   **Comportamento**: Esquivo e não-agressivo. Foge quando se aproxima.
+    *   **Loot**: Pó de Fada (Fey Dust - para encantamentos simples), Folha Brilhante (Glimmering Leaf).
+    *   **Papel**: Criatura de "caça", não de combate. Recompensa a paciência e a estratégia. Introduz os primeiros reagentes para encantamentos.
 
 ---
 
-### **Tier 5: Escorpião das Dunas (Dune Scorpion)**
+### **Tier 3: Montanhas**
 
-*   **Nível**: 40-48
-*   **Bioma**: Desertos.
-*   **Habilidades**: Armadura de Quitina (alta defesa física).
-*   **Loot**: 
-    *   **Placa de Quitina (Chitin Plate)**: Usada para criar armaduras com alta defesa física.
-    *   **Ferrão de Escorpião (Scorpion Stinger)**: Componente para armas de perfuração de armadura ou adagas.
-*   **Papel no Ciclo de Jogo**:
-    *   **Gear Check de Dano**: Desafia o jogador com alta defesa, tornando armas de Tiers inferiores ineficazes e incentivando o uso de armas de maior dano (como as de obsidiana, encontradas no mesmo Tier de bioma).
-    *   **Recompensa de Especialização**: Recompensa jogadores que investiram em armas de alto dano ou perfuração de armadura, validando suas escolhas de progressão.
+O terceiro tier é um salto significativo em dificuldade. O terreno é perigoso e as criaturas são robustas, exigindo equipamento de ferro forjado e uma boa estratégia.
+
+1.  **Golem de Pedra (Rock Golem)**
+    *   **Nível**: 20-28
+    *   **Comportamento**: Lento, defensivo, alta resistência. Guarda veios de minério.
+    *   **Loot**: Fragmento de Golem (Golem Fragment - reagente para ferramentas de Aço), Coração Elemental (raro).
+    *   **Papel**: "Portão" de progressão para o Tier 4, forçando o domínio do combate do Tier 3.
+
+2.  **Grifo (Gryphon)**
+    *   **Nível**: 25-30 (Elite)
+    *   **Comportamento**: Agressivo, aéreo. Mergulha para atacar e recua.
+    *   **Loot**: Pena de Grifo (Gryphon Feather - para capas ou elmos), Bico de Grifo (Gryphon Beak).
+    *   **Papel**: Inimigo de elite aéreo. Exige que o jogador tenha armas de longo alcance ou aprenda a cronometrar ataques corpo a corpo.
+
+3.  **Harpia (Harpy)**
+    *   **Nível**: 22-26
+    *   **Comportamento**: Agressiva, encontrada em penhascos. Ataca em grupos e tenta empurrar os jogadores.
+    *   **Loot**: Pena de Harpia (Harpy Feather - mais comum que a do Grifo), Talismã de Osso (Bone Charm).
+    *   **Papel**: Introduz perigos ambientais no combate (ser empurrado de um penhasco).
+
+4.  **Ogro da Montanha (Mountain Ogre)**
+    *   **Nível**: 24-29
+    *   **Comportamento**: Agressivo, lento, com ataques de área (pancada no chão).
+    *   **Loot**: Dente de Ogro (Ogre's Tooth - para clavas), Pele Grossa de Ogro (Thick Ogre Hide).
+    *   **Papel**: "Tanque" do Tier 3. Ensina o jogador a evitar ataques de área e a importância do posicionamento.
+
+5.  **Basilisco Menor (Lesser Basilisk)**
+    *   **Nível**: 21-25
+    *   **Comportamento**: Agressivo. Seu ataque tem chance de causar petrificação lenta (debuff de lentidão severa).
+    *   **Loot**: Couro de Basilisco Menor (Lesser Basilisk Hide), Olho de Basilisco (Basilisk Eye - reagente alquímico).
+    *   **Papel**: Prepara o jogador para os perigos de status mais severos dos biomas de Tiers mais altos.
 
 ---
 
-### **Tier 6: Lobo-Gélido (Frost Wolf)**
+### **Tier 4: Pântanos e Cavernas Profundas**
 
-*   **Nível**: 50-58
-*   **Bioma**: Tundra, Picos Congelados.
-*   **Habilidades**: Uivo Congelante (reduz a velocidade de ataque do jogador - "debuff").
-*   **Loot**: 
-    *   **Pele de Lobo Gélido (Frost Wolf Pelt)**: Material para armaduras que oferecem resistência ao frio e a debuffs de lentidão.
-    *   **Coração Congelado (Frozen Heart)**: Reagente para encantamentos de gelo em armas ou armaduras.
-*   **Papel no Ciclo de Jogo**:
-    *   **Introdução a Debuffs de Performance**: Ensina o jogador a lidar com efeitos que prejudicam seu desempenho, incentivando a busca por itens que concedam imunidade ou resistência a esses efeitos.
-    *   **Desafio Ambiental**: A própria existência em um bioma frio pode causar dano passivo, e os drops do Lobo-Gélido são a solução direta para este problema, reforçando o ciclo de jogo.
+1.  **Basilisco do Pântano (Swamp Basilisk)**
+    *   **Nível**: 30-38
+    *   **Habilidades**: Ataque venenoso que causa dano ao longo do tempo (DoT).
+    *   **Loot**: Couro de Basilisco (Basilisk Hide), Glândula de Veneno (Poison Gland).
+    *   **Papel**: Força a valorização de resistências a status e a criação de consumíveis (antídotos).
 
 ---
 
-### **Tier 7: Elemental de Fogo (Fire Elemental)**
+### **Tier 5: Desertos e Ilhas Vulcânicas**
 
-*   **Nível**: 60-68
-*   **Bioma**: Ilhas Vulcânicas, perto de fluxos de lava.
-*   **Habilidades**: Aura Flamejante (causa dano passivo a jogadores próximos).
-*   **Loot**: 
-    *   **Fragmento de Fogo (Fire Shard)**: Reagente para criar armas ou armaduras com atributos de fogo.
-    *   **Núcleo Incandescente (Incandescent Core)**: Material lendário para fabricar os melhores equipamentos com tema de fogo.
-*   **Papel no Ciclo de Jogo**:
-    *   **Desafio de DPS e Resistência**: Exige que o jogador tenha equipamentos com alta resistência a fogo e dano suficiente para terminar a luta rapidamente, antes que o dano da aura se torne insustentável.
+1.  **Escorpião das Dunas (Dune Scorpion)**
+    *   **Nível**: 40-48
+    *   **Habilidades**: Armadura de Quitina (alta defesa física).
+    *   **Loot**: Placa de Quitina (Chitin Plate), Ferrão de Escorpião (Scorpion Stinger).
+    *   **Papel**: "Gear Check" de dano, incentivando o uso de armas de maior poder ou com perfuração de armadura.
+
+---
+
+### **Tier 6: Tundra e Picos Congelados**
+
+1.  **Lobo-Gélido (Frost Wolf)**
+    *   **Nível**: 50-58
+    *   **Habilidades**: Uivo Congelante (reduz a velocidade de ataque do jogador).
+    *   **Loot**: Pele de Lobo Gélido (Frost Wolf Pelt), Coração Congelado (Frozen Heart).
+    *   **Papel**: Introduz debuffs de performance e a necessidade de equipamentos com resistências elementais e de status.
+
+---
+
+### **Tier 7: Ilhas Vulcânicas**
+
+1.  **Elemental de Fogo (Fire Elemental)**
+    *   **Nível**: 60-68
+    *   **Habilidades**: Aura Flamejante (dano passivo a jogadores próximos).
+    *   **Loot**: Fragmento de Fogo (Fire Shard), Núcleo Incandescente (Incandescent Core).
+    *   **Papel**: Desafio de DPS e resistência, exigindo equipamento especializado para sobreviver.
 
 ---
 
