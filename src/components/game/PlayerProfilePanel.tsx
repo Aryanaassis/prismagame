@@ -17,23 +17,36 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   const { factions } = usePlayer();
   const playerFaction = factions.find(f => f.id === player.factionId);
   const [actionProgress, setActionProgress] = useState(0);
+  const [travelProgress, setTravelProgress] = useState(0);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (player.currentAction) {
+    const action = player.currentAction || player.travel;
+    if (action) {
       interval = setInterval(() => {
         const now = Date.now();
-        const { startTime, endTime } = player.currentAction;
+        const { startTime, endTime } = action;
         const totalDuration = endTime - startTime;
         const elapsed = now - startTime;
         const progress = Math.min(100, (elapsed / totalDuration) * 100);
-        setActionProgress(progress);
+        if (player.travel) setTravelProgress(progress);
+        else setActionProgress(progress);
       }, 100);
     } else {
       setActionProgress(0);
+      setTravelProgress(0);
     }
     return () => clearInterval(interval);
-  }, [player.currentAction]);
+  }, [player.currentAction, player.travel]);
+
+  const getActionLabel = () => {
+    if (player.travel) return 'Traveling...';
+    if (player.currentAction) return `${player.currentAction.type}...`;
+    return null;
+  }
+  
+  const progress = player.travel ? travelProgress : actionProgress;
+  const actionLabel = getActionLabel();
 
   return (
     <Card>
@@ -63,13 +76,13 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {player.currentAction && (
+        {actionLabel && (
           <div>
             <div className="flex justify-between text-sm mb-1">
-              <span className="capitalize animate-pulse">{player.currentAction.type}...</span>
-              <span className="text-muted-foreground">{actionProgress.toFixed(0)}%</span>
+              <span className="capitalize animate-pulse">{actionLabel}</span>
+              <span className="text-muted-foreground">{progress.toFixed(0)}%</span>
             </div>
-            <Progress value={actionProgress} className="h-2" />
+            <Progress value={progress} className="h-2" />
           </div>
         )}
         <div>

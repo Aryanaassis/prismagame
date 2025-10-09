@@ -325,4 +325,5 @@ export const mockPlayer: Player = {
   factions: [],
   strongholds: [],
   currentAction: null,
+  travel: null,
 };

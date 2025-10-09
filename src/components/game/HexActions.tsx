@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Eye, Move } from 'lucide-react';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { BiomeType } from './GameView';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface HexActionsProps {
   coords: AxialCoordinates;
@@ -15,6 +16,10 @@ interface HexActionsProps {
 }
 
 const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActionsProps) => {
+  const { player } = usePlayer();
+  const isPlayerAtHex = player.worldPosition.q === coords.q && player.worldPosition.r === coords.r;
+  const canInteract = !player.travel && !player.currentAction;
+
   let inactivityText = 'Untouched';
   if (stronghold?.lastActivityAt) {
       const days = Math.floor((Date.now() - stronghold.lastActivityAt) / (1000 * 60 * 60 * 24));
@@ -28,12 +33,16 @@ const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActions
         <p className="text-sm capitalize text-muted-foreground">{tileInfo.type}</p>
         <p className="text-xs text-muted-foreground/80">{inactivityText}</p>
       </div>
-      <Button size="sm" onClick={onMove}>
-        <Move className="mr-2" /> Move Here
-      </Button>
-      <Button size="sm" variant="secondary" onClick={onView}>
-        <Eye className="mr-2" /> View Region
-      </Button>
+      {!isPlayerAtHex && (
+        <Button size="sm" onClick={onMove} disabled={!canInteract}>
+          <Move className="mr-2" /> Move Here
+        </Button>
+      )}
+      {isPlayerAtHex && (
+        <Button size="sm" variant="secondary" onClick={onView} disabled={!canInteract}>
+          <Eye className="mr-2" /> View Region
+        </Button>
+      )}
     </div>
   );
 };

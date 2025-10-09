@@ -132,6 +132,12 @@ export type GameView = { type: 'world' } | { type: 'region', regionId: string };
 export type HarvestableResource = 'wood' | 'stone' | 'berries' | 'iron-ore';
 export type PlayerActionType = 'hunting' | 'mining' | 'woodcutting' | 'foraging';
 
+export interface PlayerTravelState {
+    from: AxialCoordinates;
+    to: AxialCoordinates;
+    startTime: number;
+    endTime: number;
+}
 
 export interface PlayerAction {
     type: PlayerActionType;
@@ -187,4 +193,5 @@ export interface Player {
   factions: Faction[]; // client-side only denormalization
   strongholds: StrongholdClaim[]; // client-side only denormalization
   currentAction: PlayerAction | null;
+  travel: PlayerTravelState | null;
 }
