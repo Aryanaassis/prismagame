@@ -76,14 +76,14 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           draft.worldPosition = to;
   
           // Calculate spawn position based on entry point
-          const gridSize = 15; // 0-15
-          const mid = Math.floor(gridSize / 2);
+          const gridSize = 16;
+          const mid = Math.floor((gridSize-1) / 2);
           switch(entryPoint) {
             case 'N': draft.position = { q: mid, r: 0 }; break;
-            case 'NE': draft.position = { q: gridSize, r: 0 }; break;
-            case 'SE': draft.position = { q: gridSize, r: gridSize }; break;
-            case 'S': draft.position = { q: mid, r: gridSize }; break;
-            case 'SW': draft.position = { q: 0, r: gridSize }; break;
+            case 'NE': draft.position = { q: gridSize - 1, r: 0 }; break;
+            case 'SE': draft.position = { q: gridSize - 1, r: gridSize - 1 }; break;
+            case 'S': draft.position = { q: mid, r: gridSize - 1 }; break;
+            case 'SW': draft.position = { q: 0, r: gridSize - 1 }; break;
             case 'NW': draft.position = { q: 0, r: 0 }; break;
             default: draft.position = { q: mid, r: mid };
           }
