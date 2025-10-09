@@ -17,6 +17,20 @@ Este documento detalha as criaturas, seus habitats, comportamentos e o papel que
 
 ---
 
+### **Tier 1: Javali Selvagem (Wild Boar)**
+
+*   **Nível**: 3-6
+*   **Bioma**: Florestas Iniciais.
+*   **Comportamento**: Neutro. Ataca apenas se o jogador se aproximar muito ou atacar primeiro.
+*   **Loot**: 
+    *   **Pele de Javali (Boar Hide)**: Uma alternativa mais resistente que o pano, usada para criar armaduras de couro rústicas.
+    *   **Carne Crua (Raw Meat)**: Pode ser cozida para criar comida que recupera mais vida.
+*   **Papel no Ciclo de Jogo**:
+    *   **Introdução ao Comportamento**: Ensina que nem todas as criaturas são imediatamente hostis.
+    *   **Rota de Crafting Alternativa**: Oferece uma primeira visão sobre a especialização, permitindo que jogadores focados em caça obtenham uma armadura de couro básica antes dos jogadores que focam em combate contra humanoides (Goblins).
+
+---
+
 ### **Tier 2: Lobo (Wolf)**
 
 *   **Nível**: 8-12
@@ -27,6 +41,20 @@ Este documento detalha as criaturas, seus habitats, comportamentos e o papel que
 *   **Papel no Ciclo de Jogo**:
     *   **Aumento de Dificuldade**: Mais rápido e mais forte que o Goblin, exige que o jogador tenha pelo menos a armadura básica do Tier 1 para lutar eficientemente.
     *   **Introdução à Especialização de Bioma**: Ensina que diferentes biomas abrigam criaturas com loots específicos, incentivando a exploração.
+
+---
+
+### **Tier 2: Aranha Gigante (Giant Spider)**
+
+*   **Nível**: 10-15
+*   **Bioma**: Florestas Densas, Cavernas Iniciais.
+*   **Habilidades**: Pode cuspir teias que causam lentidão (debuff).
+*   **Loot**: 
+    *   **Seda de Aranha (Spider Silk)**: Material leve e resistente, usado para fabricar armaduras de couro para "rogues" ou arcos.
+    *   **Veneno de Aranha (Spider Venom)**: Ingrediente para poções de veneno ou antídotos.
+*   **Papel no Ciclo de Jogo**:
+    *   **Introdução a Debuffs**: Força o jogador a aprender a lidar com efeitos negativos de status.
+    *   **Diversificação de Builds**: A Seda de Aranha permite a criação de equipamentos que favorecem estilos de jogo mais ágeis (destreza), em contraste com o couro padrão que é mais generalista.
 
 ---
 
@@ -81,7 +109,8 @@ Este documento detalha as criaturas, seus habitats, comportamentos e o papel que
     *   **Pele de Lobo Gélido (Frost Wolf Pelt)**: Material para armaduras que oferecem resistência ao frio e a debuffs de lentidão.
     *   **Coração Congelado (Frozen Heart)**: Reagente para encantamentos de gelo em armas ou armaduras.
 *   **Papel no Ciclo de Jogo**:
-    *   **Introdução a Debuffs**: Ensina o jogador a lidar com efeitos que prejudicam seu desempenho, incentivando a busca por itens que concedam imunidade ou resistência a esses efeitos.
+    *   **Introdução a Debuffs de Performance**: Ensina o jogador a lidar com efeitos que prejudicam seu desempenho, incentivando a busca por itens que concedam imunidade ou resistência a esses efeitos.
+    *   **Desafio Ambiental**: A própria existência em um bioma frio pode causar dano passivo, e os drops do Lobo-Gélido são a solução direta para este problema, reforçando o ciclo de jogo.
 
 ---
 
