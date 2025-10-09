@@ -18,6 +18,11 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   const playerFaction = factions.find(f => f.id === player.factionId);
   const [actionProgress, setActionProgress] = useState(0);
   const [travelProgress, setTravelProgress] = useState(0);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -90,7 +95,7 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {actionLabel && (
+        {isMounted && actionLabel && (
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="capitalize animate-pulse">{actionLabel}</span>
