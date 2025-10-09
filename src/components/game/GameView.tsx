@@ -155,8 +155,6 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
               className="absolute top-1/2 left-1/2"
               style={{
                 transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
-                width: `${(radius * 2 + 1) * hexWidth * 0.75}rem`,
-                height: `${(radius * 2 + 1) * hexHeight}rem`,
               }}
             >
               {hexes.map(({ q, r }) => {
@@ -165,17 +163,14 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                 const tileInfo = getTileInfo(q, r, strongholds);
                 const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
 
-                const relativeQ = q - playerQ;
-                const relativeR = r - playerR;
-
-                const x = (relativeQ * hexWidth * 0.75);
-                const y = (relativeR * hexHeight + relativeQ * hexHeight * 0.5);
+                const x = (q - playerQ) * hexWidth * 0.75;
+                const y = ((r - playerR) * hexHeight) + ((q - playerQ) * hexHeight * 0.5);
 
                 const style = {
                   width: `${hexWidth}rem`,
                   height: `${hexWidth * 0.866}rem`,
-                  left: `calc(50% + ${x}rem)`,
-                  top: `calc(50% + ${y}rem)`,
+                  left: `${x}rem`,
+                  top: `${y}rem`,
                   transform: 'translate(-50%, -50%)',
                 };
 
