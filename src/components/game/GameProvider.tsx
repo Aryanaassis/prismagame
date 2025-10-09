@@ -4,8 +4,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState, EntryPoint } from '@/lib/types';
-import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState, EntryPoint, Enemy, NPC } from '@/lib/types';
+import { mockPlayer, mockItems as initialMockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies as initialMockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,11 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [strongholds, setStrongholds] = useState<StrongholdClaim[]>(mockStrongholdClaims);
   const [logs, setLogs] = useState<LogMessage[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChatMessages);
+  
+  // Game Data State
+  const [items, setItems] = useState<Item[]>(initialMockItems);
+  const [enemies, setEnemies] = useState<Enemy[]>(initialMockEnemies);
+
 
   // Load state from localStorage on initial client-side mount
   useEffect(() => {
@@ -48,6 +53,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       
       const savedStrongholds = window.localStorage.getItem('strongholdsState');
       if (savedStrongholds) setStrongholds(JSON.parse(savedStrongholds));
+      
+      const savedItems = window.localStorage.getItem('itemsState');
+      if (savedItems) setItems(JSON.parse(savedItems));
+
+      const savedEnemies = window.localStorage.getItem('enemiesState');
+      if (savedEnemies) setEnemies(JSON.parse(savedEnemies));
+
 
     } catch (error) {
       console.error("Failed to parse state from localStorage", error);
@@ -61,8 +73,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         window.localStorage.setItem('playerState', JSON.stringify(player));
         window.localStorage.setItem('factionsState', JSON.stringify(factions));
         window.localStorage.setItem('strongholdsState', JSON.stringify(strongholds));
+        window.localStorage.setItem('itemsState', JSON.stringify(items));
+        window.localStorage.setItem('enemiesState', JSON.stringify(enemies));
     }
-  }, [player, factions, strongholds]);
+  }, [player, factions, strongholds, items, enemies]);
 
   const addLog = React.useCallback((message: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour12: false });
@@ -71,6 +85,28 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   
   const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
+  }, []);
+  
+  const updateItem = React.useCallback((itemData: Item) => {
+    setItems(produce(draft => {
+        const index = draft.findIndex(i => i.id === itemData.id);
+        if (index > -1) {
+            draft[index] = itemData;
+        } else {
+            draft.push(itemData);
+        }
+    }));
+  }, []);
+
+  const updateEnemy = React.useCallback((enemyData: Enemy) => {
+    setEnemies(produce(draft => {
+        const index = draft.findIndex(e => e.id === enemyData.id);
+        if (index > -1) {
+            draft[index] = enemyData;
+        } else {
+            draft.push(enemyData);
+        }
+    }));
   }, []);
   
   // Territory Maintenance Effect
@@ -534,7 +570,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   }, [player.factionId, toast, addLog]);
 
   const handleEquipItem = React.useCallback((inventoryItem: InventoryItem) => {
-    const itemToEquip = mockItems.find(i => i.id === inventoryItem.id);
+    const itemToEquip = items.find(i => i.id === inventoryItem.id);
     if (!itemToEquip || !itemToEquip.slot) return;
 
     // Check requirements
@@ -577,7 +613,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       description: `${itemToEquip.name} equipped to ${itemToEquip.slot}.`,
     });
     addLog(`Equipped <strong>${itemToEquip.name}</strong>.`);
-  }, [player.level, toast, updatePlayer, addLog]);
+  }, [player.level, toast, updatePlayer, addLog, items]);
 
   const handleUnequipItem = React.useCallback((slot: keyof Player['equipment']) => {
     const itemToUnequip = player.equipment[slot];
@@ -638,17 +674,17 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
 
-    const craftedItemDetails = mockItems.find(i => i.id === recipe.output.id);
+    const craftedItemDetails = items.find(i => i.id === recipe.output.id);
     toast({
       title: "Item Crafted!",
       description: `You successfully crafted a ${craftedItemDetails?.name || 'new item'}.`,
     });
     addLog(`Crafted <strong>${craftedItemDetails?.name}</strong>.`);
     await updateQuestProgress('craft', recipe.id);
-  }, [player.inventory, toast, updatePlayer, updateQuestProgress, addLog]);
+  }, [player.inventory, toast, updatePlayer, updateQuestProgress, addLog, items]);
 
   const handleUseItem = React.useCallback((inventoryItem: InventoryItem) => {
-    const itemDetails = mockItems.find(i => i.id === inventoryItem.id);
+    const itemDetails = items.find(i => i.id === inventoryItem.id);
     if (!itemDetails || itemDetails.type !== 'consumable') return;
   
     let healAmount = 0;
@@ -676,7 +712,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
           addLog(message);
         }, 0);
     }
-  }, [updatePlayer, toast, addLog]);
+  }, [updatePlayer, toast, addLog, items]);
 
     const handleStartHarvesting = React.useCallback((resource: HarvestableResource, onComplete: () => void) => {
     if (player.currentAction) return;
@@ -822,7 +858,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   }, [updatePlayer, addLog, toast]);
 
     const handleSellItem = React.useCallback((itemToSell: InventoryItem, regionId: string) => {
-        const itemDetails = mockItems.find(i => i.id === itemToSell.id);
+        const itemDetails = items.find(i => i.id === itemToSell.id);
         const grossEarnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity;
         const playerInventoryIndex = player.inventory.findIndex(i => i.id === itemToSell.id && i.quantity >= itemToSell.quantity);
 
@@ -870,7 +906,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
         toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${finalEarnings} gold.` });
         addLog(`You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${finalEarnings} gold${taxMessage}`);
-  }, [player.inventory, player.factionId, factions, strongholds, toast, updatePlayer, addLog]);
+  }, [player.inventory, player.factionId, factions, strongholds, toast, updatePlayer, addLog, items]);
 
   const contextValue = {
     player,
@@ -905,7 +941,11 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     addLog,
     chatMessages,
     addChatMessage,
-    handleSellItem, // new function added
+    handleSellItem,
+    items,
+    updateItem,
+    enemies,
+    updateEnemy,
   };
 
   const PlayerSidebar = () => (

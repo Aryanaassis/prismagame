@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from 'react';
-import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute, HarvestableResource, LogMessage, ChatMessage, Skill } from '@/lib/types';
+import { Player, PlayerQuest, Recipe, Faction, PlayerFactionStatus, StrongholdClaim, NPC, InventoryItem, Item, AxialCoordinates, PlayerAction, Attribute, HarvestableResource, LogMessage, ChatMessage, Skill, Enemy } from '@/lib/types';
 
 interface PlayerContextType {
   player: Player;
@@ -37,6 +37,10 @@ interface PlayerContextType {
   chatMessages: ChatMessage[];
   addChatMessage: (message: ChatMessage) => void;
   handleSellItem: (item: InventoryItem, regionId: string) => void;
+  items: Item[];
+  updateItem: (item: Item) => void;
+  enemies: Enemy[];
+  updateEnemy: (enemy: Enemy) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, MouseEvent, TouchEvent, useRef, useMemo } from 'react';
@@ -9,7 +10,7 @@ import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/Regio
 import { usePlayer } from '@/contexts/PlayerContext';
 import TradePanel from '@/components/game/TradePanel';
 import NpcDialogPanel from '@/components/game/NpcDialogPanel';
-import { mockItems } from '@/lib/data';
+import { mockNPCs } from '@/lib/data';
 import { getTileInfo as getWorldTileInfo, BiomeType } from '@/components/game/GameView';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import TileActions from './TileActions';
@@ -38,7 +39,7 @@ const pseudoRandomForCoord = (seed: string) => {
 
 export default function RegionView({ regionId, panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: RegionViewProps) {
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog, handleSellItem } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog, handleSellItem, items, enemies } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
@@ -67,12 +68,12 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     for (let row = 0; row < gridSize; row++) {
         const tileRow: TileInfo[] = [];
         for (let col = 0; col < gridSize; col++) {
-            tileRow.push(getRegionTileInfo(col, row, biome, fortressCoords));
+            tileRow.push(getRegionTileInfo(col, row, biome, fortressCoords, enemies, mockNPCs));
         }
         initialTiles.push(tileRow);
     }
     setTiles(initialTiles);
-  }, [biome, fortressCoords]);
+  }, [biome, fortressCoords, enemies]);
 
   // This useEffect hook now manages the movement timer lifecycle.
   useEffect(() => {
@@ -251,7 +252,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
   };
 
   const handleBuyItem = (itemToBuy: InventoryItem) => {
-    const itemDetails = mockItems.find(i => i.id === itemToBuy.id);
+    const itemDetails = items.find(i => i.id === itemToBuy.id);
     const cost = (itemDetails?.value ?? 0) * itemToBuy.quantity;
 
     if (player.gold < cost) {

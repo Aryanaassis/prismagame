@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Shield } from "lucide-react";
 
 export default function Home() {
   return (
@@ -11,11 +12,19 @@ export default function Home() {
         <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
           A vast, player-driven sandbox MMORPG. Forge your legacy in a world of consequence.
         </p>
-        <Link href="/game">
-          <Button size="lg">
-            Enter World
-          </Button>
-        </Link>
+        <div className="flex gap-4 justify-center">
+          <Link href="/game">
+            <Button size="lg">
+              Enter World
+            </Button>
+          </Link>
+           <Link href="/admin">
+            <Button size="lg" variant="outline">
+              <Shield className="mr-2"/>
+              Admin
+            </Button>
+          </Link>
+        </div>
       </div>
     </div>
   );

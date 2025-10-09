@@ -1,7 +1,6 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { mockItems } from '@/lib/data';
 import { Player } from '@/lib/types';
 import Link from 'next/link';
 import { Shield, Coins } from 'lucide-react';
@@ -13,8 +12,8 @@ interface PlayerProfilePanelProps {
 }
 
 const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
-  const avatar = mockItems.find(img => img.id === 'player-avatar');
-  const { factions } = usePlayer();
+  const { factions, items } = usePlayer();
+  const avatar = items.find(img => img.id === 'player-avatar');
   const playerFaction = factions.find(f => f.id === player.factionId);
   const [actionProgress, setActionProgress] = useState(0);
   const [travelProgress, setTravelProgress] = useState(0);

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -7,7 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { ArrowLeftRight, Coins, Package, X } from 'lucide-react';
 import Image from 'next/image';
 import { Player, InventoryItem, Item } from '@/lib/types';
-import { mockItems, mockMerchantInventory } from '@/lib/data';
+import { mockMerchantInventory } from '@/lib/data';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Input } from '../ui/input';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface TradePanelProps {
   player: Player;
@@ -30,7 +32,8 @@ interface TradePanelProps {
 }
 
 const TradeItem = ({ item, isPlayerItem = false }: { item: InventoryItem; isPlayerItem?: boolean }) => {
-  const details = mockItems.find(d => d.id === item.id);
+  const { items } = usePlayer();
+  const details = items.find(d => d.id === item.id);
   if (!details) return null;
 
   const value = isPlayerItem ? Math.floor((details.value || 0) * 0.75) : details.value;
@@ -66,7 +69,8 @@ const TradeDialog = ({
     playerGold: number,
     onConfirm: (quantity: number) => void 
 }) => {
-    const details = mockItems.find(d => d.id === item.id);
+    const { items } = usePlayer();
+    const details = items.find(d => d.id === item.id);
     const [quantity, setQuantity] = useState(1);
     
     if (!details) return null;
@@ -122,9 +126,9 @@ const TradeDialog = ({
 }
 
 const TradePanel = ({ player, onBuy, onSell, onClose }: TradePanelProps) => {
-
+  const { items } = usePlayer();
   const playerSellableItems = player.inventory.filter(item => {
-    const details = mockItems.find(d => d.id === item.id);
+    const details = items.find(d => d.id === item.id);
     return details && details.value && details.type !== 'cosmetic';
   });
 

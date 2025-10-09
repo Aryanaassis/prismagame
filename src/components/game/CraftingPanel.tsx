@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Hammer, CheckCircle, XCircle } from 'lucide-react';
-import { mockItems, mockRecipes } from '@/lib/data';
+import { mockRecipes } from '@/lib/data';
 import { Player, Recipe, InventoryItem } from '@/lib/types';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface CraftingPanelProps {
   player: Player;
@@ -13,6 +14,7 @@ interface CraftingPanelProps {
 }
 
 const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
+  const { items } = usePlayer();
 
   const canCraft = (recipe: Recipe) => {
     // Check for required items
@@ -37,7 +39,7 @@ const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
         <div className="flex flex-col gap-4">
           {mockRecipes.map(recipe => {
             const canCraftRecipe = canCraft(recipe);
-            const outputItem = mockItems.find(i => i.id === recipe.output.id);
+            const outputItem = items.find(i => i.id === recipe.output.id);
 
             return (
               <div key={recipe.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
@@ -49,7 +51,7 @@ const CraftingPanel = ({ player, onCraft }: CraftingPanelProps) => {
                     <p className="font-bold">{recipe.name}</p>
                     <div className="text-xs text-muted-foreground flex gap-2">
                       {recipe.inputs.map(input => {
-                        const requiredItem = mockItems.find(i => i.id === input.id);
+                        const requiredItem = items.find(i => i.id === input.id);
                         const hasAmount = player.inventory.find(i => i.id === input.id)?.quantity || 0;
                         const hasEnough = hasAmount >= input.quantity;
                         return (

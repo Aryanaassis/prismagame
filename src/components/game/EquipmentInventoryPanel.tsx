@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dices, HelpCircle, Shield, Shirt, Swords, Footprints, Bot, Gem, ShieldOff } from 'lucide-react';
-import { mockItems } from '@/lib/data';
 import { Player, Item, InventoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 interface EquipmentInventoryPanelProps {
   player: Player;
@@ -101,6 +101,7 @@ const ItemSlot = ({
 
 
 const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: EquipmentInventoryPanelProps) => {
+  const { items } = usePlayer();
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Equipment */}
@@ -135,7 +136,7 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: Equipmen
           <ScrollArea className="h-auto">
             <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 pr-4">
               {player.inventory.map((invItem, index) => {
-                const itemDetails = mockItems.find(i => i.id === invItem.id);
+                const itemDetails = items.find(i => i.id === invItem.id);
                 const getAction = () => {
                     if (!itemDetails) return undefined;
                     if (itemDetails.slot) return () => onEquip(invItem);

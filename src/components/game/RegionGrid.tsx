@@ -1,10 +1,10 @@
+
 'use client';
 
 import React, { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { Player, Enemy, AxialCoordinates, NPC } from '@/lib/types';
+import { Player, Enemy, AxialCoordinates, NPC, Item } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, Swords, User, Store, UserSquare, ShieldCheck } from 'lucide-react';
-import { mockEnemies, mockNPCs } from '@/lib/data';
 import { BiomeType } from './GameView';
 
 
@@ -25,7 +25,7 @@ export interface TileInfo {
   isFortress: boolean;
 }
 
-export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, fortressCoords?: AxialCoordinates): TileInfo => {
+export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, fortressCoords?: AxialCoordinates, enemies?: Enemy[], npcs?: NPC[]): TileInfo => {
   const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
   const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
   const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
@@ -60,10 +60,10 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, 
         addResources('wood', 0.6, 3); // 60% chance for 1-3 wood
         addResources('berries', 0.3, 2); // 30% chance for 1-2 berries
         
-        if (enemyNoise > 0.95) enemy = mockEnemies.find(e => e.id === 'wolf') || null; // Uncommon
-        else if (enemyNoise > 0.8) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Common
+        if (enemyNoise > 0.95) enemy = enemies?.find(e => e.id === 'wolf') || null; // Uncommon
+        else if (enemyNoise > 0.8) enemy = enemies?.find(e => e.id === 'goblin') || null; // Common
 
-        if (poiNoise > 0.95) npc = mockNPCs.find(n => n.id === 'npc-1'); // Old Man Willow (Eremita)
+        if (poiNoise > 0.95) npc = npcs?.find(n => n.id === 'npc-1'); // Old Man Willow (Eremita)
         break;
 
     case 'mountain':
@@ -72,9 +72,9 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, 
         addResources('stone', 0.8, 3); // 80% chance for 1-3 stone
         addResources('iron-ore', 0.4, 2); // 40% chance for 1-2 iron
 
-        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'rock-golem') || null; // Rare
+        if (enemyNoise > 0.9) enemy = enemies?.find(e => e.id === 'rock-golem') || null; // Rare
 
-        if (poiNoise > 0.95) npc = mockNPCs.find(n => n.id === 'npc-2'); // Grizelda (Ferreiro)
+        if (poiNoise > 0.95) npc = npcs?.find(n => n.id === 'npc-2'); // Grizelda (Ferreiro)
         break;
 
     case 'plains':
@@ -83,10 +83,10 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, 
         addResources('berries', 0.2, 2); // 20% chance for 1-2 berries
         if (resourceNoise < 0.2) resources.push('stone');
 
-        if (enemyNoise > 0.9) enemy = mockEnemies.find(e => e.id === 'goblin') || null; // Uncommon
+        if (enemyNoise > 0.9) enemy = enemies?.find(e => e.id === 'goblin') || null; // Uncommon
         
-        if (poiNoise > 0.98) npc = mockNPCs.find(n => n.id === 'npc-4'); // Silas the Wanderer (Mercador)
-        else if (poiNoise > 0.9) npc = mockNPCs.find(n => n.id === 'npc-3'); // Captain Valerius (Guarda)
+        if (poiNoise > 0.98) npc = npcs?.find(n => n.id === 'npc-4'); // Silas the Wanderer (Mercador)
+        else if (poiNoise > 0.9) npc = npcs?.find(n => n.id === 'npc-3'); // Captain Valerius (Guarda)
         break;
 
     case 'water':
