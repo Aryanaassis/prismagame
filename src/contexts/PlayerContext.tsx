@@ -36,6 +36,7 @@ interface PlayerContextType {
   addLog: (message: string) => void;
   chatMessages: ChatMessage[];
   addChatMessage: (message: ChatMessage) => void;
+  handleSellItem: (item: InventoryItem, regionId: string) => void;
 }
 
 export const PlayerContext = createContext<PlayerContextType | undefined>(undefined);

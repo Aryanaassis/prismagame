@@ -38,7 +38,7 @@ const pseudoRandomForCoord = (seed: string) => {
 
 export default function RegionView({ regionId, panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: RegionViewProps) {
   const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog } = usePlayer();
+  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog, handleSellItem } = usePlayer();
   
   const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
@@ -80,36 +80,43 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       return;
     }
 
-    const { to, endTime } = player.currentAction;
-    const moveDuration = endTime - Date.now();
+    // A reference to the action that started this effect
+    const action = player.currentAction;
+    
+    const moveDuration = action.endTime - Date.now();
 
     const moveTimeout = setTimeout(() => {
       updatePlayer(draft => {
-        if (draft.currentAction?.endTime === endTime) {
-          draft.position = to;
+        // Only complete the move if the current action is the one that started this timer
+        if (draft.currentAction === action) {
+          draft.position = action.to;
           draft.currentAction = null;
           
-          const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+          const arrivalMessage = `You arrived at tile <strong>(${action.to.q}, ${action.to.r})</strong>.`;
           
+          // Use a timeout to ensure toast is not called during render
           setTimeout(() => {
-            toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
+            toast({ title: 'Arrived!', description: `You reached tile (${action.to.q}, ${action.to.r}).`});
             addLog(arrivalMessage);
           }, 0);
         }
       });
     }, moveDuration);
     
-    moveTimeoutRef.current = moveTimeout;
-
+    // Cleanup function to clear the timeout if the component unmounts or the action changes
     return () => {
-      if (moveTimeoutRef.current) {
-        clearTimeout(moveTimeoutRef.current);
-      }
+      clearTimeout(moveTimeout);
     };
   }, [player.currentAction, updatePlayer, toast, addLog]);
 
  const handleMove = (coords: AxialCoordinates) => {
     if (player.currentAction) return;
+    
+    const action = player.currentAction;
+    if (action?.type === 'moving') {
+      // If already moving, just return. The new click will be ignored.
+      return;
+    }
 
     const from = player.position;
     const to = coords;
@@ -265,38 +272,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     toast({ title: 'Purchase successful!', description: `You bought ${itemToBuy.quantity}x ${itemDetails?.name}.` });
     addLog(message);
   };
-
-  const handleSellItem = (itemToSell: InventoryItem) => {
-    const itemDetails = mockItems.find(i => i.id === itemToSell.id);
-    const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity; 
-
-    updatePlayer(draft => {
-      const itemIndex = draft.inventory.findIndex(i => i.id === itemToSell.id);
-      if (itemIndex > -1) {
-        draft.inventory[itemIndex].quantity -= itemToSell.quantity;
-        if (draft.inventory[itemIndex].quantity <= 0) {
-          draft.inventory.splice(itemIndex, 1);
-        }
-        draft.gold += earnings;
-        
-        const stronghold = draft.strongholds.find(s => s.id === `${q}_${r}`);
-        if(stronghold && stronghold.factionId) {
-            const tax = Math.floor(earnings * stronghold.taxRate);
-            const faction = draft.factions.find(f => f.id === stronghold.factionId);
-            if(faction) {
-                faction.treasury += tax;
-                if (tax > 0) {
-                  addLog(`Your faction earned ${tax} gold in taxes from your trade.`);
-                }
-            }
-        }
-        const message = `You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${earnings} gold.`;
-        toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${earnings} gold.` });
-        addLog(message);
-      }
-    });
-  };
-
+  
   const handleTalk = () => {
     if (!selectedTile) return;
     const tileInfo = tiles[selectedTile.r][selectedTile.q];
@@ -332,7 +308,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       return <TradePanel 
                 player={player}
                 onBuy={handleBuyItem}
-                onSell={handleSellItem}
+                onSell={(item) => handleSellItem(item, regionId)}
                 onClose={() => setIsTrading(false)}
               />;
     }

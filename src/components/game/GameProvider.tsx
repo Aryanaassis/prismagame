@@ -35,23 +35,29 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   // Load state from localStorage on initial client-side mount
   useEffect(() => {
     try {
-      const savedState = window.localStorage.getItem('playerState');
-      if (savedState) {
-        setPlayer(JSON.parse(savedState));
-      }
+      const savedPlayer = window.localStorage.getItem('playerState');
+      if (savedPlayer) setPlayer(JSON.parse(savedPlayer));
+      
+      const savedFactions = window.localStorage.getItem('factionsState');
+      if (savedFactions) setFactions(JSON.parse(savedFactions));
+      
+      const savedStrongholds = window.localStorage.getItem('strongholdsState');
+      if (savedStrongholds) setStrongholds(JSON.parse(savedStrongholds));
+
     } catch (error) {
-      console.error("Failed to parse player state from localStorage", error);
-      // If parsing fails, we stick with mockPlayer
+      console.error("Failed to parse state from localStorage", error);
     }
   }, []);
 
 
-  // Save player state to localStorage on every change
+  // Save state to localStorage on every change
   useEffect(() => {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem('playerState', JSON.stringify(player));
+        window.localStorage.setItem('factionsState', JSON.stringify(factions));
+        window.localStorage.setItem('strongholdsState', JSON.stringify(strongholds));
     }
-  }, [player]);
+  }, [player, factions, strongholds]);
 
   const addLog = React.useCallback((message: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour12: false });
@@ -393,6 +399,18 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   const handleClaimStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
+    const cost = 1000;
+    
+    const faction = factions.find(f => f.id === player.factionId);
+    if (!faction || faction.treasury < cost) {
+        toast({ variant: 'destructive', title: "Cannot Claim", description: `Your faction needs ${cost} gold in its treasury.` });
+        return;
+    }
+
+    setFactions(produce(draft => {
+        const f = draft.find(f => f.id === player.factionId);
+        if(f) f.treasury -= cost;
+    }));
 
     setStrongholds(produce(draft => {
         let stronghold = draft.find(s => s.id === strongholdId);
@@ -403,13 +421,25 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         if (stronghold && !stronghold.factionId) {
             stronghold.factionId = player.factionId;
             toast({ title: "Territory Claimed!", description: `Your faction now controls stronghold ${strongholdId}.` });
-            addLog(`Your faction now controls <strong>stronghold ${strongholdId}</strong>.`);
+            addLog(`Your faction spent 1000 gold and now controls <strong>stronghold ${strongholdId}</strong>.`);
         }
     }));
-  }, [player.factionId, toast, addLog]);
+  }, [player.factionId, toast, addLog, factions]);
 
   const handleChallengeStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
+    const cost = 5000;
+
+    const faction = factions.find(f => f.id === player.factionId);
+    if (!faction || faction.treasury < cost) {
+        toast({ variant: 'destructive', title: "Cannot Challenge", description: `Your faction needs ${cost} gold in its treasury to issue a challenge.` });
+        return;
+    }
+
+    setFactions(produce(draft => {
+        const f = draft.find(f => f.id === player.factionId);
+        if(f) f.treasury -= cost;
+    }));
 
     setStrongholds(produce(draft => {
         const stronghold = draft.find(s => s.id === strongholdId);
@@ -426,10 +456,10 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             };
             stronghold.battle = battle;
             toast({ title: "Challenge Issued!", description: `Your faction is challenging for control of stronghold ${strongholdId}. The battle begins now!` });
-            addLog(`Your faction is challenging for control of <strong>stronghold ${strongholdId}</strong>.`);
+            addLog(`Your faction spent 5000 gold to challenge for control of <strong>stronghold ${strongholdId}</strong>.`);
         }
     }));
-  }, [player.factionId, toast, addLog]);
+  }, [player.factionId, toast, addLog, factions]);
 
   const handleContributeToBattle = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
@@ -732,8 +762,50 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     });
   }, [updatePlayer, addLog, toast]);
 
+    const handleSellItem = React.useCallback((itemToSell: InventoryItem, regionId: string) => {
+        const itemDetails = mockItems.find(i => i.id === itemToSell.id);
+        const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity;
+        const playerInventoryIndex = player.inventory.findIndex(i => i.id === itemToSell.id && i.quantity >= itemToSell.quantity);
+
+        if (playerInventoryIndex === -1) {
+            toast({ variant: 'destructive', title: 'Sale Failed', description: "You don't have enough of that item to sell." });
+            return;
+        }
+
+        const stronghold = strongholds.find(s => s.id === regionId);
+        let tax = 0;
+        let taxMessage = '';
+        if (stronghold?.factionId && stronghold.factionId !== player.factionId) {
+            tax = Math.floor(earnings * stronghold.taxRate);
+            const rulingFaction = factions.find(f => f.id === stronghold.factionId);
+            if (rulingFaction) {
+                taxMessage = ` ${tax} gold was paid as tax to ${rulingFaction.name}.`;
+
+                setFactions(produce(draft => {
+                    const f = draft.find(fac => fac.id === stronghold.factionId);
+                    if (f) {
+                        f.treasury += tax;
+                    }
+                }));
+            }
+        }
+
+        updatePlayer(draft => {
+            const itemIndex = draft.inventory.findIndex(i => i.id === itemToSell.id);
+            draft.inventory[itemIndex].quantity -= itemToSell.quantity;
+            if (draft.inventory[itemIndex].quantity <= 0) {
+                draft.inventory.splice(itemIndex, 1);
+            }
+            draft.gold += (earnings - tax);
+        });
+
+        const finalEarnings = earnings - tax;
+        toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${finalEarnings} gold.${taxMessage}` });
+        addLog(`You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${finalEarnings} gold.${taxMessage}`);
+  }, [player.inventory, player.factionId, factions, strongholds, toast, updatePlayer, addLog]);
+
   const contextValue = {
-    player: { ...player, strongholds, factions }, // Pass down denormalized data
+    player,
     updatePlayer,
     setCurrentView,
     handleMoveToHex,
@@ -764,7 +836,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     logs,
     addLog,
     chatMessages,
-    addChatMessage
+    addChatMessage,
+    handleSellItem, // new function added
   };
 
   const PlayerSidebar = () => (
