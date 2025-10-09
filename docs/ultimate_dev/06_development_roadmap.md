@@ -47,4 +47,4 @@ O objetivo do MVP é validar o **core loop**: "Agir -> Progredir -> Desbloquear 
 
 -   **Estrutura da Equipe:** Arquiteto de Sistemas, Engenheiros de Backend (2), Engenheiro de Frontend (1), Designer de Sistemas/Conteúdo (1).
 -   **Fluxo de Trabalho:** `Git Flow` (`master`, `develop`, `feature/` branches). Pull Requests são obrigatórios para merge em `develop`.
--   **CI/CD (GitHub Actions):** Testes automatizados em cada push. Merge para `develop` implanta em um servidor de *Staging*. Implantação para Produção é um ato manual, deliberado, ao fazer merge de `develop` para `master`.
+-   **CI/CD (GitHub Actions):** Testes automatizados em cada push. Merge para `develop` implanta em um servidor de *Staging*. Implantação para Produção é um ato manual, deliberado, ao se fazer merge de `develop` para `master`.
