@@ -57,7 +57,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
 
   // This useEffect hook now manages the movement timer lifecycle.
   useEffect(() => {
-    // If there is no movement action, or if a timer is already running, do nothing.
+    // If there is no movement action, do nothing.
     if (player.currentAction?.type !== 'moving') {
         return;
     }
@@ -66,26 +66,22 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     const moveDuration = endTime - Date.now();
 
     // Schedule the end of the movement.
-    moveTimeoutRef.current = setTimeout(() => {
+    const moveTimeout = setTimeout(() => {
         updatePlayer(draft => {
             // Check if the current action is still the one we're completing
-            if (draft.currentAction?.endTime === endTime) {
-                draft.position = to;
-                draft.currentAction = null;
-                const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
-                toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
-                addLog(arrivalMessage);
-            }
+            draft.position = to;
+            draft.currentAction = null;
+            const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+            setTimeout(() => {
+              toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
+            }, 0);
+            addLog(arrivalMessage);
         });
     }, moveDuration);
 
-    // Cleanup function: This is crucial.
-    // It runs when the component unmounts or when `player.currentAction` changes.
-    // This cancels the scheduled timeout, preventing stale updates.
+    // Cleanup function
     return () => {
-        if (moveTimeoutRef.current) {
-            clearTimeout(moveTimeoutRef.current);
-        }
+        clearTimeout(moveTimeout);
     };
   }, [player.currentAction, updatePlayer, toast, addLog]);
 
@@ -392,5 +388,3 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     </div>
   );
 }
-
-    
