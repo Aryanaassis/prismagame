@@ -22,22 +22,36 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   useEffect(() => {
     let interval: NodeJS.Timeout;
     const action = player.currentAction || player.travel;
+    
     if (action) {
-      interval = setInterval(() => {
+      const updateProgress = () => {
         const now = Date.now();
         const { startTime, endTime } = action;
+        if (now >= endTime) {
+          if (player.travel) setTravelProgress(100);
+          else setActionProgress(100);
+          clearInterval(interval);
+          return;
+        }
         const totalDuration = endTime - startTime;
         const elapsed = now - startTime;
         const progress = Math.min(100, (elapsed / totalDuration) * 100);
+
         if (player.travel) setTravelProgress(progress);
         else setActionProgress(progress);
-      }, 100);
+      };
+
+      updateProgress(); // Initial update
+      interval = setInterval(updateProgress, 200);
+
     } else {
       setActionProgress(0);
       setTravelProgress(0);
     }
+    
     return () => clearInterval(interval);
   }, [player.currentAction, player.travel]);
+
 
   const getActionLabel = () => {
     if (player.travel) return 'Traveling...';
