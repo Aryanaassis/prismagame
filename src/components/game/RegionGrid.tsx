@@ -124,9 +124,51 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
 const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome, tiles }: RegionGridProps) => {
   const gridSize = 16;
   const tileSize = 100 / gridSize; // Percentage
+  const playerAvatarRef = useRef<HTMLDivElement>(null);
   
-  if (tiles.length === 0) return null; // Don't render until tiles are generated
+  useEffect(() => {
+    let animationFrameId: number;
 
+    const animateMovement = () => {
+      const action = player.currentAction;
+      if (!action || action.type !== 'moving' || !action.from || !action.to || !playerAvatarRef.current) {
+        if (playerAvatarRef.current) {
+            // Snap to final position if not moving
+            playerAvatarRef.current.style.transform = `translate(${player.position.q * 100}%, ${player.position.r * 100}%)`;
+        }
+        return;
+      }
+
+      const { startTime, endTime, from, to } = action;
+      const now = Date.now();
+      const progress = Math.min((now - startTime) / (endTime - startTime), 1);
+
+      const currentQ = from.q + (to.q - from.q) * progress;
+      const currentR = from.r + (to.r - from.r) * progress;
+      
+      playerAvatarRef.current.style.transform = `translate(${currentQ * 100}%, ${currentR * 100}%)`;
+      
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(animateMovement);
+      }
+    };
+
+    if (player.currentAction?.type === 'moving') {
+        animationFrameId = requestAnimationFrame(animateMovement);
+    } else {
+        // Ensure avatar is at the correct static position
+        if (playerAvatarRef.current) {
+            playerAvatarRef.current.style.transform = `translate(${player.position.q * 100}%, ${player.position.r * 100}%)`;
+        }
+    }
+    
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [player.currentAction, player.position]);
+  
+  if (tiles.length === 0) {
+    // This hook call is now unconditional, but we still prevent rendering if tiles are not ready.
+    return null; 
+  }
 
   return (
     <div 
@@ -160,12 +202,14 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
         );
     }))}
     <div
-        className="absolute text-white transition-all duration-200 ease-linear flex items-center justify-center"
+        ref={playerAvatarRef}
+        className="absolute text-white flex items-center justify-center"
         style={{
             width: `${tileSize}%`,
             height: `${tileSize}%`,
             transform: `translate(${player.position.q * 100}%, ${player.position.r * 100}%)`,
-            opacity: player.currentAction?.type === 'moving' ? 0.5 : 1,
+            opacity: player.currentAction?.type === 'moving' ? 0.8 : 1,
+            willChange: 'transform' // Performance hint
         }}
     >
         <User size={24} />
@@ -175,3 +219,5 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
 };
 
 export default RegionGrid;
+
+    
