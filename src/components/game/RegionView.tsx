@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, MouseEvent, TouchEvent, useRef } from 'react';
+import { useEffect, useState, MouseEvent, TouchEvent, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Trees, Mountain, Leaf, Waves, ShieldCheck } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction } from '@/lib/types';
@@ -26,6 +26,16 @@ interface RegionViewProps {
     onPanEnd: () => void;
 }
 
+// A simple pseudo-random generator based on coordinates to keep it deterministic
+const pseudoRandomForCoord = (seed: string) => {
+    let h = 0;
+    for (let i = 0; i < seed.length; i++) {
+        h = (h * 31 + seed.charCodeAt(i)) | 0;
+    }
+    const x = Math.sin(h) * 10000;
+    return x - Math.floor(x);
+}
+
 export default function RegionView({ regionId, panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: RegionViewProps) {
   const { toast } = useToast();
   const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog } = usePlayer();
@@ -42,46 +52,59 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
   const worldHexInfo = getWorldTileInfo(q, r, player.strongholds);
   const biome = worldHexInfo.type;
 
+  const fortressCoords = useMemo(() => {
+    const gridSize = 16;
+    const seed = `${q}_${r}_fortress`;
+    // Generate a random but deterministic position, avoiding the direct edges (0 and gridSize-1)
+    const fortressQ = Math.floor(pseudoRandomForCoord(seed + '_q') * (gridSize - 4)) + 2;
+    const fortressR = Math.floor(pseudoRandomForCoord(seed + '_r') * (gridSize - 4)) + 2;
+    return { q: fortressQ, r: fortressR };
+  }, [q, r]);
+
   useEffect(() => {
     const gridSize = 16;
     const initialTiles: TileInfo[][] = [];
     for (let row = 0; row < gridSize; row++) {
         const tileRow: TileInfo[] = [];
         for (let col = 0; col < gridSize; col++) {
-            tileRow.push(getRegionTileInfo(col, row, biome));
+            tileRow.push(getRegionTileInfo(col, row, biome, fortressCoords));
         }
         initialTiles.push(tileRow);
     }
     setTiles(initialTiles);
-  }, [biome]);
+  }, [biome, fortressCoords]);
 
   // This useEffect hook now manages the movement timer lifecycle.
   useEffect(() => {
-    // If there is no movement action, do nothing.
     if (player.currentAction?.type !== 'moving') {
-        return;
+      return;
     }
 
     const { to, endTime } = player.currentAction;
     const moveDuration = endTime - Date.now();
 
-    // Schedule the end of the movement.
     const moveTimeout = setTimeout(() => {
-        updatePlayer(draft => {
-            // Check if the current action is still the one we're completing
-            draft.position = to;
-            draft.currentAction = null;
-            const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
-            setTimeout(() => {
-              toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
-            }, 0);
+      updatePlayer(draft => {
+        if (draft.currentAction?.endTime === endTime) {
+          draft.position = to;
+          draft.currentAction = null;
+          
+          const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+          
+          setTimeout(() => {
+            toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
             addLog(arrivalMessage);
-        });
+          }, 0);
+        }
+      });
     }, moveDuration);
+    
+    moveTimeoutRef.current = moveTimeout;
 
-    // Cleanup function
     return () => {
-        clearTimeout(moveTimeout);
+      if (moveTimeoutRef.current) {
+        clearTimeout(moveTimeoutRef.current);
+      }
     };
   }, [player.currentAction, updatePlayer, toast, addLog]);
 

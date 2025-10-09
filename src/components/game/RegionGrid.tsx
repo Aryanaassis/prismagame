@@ -25,7 +25,7 @@ export interface TileInfo {
   isFortress: boolean;
 }
 
-export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): TileInfo => {
+export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, fortressCoords?: AxialCoordinates): TileInfo => {
   const resourceNoise = pseudoRandom(q, r, `resource-${parentBiome}`);
   const enemyNoise = pseudoRandom(q, r, `enemy-${parentBiome}`);
   const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
@@ -37,7 +37,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
   let npc: NPC | null = null;
   let isFortress = false;
 
-  if (q === 0 && r === 0) {
+  if (fortressCoords && q === fortressCoords.q && r === fortressCoords.r) {
       type = 'fortress';
       icon = <ShieldCheck size={24} />;
       isFortress = true;
@@ -228,5 +228,3 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
 };
 
 export default RegionGrid;
-
-    
