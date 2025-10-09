@@ -18,7 +18,7 @@ interface HexActionsProps {
 const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActionsProps) => {
   const { player, strongholds } = usePlayer();
   const isPlayerAtHex = player.worldPosition.q === coords.q && player.worldPosition.r === coords.r;
-  const canInteract = !player.travel && !player.currentAction;
+  const canInteract = !player.travel;
 
   let inactivityText = 'Untouched';
   if (stronghold?.lastActivityAt) {
