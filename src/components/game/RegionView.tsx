@@ -62,10 +62,10 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     // Simple Manhattan distance for grid
     const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
 
-    // Simple time calculation: 5 seconds per tile, +50% for forest/mountain
+    // 1 second per tile, +50% for forest/mountain. This is much faster than world travel.
     const targetTileInfo = tiles[to.r][to.q];
     const terrainCost = ['forest', 'mountain'].includes(targetTileInfo.type) ? 1.5 : 1;
-    const moveDuration = distance * 5 * 1000 * terrainCost;
+    const moveDuration = distance * 1000 * terrainCost; // 1 second per tile base
 
     const newAction: PlayerAction = {
       type: 'moving',
