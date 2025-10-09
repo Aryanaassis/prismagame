@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, MouseEvent, TouchEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Trees, Mountain, Leaf, Waves } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource } from '@/lib/types';
@@ -14,12 +14,18 @@ import { getTileInfo as getWorldTileInfo, BiomeType } from '@/components/game/Ga
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import TileActions from './TileActions';
 import { produce } from 'immer';
+import { cn } from '@/lib/utils';
 
 interface RegionViewProps {
     regionId: string;
+    panOffset: { x: number; y: number };
+    hasDragged: boolean;
+    onPanStart: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+    onPanMove: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+    onPanEnd: () => void;
 }
 
-export default function RegionView({ regionId }: RegionViewProps) {
+export default function RegionView({ regionId, panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: RegionViewProps) {
   const { toast } = useToast();
   const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog } = usePlayer();
   
@@ -231,6 +237,8 @@ export default function RegionView({ regionId }: RegionViewProps) {
   };
   
   const handleTileClick = (coords: AxialCoordinates) => {
+    if (hasDragged) return;
+
     if (selectedTile && selectedTile.q === coords.q && selectedTile.r === coords.r) {
       setSelectedTile(null); // Deselect if clicking the same tile
     } else {
@@ -258,16 +266,33 @@ export default function RegionView({ regionId }: RegionViewProps) {
               />;
     }
     return (
-      <div className="flex-grow w-full h-full flex items-center justify-center overflow-hidden p-4 relative">
-        <RegionGrid
-          regionId={`${q}_${r}`}
-          player={player}
-          selectedTile={selectedTile}
-          onTileClick={handleTileClick}
-          biome={biome}
-          tiles={tiles}
-          className="aspect-square h-full w-auto max-w-full"
-        />
+      <div 
+        className="w-full h-full cursor-grab relative"
+        onMouseDown={onPanStart}
+        onMouseMove={onPanMove}
+        onMouseUp={onPanEnd}
+        onMouseLeave={onPanEnd}
+        onTouchStart={onPanStart}
+        onTouchMove={onPanMove}
+        onTouchEnd={onPanEnd}
+        style={{ touchAction: 'none' }}
+      >
+        <div 
+            className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"
+            style={{ 
+                transform: `translate(calc(-50% + ${panOffset.x}px), calc(-50% + ${panOffset.y}px))`,
+            }}
+        >
+            <RegionGrid
+              regionId={`${q}_${r}`}
+              player={player}
+              selectedTile={selectedTile}
+              onTileClick={handleTileClick}
+              biome={biome}
+              tiles={tiles}
+              className="w-[90vw] h-[90vw] md:w-[70vh] md:h-[70vh] max-w-[90vh] max-h-[90vw]"
+            />
+        </div>
          <Popover open={!!selectedTile} onOpenChange={(isOpen) => !isOpen && setSelectedTile(null)}>
             <PopoverTrigger asChild>
                 {/* This is a virtual trigger. We control the popover programmatically. */}
