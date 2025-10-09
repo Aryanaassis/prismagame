@@ -25,7 +25,7 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
   }, []);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
     const action = player.currentAction || player.travel;
     
     if (action) {
@@ -35,7 +35,7 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         if (now >= endTime) {
           if (player.travel) setTravelProgress(100);
           else setActionProgress(100);
-          clearInterval(interval);
+          clearInterval(intervalId);
           return;
         }
         const totalDuration = endTime - startTime;
@@ -47,19 +47,20 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
       };
 
       updateProgress(); // Initial update
-      interval = setInterval(updateProgress, 200);
+      intervalId = setInterval(updateProgress, 200);
 
     } else {
       setActionProgress(0);
       setTravelProgress(0);
     }
     
-    return () => clearInterval(interval);
+    return () => clearInterval(intervalId);
   }, [player.currentAction, player.travel]);
 
 
   const getActionLabel = () => {
     if (player.travel) return 'Traveling...';
+    if (player.currentAction?.type === 'moving') return 'Moving...';
     if (player.currentAction) return `${player.currentAction.type}...`;
     return null;
   }

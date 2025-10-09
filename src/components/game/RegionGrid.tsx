@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Player, Enemy, AxialCoordinates, NPC } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, Swords, User, Store, UserSquare } from 'lucide-react';
@@ -123,13 +123,54 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome, tiles }: RegionGridProps) => {
   const gridSize = 16;
+  const playerAvatarRef = useRef<HTMLDivElement>(null);
   
   if (tiles.length === 0) return null; // Don't render until tiles are generated
+
+  const tileSize = 100 / gridSize; // Percentage
+
+  useEffect(() => {
+    let animationFrameId: number;
+
+    const animateMovement = () => {
+        if (!player.currentAction || player.currentAction.type !== 'moving' || !player.currentAction.from || !player.currentAction.to || !playerAvatarRef.current) {
+            if (playerAvatarRef.current) {
+                const finalX = player.position.q * tileSize;
+                const finalY = player.position.r * tileSize;
+                playerAvatarRef.current.style.transform = `translate(${finalX}%, ${finalY}%)`;
+                playerAvatarRef.current.style.display = 'flex';
+            }
+            return;
+        }
+
+        const { from, to, startTime, endTime } = player.currentAction;
+        const now = Date.now();
+        const progress = Math.min((now - startTime) / (endTime - startTime), 1);
+
+        const currentQ = from.q + (to.q - from.q) * progress;
+        const currentR = from.r + (to.r - from.r) * progress;
+        
+        const x = currentQ * tileSize;
+        const y = currentR * tileSize;
+
+        playerAvatarRef.current.style.transform = `translate(${x}%, ${y}%)`;
+        playerAvatarRef.current.style.display = 'flex';
+
+        if (progress < 1) {
+            animationFrameId = requestAnimationFrame(animateMovement);
+        }
+    };
+
+    animateMovement();
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [player.currentAction, player.position, tileSize]);
+
 
   return (
     <div 
         className={cn(
-            "grid",
+            "grid relative",
             className
         )}
         style={{ 
@@ -137,7 +178,6 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
         }}
     >
     {tiles.flatMap((row, r) => row.map((tileInfo, q) => {
-        const isPlayerOnTile = player.position.q === q && player.position.r === r;
         const isSelected = selectedTile?.q === q && selectedTile?.r === r;
 
         return (
@@ -155,10 +195,20 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
             {tileInfo.npc?.profession === 'Merchant' && <div className="absolute text-yellow-400"><Store size={16}/></div>}
             {tileInfo.npc && tileInfo.npc.profession !== 'Merchant' && <div className="absolute text-cyan-300"><UserSquare size={16}/></div>}
             {tileInfo.enemy && <div className="absolute top-1 right-1 text-red-500"><Swords size={12}/></div>}
-            {isPlayerOnTile && <div className="absolute text-white"><User size={24} /></div>}
         </div>
         );
     }))}
+    <div
+        ref={playerAvatarRef}
+        className="absolute text-white transition-transform duration-200 ease-linear items-center justify-center"
+        style={{
+            width: `${tileSize}%`,
+            height: `${tileSize}%`,
+            display: 'none',
+        }}
+    >
+        <User size={24} />
+    </div>
     </div>
   );
 };

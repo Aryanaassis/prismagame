@@ -63,7 +63,7 @@ export interface Enemy {
 }
 
 export interface QuestObjective {
-  id: string;
+  id:string;
   description: string;
   type: 'harvest' | 'craft' | 'defeat';
   targetId: string; // e.g. 'wood', 'stone-sword', 'slime'
@@ -130,7 +130,7 @@ export interface NPC {
 export type GameView = { type: 'world' } | { type: 'region', regionId: string };
 
 export type HarvestableResource = 'wood' | 'stone' | 'berries' | 'iron-ore';
-export type PlayerActionType = 'hunting' | 'mining' | 'woodcutting' | 'foraging';
+export type PlayerActionType = 'hunting' | 'mining' | 'woodcutting' | 'foraging' | 'moving';
 
 export interface PlayerTravelState {
     from: AxialCoordinates;
@@ -143,6 +143,8 @@ export interface PlayerAction {
     type: PlayerActionType;
     startTime: number;
     endTime: number;
+    from?: AxialCoordinates;
+    to?: AxialCoordinates;
 }
 
 export type Attribute = 'strength' | 'dexterity' | 'intelligence' | 'constitution';

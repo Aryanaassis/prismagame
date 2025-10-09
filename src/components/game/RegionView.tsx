@@ -3,7 +3,7 @@
 import { useEffect, useState, MouseEvent, TouchEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Trees, Mountain, Leaf, Waves } from 'lucide-react';
-import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource } from '@/lib/types';
+import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
 import { usePlayer } from '@/contexts/PlayerContext';
@@ -53,19 +53,54 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     setTiles(initialTiles);
   }, [biome]);
 
-  const handleMove = (coords: AxialCoordinates) => {
-    updatePlayer((draft) => {
-      draft.position = coords;
+ const handleMove = (coords: AxialCoordinates) => {
+    if (player.currentAction) return;
+
+    const from = player.position;
+    const to = coords;
+    
+    // Simple Manhattan distance for grid
+    const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
+
+    // Simple time calculation: 5 seconds per tile, +50% for forest/mountain
+    const targetTileInfo = tiles[to.r][to.q];
+    const terrainCost = ['forest', 'mountain'].includes(targetTileInfo.type) ? 1.5 : 1;
+    const moveDuration = distance * 5 * 1000 * terrainCost;
+
+    const newAction: PlayerAction = {
+      type: 'moving',
+      startTime: Date.now(),
+      endTime: Date.now() + moveDuration,
+      from,
+      to,
+    };
+    
+    updatePlayer(draft => {
+      draft.currentAction = newAction;
     });
+    
     setSelectedTile(null);
     setIsTrading(false);
     setInteractingWithNpc(null);
-    const message = `You moved to tile <strong>(${coords.q}, ${coords.r})</strong>.`;
+
+    const message = `Moving to tile <strong>(${coords.q}, ${coords.r})</strong>. Will take ${(moveDuration / 1000).toFixed(1)} seconds.`;
     toast({
-      title: 'Moved',
-      description: `You moved to tile (${coords.q}, ${coords.r}).`,
+      title: 'Moving...',
+      description: `Moving to tile (${coords.q}, ${coords.r}). Will take ${(moveDuration / 1000).toFixed(1)} seconds.`,
     });
     addLog(message);
+
+     setTimeout(() => {
+      updatePlayer(draft => {
+        if (draft.currentAction?.type === 'moving' && draft.currentAction.to === to) {
+            draft.position = to;
+            draft.currentAction = null;
+            const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+            toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
+            addLog(arrivalMessage);
+        }
+      });
+    }, moveDuration);
   };
 
   const handleHarvest = (resource: HarvestableResource, tileCoords: AxialCoordinates) => {
@@ -278,9 +313,10 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
         style={{ touchAction: 'none' }}
       >
         <div 
-            className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"
+            className="absolute top-1/2 left-1/2"
             style={{ 
-                transform: `translate(calc(-50% + ${panOffset.x}px), calc(-50% + ${panOffset.y}px))`,
+                transform: `translate(calc(-50% + ${panOffset.x}px), calc(-50% + ${panOffset.y}px)) scale(1)`,
+                transition: 'transform 0.1s linear'
             }}
         >
             <RegionGrid
