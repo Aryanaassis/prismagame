@@ -90,10 +90,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   
           draft.travel = null;
           const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
-          toast({
-            title: 'Arrived!',
-            description: `You have reached region (${to.q}, ${to.r}).`,
-          });
+          setTimeout(() => {
+            toast({
+              title: 'Arrived!',
+              description: `You have reached region (${to.q}, ${to.r}).`,
+            });
+          }, 0);
           addLog(arrivalMessage);
         }
       });
