@@ -142,12 +142,12 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     const dq = to.q - from.q;
     const dr = to.r - from.r;
     let entryPoint: EntryPoint = 'Center';
-    if (dq === 0 && dr < 0) entryPoint = 'N';
-    else if (dq > 0 && dr < 0) entryPoint = 'NE';
-    else if (dq > 0 && dr === 0) entryPoint = 'SE'; // Simplified axial direction
-    else if (dq === 0 && dr > 0) entryPoint = 'S';
-    else if (dq < 0 && dr > 0) entryPoint = 'SW';
-    else if (dq < 0 && dr === 0) entryPoint = 'NW'; // Simplified axial direction
+    if (dq === 0 && dr < 0) entryPoint = 'S';
+    else if (dq > 0 && dr < 0) entryPoint = 'SW';
+    else if (dq > 0 && dr === 0) entryPoint = 'NW'; // Simplified axial direction
+    else if (dq === 0 && dr > 0) entryPoint = 'N';
+    else if (dq < 0 && dr > 0) entryPoint = 'NE';
+    else if (dq < 0 && dr === 0) entryPoint = 'SE'; // Simplified axial direction
 
 
     const travelState: PlayerTravelState = {
