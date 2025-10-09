@@ -63,7 +63,6 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     // Simple Manhattan distance for grid
     const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
 
-    // 1 second per tile, +50% for forest/mountain. This is much faster than world travel.
     const targetTileInfo = tiles[to.r][to.q];
     const terrainCost = ['forest', 'mountain'].includes(targetTileInfo.type) ? 1.5 : 1;
     const moveDuration = distance * 1000 * terrainCost; // 1 second per tile base
@@ -75,7 +74,6 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       from,
       to,
     };
-    const actionStartTime = newAction.startTime;
     
     updatePlayer(draft => {
       draft.currentAction = newAction;
@@ -93,15 +91,16 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     addLog(message);
 
      setTimeout(() => {
-      updatePlayer(draft => {
-        if (draft.currentAction?.type === 'moving' && draft.currentAction.startTime === actionStartTime) {
-            draft.position = to;
-            draft.currentAction = null;
-            const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
-            toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
-            addLog(arrivalMessage);
-        }
-      });
+        updatePlayer(draft => {
+            // Only update if the current action is the one that started this timer
+            if (draft.currentAction === newAction) {
+                draft.position = to;
+                draft.currentAction = null;
+                const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+                toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
+                addLog(arrivalMessage);
+            }
+        });
     }, moveDuration);
   };
 
