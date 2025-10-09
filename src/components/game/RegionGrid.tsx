@@ -123,45 +123,7 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome, tiles }: RegionGridProps) => {
   const gridSize = 16;
-  const playerAvatarRef = useRef<HTMLDivElement>(null);
   const tileSize = 100 / gridSize; // Percentage
-
-  useEffect(() => {
-    let animationFrameId: number;
-
-    const animateMovement = () => {
-        if (!player.currentAction || player.currentAction.type !== 'moving' || !player.currentAction.from || !player.currentAction.to || !playerAvatarRef.current) {
-            if (playerAvatarRef.current) {
-                const finalX = player.position.q * tileSize;
-                const finalY = player.position.r * tileSize;
-                playerAvatarRef.current.style.transform = `translate(${finalX}%, ${finalY}%)`;
-                playerAvatarRef.current.style.display = 'flex';
-            }
-            return;
-        }
-
-        const { from, to, startTime, endTime } = player.currentAction;
-        const now = Date.now();
-        const progress = Math.min((now - startTime) / (endTime - startTime), 1);
-
-        const currentQ = from.q + (to.q - from.q) * progress;
-        const currentR = from.r + (to.r - from.r) * progress;
-        
-        const x = currentQ * tileSize;
-        const y = currentR * tileSize;
-
-        playerAvatarRef.current.style.transform = `translate(${x}%, ${y}%)`;
-        playerAvatarRef.current.style.display = 'flex';
-
-        if (progress < 1) {
-            animationFrameId = requestAnimationFrame(animateMovement);
-        }
-    };
-
-    animateMovement();
-
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [player.currentAction, player.position, tileSize]);
   
   if (tiles.length === 0) return null; // Don't render until tiles are generated
 
@@ -198,12 +160,12 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
         );
     }))}
     <div
-        ref={playerAvatarRef}
-        className="absolute text-white transition-transform duration-200 ease-linear items-center justify-center"
+        className="absolute text-white transition-all duration-200 ease-linear flex items-center justify-center"
         style={{
             width: `${tileSize}%`,
             height: `${tileSize}%`,
-            display: 'none',
+            transform: `translate(${player.position.q * 100}%, ${player.position.r * 100}%)`,
+            opacity: player.currentAction?.type === 'moving' ? 0.5 : 1,
         }}
     >
         <User size={24} />
