@@ -3,7 +3,7 @@
 import React, { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Player, Enemy, AxialCoordinates, NPC } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, Swords, User, Store, UserSquare } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, Swords, User, Store, UserSquare, ShieldCheck } from 'lucide-react';
 import { mockEnemies, mockNPCs } from '@/lib/data';
 import { BiomeType } from './GameView';
 
@@ -16,12 +16,13 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
 }
 
 export interface TileInfo {
-  type: 'mountain' | 'forest' | 'plains' | 'water';
+  type: 'mountain' | 'forest' | 'plains' | 'water' | 'fortress';
   baseType: 'mountain' | 'forest' | 'plains' | 'water';
   icon: React.ReactNode;
   resources: string[];
   enemy: Enemy | null;
   npc: NPC | null;
+  isFortress: boolean;
 }
 
 export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType): TileInfo => {
@@ -30,10 +31,18 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
   const poiNoise = pseudoRandom(q, r, `poi-${parentBiome}`);
 
   let enemy: Enemy | null = null;
-  let type: 'mountain' | 'forest' | 'plains' | 'water';
+  let type: TileInfo['type'];
   let resources: string[] = [];
   let icon: React.ReactNode;
   let npc: NPC | null = null;
+  let isFortress = false;
+
+  if (q === 0 && r === 0) {
+      type = 'fortress';
+      icon = <ShieldCheck size={24} />;
+      isFortress = true;
+      return { type, baseType: 'plains', icon, resources, enemy, npc, isFortress };
+  }
   
   const addResources = (resource: string, chance: number, maxCount: number) => {
     if (resourceNoise > (1 - chance)) {
@@ -90,7 +99,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
         icon = <Leaf size={18} />;
   }
 
-  const baseType = type;
+  const baseType = type as 'mountain' | 'forest' | 'plains' | 'water';
 
   // Determine the primary displayed type/icon based on content
   if (resources.includes('wood')) {
@@ -102,7 +111,7 @@ export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType):
   }
 
 
-  return { type, baseType, icon, resources, enemy, npc };
+  return { type, baseType, icon, resources, enemy, npc, isFortress };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -110,6 +119,7 @@ const terrainColors: { [key: string]: string } = {
   water: 'bg-blue-300/20 hover:bg-blue-300/30',
   forest: 'bg-green-600/20 hover:bg-green-600/30',
   mountain: 'bg-gray-400/20 hover:bg-gray-400/30',
+  fortress: 'bg-yellow-400/20 hover:bg-yellow-400/30',
 };
 
 interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -166,7 +176,6 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
   }, [player.currentAction, player.position]);
   
   if (tiles.length === 0) {
-    // This hook call is now unconditional, but we still prevent rendering if tiles are not ready.
     return null; 
   }
 
@@ -203,7 +212,7 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
     }))}
     <div
         ref={playerAvatarRef}
-        className="absolute text-white flex items-center justify-center"
+        className="absolute text-white flex items-center justify-center transition-transform duration-200 ease-linear"
         style={{
             width: `${tileSize}%`,
             height: `${tileSize}%`,

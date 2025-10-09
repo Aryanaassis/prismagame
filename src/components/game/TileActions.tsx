@@ -1,9 +1,10 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare, Clock } from 'lucide-react';
+import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare, Clock, ShieldCheck } from 'lucide-react';
 import { AxialCoordinates, Enemy, HarvestableResource, NPC, Player } from '@/lib/types';
 import { TileInfo } from './RegionGrid';
+import { usePlayer } from '@/contexts/PlayerContext';
 
 
 interface TileActionsProps {
@@ -19,8 +20,15 @@ interface TileActionsProps {
 }
 
 const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack, onTrade, onTalk, onHunt }: TileActionsProps) => {
+  const { handleClaimStronghold, handleChallengeStronghold, factions } = usePlayer();
   const iconStyle = { shapeRendering: 'crisp-edges' };
   const isPlayerOnTile = player.position.q === tileCoords.q && player.position.r === tileCoords.r;
+
+  const isFortress = tileInfo.isFortress;
+  const regionId = `${player.worldPosition.q}_${player.worldPosition.r}`;
+  const stronghold = player.strongholds.find(s => s.id === regionId);
+  const isLeader = factions.find(f => f.id === player.factionId)?.leaderId === player.id;
+
 
   if (!isPlayerOnTile) {
     const from = player.position;
@@ -45,6 +53,16 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
 
   return (
     <div className="flex flex-col gap-2">
+      {isFortress && isLeader && !stronghold?.factionId && (
+        <Button size="sm" variant="secondary" onClick={() => handleClaimStronghold(regionId)} disabled={!canDoAction}>
+            <ShieldCheck className="mr-2"/> Claim Fortress
+        </Button>
+      )}
+       {isFortress && isLeader && stronghold?.factionId && stronghold.factionId !== player.factionId && !stronghold.battle && (
+        <Button size="sm" variant="destructive" onClick={() => handleChallengeStronghold(regionId)} disabled={!canDoAction}>
+            <Swords className="mr-2"/> Challenge Fortress
+        </Button>
+      )}
       {tileInfo.npc && tileInfo.npc.profession === 'Merchant' && <Button size="sm" variant="secondary" onClick={onTrade} disabled={!canDoAction}><Store className="mr-2" style={iconStyle} />Trade</Button>}
       {tileInfo.npc && tileInfo.npc.profession !== 'Merchant' && <Button size="sm" variant="secondary" onClick={onTalk} disabled={!canDoAction}><UserSquare className="mr-2" style={iconStyle} />Talk</Button>}
       {tileInfo.enemy && <Button size="sm" variant="destructive" onClick={onAttack} disabled={!canDoAction}><Swords className="mr-2" style={iconStyle} />Attack</Button>}
@@ -53,7 +71,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
       {availableResources.includes('berries') && <Button size="sm" variant="secondary" onClick={() => onHarvest('berries', tileCoords)} disabled={!canDoAction}><Hand className="mr-2" style={iconStyle} />Forage</Button>}
       {canHunt && <Button size="sm" variant="secondary" onClick={onHunt} disabled={!canDoAction}><Crosshair className="mr-2" style={iconStyle} />Hunt</Button>}
       
-      {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.npc && !canHunt && (
+      {!tileInfo.enemy && availableResources.length === 0 && !tileInfo.npc && !canHunt && !isFortress &&(
           <div className="text-center text-muted-foreground text-xs p-2">
               <p>Nothing to do here.</p>
           </div>

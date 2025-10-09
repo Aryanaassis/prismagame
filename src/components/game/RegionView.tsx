@@ -2,7 +2,7 @@
 
 import { useEffect, useState, MouseEvent, TouchEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Trees, Mountain, Leaf, Waves } from 'lucide-react';
+import { ArrowLeft, Trees, Mountain, Leaf, Waves, ShieldCheck } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import TileActions from './TileActions';
 import { produce } from 'immer';
 import { cn } from '@/lib/utils';
+import BattleStatus from '../battle-status';
 
 interface RegionViewProps {
     regionId: string;

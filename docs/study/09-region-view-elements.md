@@ -38,7 +38,7 @@ As florestas são ambientes densos, focados na coleta de recursos básicos e no 
 -   **Pontos de Interesse (POIs):**
     -   **Acampamento Goblin:** Uma pequena área com vários Goblins e um baú simples.
     -   **Cabana do Eremita:** Um NPC (`Old Man Willow`) que oferece missões de coleta e caça.
-    -   **Clareira Antiga:** Uma área aberta e segura, ideal para um futuro assentamento de jogador.
+    -   **Fortaleza Central:** Um tile especial no centro da região (0,0) que pode ser reivindicado por facções.
 
 ---
 
@@ -60,7 +60,7 @@ As montanhas são terrenos difíceis, de alto risco, focados na mineração de r
 -   **Pontos de Interesse (POIs):**
     -   **Entrada de Caverna:** Leva a uma instância de masmorra (dungeon).
     -   **Forja Abandonada:** Um local onde o NPC Ferreiro (`Grizelda`) pode ser encontrado.
-    -   **Pico do Grifo:** Um ponto de referência visual elevado, visível de longe.
+    -   **Fortaleza Central:** Um tile especial no centro da região (0,0) que pode ser reivindicado por facções.
 
 ---
 
@@ -81,7 +81,7 @@ As planícies são áreas abertas, focadas na interação social, agricultura e 
     -   **Posto Avançado da Guarda:** Local onde o NPC Capitão (`Captain Valerius`) oferece missões de combate.
     -   **Encruzilhada:** Um ponto central onde um NPC Mercador (`Silas the Wanderer`) pode aparecer.
     -   **Ruínas Antigas:** Um local com pedras e talvez um pequeno puzzle ou segredo.
-    -   **Hexágono da Fortaleza (Central):** Um tile especial no centro da região (0,0) que pode ser reivindicado por facções.
+    -   **Fortaleza Central:** Um tile especial no centro da região (0,0) que pode ser reivindicado por facções.
 
 ---
 
@@ -97,3 +97,4 @@ Biomas de água servem como barreiras naturais no mapa-múndi e têm conteúdo l
 -   **Pontos de Interesse (POIs):**
     -   **Ilha Pequena:** Uma pequena porção de terra no meio da água.
     -   **Navio Naufragado:** Um ponto de interesse visual.
+    -   **Fortaleza Central:** Um tile especial no centro da região (0,0) que pode ser reivindicado por facções.
