@@ -23,6 +23,7 @@ interface PlayerContextType {
   handleContributeToBattle: (strongholdId: string) => void;
   updateFaction: (factionId: string, updates: Partial<Faction>) => void;
   updatePlayerFactionStatus: (playerId: string, updates: Partial<PlayerFactionStatus>) => void;
+  updateStronghold: (strongholdId: string, updates: Partial<StrongholdClaim>) => void;
   handleEquipItem: (item: InventoryItem) => void;
   handleUnequipItem: (slot: keyof Player['equipment']) => void;
   handleCraftItem: (recipe: Recipe) => void;

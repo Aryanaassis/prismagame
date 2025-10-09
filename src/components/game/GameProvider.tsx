@@ -382,11 +382,24 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       }));
   }, []);
 
+  const updateStronghold = React.useCallback((strongholdId: string, updates: Partial<StrongholdClaim>) => {
+    setStrongholds(produce(draft => {
+        const stronghold = draft.find(s => s.id === strongholdId);
+        if (stronghold) {
+            Object.assign(stronghold, updates);
+        }
+    }));
+  }, []);
+
   const handleClaimStronghold = React.useCallback((strongholdId: string) => {
     if (!player.factionId) return;
 
     setStrongholds(produce(draft => {
-        const stronghold = draft.find(s => s.id === strongholdId);
+        let stronghold = draft.find(s => s.id === strongholdId);
+        if (!stronghold) {
+            stronghold = { id: strongholdId, factionId: null, battle: null, taxRate: 0.05, lastActivityAt: null };
+            draft.push(stronghold);
+        }
         if (stronghold && !stronghold.factionId) {
             stronghold.factionId = player.factionId;
             toast({ title: "Territory Claimed!", description: `Your faction now controls stronghold ${strongholdId}.` });
@@ -739,6 +752,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     handleContributeToBattle,
     updateFaction,
     updatePlayerFactionStatus,
+    updateStronghold,
     handleEquipItem,
     handleUnequipItem,
     handleCraftItem,

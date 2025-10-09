@@ -28,6 +28,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
   const regionId = `${player.worldPosition.q}_${player.worldPosition.r}`;
   const stronghold = player.strongholds.find(s => s.id === regionId);
   const isLeader = factions.find(f => f.id === player.factionId)?.leaderId === player.id;
+  const canDoAction = player.hp.current > 0 && !player.currentAction;
 
 
   if (!isPlayerOnTile) {
@@ -42,12 +43,11 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
             <p className="text-xs text-accent flex items-center justify-center gap-1">
                 <Clock size={12}/> {moveDurationSeconds.toFixed(1)}s travel
             </p>
-            <Button size="sm" onClick={onMove}><Map className="mr-2" style={iconStyle} /> Move Here</Button>
+            <Button size="sm" onClick={onMove} disabled={!canDoAction}><Map className="mr-2" style={iconStyle} /> Move Here</Button>
         </div>
     );
   }
   
-  const canDoAction = player.hp.current > 0 && !player.currentAction;
   const availableResources = tileInfo.resources.filter(res => ['wood', 'stone', 'berries'].includes(res)) as HarvestableResource[];
   const canHunt = ['forest', 'plains'].includes(tileInfo.type) && !tileInfo.enemy && !tileInfo.npc;
 
