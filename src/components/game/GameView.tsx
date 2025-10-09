@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, MouseEvent, TouchEvent } from 'react';
+import React, { useState, MouseEvent, TouchEvent, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
@@ -72,6 +72,11 @@ const GameView = () => {
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [hasDragged, setHasDragged] = useState(false);
+
+  useEffect(() => {
+    // Ensure map is centered on player when view becomes active
+    setPanOffset({ x: 0, y: 0 });
+  }, []);
 
   const radius = 5;
   const hexSize = 5; // in rem
@@ -218,8 +223,8 @@ const GameView = () => {
                     <div className="z-10 text-white opacity-50">
                       {isPlayerHex ? <User size={24} /> : tileInfo.icon}
                     </div>
-                    {tileInfo.hasCastle && (
-                      <div className={cn("absolute z-20", stronghold?.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
+                    {tileInfo.hasCastle && stronghold && (
+                      <div className={cn("absolute z-20", stronghold.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
                         <ShieldCheck size={32} />
                       </div>
                     )}
