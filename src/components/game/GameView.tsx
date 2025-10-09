@@ -93,20 +93,15 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
         const now = Date.now();
         const progress = Math.min((now - startTime) / (endTime - startTime), 1);
         
-        // Linear interpolation of cube coordinates
         const fromX = from.q;
         const fromZ = from.r;
-        const fromY = -fromX - fromZ;
 
         const toX = to.q;
         const toZ = to.r;
-        const toY = -toX - toZ;
 
         const currentX = fromX + (toX - fromX) * progress;
         const currentZ = fromZ + (toZ - fromZ) * progress;
-        // const currentY = fromY + (toY - fromY) * progress;
 
-        // Convert back to axial
         const currentQ = currentX;
         const currentR = currentZ;
 
@@ -119,7 +114,6 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
             transform: 'translate(-50%, -50%)',
             transition: 'left 0.1s linear, top 0.1s linear',
         });
-
       } else {
          setPlayerVisualPosition({
             left: `0rem`,
