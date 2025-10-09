@@ -8,11 +8,17 @@ import BattleStatus from '@/components/battle-status';
 import BottomBar from '@/components/game/BottomBar';
 import MobileSheet from '@/components/game/MobileSheet';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function WorldMapPage() {
   const { player } = usePlayer();
   const { currentView } = player;
   const isMobile = useIsMobile();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
   
   const activeBattle = player.strongholds.find(s => s.battle)?.battle;
 
@@ -27,7 +33,6 @@ export default function WorldMapPage() {
 
   const [hasDragged, setHasDragged] = useState(false);
 
-
   useEffect(() => {
     // Reset pan whenever the view changes
     if (currentView.type === 'world') {
@@ -38,7 +43,6 @@ export default function WorldMapPage() {
   }, [currentView.type]);
 
   const handlePanStart = useCallback((e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
-    setHasDragged(false);
     const point = 'touches' in e ? e.touches[0] : e;
     if (currentView.type === 'world') {
         setIsWorldPanning(true);
@@ -53,18 +57,22 @@ export default function WorldMapPage() {
             y: point.clientY - regionPanOffset.y,
         });
     }
+    setHasDragged(false);
   }, [currentView.type, worldPanOffset, regionPanOffset]);
 
   const handlePanMove = useCallback((e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
+    if (currentView.type === 'world' && !isWorldPanning) return;
+    if (currentView.type === 'region' && !isRegionPanning) return;
+
+    if (!hasDragged) setHasDragged(true);
+    
     const point = 'touches' in e ? e.touches[0] : e;
-    if (currentView.type === 'world' && isWorldPanning) {
-        if (!hasDragged) setHasDragged(true);
+    if (currentView.type === 'world') {
         setWorldPanOffset({
           x: point.clientX - worldPanStart.x,
           y: point.clientY - worldPanStart.y,
         });
-    } else if (currentView.type === 'region' && isRegionPanning) {
-        if (!hasDragged) setHasDragged(true);
+    } else if (currentView.type === 'region') {
         setRegionPanOffset({
             x: point.clientX - regionPanStart.x,
             y: point.clientY - regionPanStart.y,
@@ -75,12 +83,14 @@ export default function WorldMapPage() {
   const handlePanEnd = useCallback(() => {
     setIsWorldPanning(false);
     setIsRegionPanning(false);
-    // We reset hasDragged shortly after to allow click to register
-    setTimeout(() => setHasDragged(false), 50);
   }, []);
 
 
   const renderView = () => {
+    if (!isMounted) {
+      return <Skeleton className="w-[90vw] h-[90vw] md:w-[70vh] md:h-[70vh] max-w-[90vh] max-h-[90vw] rounded-full" />;
+    }
+    
     const panProps = {
         hasDragged,
         onPanStart: handlePanStart,
@@ -108,7 +118,7 @@ export default function WorldMapPage() {
   return (
     <div className="flex flex-col h-full">
       <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative overflow-hidden">
-        {activeBattle && <BattleStatus />}
+        {isMounted && activeBattle && <BattleStatus />}
         {renderView()}
       </div>
 

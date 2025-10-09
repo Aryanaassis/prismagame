@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState } from '@/lib/types';
@@ -22,37 +22,37 @@ const initialChatMessages: ChatMessage[] = [
     { sender: 'Elara', text: 'Anyone want to group up for the Spider Queen?', color: 'text-blue-300' },
 ];
 
-const getInitialPlayerState = (): Player => {
-  if (typeof window === 'undefined') {
-    return mockPlayer;
-  }
-  try {
-    const savedState = window.localStorage.getItem('playerState');
-    if (savedState) {
-      return JSON.parse(savedState);
-    }
-    return mockPlayer;
-  } catch (error) {
-    console.error("Failed to parse player state from localStorage", error);
-    return mockPlayer;
-  }
-};
-
-
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
-  const [player, setPlayer] = React.useState<Player>(getInitialPlayerState);
-  const [quests, setQuests] = React.useState<PlayerQuest[]>([]);
+  const [player, setPlayer] = useState<Player>(mockPlayer);
+  const [quests, setQuests] = useState<PlayerQuest[]>([]);
   const { toast } = useToast();
-  const [factions, setFactions] = React.useState<Faction[]>(mockFactions);
-  const [playerFactions, setPlayerFactions] = React.useState<PlayerFactionStatus[]>(mockPlayerFactions);
-  const [strongholds, setStrongholds] = React.useState<StrongholdClaim[]>(mockStrongholdClaims);
-  const [logs, setLogs] = React.useState<LogMessage[]>([]);
-  const [chatMessages, setChatMessages] = React.useState<ChatMessage[]>(initialChatMessages);
+  const [factions, setFactions] = useState<Faction[]>(mockFactions);
+  const [playerFactions, setPlayerFactions] = useState<PlayerFactionStatus[]>(mockPlayerFactions);
+  const [strongholds, setStrongholds] = useState<StrongholdClaim[]>(mockStrongholdClaims);
+  const [logs, setLogs] = useState<LogMessage[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(initialChatMessages);
+
+  // Load state from localStorage on initial client-side mount
+  useEffect(() => {
+    try {
+      const savedState = window.localStorage.getItem('playerState');
+      if (savedState) {
+        setPlayer(JSON.parse(savedState));
+      }
+    } catch (error) {
+      console.error("Failed to parse player state from localStorage", error);
+      // If parsing fails, we stick with mockPlayer
+    }
+  }, []);
+
 
   // Save player state to localStorage on every change
   useEffect(() => {
     if (typeof window !== 'undefined') {
-        window.localStorage.setItem('playerState', JSON.stringify(player));
+        // Prevent saving the initial mockPlayer state on first render
+        if (player.id !== 'player-1' || player.gold !== 10) {
+           window.localStorage.setItem('playerState', JSON.stringify(player));
+        }
     }
   }, [player]);
 
