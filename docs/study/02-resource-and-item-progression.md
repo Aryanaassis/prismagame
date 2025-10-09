@@ -1,6 +1,6 @@
 # Estudo de Conteúdo 02: Progressão de Recursos e Itens
 
-Este documento detalha a progressão de recursos e itens fabricáveis através dos Tiers de conteúdo.
+Este documento detalha a progressão de recursos e itens fabricáveis através dos Tiers de conteúdo, conectando a fauna aos sistemas de coleta e fabricação.
 
 ## Tier 1: Iniciante (Níveis 1-10)
 
@@ -11,19 +11,24 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
     *   **Sementes de Trigo (Wheat Seeds)**: Encontradas raramente em grama alta.
 *   **Drops de Criaturas (Tier 1)**:
     *   **Goblin**: Fragmentos de Osso (Bone Shards), Pano Rasgado (Torn Cloth).
+    *   **Javali Selvagem**: Pele de Javali (Boar Hide - alternativa para couro), Carne Crua (Raw Meat).
+    *   **Abelha Gigante**: Mel (Honey - consumível), Ferrão de Abelha (Bee Stinger - para flechas/dardos).
 *   **Itens Fabricáveis (Workbench & Kitchen)**:
-    *   **Ferramentas de Pedra**: Machado de Pedra, Picareta de Pedra. (Necessário para coletar recursos de Tier 3).
-    *   **Armas de Madeira/Pedra**: Clava de Madeira, Espada Curta de Pedra.
-    *   **Armaduras Leves**: Armadura de Pano (usando Torn Cloth).
-    *   **Comida Básica**: Pão (usando Trigo).
+    *   **Ferramentas de Pedra**: Machado de Pedra, Picareta de Pedra (essencial para coletar recursos de Tier 3).
+    *   **Armas de Madeira/Pedra**: Clava de Madeira, Espada Curta de Pedra (usando Bone Shards).
+    *   **Armaduras Leves**: Armadura de Pano (usando Torn Cloth), Armadura de Couro Rústica (usando Boar Hide).
+    *   **Comida Básica**: Pão (usando Trigo), Carne Cozida (usando Raw Meat).
 
 ## Tier 2: Intermediário (Níveis 10-20)
 
 *   **Biomas**: Florestas Densas.
 *   **Drops de Criaturas (Tier 2)**:
     *   **Lobo (Wolf)**: Pele de Lobo (Wolf Pelt), Dente de Lobo (Wolf Fang).
+    *   **Aranha Gigante**: Seda de Aranha (Spider Silk - para armaduras de agilidade ou arcos).
+    *   **Urso-Coruja**: Pena de Urso-Coruja (Owlbear Feather), Garra de Urso-Coruja (Owlbear Claw).
 *   **Itens Fabricáveis (Workbench)**:
-    *   **Armaduras Médias**: Armadura de Couro (usando Pele de Lobo).
+    *   **Armaduras Médias**: Armadura de Couro (usando Pele de Lobo), Armadura de Seda (usando Spider Silk).
+    *   **Armas Aprimoradas**: Adagas de Dente de Lobo, Machado de Batalha com Garra de Urso-Coruja.
 
 ## Tier 3: Avançado (Níveis 20-30)
 
@@ -40,24 +45,29 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 
 ## Tier 4: Perito (Níveis 30-40)
 
-*   **Biomas**: Picos das Montanhas, Cavernas.
+*   **Biomas**: Picos das Montanhas, Cavernas, Pântanos.
 *   **Recursos Naturais**:
     *   **Carvão Mineral (Coal)**: Versão de maior qualidade do carvão.
 *   **Drops de Criaturas (Tier 3-4)**:
     *   **Golem de Pedra (Rock Golem)**: Fragmento de Golem (Golem Fragment).
+    *   **Basilisco do Pântano**: Pele de Basilisco (resistente a veneno), Glândula de Veneno.
 *   **Recursos Processados (Forge Avançada)**:
     *   **Lingote de Aço (Steel Ingot)**: Feito de Lingote de Ferro e Carvão Mineral.
 *   **Itens Fabricáveis (Forge Avançada)**:
-    *   **Ferramentas de Aço**: Fabricadas com Lingotes de Aço e **Fragmentos de Golem**.
+    *   **Ferramentas de Aço**: Fabricadas com Lingotes de Aço e **Fragmentos de Golem** (como reagente).
     *   **Armas de Aço**, **Armaduras Pesadas de Aço**.
+    *   **Equipamento Anti-veneno**: Botas de Pele de Basilisco.
 
 ## Tier 5: Mestre (Níveis 40-50)
 
-*   **Biomas**: Ilhas Vulcânicas.
+*   **Biomas**: Desertos, Ilhas Vulcânicas.
 *   **Recursos Naturais**:
     *   **Obsidiana Bruta (Raw Obsidian)**: Coletada de fluxos de lava resfriados. Requer Picareta de Aço.
+*   **Drops de Criaturas (Tier 5)**:
+    *   **Escorpião das Dunas**: Placa de Quitina (Chitin Plate).
 *   **Itens Fabricáveis**:
     *   Armas de Obsidiana (maior dano, menor durabilidade).
+    *   Armadura de Quitina (alta defesa física, baixa defesa mágica).
 
 ## Tier 6: Herói (Níveis 50-60)
 
@@ -65,7 +75,7 @@ Este documento detalha a progressão de recursos e itens fabricáveis através d
 *   **Recursos Naturais**:
     *   **Minério Gélido (Froststeel Ore)**: Um minério encontrado congelado em geleiras. Requer Picareta de Aço ou melhor.
 *   **Drops de Criaturas (Tier 6)**:
-    *   **Lobo-Gélido (Frost Wolf)**: Pele de Lobo Gélido.
+    *   **Lobo-Gélido (Frost Wolf)**: Pele de Lobo Gélido, Coração Congelado (reagente mágico).
 *   **Itens Fabricáveis**:
     *   Equipamentos de Aço Gélido (com resistência a frio).
     *   Armadura de Pele de Lobo Gélido.
