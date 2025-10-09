@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare } from 'lucide-react';
+import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare, Clock } from 'lucide-react';
 import { AxialCoordinates, Enemy, HarvestableResource, NPC, Player } from '@/lib/types';
 import { TileInfo } from './RegionGrid';
 
@@ -23,7 +23,20 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
   const isPlayerOnTile = player.position.q === tileCoords.q && player.position.r === tileCoords.r;
 
   if (!isPlayerOnTile) {
-    return <Button size="sm" onClick={onMove}><Map className="mr-2" style={iconStyle} /> Move Here</Button>;
+    const from = player.position;
+    const to = tileCoords;
+    const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
+    const terrainCost = ['forest', 'mountain'].includes(tileInfo.type) ? 1.5 : 1;
+    const moveDurationSeconds = distance * 1 * terrainCost; // 1 second per tile base
+
+    return (
+        <div className="flex flex-col gap-2 p-2 items-center">
+            <p className="text-xs text-accent flex items-center justify-center gap-1">
+                <Clock size={12}/> {moveDurationSeconds.toFixed(1)}s travel
+            </p>
+            <Button size="sm" onClick={onMove}><Map className="mr-2" style={iconStyle} /> Move Here</Button>
+        </div>
+    );
   }
   
   const canDoAction = player.hp.current > 0 && !player.currentAction;
