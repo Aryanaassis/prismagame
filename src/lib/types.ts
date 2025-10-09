@@ -131,12 +131,15 @@ export type GameView = { type: 'world' } | { type: 'region', regionId: string };
 
 export type HarvestableResource = 'wood' | 'stone' | 'berries' | 'iron-ore';
 export type PlayerActionType = 'hunting' | 'mining' | 'woodcutting' | 'foraging' | 'moving';
+export type EntryPoint = 'N' | 'NE' | 'SE' | 'S' | 'SW' | 'NW' | 'Center';
+
 
 export interface PlayerTravelState {
     from: AxialCoordinates;
     to: AxialCoordinates;
     startTime: number;
     endTime: number;
+    entryPoint: EntryPoint;
 }
 
 export interface PlayerAction {

@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState, EntryPoint } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -49,10 +49,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   // Save player state to localStorage on every change
   useEffect(() => {
     if (typeof window !== 'undefined') {
-        // Prevent saving the initial mockPlayer state on first render
-        if (player.id !== 'player-1' || player.gold !== 10) {
-           window.localStorage.setItem('playerState', JSON.stringify(player));
-        }
+        window.localStorage.setItem('playerState', JSON.stringify(player));
     }
   }, [player]);
 
@@ -67,42 +64,49 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     if (!player.travel) return;
-
-    const { to, endTime } = player.travel;
+  
+    const { to, endTime, entryPoint } = player.travel;
     const now = Date.now();
-    
+  
     let travelTimeout: NodeJS.Timeout;
-
+  
     const finishTravel = () => {
-       updatePlayer(draft => {
-            // Check again inside produce to ensure state is current
-            if (draft.travel && draft.travel.endTime <= Date.now()) {
-                draft.worldPosition = to;
-                draft.position = { q: 0, r: 0 }; // Reset position within new region
-                draft.travel = null;
-                 const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
-                toast({
-                    title: 'Arrived!',
-                    description: `You have reached region (${to.q}, ${to.r}).`,
-                });
-                addLog(arrivalMessage);
-            }
-        });
-    }
-
+      updatePlayer(draft => {
+        if (draft.travel && draft.travel.endTime <= Date.now()) {
+          draft.worldPosition = to;
+  
+          // Calculate spawn position based on entry point
+          const gridSize = 15; // 0-15
+          const mid = Math.floor(gridSize / 2);
+          switch(entryPoint) {
+            case 'N': draft.position = { q: mid, r: 0 }; break;
+            case 'NE': draft.position = { q: gridSize, r: 0 }; break;
+            case 'SE': draft.position = { q: gridSize, r: gridSize }; break;
+            case 'S': draft.position = { q: mid, r: gridSize }; break;
+            case 'SW': draft.position = { q: 0, r: gridSize }; break;
+            case 'NW': draft.position = { q: 0, r: 0 }; break;
+            default: draft.position = { q: mid, r: mid };
+          }
+  
+          draft.travel = null;
+          const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
+          toast({
+            title: 'Arrived!',
+            description: `You have reached region (${to.q}, ${to.r}).`,
+          });
+          addLog(arrivalMessage);
+        }
+      });
+    };
+  
     if (now >= endTime) {
-      // If travel time is already over, finish immediately
       finishTravel();
     } else {
-      // Otherwise, set a timeout for the remaining time
       const remainingTime = endTime - now;
       travelTimeout = setTimeout(finishTravel, remainingTime);
     }
-    
-    // Cleanup function to clear the timeout if the component unmounts
-    // or if the travel state changes for any reason.
+  
     return () => clearTimeout(travelTimeout);
-
   }, [player.travel, updatePlayer, toast, addLog]);
 
   const addChatMessage = React.useCallback((message: ChatMessage) => {
@@ -133,11 +137,23 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     
     const travelTime = distance * timePerHex * 60 * 1000; // in milliseconds
 
+    const dq = to.q - from.q;
+    const dr = to.r - from.r;
+    let entryPoint: EntryPoint = 'Center';
+    if (dq === 0 && dr < 0) entryPoint = 'N';
+    else if (dq > 0 && dr < 0) entryPoint = 'NE';
+    else if (dq > 0 && dr === 0) entryPoint = 'SE'; // Simplified axial direction
+    else if (dq === 0 && dr > 0) entryPoint = 'S';
+    else if (dq < 0 && dr > 0) entryPoint = 'SW';
+    else if (dq < 0 && dr === 0) entryPoint = 'NW'; // Simplified axial direction
+
+
     const travelState: PlayerTravelState = {
         from: from,
         to: to,
         startTime: Date.now(),
         endTime: Date.now() + travelTime,
+        entryPoint,
     };
 
     updatePlayer(draft => {
