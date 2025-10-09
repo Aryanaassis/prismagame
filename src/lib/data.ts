@@ -272,9 +272,7 @@ export const mockPlayerFactions: PlayerFactionStatus[] = [
     { playerId: 'player-5', factionId: 'faction-1', role: 'officer' },
 ];
 
-export const mockStrongholdClaims: StrongholdClaim[] = [
-    { id: '0_0', factionId: null, battle: null, taxRate: 0.05, lastActivityAt: null },
-];
+export const mockStrongholdClaims: StrongholdClaim[] = [];
 
 
 export const mockPlayer: Player = {

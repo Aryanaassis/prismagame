@@ -4,7 +4,7 @@
 import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
-import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
+import { Mountain, Waves, Trees, Leaf, User } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import HexActions from './HexActions';
@@ -21,23 +21,20 @@ const pseudoRandom = (q: number, r: number, seed: string) => {
 
 export type BiomeType = 'forest' | 'plains' | 'mountain' | 'water';
 
-export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]): { type: BiomeType; icon: React.ReactNode; hasCastle: boolean; controllingFactionId: string | null } => {
+export const getTileInfo = (q: number, r: number, strongholds: StrongholdClaim[]): { type: BiomeType; icon: React.ReactNode; controllingFactionId: string | null } => {
   const noise = pseudoRandom(q, r, 'terrain-main');
 
-  const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
-  const hasCastle = !!stronghold;
-  const controllingFactionId = stronghold?.factionId || null;
-
-  if (hasCastle) return { type: 'plains', icon: <Leaf size={24} />, hasCastle, controllingFactionId };
+  const claim = strongholds.find(s => s.id === `${q}_${r}`);
+  const controllingFactionId = claim?.factionId || null;
 
   if (q > 5 || q < -5 || r > 5 || r < -5) {
-    if (noise > 0.6) return { type: 'mountain', icon: <Mountain size={24} />, hasCastle: false, controllingFactionId: null };
-    if (noise < 0.2) return { type: 'water', icon: <Waves size={24} />, hasCastle: false, controllingFactionId: null };
+    if (noise > 0.6) return { type: 'mountain', icon: <Mountain size={24} />, controllingFactionId };
+    if (noise < 0.2) return { type: 'water', icon: <Waves size={24} />, controllingFactionId };
   }
 
-  if (noise > 0.5) return { type: 'forest', icon: <Trees size={24} />, hasCastle: false, controllingFactionId: null };
+  if (noise > 0.5) return { type: 'forest', icon: <Trees size={24} />, controllingFactionId };
 
-  return { type: 'plains', icon: <Leaf size={24} />, hasCastle: false, controllingFactionId: null };
+  return { type: 'plains', icon: <Leaf size={24} />, controllingFactionId };
 };
 
 const terrainColors: { [key: string]: string } = {
@@ -49,20 +46,30 @@ const terrainColors: { [key: string]: string } = {
   selected: 'border-accent',
 };
 
-const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean; }) => (
-  <div
-    className={cn(
-      'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-2',
-      terrainColors[type] || 'bg-muted/10',
-      isContested && 'animate-pulse border-destructive',
-      isSelected ? 'border-accent ring-2 ring-accent z-10' : 'border-transparent'
-    )}
-    style={style}
-    onClick={onClick}
-  >
-    {children}
-  </div>
-);
+const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected, controllingFactionId, factions }: { type: string; q: number; r: number; children?: React.ReactNode; onClick: () => void; style: React.CSSProperties; isContested?: boolean; isSelected?: boolean; controllingFactionId: string | null; factions: any[] }) => {
+  
+  const getFactionBorderStyle = () => {
+    if (!controllingFactionId) return 'border-transparent';
+    const index = factions.findIndex(f => f.id === controllingFactionId);
+    const colors = ['border-blue-400', 'border-red-400', 'border-yellow-400', 'border-purple-400'];
+    return colors[index % colors.length] || 'border-white';
+  };
+  
+  return (
+    <div
+      className={cn(
+        'hexagon-clip absolute flex items-center justify-center transition-colors hover:brightness-125 cursor-pointer border-4',
+        terrainColors[type] || 'bg-muted/10',
+        isContested && 'animate-pulse border-destructive',
+        isSelected ? 'border-accent ring-2 ring-accent z-10' : getFactionBorderStyle()
+      )}
+      style={style}
+      onClick={onClick}
+    >
+      {children}
+    </div>
+  );
+}
 
 interface GameViewProps {
   panOffset: { x: number; y: number };
@@ -161,13 +168,6 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
       zIndex: 20
     };
   }
-
-
-  const getFactionColor = (factionId: string) => {
-    const index = factions.findIndex(f => f.id === factionId);
-    const colors = ['text-blue-400', 'text-red-400', 'text-yellow-400', 'text-purple-400'];
-    return colors[index % colors.length] || 'text-white';
-  };
   
   const selectedHexInfo = selectedHex ? getTileInfo(selectedHex.q, selectedHex.r, strongholds) : null;
   const selectedStronghold = selectedHex ? strongholds.find(s => s.id === `${selectedHex!.q}_${selectedHex!.r}`) : null;
@@ -225,6 +225,8 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                     onClick={() => handleHexClick({ q, r })}
                     isContested={!!stronghold?.battle}
                     isSelected={isSelected}
+                    controllingFactionId={tileInfo.controllingFactionId}
+                    factions={factions}
                   >
                     <div className="z-10 text-white opacity-50">
                       {tileInfo.icon}
@@ -234,11 +236,6 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                            <User size={24} />
                         </div>
                      )}
-                    {tileInfo.hasCastle && stronghold && (
-                      <div className={cn("absolute z-20", stronghold.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
-                        <ShieldCheck size={32} />
-                      </div>
-                    )}
                   </Hexagon>
                 );
               })}

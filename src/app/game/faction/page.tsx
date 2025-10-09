@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -17,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useToast } from '@/hooks/use-toast';
+import { AxialCoordinates } from '@/lib/types';
 
 
 const FactionPage = () => {
@@ -129,7 +131,39 @@ const FactionPage = () => {
     }
     
     const isLeader = factionDetails.leaderId === player.id;
-    const controlledStrongholds = strongholds.filter(s => s.factionId === factionDetails.id);
+    const controlledTerritory = strongholds.filter(s => s.factionId === factionDetails.id);
+    
+    const getAdjacentUnclaimedHexes = (): AxialCoordinates[] => {
+        const ownedHexes = new Set(controlledTerritory.map(t => t.id));
+        const allClaimedHexes = new Set(strongholds.filter(s => s.factionId).map(s => s.id));
+        const adjacentHexes = new Set<string>();
+
+        const directions: [number, number][] = [
+            [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]
+        ];
+
+        const hexesToScan = controlledTerritory.length > 0
+            ? controlledTerritory
+            : [{ id: `${player.worldPosition.q}_${player.worldPosition.r}` }];
+
+        for (const territory of hexesToScan) {
+            const [q, r] = territory.id.split('_').map(Number);
+            for (const [dq, dr] of directions) {
+                const neighborQ = q + dq;
+                const neighborR = r + dr;
+                const neighborId = `${neighborQ}_${neighborR}`;
+                if (!ownedHexes.has(neighborId) && !allClaimedHexes.has(neighborId)) {
+                    adjacentHexes.add(neighborId);
+                }
+            }
+        }
+        return Array.from(adjacentHexes).map(id => {
+            const [q, r] = id.split('_').map(Number);
+            return { q, r };
+        });
+    };
+
+    const claimableHexes = isLeader ? getAdjacentUnclaimedHexes() : [];
 
     return (
         <div className="flex flex-col h-full bg-muted/20">
@@ -184,40 +218,37 @@ const FactionPage = () => {
                                 </div>
                             </TabsContent>
                              <TabsContent value="territory" className="mt-4">
-                                <h3 className="font-bold mb-2">Controlled Strongholds</h3>
-                                {controlledStrongholds.length > 0 ? (
-                                    controlledStrongholds.map(s => (
-                                         <div key={s.id} className="p-3 border rounded-lg bg-muted/20 flex justify-between items-center">
-                                            <p className="font-bold flex items-center gap-2"><MapPin size={14}/> Stronghold {s.id}</p>
-                                            {isLeader && <p>Tax Rate: {s.taxRate * 100}%</p> }
-                                         </div>
-                                    ))
+                                <h3 className="font-bold mb-2">Controlled Territories ({controlledTerritory.length})</h3>
+                                {controlledTerritory.length > 0 ? (
+                                    <div className="max-h-48 overflow-y-auto space-y-2 p-2 border rounded-lg">
+                                        {controlledTerritory.map(s => (
+                                            <div key={s.id} className="p-3 border rounded-lg bg-muted/20 flex justify-between items-center">
+                                                <p className="font-bold flex items-center gap-2"><MapPin size={14}/> Territory ({s.id.replace('_', ', ')})</p>
+                                                {isLeader && <p>Tax Rate: {s.taxRate * 100}%</p> }
+                                            </div>
+                                        ))}
+                                    </div>
                                 ) : <p className="text-sm text-muted-foreground">Your faction controls no territory.</p>}
                                 
-                                <h3 className="font-bold mt-4 mb-2">Contestable Strongholds</h3>
-                                <div className="space-y-2">
-                                {strongholds.map(stronghold => {
-                                    const ownerFaction = factions.find(f => f.id === stronghold.factionId);
-                                    return (
-                                        <div key={stronghold.id} className="p-3 border rounded-lg bg-muted/20 flex justify-between items-center">
-                                            <div>
-                                                <p className="font-bold flex items-center gap-2"><MapPin size={14}/> Stronghold {stronghold.id}</p>
-                                                <p className="text-xs text-muted-foreground ml-6">
-                                                    {ownerFaction ? `Controlled by: ${ownerFaction.name}` : 'Unclaimed'}
-                                                </p>
+                                {isLeader && (
+                                    <>
+                                        <h3 className="font-bold mt-4 mb-2">Claimable Territories</h3>
+                                        {claimableHexes.length > 0 ? (
+                                            <div className="max-h-48 overflow-y-auto space-y-2 p-2 border rounded-lg">
+                                            {claimableHexes.map(hex => (
+                                                <div key={`${hex.q}_${hex.r}`} className="p-3 border rounded-lg bg-muted/20 flex justify-between items-center">
+                                                    <div>
+                                                        <p className="font-bold flex items-center gap-2"><MapPin size={14}/> Territory ({hex.q}, {hex.r})</p>
+                                                        <p className="text-xs text-muted-foreground ml-6">Unclaimed land adjacent to your territory.</p>
+                                                    </div>
+                                                    <Button size="sm" onClick={() => handleClaimStronghold(`${hex.q}_${hex.r}`)}>Claim</Button>
+                                                </div>
+                                            ))}
                                             </div>
-                                            {isLeader && (
-                                                <>
-                                                    {!stronghold.factionId && <Button size="sm" onClick={() => handleClaimStronghold(stronghold.id)}>Claim</Button>}
-                                                    {stronghold.factionId && stronghold.factionId !== player.factionId && !stronghold.battle && (
-                                                        <Button size="sm" variant="destructive" onClick={() => handleChallengeStronghold(stronghold.id)}><Target size={14} className="mr-2"/> Challenge</Button>
-                                                    )}
-                                                </>
-                                            )}
-                                        </div>
-                                    )
-                                })}
-                                </div>
+                                        ) : <p className="text-sm text-muted-foreground">No adjacent unclaimed territories to claim.</p>
+                                        }
+                                    </>
+                                )}
                                 <Button asChild variant="outline" className="mt-4 w-full">
                                     <Link href="/game"><MapPin className="mr-2" />Go to World Map</Link>
                                 </Button>
