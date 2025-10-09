@@ -75,6 +75,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       from,
       to,
     };
+    const actionStartTime = newAction.startTime;
     
     updatePlayer(draft => {
       draft.currentAction = newAction;
@@ -93,7 +94,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
 
      setTimeout(() => {
       updatePlayer(draft => {
-        if (draft.currentAction?.type === 'moving' && draft.currentAction.to === to) {
+        if (draft.currentAction?.type === 'moving' && draft.currentAction.startTime === actionStartTime) {
             draft.position = to;
             draft.currentAction = null;
             const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
