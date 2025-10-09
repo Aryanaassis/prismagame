@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ const initialChatMessages: ChatMessage[] = [
 
 const MAINTENANCE_COST_PER_TERRITORY = 250;
 const MAINTENANCE_INTERVAL = 5 * 60 * 1000; // 5 minutes for testing
+const BASE_MARKET_TAX_RATE = 0.01; // 1% base tax sink
 
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = useState<Player>(mockPlayer);
@@ -73,62 +75,56 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   
   // Territory Maintenance Effect
   useEffect(() => {
-    const now = Date.now();
-    const updatedFactions = produce(factions, draftFactions => {
-      draftFactions.forEach(faction => {
-        const territories = strongholds.filter(s => s.factionId === faction.id);
-        if (territories.length === 0) return;
-
-        const lastCheck = faction.lastMaintenanceCheck || 0;
-        if (now - lastCheck > MAINTENANCE_INTERVAL) {
-          const totalCost = territories.length * MAINTENANCE_COST_PER_TERRITORY;
-
-          if (faction.treasury >= totalCost) {
-            faction.treasury -= totalCost;
+    const interval = setInterval(() => {
+      const now = Date.now();
+      
+      setFactions(produce(draftFactions => {
+        draftFactions.forEach(faction => {
+          if (!faction.id) return; // Skip if faction has no ID
+          
+          const territories = strongholds.filter(s => s.factionId === faction.id);
+          if (territories.length === 0) {
             faction.lastMaintenanceCheck = now;
-            const message = `Facção ${faction.name} pagou ${totalCost} de ouro em custos de manutenção do território.`;
-            addLog(message);
-            // Non-blocking toast
-            setTimeout(() => toast({ title: "Manutenção Paga", description: message }), 0);
-          } else {
-            // Can't pay, lose all territories
-            const message = `A facção ${faction.name} faliu e perdeu todos os seus territórios por não conseguir pagar ${totalCost} de ouro em manutenção!`;
-            addLog(`<span class="text-destructive font-bold">${message}</span>`);
-            setTimeout(() => toast({ variant: 'destructive', title: "Facção em Colapso!", description: message }), 0);
-            
-            faction.lastMaintenanceCheck = now; // Update check time to prevent spam
-            // Update strongholds in a separate state update
+            return;
           }
-        }
-      });
-    });
 
-    // Check if factions actually changed before setting state
-    if (JSON.stringify(factions) !== JSON.stringify(updatedFactions)) {
-        setFactions(updatedFactions);
-    }
-    
-    // Handle territory loss in a separate update to avoid nested state changes
-    const bankruptFactions = factions.filter(faction => {
-        const territories = strongholds.filter(s => s.factionId === faction.id);
-        if (territories.length === 0) return false;
-        const totalCost = territories.length * MAINTENANCE_COST_PER_TERRITORY;
-        return faction.treasury < totalCost;
-    });
+          const lastCheck = faction.lastMaintenanceCheck || 0;
+          if (now - lastCheck > MAINTENANCE_INTERVAL) {
+            const totalCost = territories.length * MAINTENANCE_COST_PER_TERRITORY;
 
-    if (bankruptFactions.length > 0) {
-        const bankruptFactionIds = new Set(bankruptFactions.map(f => f.id));
-        setStrongholds(produce(strongholds, draftStrongholds => {
-            draftStrongholds.forEach(stronghold => {
-                if (stronghold.factionId && bankruptFactionIds.has(stronghold.factionId)) {
+            if (faction.treasury >= totalCost) {
+              faction.treasury -= totalCost;
+              faction.lastMaintenanceCheck = now;
+              const message = `Facção ${faction.name} pagou ${totalCost} de ouro em custos de manutenção do território.`;
+              setTimeout(() => {
+                addLog(message);
+                toast({ title: "Manutenção Paga", description: message });
+              }, 0);
+            } else {
+              const message = `A facção ${faction.name} faliu e perdeu todos os seus territórios por não conseguir pagar ${totalCost} de ouro em manutenção!`;
+              setTimeout(() => {
+                addLog(`<span class="text-destructive font-bold">${message}</span>`);
+                toast({ variant: 'destructive', title: "Facção em Colapso!", description: message });
+              }, 0);
+              
+              // Handle territory loss in the strongholds state update below
+              setStrongholds(produce(draftStrongholds => {
+                draftStrongholds.forEach(stronghold => {
+                  if (stronghold.factionId === faction.id) {
                     stronghold.factionId = null;
-                }
-            });
-        }));
-    }
+                  }
+                });
+              }));
+              
+              faction.lastMaintenanceCheck = now; // Update check time to prevent spam
+            }
+          }
+        });
+      }));
+    }, MAINTENANCE_INTERVAL); // Check every interval
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Run only once on mount
+    return () => clearInterval(interval);
+  }, [strongholds, toast, addLog]);
 
   useEffect(() => {
     if (!player.travel) return;
@@ -827,7 +823,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
 
     const handleSellItem = React.useCallback((itemToSell: InventoryItem, regionId: string) => {
         const itemDetails = mockItems.find(i => i.id === itemToSell.id);
-        const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity;
+        const grossEarnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity;
         const playerInventoryIndex = player.inventory.findIndex(i => i.id === itemToSell.id && i.quantity >= itemToSell.quantity);
 
         if (playerInventoryIndex === -1) {
@@ -835,23 +831,33 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             return;
         }
 
+        // 1. Calculate and remove the base market tax (gold sink)
+        const marketTax = Math.floor(grossEarnings * BASE_MARKET_TAX_RATE);
+        const earningsAfterMarketTax = grossEarnings - marketTax;
+
+        // 2. Calculate faction tax on the remaining amount
         const stronghold = strongholds.find(s => s.id === regionId);
-        let tax = 0;
-        let taxMessage = '';
+        let factionTax = 0;
+        let taxMessage = ` (Market Tax: ${marketTax}g).`;
+
         if (stronghold?.factionId && stronghold.factionId !== player.factionId) {
-            tax = Math.floor(earnings * stronghold.taxRate);
             const rulingFaction = factions.find(f => f.id === stronghold.factionId);
             if (rulingFaction) {
-                taxMessage = ` ${tax} gold was paid as tax to ${rulingFaction.name}.`;
-
+                factionTax = Math.floor(earningsAfterMarketTax * stronghold.taxRate);
+                
                 setFactions(produce(draft => {
                     const f = draft.find(fac => fac.id === stronghold.factionId);
                     if (f) {
-                        f.treasury += tax;
+                        f.treasury += factionTax;
                     }
                 }));
+
+                taxMessage = ` (Market Tax: ${marketTax}g, Faction Tax: ${factionTax}g).`;
             }
         }
+        
+        // 3. Update player state
+        const finalEarnings = earningsAfterMarketTax - factionTax;
 
         updatePlayer(draft => {
             const itemIndex = draft.inventory.findIndex(i => i.id === itemToSell.id);
@@ -859,12 +865,11 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
             if (draft.inventory[itemIndex].quantity <= 0) {
                 draft.inventory.splice(itemIndex, 1);
             }
-            draft.gold += (earnings - tax);
+            draft.gold += finalEarnings;
         });
 
-        const finalEarnings = earnings - tax;
-        toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${finalEarnings} gold.${taxMessage}` });
-        addLog(`You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${finalEarnings} gold.${taxMessage}`);
+        toast({ title: 'Sale successful!', description: `You sold ${itemToSell.quantity}x ${itemDetails?.name} for ${finalEarnings} gold.` });
+        addLog(`You sold ${itemToSell.quantity}x <strong>${itemDetails?.name}</strong> for ${finalEarnings} gold${taxMessage}`);
   }, [player.inventory, player.factionId, factions, strongholds, toast, updatePlayer, addLog]);
 
   const contextValue = {
