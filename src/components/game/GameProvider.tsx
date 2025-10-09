@@ -22,8 +22,25 @@ const initialChatMessages: ChatMessage[] = [
     { sender: 'Elara', text: 'Anyone want to group up for the Spider Queen?', color: 'text-blue-300' },
 ];
 
+const getInitialPlayerState = (): Player => {
+  if (typeof window === 'undefined') {
+    return mockPlayer;
+  }
+  try {
+    const savedState = window.localStorage.getItem('playerState');
+    if (savedState) {
+      return JSON.parse(savedState);
+    }
+    return mockPlayer;
+  } catch (error) {
+    console.error("Failed to parse player state from localStorage", error);
+    return mockPlayer;
+  }
+};
+
+
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
-  const [player, setPlayer] = React.useState<Player>(mockPlayer);
+  const [player, setPlayer] = React.useState<Player>(getInitialPlayerState);
   const [quests, setQuests] = React.useState<PlayerQuest[]>([]);
   const { toast } = useToast();
   const [factions, setFactions] = React.useState<Faction[]>(mockFactions);
@@ -31,6 +48,13 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [strongholds, setStrongholds] = React.useState<StrongholdClaim[]>(mockStrongholdClaims);
   const [logs, setLogs] = React.useState<LogMessage[]>([]);
   const [chatMessages, setChatMessages] = React.useState<ChatMessage[]>(initialChatMessages);
+
+  // Save player state to localStorage on every change
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem('playerState', JSON.stringify(player));
+    }
+  }, [player]);
 
   const addLog = React.useCallback((message: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour12: false });
