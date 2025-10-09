@@ -63,53 +63,23 @@ const Hexagon = ({ type, q, r, children, onClick, style, isContested, isSelected
   </div>
 );
 
+interface GameViewProps {
+  panOffset: { x: number; y: number };
+  hasDragged: boolean;
+  onPanStart: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+  onPanMove: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+  onPanEnd: () => void;
+}
 
-const GameView = () => {
+const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: GameViewProps) => {
   const { player, strongholds, factions, handleMoveToHex, setCurrentView } = usePlayer();
   const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
-
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
-  const [panStart, setPanStart] = useState({ x: 0, y: 0 });
-  const [hasDragged, setHasDragged] = useState(false);
-
-  useEffect(() => {
-    // Ensure map is centered on player when view becomes active
-    setPanOffset({ x: 0, y: 0 });
-  }, []);
 
   const radius = 5;
   const hexSize = 5; // in rem
 
   const { q: playerQ, r: playerR } = player.worldPosition;
   
-  const handlePanStart = (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
-    const point = 'touches' in e ? e.touches[0] : e;
-    setIsPanning(true);
-    setPanStart({
-      x: point.clientX - panOffset.x,
-      y: point.clientY - panOffset.y,
-    });
-    setHasDragged(false);
-  };
-
-  const handlePanMove = (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
-    if (!isPanning) return;
-    setHasDragged(true);
-    const point = 'touches' in e ? e.touches[0] : e;
-    setPanOffset({
-      x: point.clientX - panStart.x,
-      y: point.clientY - panStart.y,
-    });
-  };
-
-  const handlePanEnd = () => {
-    setIsPanning(false);
-    // We reset hasDragged shortly after to allow click to register
-    setTimeout(() => setHasDragged(false), 50);
-  };
-
-
   const handleHexClick = (coords: AxialCoordinates) => {
     if (hasDragged) return;
     
@@ -172,13 +142,13 @@ const GameView = () => {
         <p className="text-sm text-muted-foreground mb-4">Sua posição: ({playerQ}, {playerR}). Arraste para explorar.</p>
         <div
             className="relative w-full h-full cursor-grab"
-            onMouseDown={handlePanStart}
-            onMouseMove={handlePanMove}
-            onMouseUp={handlePanEnd}
-            onMouseLeave={handlePanEnd}
-            onTouchStart={handlePanStart}
-            onTouchMove={handlePanMove}
-            onTouchEnd={handlePanEnd}
+            onMouseDown={onPanStart}
+            onMouseMove={onPanMove}
+            onMouseUp={onPanEnd}
+            onMouseLeave={onPanEnd}
+            onTouchStart={onPanStart}
+            onTouchMove={onPanMove}
+            onTouchEnd={onPanEnd}
             style={{ touchAction: 'none' }}
           >
             <div
@@ -261,5 +231,3 @@ const GameView = () => {
 };
 
 export default GameView;
-
-    
