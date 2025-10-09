@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback } from 'react';
+import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
@@ -74,12 +75,7 @@ interface GameViewProps {
 const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: GameViewProps) => {
   const { player, strongholds, factions, handleMoveToHex, setCurrentView } = usePlayer();
   const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
-  const [playerVisualPosition, setPlayerVisualPosition] = useState<React.CSSProperties>({
-      left: `0rem`,
-      top: `0rem`,
-      transform: 'translate(-50%, -50%)',
-      transition: 'none',
-  });
+  const playerAvatarRef = useRef<HTMLDivElement>(null);
 
 
   const radius = 5;
@@ -94,45 +90,32 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
 
     if (player.travel) {
         const updatePosition = () => {
-            const { from, to, startTime, endTime } = player.travel!;
+            if (!player.travel || !playerAvatarRef.current) return;
+            
+            const { from, to, startTime, endTime } = player.travel;
             const now = Date.now();
             const progress = Math.min((now - startTime) / (endTime - startTime), 1);
 
-            const fromX = from.q;
-            const fromZ = from.r;
-            const toX = to.q;
-            const toZ = to.r;
-
-            const currentX = fromX + (toX - fromX) * progress;
-            const currentZ = fromZ + (toZ - fromZ) * progress;
-
-            const currentQ = currentX;
-            const currentR = currentZ;
+            const currentQ = from.q + (to.q - from.q) * progress;
+            const currentR = from.r + (to.r - from.r) * progress;
 
             const x = (currentQ - centerQ) * hexWidth * 0.75;
             const y = ((currentR - centerR) * hexHeight) + ((currentQ - centerQ) * hexHeight * 0.5);
 
-            setPlayerVisualPosition({
-                left: `${x}rem`,
-                top: `${y}rem`,
-                transform: 'translate(-50%, -50%)',
-                transition: 'left 0.1s linear, top 0.1s linear',
-            });
-
+            playerAvatarRef.current.style.transform = `translate(-50%, -50%) translate(${x}rem, ${y}rem)`;
+            playerAvatarRef.current.style.display = 'flex';
+            
             if (progress < 1) {
                 animationFrameId = requestAnimationFrame(updatePosition);
             }
         };
-
         animationFrameId = requestAnimationFrame(updatePosition);
     } else {
-        // Not traveling, ensure visual position is reset.
-        setPlayerVisualPosition({
-            left: `0rem`,
-            top: `0rem`,
-            transform: 'translate(-50%, -50%)',
-            transition: 'none',
-        });
+        // Not traveling, ensure visual position is reset and hidden.
+        if (playerAvatarRef.current) {
+            playerAvatarRef.current.style.transform = `translate(-50%, -50%) translate(0rem, 0rem)`;
+            playerAvatarRef.current.style.display = 'none';
+        }
     }
 
     return () => cancelAnimationFrame(animationFrameId);
@@ -260,20 +243,18 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                 );
               })}
               
-               {player.travel && (
-                 <div
-                    className="absolute hexagon-clip bg-primary/30 border-2 border-primary z-10"
-                    style={{
-                      ...playerVisualPosition,
-                      width: `${hexWidth}rem`,
-                      height: `${hexWidth * 0.866}rem`,
-                    }}
-                  >
-                    <div className="w-full h-full flex items-center justify-center text-white">
-                      <User size={24} />
-                    </div>
+               <div
+                  ref={playerAvatarRef}
+                  className="absolute top-1/2 left-1/2 hexagon-clip bg-primary/30 border-2 border-primary z-10 hidden items-center justify-center"
+                  style={{
+                    width: `${hexWidth}rem`,
+                    height: `${hexWidth * 0.866}rem`,
+                  }}
+                >
+                  <div className="text-white">
+                    <User size={24} />
                   </div>
-               )}
+                </div>
             </div>
 
             <Popover open={!!selectedHex} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
