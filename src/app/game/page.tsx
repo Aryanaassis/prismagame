@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, MouseEvent, TouchEvent, useEffect } from 'react';
+import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback } from 'react';
 import GameView from '@/components/game/GameView';
 import RegionView from '@/components/game/RegionView';
 import { usePlayer } from '@/contexts/PlayerContext';
@@ -20,12 +20,12 @@ export default function WorldMapPage() {
   const [worldPanOffset, setWorldPanOffset] = useState({ x: 0, y: 0 });
   const [isWorldPanning, setIsWorldPanning] = useState(false);
   const [worldPanStart, setWorldPanStart] = useState({ x: 0, y: 0 });
-  const [hasDragged, setHasDragged] = useState(false);
   
-  // State for region panning
   const [regionPanOffset, setRegionPanOffset] = useState({ x: 0, y: 0 });
   const [isRegionPanning, setIsRegionPanning] = useState(false);
   const [regionPanStart, setRegionPanStart] = useState({ x: 0, y: 0 });
+
+  const [hasDragged, setHasDragged] = useState(false);
 
 
   useEffect(() => {
@@ -37,9 +37,9 @@ export default function WorldMapPage() {
     }
   }, [currentView.type]);
 
-  const handlePanStart = (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
-    const point = 'touches' in e ? e.touches[0] : e;
+  const handlePanStart = useCallback((e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
     setHasDragged(false);
+    const point = 'touches' in e ? e.touches[0] : e;
     if (currentView.type === 'world') {
         setIsWorldPanning(true);
         setWorldPanStart({
@@ -53,30 +53,31 @@ export default function WorldMapPage() {
             y: point.clientY - regionPanOffset.y,
         });
     }
-  };
+  }, [currentView.type, worldPanOffset, regionPanOffset]);
 
-  const handlePanMove = (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
-    setHasDragged(true);
+  const handlePanMove = useCallback((e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => {
     const point = 'touches' in e ? e.touches[0] : e;
     if (currentView.type === 'world' && isWorldPanning) {
+        if (!hasDragged) setHasDragged(true);
         setWorldPanOffset({
           x: point.clientX - worldPanStart.x,
           y: point.clientY - worldPanStart.y,
         });
     } else if (currentView.type === 'region' && isRegionPanning) {
+        if (!hasDragged) setHasDragged(true);
         setRegionPanOffset({
             x: point.clientX - regionPanStart.x,
             y: point.clientY - regionPanStart.y,
         });
     }
-  };
+  }, [isWorldPanning, worldPanStart, isRegionPanning, regionPanStart, hasDragged, currentView.type]);
 
-  const handlePanEnd = () => {
+  const handlePanEnd = useCallback(() => {
     setIsWorldPanning(false);
     setIsRegionPanning(false);
     // We reset hasDragged shortly after to allow click to register
     setTimeout(() => setHasDragged(false), 50);
-  };
+  }, []);
 
 
   const renderView = () => {
