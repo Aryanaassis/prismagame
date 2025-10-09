@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, MouseEvent, TouchEvent } from 'react';
+import { useEffect, useState, MouseEvent, TouchEvent, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Trees, Mountain, Leaf, Waves, ShieldCheck } from 'lucide-react';
 import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction } from '@/lib/types';
@@ -34,6 +34,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
   const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
   const [isTrading, setIsTrading] = useState(false);
   const [tiles, setTiles] = useState<TileInfo[][]>([]);
+  const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
 
   const [q, r] = (regionId as string).split('_').map(Number);
@@ -54,15 +55,47 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     setTiles(initialTiles);
   }, [biome]);
 
+  // This useEffect hook now manages the movement timer lifecycle.
+  useEffect(() => {
+    // If there is no movement action, or if a timer is already running, do nothing.
+    if (player.currentAction?.type !== 'moving') {
+        return;
+    }
+
+    const { to, endTime } = player.currentAction;
+    const moveDuration = endTime - Date.now();
+
+    // Schedule the end of the movement.
+    moveTimeoutRef.current = setTimeout(() => {
+        updatePlayer(draft => {
+            // Check if the current action is still the one we're completing
+            if (draft.currentAction?.endTime === endTime) {
+                draft.position = to;
+                draft.currentAction = null;
+                const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
+                toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
+                addLog(arrivalMessage);
+            }
+        });
+    }, moveDuration);
+
+    // Cleanup function: This is crucial.
+    // It runs when the component unmounts or when `player.currentAction` changes.
+    // This cancels the scheduled timeout, preventing stale updates.
+    return () => {
+        if (moveTimeoutRef.current) {
+            clearTimeout(moveTimeoutRef.current);
+        }
+    };
+  }, [player.currentAction, updatePlayer, toast, addLog]);
+
  const handleMove = (coords: AxialCoordinates) => {
     if (player.currentAction) return;
 
     const from = player.position;
     const to = coords;
     
-    // Simple Manhattan distance for grid
     const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
-
     const targetTileInfo = tiles[to.r][to.q];
     const terrainCost = ['forest', 'mountain'].includes(targetTileInfo.type) ? 1.5 : 1;
     const moveDuration = distance * 1000 * terrainCost; // 1 second per tile base
@@ -89,19 +122,6 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       description: `Moving to tile (${coords.q}, ${coords.r}). Will take ${(moveDuration / 1000).toFixed(1)} seconds.`,
     });
     addLog(message);
-
-     setTimeout(() => {
-        updatePlayer(draft => {
-            // Only update if the current action is the one that started this timer
-            if (draft.currentAction === newAction) {
-                draft.position = to;
-                draft.currentAction = null;
-                const arrivalMessage = `You arrived at tile <strong>(${to.q}, ${to.r})</strong>.`;
-                toast({ title: 'Arrived!', description: `You reached tile (${to.q}, ${to.r}).`});
-                addLog(arrivalMessage);
-            }
-        });
-    }, moveDuration);
   };
 
   const handleHarvest = (resource: HarvestableResource, tileCoords: AxialCoordinates) => {
@@ -114,10 +134,8 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
                     tile.resources.splice(resourceIndex, 1);
                 }
 
-                // Check if this was the last resource of this type
                 const remainingResources = tile.resources.filter(r => r === resource).length;
                 if (remainingResources === 0 && !tile.enemy && !tile.npc) {
-                   // All resources gone, revert to base terrain
                    const hasOtherResources = tile.resources.length > 0;
                    if (!hasOtherResources) {
                      tile.type = tile.baseType;
@@ -150,13 +168,11 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     let battleLog: string[] = [];
 
     while (playerHP > 0 && enemyHP > 0) {
-        // Player attacks
         const playerDamage = Math.max(1, totalAttack - enemy.defense);
         enemyHP -= playerDamage;
         battleLog.push(`You hit <strong>${enemy.name}</strong> for ${playerDamage} damage.`);
         if (enemyHP <= 0) break;
 
-        // Enemy attacks
         const enemyDamage = Math.max(1, enemy.attack - totalDefense);
         playerHP -= enemyDamage;
         battleLog.push(`<strong>${enemy.name}</strong> hits you for ${enemyDamage} damage.`);
@@ -233,7 +249,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
 
   const handleSellItem = (itemToSell: InventoryItem) => {
     const itemDetails = mockItems.find(i => i.id === itemToSell.id);
-    const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity; // Sell for 75% of base value
+    const earnings = Math.floor((itemDetails?.value ?? 0) * 0.75) * itemToSell.quantity; 
 
     updatePlayer(draft => {
       const itemIndex = draft.inventory.findIndex(i => i.id === itemToSell.id);
@@ -276,7 +292,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     if (hasDragged) return;
 
     if (selectedTile && selectedTile.q === coords.q && selectedTile.r === coords.r) {
-      setSelectedTile(null); // Deselect if clicking the same tile
+      setSelectedTile(null);
     } else {
       setSelectedTile(coords);
     }
@@ -376,3 +392,5 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     </div>
   );
 }
+
+    
