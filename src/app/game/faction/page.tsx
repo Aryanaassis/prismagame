@@ -143,11 +143,12 @@ const FactionPage = () => {
         ];
 
         const hexesToScan = controlledTerritory.length > 0
-            ? controlledTerritory
-            : [{ id: `${player.worldPosition.q}_${player.worldPosition.r}` }];
+            ? controlledTerritory.map(t => ({ q: parseInt(t.id.split('_')[0]), r: parseInt(t.id.split('_')[1]) }))
+            : [player.worldPosition];
 
-        for (const territory of hexesToScan) {
-            const [q, r] = territory.id.split('_').map(Number);
+
+        for (const hex of hexesToScan) {
+            const { q, r } = hex;
             for (const [dq, dr] of directions) {
                 const neighborQ = q + dq;
                 const neighborR = r + dr;

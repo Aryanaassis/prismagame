@@ -93,6 +93,7 @@ export interface Faction {
   tag: string;
   leaderId: string;
   treasury: number;
+  lastMaintenanceCheck: number | null;
 }
 
 export interface PlayerFactionStatus {

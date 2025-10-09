@@ -22,6 +22,9 @@ const initialChatMessages: ChatMessage[] = [
     { sender: 'Elara', text: 'Anyone want to group up for the Spider Queen?', color: 'text-blue-300' },
 ];
 
+const MAINTENANCE_COST_PER_TERRITORY = 250;
+const MAINTENANCE_INTERVAL = 5 * 60 * 1000; // 5 minutes for testing
+
 export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const [player, setPlayer] = useState<Player>(mockPlayer);
   const [quests, setQuests] = useState<PlayerQuest[]>([]);
@@ -67,6 +70,65 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
     setPlayer(produce(updater));
   }, []);
+  
+  // Territory Maintenance Effect
+  useEffect(() => {
+    const now = Date.now();
+    const updatedFactions = produce(factions, draftFactions => {
+      draftFactions.forEach(faction => {
+        const territories = strongholds.filter(s => s.factionId === faction.id);
+        if (territories.length === 0) return;
+
+        const lastCheck = faction.lastMaintenanceCheck || 0;
+        if (now - lastCheck > MAINTENANCE_INTERVAL) {
+          const totalCost = territories.length * MAINTENANCE_COST_PER_TERRITORY;
+
+          if (faction.treasury >= totalCost) {
+            faction.treasury -= totalCost;
+            faction.lastMaintenanceCheck = now;
+            const message = `Facção ${faction.name} pagou ${totalCost} de ouro em custos de manutenção do território.`;
+            addLog(message);
+            // Non-blocking toast
+            setTimeout(() => toast({ title: "Manutenção Paga", description: message }), 0);
+          } else {
+            // Can't pay, lose all territories
+            const message = `A facção ${faction.name} faliu e perdeu todos os seus territórios por não conseguir pagar ${totalCost} de ouro em manutenção!`;
+            addLog(`<span class="text-destructive font-bold">${message}</span>`);
+            setTimeout(() => toast({ variant: 'destructive', title: "Facção em Colapso!", description: message }), 0);
+            
+            faction.lastMaintenanceCheck = now; // Update check time to prevent spam
+            // Update strongholds in a separate state update
+          }
+        }
+      });
+    });
+
+    // Check if factions actually changed before setting state
+    if (JSON.stringify(factions) !== JSON.stringify(updatedFactions)) {
+        setFactions(updatedFactions);
+    }
+    
+    // Handle territory loss in a separate update to avoid nested state changes
+    const bankruptFactions = factions.filter(faction => {
+        const territories = strongholds.filter(s => s.factionId === faction.id);
+        if (territories.length === 0) return false;
+        const totalCost = territories.length * MAINTENANCE_COST_PER_TERRITORY;
+        return faction.treasury < totalCost;
+    });
+
+    if (bankruptFactions.length > 0) {
+        const bankruptFactionIds = new Set(bankruptFactions.map(f => f.id));
+        setStrongholds(produce(strongholds, draftStrongholds => {
+            draftStrongholds.forEach(stronghold => {
+                if (stronghold.factionId && bankruptFactionIds.has(stronghold.factionId)) {
+                    stronghold.factionId = null;
+                }
+            });
+        }));
+    }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run only once on mount
 
   useEffect(() => {
     if (!player.travel) return;
@@ -101,8 +163,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
               title: 'Arrived!',
               description: `You have reached region (${to.q}, ${to.r}).`,
             });
+            addLog(arrivalMessage);
           }, 0);
-          addLog(arrivalMessage);
         }
       });
     };
@@ -304,6 +366,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       tag,
       leaderId: player.id,
       treasury: 0,
+      lastMaintenanceCheck: Date.now(),
     };
 
     setFactions(produce(draft => {

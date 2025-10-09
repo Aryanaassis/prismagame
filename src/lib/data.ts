@@ -261,8 +261,8 @@ export const mockNPCs: NPC[] = [
 ];
 
 export const mockFactions: Faction[] = [
-  { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2', treasury: 1500 },
-  { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3', treasury: 500 },
+  { id: 'faction-1', name: 'The Silver Gryphons', tag: 'GRYPH', leaderId: 'player-2', treasury: 1500, lastMaintenanceCheck: null },
+  { id: 'faction-2', name: 'Emerald Enclave', tag: 'ENCLA', leaderId: 'player-3', treasury: 500, lastMaintenanceCheck: null },
 ];
 
 export const mockPlayerFactions: PlayerFactionStatus[] = [
