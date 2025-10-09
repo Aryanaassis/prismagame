@@ -124,9 +124,6 @@ interface RegionGridProps extends React.HTMLAttributes<HTMLDivElement> {
 const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, biome, tiles }: RegionGridProps) => {
   const gridSize = 16;
   const playerAvatarRef = useRef<HTMLDivElement>(null);
-  
-  if (tiles.length === 0) return null; // Don't render until tiles are generated
-
   const tileSize = 100 / gridSize; // Percentage
 
   useEffect(() => {
@@ -165,6 +162,8 @@ const RegionGrid = ({ className, regionId, player, selectedTile, onTileClick, bi
 
     return () => cancelAnimationFrame(animationFrameId);
   }, [player.currentAction, player.position, tileSize]);
+  
+  if (tiles.length === 0) return null; // Don't render until tiles are generated
 
 
   return (
