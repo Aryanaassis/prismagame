@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
 import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState } from '@/lib/types';
@@ -36,13 +36,53 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     const time = new Date().toLocaleTimeString('en-US', { hour12: false });
     setLogs(prevLogs => [{ time, message },...prevLogs, ]);
   }, []);
+  
+  const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
+    setPlayer(produce(updater));
+  }, []);
+
+  useEffect(() => {
+    if (!player.travel) return;
+
+    const { to, endTime } = player.travel;
+    const now = Date.now();
+    
+    let travelTimeout: NodeJS.Timeout;
+
+    const finishTravel = () => {
+       updatePlayer(draft => {
+            // Check again inside produce to ensure state is current
+            if (draft.travel && draft.travel.endTime <= Date.now()) {
+                draft.worldPosition = to;
+                draft.position = { q: 0, r: 0 }; // Reset position within new region
+                draft.travel = null;
+                 const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
+                toast({
+                    title: 'Arrived!',
+                    description: `You have reached region (${to.q}, ${to.r}).`,
+                });
+                addLog(arrivalMessage);
+            }
+        });
+    }
+
+    if (now >= endTime) {
+      // If travel time is already over, finish immediately
+      finishTravel();
+    } else {
+      // Otherwise, set a timeout for the remaining time
+      const remainingTime = endTime - now;
+      travelTimeout = setTimeout(finishTravel, remainingTime);
+    }
+    
+    // Cleanup function to clear the timeout if the component unmounts
+    // or if the travel state changes for any reason.
+    return () => clearTimeout(travelTimeout);
+
+  }, [player.travel, updatePlayer, toast, addLog]);
 
   const addChatMessage = React.useCallback((message: ChatMessage) => {
     setChatMessages(prevMessages => [...prevMessages, message]);
-  }, []);
-
-  const updatePlayer = React.useCallback((updater: (draft: Player) => void) => {
-    setPlayer(produce(updater));
   }, []);
 
   const setCurrentView = React.useCallback((view: Player['currentView']) => {
@@ -86,22 +126,6 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         title: "Journey Started",
         description: travelMessage,
     });
-
-    setTimeout(() => {
-        updatePlayer(draft => {
-            if (draft.travel && draft.travel.endTime <= Date.now()) {
-                draft.worldPosition = to;
-                draft.position = { q: 0, r: 0 }; // Reset position within new region
-                draft.travel = null;
-            }
-        });
-        const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
-        toast({
-            title: 'Arrived!',
-            description: `You have reached region (${to.q}, ${to.r}).`,
-        });
-        addLog(arrivalMessage);
-    }, travelTime);
 
   }, [player.travel, player.currentAction, player.worldPosition, strongholds, updatePlayer, addLog, toast]);
 
