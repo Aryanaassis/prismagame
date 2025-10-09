@@ -67,7 +67,7 @@ Estratégia de validação para manter estabilidade do mundo e sistemas.
 
 ## Notas de Unidades e Janelas (Teste)
 - Janelas de execução: `min` por suíte; latência alvo `ms` por caso crítico.
-- Seeds: conjunto canônico (`42`, `1337`, `2024`); amostragem `N` por property‑based.
+- Seeds: conjunto canônico (`42`, `133-7`, `2024`); amostragem `N` por property‑based.
 - Carga: `req/min` e `cmds/min`; duração de load test `minutes`.
 - Dados de fixture: tamanho `MB`; throughput de leitura `MB/s`.
 - Tolerâncias: `ΔT/ΔP/Δflow` conforme clima/hidrologia; `travel_time_adjustment_ratio` em locomoção.
@@ -76,9 +76,3 @@ Estratégia de validação para manter estabilidade do mundo e sistemas.
 ## Dependências
 - [Sistema Central](../central-system.md)
 - [API de Eventos](./events-api.md)
-
-## Invariantes do MVP
-- Geração determinística por `world_seed` (mesmo seed → mesmo mapa base).
-- Idempotência de `move_*`, `harvest_*`, `craft_*` e `inventory_*`.
-- Conservação: nenhum item aparece/desaparece sem evento válido.
-- Chegada e posição: não existem posições impossíveis (fora de adjacência permitida).
