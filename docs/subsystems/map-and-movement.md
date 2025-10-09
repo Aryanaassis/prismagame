@@ -11,18 +11,21 @@ World Map (hexágonos) e Region Map (quadrados). Barra de progresso indica tempo
 
 ## Unidades e Custos
 - Distância (World Map): número de passos entre hex (adjacência de 6).
-- Custo base por hex: minutos por passo (`min/hex`).
-- Modificadores:
+- Custo base por hex: 2 minutos (`min`) para um hexágono de planície (160m a ~5km/h).
+- Modificadores de Terreno:
+  - Planície: 2.0 min/hex (base)
+  - Floresta: 3.0 min/hex (+50%)
+  - Montanha: 4.0 min/hex (+100%)
+  - Água: Intransponível.
   - Estrada: redução percentual (ex.: −20%).
-  - Terreno difícil: aumento percentual (ex.: +30%).
-  - Clima (overlay): `temperature_delta` e `precip_delta_mm` mapeiam para ajuste de tempo em minutos (curto prazo), sem alterar topologia.
+- Modificadores de Clima (overlay): `temperature_delta` e `precip_delta_mm` mapeiam para ajuste de tempo em minutos (curto prazo), sem alterar topologia.
 - Barra de progresso: exibe tempo restante em minutos.
 
 ## Exemplos Numéricos
-- Base: 5 hex → `5 * 2 min/hex = 10 min`.
-- Estrada (−20%): `10 min * 0.8 = 8 min`.
-- Terreno difícil (+30%): `8 min * 1.3 ≈ 10.4 min`.
-- Clima (+10% por precipitação): `10.4 min * 1.1 ≈ 11.44 min`.
+- Base: 5 hex de planície → `5 * 2 min/hex = 10 min`.
+- Com estrada (−20%): `10 min * 0.8 = 8 min`.
+- Floresta (3 hex) e Planície (2 hex): `(3 * 3) + (2 * 2) = 13 min`.
+- Clima (+10% por precipitação): `13 min * 1.1 ≈ 14.3 min`.
 - `travel_time_adjustment_ratio = adjusted/base` (ver Observabilidade).
 
 ## Notas de Unidades (Movimento)
