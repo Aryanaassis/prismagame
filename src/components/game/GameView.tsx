@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, MouseEvent, TouchEvent, useEffect } from 'react';
+import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { Mountain, Waves, Trees, Leaf, ShieldCheck, User, Move, Eye } from 'lucide-react';
@@ -74,7 +74,12 @@ interface GameViewProps {
 const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: GameViewProps) => {
   const { player, strongholds, factions, handleMoveToHex, setCurrentView } = usePlayer();
   const [selectedHex, setSelectedHex] = useState<AxialCoordinates | null>(null);
-  const [playerVisualPosition, setPlayerVisualPosition] = useState<React.CSSProperties>({});
+  const [playerVisualPosition, setPlayerVisualPosition] = useState<React.CSSProperties>({
+      left: `0rem`,
+      top: `0rem`,
+      transform: 'translate(-50%, -50%)',
+      transition: 'none',
+  });
 
 
   const radius = 5;
@@ -87,45 +92,48 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
   useEffect(() => {
     let animationFrameId: number;
 
-    const updatePosition = () => {
-      if (player.travel) {
-        const { from, to, startTime, endTime } = player.travel;
-        const now = Date.now();
-        const progress = Math.min((now - startTime) / (endTime - startTime), 1);
-        
-        const fromX = from.q;
-        const fromZ = from.r;
+    if (player.travel) {
+        const updatePosition = () => {
+            const { from, to, startTime, endTime } = player.travel!;
+            const now = Date.now();
+            const progress = Math.min((now - startTime) / (endTime - startTime), 1);
 
-        const toX = to.q;
-        const toZ = to.r;
+            const fromX = from.q;
+            const fromZ = from.r;
+            const toX = to.q;
+            const toZ = to.r;
 
-        const currentX = fromX + (toX - fromX) * progress;
-        const currentZ = fromZ + (toZ - fromZ) * progress;
+            const currentX = fromX + (toX - fromX) * progress;
+            const currentZ = fromZ + (toZ - fromZ) * progress;
 
-        const currentQ = currentX;
-        const currentR = currentZ;
+            const currentQ = currentX;
+            const currentR = currentZ;
 
-        const x = (currentQ - centerQ) * hexWidth * 0.75;
-        const y = ((currentR - centerR) * hexHeight) + ((currentQ - centerQ) * hexHeight * 0.5);
+            const x = (currentQ - centerQ) * hexWidth * 0.75;
+            const y = ((currentR - centerR) * hexHeight) + ((currentQ - centerQ) * hexHeight * 0.5);
 
+            setPlayerVisualPosition({
+                left: `${x}rem`,
+                top: `${y}rem`,
+                transform: 'translate(-50%, -50%)',
+                transition: 'left 0.1s linear, top 0.1s linear',
+            });
+
+            if (progress < 1) {
+                animationFrameId = requestAnimationFrame(updatePosition);
+            }
+        };
+
+        animationFrameId = requestAnimationFrame(updatePosition);
+    } else {
+        // Not traveling, ensure visual position is reset.
         setPlayerVisualPosition({
-            left: `${x}rem`,
-            top: `${y}rem`,
-            transform: 'translate(-50%, -50%)',
-            transition: 'left 0.1s linear, top 0.1s linear',
-        });
-      } else {
-         setPlayerVisualPosition({
             left: `0rem`,
             top: `0rem`,
             transform: 'translate(-50%, -50%)',
             transition: 'none',
         });
-      }
-      animationFrameId = requestAnimationFrame(updatePosition);
-    };
-
-    animationFrameId = requestAnimationFrame(updatePosition);
+    }
 
     return () => cancelAnimationFrame(animationFrameId);
   }, [player.travel, centerQ, centerR, hexWidth, hexHeight]);
