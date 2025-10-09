@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { produce } from 'immer';
 import { useToast } from '@/hooks/use-toast';
-import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill } from '@/lib/types';
+import { Player, InventoryItem, Recipe, Quest, PlayerQuest, Faction, PlayerFactionStatus, StrongholdClaim, Battle, Item, AxialCoordinates, PlayerAction, Attribute, PlayerActionType, HarvestableResource, LogMessage, ChatMessage, Skill, PlayerTravelState } from '@/lib/types';
 import { mockPlayer, mockItems, mockRecipes, mockQuests, mockFactions, mockPlayerFactions, mockStrongholdClaims, mockEnemies } from '@/lib/data';
 import { PlayerContext } from '@/contexts/PlayerContext';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -15,6 +15,7 @@ import QuestsPanel from "@/components/game/QuestsPanel";
 import SkillsPanel from "@/components/game/SkillsPanel";
 import { ScrollArea } from '../ui/scroll-area';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion';
+import { getTileInfo } from './GameView';
 
 const initialChatMessages: ChatMessage[] = [
     { sender: 'System', text: 'Welcome to Prismma Eternal!', color: 'text-yellow-400' },
@@ -51,17 +52,58 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
   }, [updatePlayer]);
   
   const handleMoveToHex = React.useCallback((coords: AxialCoordinates) => {
+    if (player.travel || player.currentAction) return;
+
+    const from = player.worldPosition;
+    const to = coords;
+    
+    // Simple distance for now, a real implementation would use pathfinding
+    const distance = Math.max(Math.abs(from.q - to.q), Math.abs(from.r - to.r), Math.abs(-from.q-from.r - (-to.q-to.r)));
+
+    // For simplicity, we'll just use the destination's terrain type for cost.
+    // A real implementation would sum costs along a path.
+    const tileInfo = getTileInfo(to.q, to.r, strongholds);
+    let timePerHex = 2; // minutes for plains
+    if(tileInfo.type === 'forest') timePerHex = 3;
+    if(tileInfo.type === 'mountain') timePerHex = 4;
+    
+    const travelTime = distance * timePerHex * 60 * 1000; // in milliseconds
+
+    const travelState: PlayerTravelState = {
+        from: from,
+        to: to,
+        startTime: Date.now(),
+        endTime: Date.now() + travelTime,
+    };
+
     updatePlayer(draft => {
-        draft.worldPosition = coords;
-        draft.position = { q: 0, r: 0 }; // Reset position within new region
+        draft.travel = travelState;
     });
-    const message = `You have arrived at region <strong>(${coords.q}, ${coords.r})</strong>.`;
+    
+    const travelMessage = `Traveling to (${to.q}, ${to.r})... Will take ${travelTime / (60 * 1000)} minutes.`;
+    addLog(travelMessage);
     toast({
-        title: 'Traveled',
-        description: `You have arrived at region (${coords.q}, ${coords.r})`,
+        title: "Journey Started",
+        description: travelMessage,
     });
-    addLog(message);
-  }, [updatePlayer, toast, addLog]);
+
+    setTimeout(() => {
+        updatePlayer(draft => {
+            if (draft.travel && draft.travel.endTime <= Date.now()) {
+                draft.worldPosition = to;
+                draft.position = { q: 0, r: 0 }; // Reset position within new region
+                draft.travel = null;
+            }
+        });
+        const arrivalMessage = `You have arrived at region <strong>(${to.q}, ${to.r})</strong>.`;
+        toast({
+            title: 'Arrived!',
+            description: `You have reached region (${to.q}, ${to.r}).`,
+        });
+        addLog(arrivalMessage);
+    }, travelTime);
+
+  }, [player.travel, player.currentAction, player.worldPosition, strongholds, updatePlayer, addLog, toast]);
 
  const handleLevelUp = React.useCallback((currentXp: number, xpGain: number, maxXp: number) => {
     let leveledUp = false;
@@ -496,6 +538,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         const skillId = newAction.type;
         
         updatePlayer(draft => {
+            if (draft.currentAction?.type !== actionType) return;
+            
             const existingResource = draft.inventory.find((item) => item.id === resource);
             if (existingResource) {
                 existingResource.quantity += 1;
@@ -573,6 +617,8 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
         addLog(outcomeMessage);
 
         updatePlayer(draft => {
+            if (draft.currentAction?.type !== 'hunting') return;
+
             draft.gold += gainedGold;
             loot.forEach(lootItem => {
                 const existingItem = draft.inventory.find(i => i.id === lootItem.id);

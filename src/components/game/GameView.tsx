@@ -104,7 +104,7 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
 
         const currentX = fromX + (toX - fromX) * progress;
         const currentZ = fromZ + (toZ - fromZ) * progress;
-        const currentY = fromY + (toY - fromY) * progress;
+        // const currentY = fromY + (toY - fromY) * progress;
 
         // Convert back to axial
         const currentQ = currentX;
@@ -216,6 +216,8 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                 const isSelected = selectedHex?.q === q && selectedHex?.r === r;
                 const tileInfo = getTileInfo(q, r, strongholds);
                 const stronghold = strongholds.find(s => s.id === `${q}_${r}`);
+                const isPlayerHex = player.worldPosition.q === q && player.worldPosition.r === r;
+
 
                 const x = (q - centerQ) * hexWidth * 0.75;
                 const y = ((r - centerR) * hexHeight) + ((q - centerQ) * hexHeight * 0.5);
@@ -242,6 +244,11 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                     <div className="z-10 text-white opacity-50">
                       {tileInfo.icon}
                     </div>
+                     {isPlayerHex && !player.travel && (
+                        <div className="absolute z-20 text-white">
+                           <User size={24} />
+                        </div>
+                     )}
                     {tileInfo.hasCastle && stronghold && (
                       <div className={cn("absolute z-20", stronghold.factionId ? getFactionColor(stronghold.factionId) : 'text-gray-400')}>
                         <ShieldCheck size={32} />
@@ -251,18 +258,20 @@ const GameView = ({ panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: Ga
                 );
               })}
               
-               <div
-                className="absolute hexagon-clip bg-primary/30 border-2 border-primary z-10"
-                style={{
-                  ...playerVisualPosition,
-                  width: `${hexWidth}rem`,
-                  height: `${hexWidth * 0.866}rem`,
-                }}
-              >
-                <div className="w-full h-full flex items-center justify-center text-white">
-                  <User size={24} />
-                </div>
-              </div>
+               {player.travel && (
+                 <div
+                    className="absolute hexagon-clip bg-primary/30 border-2 border-primary z-10"
+                    style={{
+                      ...playerVisualPosition,
+                      width: `${hexWidth}rem`,
+                      height: `${hexWidth * 0.866}rem`,
+                    }}
+                  >
+                    <div className="w-full h-full flex items-center justify-center text-white">
+                      <User size={24} />
+                    </div>
+                  </div>
+               )}
             </div>
 
             <Popover open={!!selectedHex} onOpenChange={(isOpen) => !isOpen && setSelectedHex(null)}>
