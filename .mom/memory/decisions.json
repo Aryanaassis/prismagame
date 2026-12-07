@@ -218,6 +218,34 @@
       "title": "Commits direto em main",
       "choice": "Commits e push vao para main no repositorio origin (github.com/alantaru/prismmagame). Autor dos commits do agente: Isaac Oliveira com o e-mail da conta.",
       "rationale": "Resposta do PO a pergunta 3 e escolha de autoria no mesmo dia."
+    },
+    {
+      "id": "DEC-31",
+      "date": "2026-12-07",
+      "title": "Minerio: prospeccao cada vez mais rara ate acabar; renovacao extremamente lenta",
+      "choice": "Veios de pedra e minerio se esgotam. Novos veios surgem por prospeccao, com chance decrescente a cada descoberta ate o fim. Ha renovacao geologica, mas extremamente lenta.",
+      "rationale": "Resposta do PO a Q2 do estudo 17."
+    },
+    {
+      "id": "DEC-32",
+      "date": "2026-12-07",
+      "title": "Hex zerado se recupera pelos vizinhos",
+      "choice": "Um hex com estoque zero de um recurso renovavel volta a crescer por dispersao dos hexes vizinhos que tenham o recurso; sem vizinho com estoque, nao volta.",
+      "rationale": "Resposta do PO a Q3 do estudo 17."
+    },
+    {
+      "id": "DEC-33",
+      "date": "2026-12-07",
+      "title": "Extincao permitida, com criacao e preservacao como contrapeso",
+      "choice": "Jogadores podem extinguir especies. Contrapeso: sistemas de criacao (breed), preservacao de especies, zoologicos e agropecuaria, como fazendas de especies protegidas por um cla.",
+      "rationale": "Resposta do PO a Q4 do estudo 17. Liga ecologia a posse de hexes e a clas (Manifesto Cap. IV 4)."
+    },
+    {
+      "id": "DEC-34",
+      "date": "2026-12-07",
+      "title": "Sucessao e terraformacao permitidas, com terraformacao intencional muito lenta e cara",
+      "choice": "A acao dos jogadores pode mudar o bioma de um hex. Terraformar de proposito deve ser incrivelmente demorado e custoso.",
+      "rationale": "Resposta do PO a Q5 do estudo 17."
     }
   ]
 }

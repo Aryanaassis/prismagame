@@ -138,3 +138,15 @@ O que **não** muda: o Fluxo de Ação e as fórmulas de coleta da spec 001. A e
 3. **Q3 — Estoque zerado:** piso de banco de sementes (simples) ou recolonização pelos vizinhos (mais consequência)? Recomendo recolonização com um piso mínimo de segurança.
 4. **Q4 — Extinção global:** um jogador ou clã pode extinguir uma espécie no mundo inteiro (legado máximo), ou refúgios garantem a sobrevivência global?
 5. **Q5 — Sucessão:** aprova que o hex mude de bioma pela ação dos jogadores (ex.: floresta → planície), com histerese e aviso?
+
+## 8. Respostas do PO (2026-12-07)
+
+| Pergunta | Resposta | Decisão | Efeito no desenho |
+|----------|----------|---------|-------------------|
+| Q1 — escala de tempo | estudar a fundo, inclusive se o tempo deve ser fixo ou dinâmico (jogadores online etc.) | — | estudo 18 (`docs/study/18-tempo-de-recuperacao.md`) |
+| Q2 — minério e pedra | prospecção cada vez mais rara até acabar; renovação extremamente lenta | DEC-31 | §3.2 opção (a) com renovação lenta: cada descoberta reduz a chance da próxima na região |
+| Q3 — estoque zerado | recolonização pelos vizinhos | DEC-32 | §3.1 opção (b); sem vizinho com estoque, o hex não volta |
+| Q4 — extinção global | permitida; contrapeso por criação (breed), preservação, zoológicos e agropecuária, como fazendas de espécies protegidas por um clã | DEC-33 | §3.4 ganha uma camada de **cativeiro**: populações mantidas por jogadores, fora da dinâmica selvagem, que podem reintroduzir espécies extintas na natureza |
+| Q5 — sucessão | sim; terraformar de propósito deve ser incrivelmente demorado e custoso | DEC-34 | §3.3 vale para a degradação por uso; a terraformação intencional vira projeto de construção de longo prazo (estudo 12), com custo alto em recursos e tempo |
+
+**Consequência da DEC-33 para a ordem das specs:** a extinção só pode entrar no jogo junto com o contrapeso. A spec de fauna selvagem e a de criação e preservação devem ser liberadas juntas, senão a primeira extinção seria irreversível sem que exista o remédio.
