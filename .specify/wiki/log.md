@@ -115,3 +115,4 @@
 - Rito tático 01 (persona Mobile/Performance, `docs/auditoria/rito-tatico-01-alfa.md`): achado MAIOR — a composição dev regrediu com o mundo de 5.419 hexes (p95 HTTP 500 ms > 250 ms), porque cada transação em memória copiava o estado inteiro (16 ms). Corrigido com hexes compartilhados (sempre substituídos, nunca mutados) e viewport por raio: p95 152 ms, CARGA OK.
 - Spec 001: SC-001 a SC-005 e os 5 casos de borda marcados com evidência. T-501 e T-502 parciais: CI do GitHub depende do push; rito feito pelo próprio autor (independência pendente).
 - Achado aberto, não mascarado: 1 falha intermitente da suíte do servidor em 7 execuções, sem reprodução.
+- DEC-43: PO aprovou Q1–Q9 da spec 001 como regra do MVP; spec 001 passa a APPROVED e T-504 concluída. Rito independente (auditor ≠ autor): agente separado, persona Segurança/Hacker, em andamento.

@@ -1,6 +1,6 @@
 # 001 — MVP: Ciclo de Ação Central (Alfa Interna) — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-06 · **Status:** DRAFT (aguarda aprovação do PO)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-07 · **Status:** APPROVED (Q1–Q9 aprovadas pelo PO como regra do MVP: DEC-43; Q10 resolvida por DEC-29)
 > **Fonte canônica:** Manifesto Cap. VI Art. 1 (escopo do MVP), Cap. II Art. 1–3 (esquema, Fluxo de Ação, mapa). Arquitetura: [`docs/central-system.md`](../../../docs/central-system.md).
 
 ## User Stories
@@ -117,7 +117,7 @@ Scenario: Excesso de peso
 | Q7 | `base_time` por ação — valores ausentes | Parâmetro de conteúdo por recurso, PROVISÓRIO |
 | Q8 | Duração "com base na skill **e na qualidade da ferramenta**" — a fórmula canônica só tem a skill | Só a skill (fórmula literal do Cap. II); qualidade de ferramenta fica para a Lei da Forja (Fase II) |
 | Q9 | Teto **por skill** (ex.: 100.0 à la Ultima Online) — o manifesto só define o teto total | Sem teto individual no MVP; apenas o total de 7000 |
-| Q10 | Tempo de movimento entre hexágonos — o manifesto não define (terreno? peso? skill?) | Fixo no conteúdo: `moveTimeMs` = 3000 ms, igual para todo terreno (DEC-11) |
+| Q10 | Tempo de movimento entre hexágonos — o manifesto não define (terreno? peso? skill?) | ~~Fixo no conteúdo~~ → **resolvida:** varia pelo bioma de destino (DEC-29, spec 003) |
 
 ## Referências (// Ref:)
 
