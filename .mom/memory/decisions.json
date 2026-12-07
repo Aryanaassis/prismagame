@@ -281,6 +281,27 @@
       "title": "Valvula global lenta e anunciada",
       "choice": "Um modificador global de renovacao calculado 1x por dia pelo estoque medio, limitado a +-25% e 5% por dia, anunciado no jogo como estacao ou fenomeno natural, ajustavel por admins com auditoria. Nunca pelo numero de jogadores online.",
       "rationale": "PO aprovou estudo 18 Q5."
+    },
+    {
+      "id": "DEC-40",
+      "date": "2026-12-07",
+      "title": "Calibracao da capacidade pela demanda medida",
+      "choice": "O servidor ajusta 1x por dia a capacidade K dos hexes pela extracao medida, mirando pressao 0,6 (demanda = 60% da renovacao maxima), com limites diarios +25% / -5% e faixa x0,25 a x100.",
+      "rationale": "PO aprovou estudo 18 Q6; detalha DEC-37."
+    },
+    {
+      "id": "DEC-41",
+      "date": "2026-12-07",
+      "title": "Capacidade cresce de duas formas",
+      "choice": "A capacidade maior aparece tanto como hexes mais ricos no mesmo mapa quanto como terras novas que se abrem (fronteira, embarcacoes DEC-22). A divisao entre as duas sai de estudo proprio.",
+      "rationale": "PO respondeu estudo 18 Q7: ambos."
+    },
+    {
+      "id": "DEC-42",
+      "date": "2026-12-07",
+      "title": "Mundo sem lei ate existirem cidades",
+      "choice": "Emenda ao Manifesto Cap. IV 1.4 Regra 3: nao ha cidades iniciais nem Santuario por padrao; o mundo nasce sem lei e o Santuario so existe quando ativado por Prefeito eleito em cidade de jogadores. Sem protecao especial para novatos.",
+      "rationale": "PO respondeu estudo 18 Q8; resolve o conflito da DEC-38."
     }
   ]
 }

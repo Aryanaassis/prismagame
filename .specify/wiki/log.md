@@ -103,3 +103,7 @@
 
 - DEC-35 (T90 por recurso), DEC-36 (coleta dependente da densidade), DEC-37 (servidor se calibra automática e dinamicamente), DEC-38 (nenhuma cidade inicial; conflita com Manifesto Cap. IV §1.4 Regra 3 — emenda pendente), DEC-39 (válvula global lenta e anunciada).
 - Estudo 18 §9: simulador ganhou população variável (`--ramp`) e controladores de capacidade (`--timeline`). Com população crescendo 20×, a calibração por demanda medida mantém 600–900 madeiras/h e 6–12 hexes de distância; sem calibração não existe capacidade fixa que sirva a 50 e a 1.000 jogadores. Perguntas Q6–Q8 ao PO.
+
+## 2026-12-07 — Calibração aprovada e emenda do Santuário
+
+- DEC-40 (calibração pela demanda medida, pressão 0,6, +25% / −5% ao dia), DEC-41 (capacidade cresce como hexes mais ricos e como terras novas), DEC-42 (mundo sem lei até existirem cidades de jogadores; emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada no `AGENTS.md`).

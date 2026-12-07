@@ -55,6 +55,7 @@
 | Atributos/vida base | 4 atributos, vida/vigor/mana 100 (Cap. II 1.2) | 5 atributos (inclui `speed`), vida 50, mana 20 (`src/lib/data.ts`) | Servidor segue o manifesto |
 | Combate | Fórmulas de acerto/dano/mitigação (Cap. IV 1.1) | variação aleatória e crítico próprios (`BattleView.tsx`) | Fase II implementa o manifesto |
 | Fluxo git | "GitHub Flow" (Cap. II Art. 4) **×** Git Flow master/develop/feature (Cap. VI Art. 3) | — | **Conflito interno do manifesto**; adotado Cap. VI (mais específico e posterior), pendente PO (DEC-06) |
+| Santuário | Ativo por padrão em cidades iniciais (Cap. IV 1.4 Regra 3) | Mundo nasce sem cidades e sem lei; Santuário só por Prefeito eleito em cidade de jogadores | **Emenda do PO** (DEC-38, DEC-42): prevalece sobre o Manifesto |
 
 ### Conexão com o Gaunlet
 `.gaunlet` é uma **junção local** para `D:\Gaunlet`, fora do git. Em outra máquina: `cmd /c mklink /J .gaunlet <caminho>` (Windows) ou `ln -s <caminho> .gaunlet`.

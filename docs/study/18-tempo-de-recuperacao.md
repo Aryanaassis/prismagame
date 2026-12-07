@@ -263,3 +263,11 @@ A calibração muda o tamanho do mundo produtivo; a válvula corrige o ritmo. O 
 1. **Q6 — Controlador:** aprova a calibração por demanda medida, com pressão-alvo 0,6 e limites diários +25% / −5%?
 2. **Q7 — Forma visível:** a capacidade maior aparece como hexes mais ricos (mesmo mapa) ou como terras novas que se abrem (fronteira, DEC-22)? A simulação testou só a primeira; a segunda dá o mesmo efeito com mais exploração, e precisa de estudo próprio.
 3. **Q8 — Santuário (DEC-38):** qual das opções do §8 protege os novatos num mundo sem cidades iniciais?
+
+### 9.6 Respostas do PO (2026-12-07)
+
+| Pergunta | Resposta | Registro |
+|----------|----------|----------|
+| Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 |
+| Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 |
+| Q8 — Santuário | Mundo sem lei até que jogadores criem cidades e leis. Emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada na tabela de divergências do `AGENTS.md` | DEC-42 |
