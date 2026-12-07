@@ -43,3 +43,21 @@ next-env.d.ts
 # firebase
 firebase-debug.log
 firestore-debug.log
+# Gaunlet (juncao local para a biblia universal; ver AGENTS.md)
+.gaunlet
+
+# Configuracao local de MCP com credenciais (nunca versionar)
+.kilocode/mcp.json
+
+# Arqueologia das tentativas anteriores (Firebase Studio): material de consulta, com .git e .env próprios. Nunca versionar.
+Firebase_Arqueologia/
+
+# Artefatos locais que não devem ser versionados (2026-12-07):
+# pacote do Firebase Studio da arqueologia (contém .env com chave), arte de terceiros sem licença verificada,
+# saídas de execuções do Jest e backups.
+download.zip
+Downloads/
+jest-output.txt
+jest-results.json
+jest-crafting.json
+*.bak
