@@ -246,6 +246,41 @@
       "title": "Sucessao e terraformacao permitidas, com terraformacao intencional muito lenta e cara",
       "choice": "A acao dos jogadores pode mudar o bioma de um hex. Terraformar de proposito deve ser incrivelmente demorado e custoso.",
       "rationale": "Resposta do PO a Q5 do estudo 17."
+    },
+    {
+      "id": "DEC-35",
+      "date": "2026-12-07",
+      "title": "Tempos de recuperacao fixos por recurso",
+      "choice": "T90 iniciais: frutas ~8 h; madeira comum ~24 h; madeiras nobres e fibras 48-72 h; ervas raras ~7 dias; pedra e minerio em escala geologica (DEC-31). Parametros de conteudo.",
+      "rationale": "PO aprovou estudo 18 Q1."
+    },
+    {
+      "id": "DEC-36",
+      "date": "2026-12-07",
+      "title": "Coleta dependente da densidade",
+      "choice": "O rendimento da coleta cai quando o estoque do hex cai em relacao a sua capacidade (S/K). Altera a formula de coleta da spec 001; a forma exata sai da spec de flora, com simulacao.",
+      "rationale": "PO aprovou estudo 18 Q2. Sem isso todo renovavel colapsa (estudo 18 secao 3.1)."
+    },
+    {
+      "id": "DEC-37",
+      "date": "2026-12-07",
+      "title": "Servidor se calibra automatica e dinamicamente",
+      "choice": "A capacidade do mundo e calibrada pelo proprio servidor, de forma automatica e dinamica, em vez de uma populacao de projeto fixa.",
+      "rationale": "PO respondeu estudo 18 Q3. Mecanismo (sinal, ritmo, limites) a estudar antes da spec (DEC-04)."
+    },
+    {
+      "id": "DEC-38",
+      "date": "2026-12-07",
+      "title": "Nenhuma cidade inicial: todas criadas pelos jogadores",
+      "choice": "O mundo nasce sem cidades; toda cidade e fundada por jogadores.",
+      "rationale": "PO respondeu estudo 18 Q4. CONFLITA com Manifesto Cap. IV Regra 3 (Santuario ativado por padrao em cidades iniciais): exige emenda (novo artigo) e definicao do que protege novatos."
+    },
+    {
+      "id": "DEC-39",
+      "date": "2026-12-07",
+      "title": "Valvula global lenta e anunciada",
+      "choice": "Um modificador global de renovacao calculado 1x por dia pelo estoque medio, limitado a +-25% e 5% por dia, anunciado no jogo como estacao ou fenomeno natural, ajustavel por admins com auditoria. Nunca pelo numero de jogadores online.",
+      "rationale": "PO aprovou estudo 18 Q5."
     }
   ]
 }

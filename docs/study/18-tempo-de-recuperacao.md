@@ -189,3 +189,77 @@ Fica um único modificador global, como válvula de segurança e nunca como regr
 3. **Q3 — População de projeto:** para quantos jogadores simultâneos (pico) cada servidor deve ser calibrado? Esse número fixa os estoques por bioma (§4.3).
 4. **Q4 — Cidades iniciais:** quantas, e onde? O estudo mostra que 5 cidades rendem 65–70% a mais que 1.
 5. **Q5 — Modificador global:** aprova a válvula lenta, limitada e anunciada do §4.5, em vez de renovação por jogadores online?
+
+## 8. Respostas do PO (2026-12-07)
+
+| Pergunta | Resposta | Registro |
+|----------|----------|----------|
+| Q1 — Tempos | Sim: os T90 do §4.1 são o ponto de partida | DEC-35 |
+| Q2 — Densidade | Sim: a coleta rende menos num hex esgotado (altera a fórmula da spec 001; forma exata na spec de flora) | DEC-36 |
+| Q3 — População de projeto | Não há número fixo: "o servidor deve se calibrar automaticamente e dinamicamente" | DEC-37 → §9 |
+| Q4 — Cidades iniciais | Nenhuma: todas as cidades são criadas pelos jogadores | DEC-38 (conflita com Manifesto Cap. IV §1.4 Regra 3; emenda pendente) |
+| Q5 — Modificador global | Sim: válvula lenta, limitada e anunciada (§4.5) | DEC-39 |
+
+**Conflito com o Manifesto (DEC-38).** A Regra 3 ativa o Santuário "por padrão em cidades iniciais". Sem elas, até a primeira cidade de jogadores eleger um Prefeito, não existe zona segura nem leilão de terras (4.1). A emenda precisa definir o que protege os novatos; opções levadas ao PO: proteção temporária de personagens novos; Santuário nos hexes de nascimento até a primeira cidade; ou mundo sem lei desde o primeiro dia.
+
+## 9. Calibração automática da capacidade (DEC-37)
+
+O PO decidiu que o servidor se calibra sozinho. O §4.3 pedia um número de população de projeto; aqui o servidor descobre esse número a cada dia e ajusta a capacidade dos hexes (K, e o estoque junto, preservando a densidade S/K).
+
+### 9.1 Controladores comparados
+
+- **fixo ×1** e **fixo ×20**: sem calibração, para referência.
+- **por online**: estima a demanda pela média de jogadores online e por um rendimento presumido por coletor (900 madeiras/h).
+- **por demanda**: mede o que foi de fato extraído no dia e mira uma pressão de 0,6 (a demanda usa 60% da renovação máxima do mundo).
+
+Os dois controladores mudam a capacidade no máximo +25% por dia para cima e −5% por dia para baixo: sobem rápido quando a população chega e descem devagar quando ela vai embora.
+
+### 9.2 Teste: população que cresce 20× e depois cai
+
+84 dias, T90 madeira 24 h, 5 assentamentos, coleta dependente da densidade. Pico de 50 jogadores por duas semanas, sobe até 1.000 no dia 35, fica até o dia 56 e cai para 200. Comando: `node scripts/ecology-balance.mjs --timeline cap-demand --days 84 --hubs 5 --leave 0.5 --t90 24 --ramp 0:50,14:50,35:1000,56:1000,63:200,84:200`.
+
+Madeira por hora de coletor (distância média até a madeira):
+
+| semana | pico | fixo ×1 | fixo ×20 | por online | por demanda |
+|--------|------|---------|----------|------------|-------------|
+| 2 | 50 | 518 (13,0) | 1.063 (4,1) | 694 (8,9) | 708 (8,7) |
+| 4 | 683 | 67 (21,7) | 758 (8,9) | 728 (9,5) | 721 (9,6) |
+| 7 | 1.000 | 38 (23,9) | 660 (11,3) | 785 (8,5) | 758 (9,1) |
+| 10 | 200 | 149 (19,0) | 869 (6,7) | 898 (6,4) | 866 (6,8) |
+| 12 | 200 | 146 (19,1) | 863 (6,8) | 778 (8,2) | 745 (8,7) |
+
+Pressão sobre a madeira (fração da renovação máxima usada) e capacidade no fim da semana:
+
+| semana | fixo ×20 | por online | por demanda |
+|--------|----------|------------|-------------|
+| 2 | 0,10 | 0,63 · ×2,0 | 0,60 · ×2,2 |
+| 7 | 0,88 | 0,52 · ×40 | 0,60 · ×34 |
+| 12 | 0,30 | 0,46 · ×9,6 | 0,53 · ×8,5 |
+
+### 9.3 Leitura
+
+- **Sem calibração não há número certo.** Fixo ×1 colapsa com o crescimento (518 → 38/h). Fixo ×20 aguenta 1.000 jogadores, mas com 50 ele é farto demais (pressão 0,10: madeira a 4 hexes da porta, sem escassez nem comércio).
+- **Os dois controladores mantêm a experiência estável numa variação de 20× na população**: 600–900 madeiras/h e 6–12 hexes de distância do começo ao fim. A escassez fica parecida para 50 ou 1.000 jogadores, que é o objetivo.
+- **O atraso é aceitável:** na semana de crescimento mais rápido (3), o rendimento cai a ~600/h e se recupera na semana seguinte.
+- **Recomendo o controlador por demanda.** Ele segura a pressão no alvo (0,60 constante com 1.000 jogadores) e mede o que acontece de fato. O "por online" depende de um rendimento presumido, que fica errado assim que skills, ferramentas ou a fórmula de densidade (DEC-36) mudarem, e premia contas paradas logadas.
+- **Abuso possível do controlador por demanda:** coletar sem precisar para inflar a capacidade. Os limites diários (+25%, −5%) e a descida lenta limitam o ganho, e quem coleta à toa paga em tempo. A telemetria do §5 vigia isso.
+
+### 9.4 Relação com a válvula da DEC-39
+
+São dois mecanismos diferentes, e a proposta é manter os dois:
+
+| | Calibração (DEC-37) | Válvula (DEC-39) |
+|--|---------------------|------------------|
+| O que ajusta | capacidade K de todos os hexes | velocidade de renovação r |
+| Sinal | extração medida contra a pressão-alvo | estoque médio perto dos assentamentos |
+| Faixa | ampla (×0,25 a ×100) | ±25% |
+| Ritmo | diário, +25% / −5% | diário, até 5% |
+| Como o jogador vê | "a terra responde ao seu povo": fertilidade do mundo, mostrada como tal | estação ou fenômeno natural anunciado |
+
+A calibração muda o tamanho do mundo produtivo; a válvula corrige o ritmo. O tempo de recuperação (DEC-35) continua fixo e legível.
+
+### 9.5 Perguntas ao PO
+
+1. **Q6 — Controlador:** aprova a calibração por demanda medida, com pressão-alvo 0,6 e limites diários +25% / −5%?
+2. **Q7 — Forma visível:** a capacidade maior aparece como hexes mais ricos (mesmo mapa) ou como terras novas que se abrem (fronteira, DEC-22)? A simulação testou só a primeira; a segunda dá o mesmo efeito com mais exploração, e precisa de estudo próprio.
+3. **Q8 — Santuário (DEC-38):** qual das opções do §8 protege os novatos num mundo sem cidades iniciais?

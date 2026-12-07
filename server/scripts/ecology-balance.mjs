@@ -37,6 +37,19 @@ const KSCALE = Number(args[args.indexOf('--kscale') + 1]) || 1;
  * Representa o rendimento que cai quando o recurso rareia: o jogador racional muda de hex antes de zerar.
  */
 const LEAVE = Number(args[args.indexOf('--leave') + 1]) || 0;
+/** População variável: "dia:pico,dia:pico,..." com interpolação linear (ex.: 0:50,30:1000,45:1000,60:200). */
+const RAMP = args.includes('--ramp')
+  ? args[args.indexOf('--ramp') + 1].split(',').map((p) => p.split(':').map(Number))
+  : null;
+/** Série semanal com os controladores de capacidade indicados (ex.: fixed,cap-online,cap-demand). */
+const TIMELINE = args.includes('--timeline') ? args[args.indexOf('--timeline') + 1].split(',') : null;
+/** Pressão-alvo dos controladores: a demanda usa esta fração da renovação máxima. */
+const TARGET_PRESSURE = 0.6;
+/** Rendimento por coletor presumido pelo controlador "por população" (medido no estudo 18 §3.2, pico 200, 24 h). */
+const ASSUMED_RATE = { wood: 900, fruit: 2900 };
+/** Limites de mudança diária da capacidade: sobe rápido, desce devagar. */
+const CAP_STEP = [0.95, 1.25];
+const CAP_RANGE = [0.25, 100];
 const PEAKS = args.includes('--peaks') ? args[args.indexOf('--peaks') + 1].split(',').map(Number) : null;
 const T90S = args.includes('--t90') ? args[args.indexOf('--t90') + 1].split(',').map(Number) : null;
 
@@ -87,7 +100,21 @@ const online = (peak, t) => {
   return peak * (0.35 + 0.65 * (0.5 - 0.5 * Math.cos((2 * Math.PI * (hour - 8)) / 24)));
 };
 
+function rampAt(t) {
+  const day = t / DAY;
+  for (let i = 1; i < RAMP.length; i++) {
+    const [d0, p0] = RAMP[i - 1];
+    const [d1, p1] = RAMP[i];
+    if (day <= d1) return p0 + ((p1 - p0) * (day - d0)) / (d1 - d0);
+  }
+  return RAMP.at(-1)[1];
+}
+
 function simulate({ t90, peak, policy }) {
+  const peakAt = (t) => (RAMP ? rampAt(t) : peak);
+  const kMult = { wood: 1, fruit: 1 };
+  const timeline = [];
+  const day = { units: { wood: 0, fruit: 0, stone: 0 }, dist: { wood: 0, fruit: 0, stone: 0 }, ms: { wood: 0, fruit: 0, stone: 0 }, online: 0, samples: 0 };
   const rBase = Object.fromEntries(Object.entries(t90).map(([id, t]) => [id, LN81 / t]));
   const steps = Math.round((DAYS * DAY) / STEP);
   // Integral acumulada do multiplicador de renovação, por passo: a logística com r variável continua fechada.
@@ -103,7 +130,7 @@ function simulate({ t90, peak, policy }) {
       .filter((h) => (biomes[h.biome].resources[id] ?? 0) > 0)
       .map((h) => {
         const K = biomes[h.biome].resources[id] * (id === 'stone' ? 1 : KSCALE);
-        return { coord: h.coord, near: Math.min(...hubs.map((c) => hexDistance(h.coord, c))), K, S: K, t0: 0 };
+        return { coord: h.coord, near: Math.min(...hubs.map((c) => hexDistance(h.coord, c))), K0: K, K, S: K, t0: 0 };
       });
     lists[id] = hubs.map((c) => tiles[id].map((tile) => ({ tile, d: hexDistance(tile.coord, c) })).sort((a, b) => a.d - b.d));
   }
@@ -131,14 +158,17 @@ function simulate({ t90, peak, policy }) {
   for (let step = 0; step < steps; step++) {
     const t = step * STEP;
     cumMult[step + 1] = cumMult[step] + mult;
-    const n = Math.round(online(peak, t) * GATHERER_SHARE);
+    const onlineNow = online(peakAt(t), t);
+    day.online += onlineNow;
+    day.samples += 1;
+    const n = Math.round(onlineNow * GATHERER_SHARE);
     while (players.length < n) {
       const roll = rng.next();
       const id = roll < MIX.wood ? 'wood' : roll < MIX.wood + MIX.fruit ? 'fruit' : 'stone';
       players.push({ id, hub: Math.floor(rng.next() * hubs.length), carry: 0, at: null, pos: 0, cursor: 0, debt: 0 });
     }
     players.length = n;
-    if (policy === 'online') mult = Math.min(2, Math.max(0.5, online(peak, t) / nRef));
+    if (policy === 'online') mult = Math.min(2, Math.max(0.5, onlineNow / nRef));
     multMin = Math.min(multMin, mult);
     multMax = Math.max(multMax, mult);
 
@@ -182,6 +212,8 @@ function simulate({ t90, peak, policy }) {
         extracted[p.id] += units;
         p.carry += units;
         gathered += units;
+        day.units[p.id] += units;
+        day.dist[p.id] += units * p.pos;
         budget -= actions * prof.durationMs;
         if (t >= late) {
           stats[p.id].units += units;
@@ -189,6 +221,7 @@ function simulate({ t90, peak, policy }) {
         }
       }
       p.debt = Math.max(0, -budget); // ação que passou do minuto desconta do próximo
+      day.ms[p.id] += STEP;
       if (t >= late) stats[p.id].gathererMs += STEP;
       const hour = (t % DAY) / HOUR;
       const window = hour >= 19 || hour < 1 ? peakProd.peak : hour >= 6 && hour < 10 ? peakProd.valley : null;
@@ -205,6 +238,43 @@ function simulate({ t90, peak, policy }) {
       const meanAll = tiles.wood.reduce((s, x) => s + stockAt(x, 'wood', step + 1) / x.K, 0) / tiles.wood.length;
       dailyHealth.push({ depleted, meanAll, mult });
       if (policy === 'health') mult = Math.min(2, Math.max(0.5, mult * (1 + 1.0 * (depleted - 0.25))));
+      const pressure = {};
+      for (const id of ['wood', 'fruit']) {
+        // Renovação máxima do mundo por dia com a capacidade atual: Σ r·K/4.
+        const msyDay = tiles[id].reduce((a, x) => a + (rBase[id] * x.K) / 4, 0) * DAY;
+        pressure[id] = day.units[id] / msyDay;
+        let desired = kMult[id];
+        if (policy === 'cap-demand') desired = kMult[id] * (pressure[id] / TARGET_PRESSURE);
+        if (policy === 'cap-online') {
+          const gatherers = (day.online / day.samples) * GATHERER_SHARE * MIX[id];
+          const msyBaseDay = (msyDay / kMult[id]);
+          desired = (gatherers * ASSUMED_RATE[id] * 24) / (TARGET_PRESSURE * msyBaseDay);
+        }
+        if (policy.startsWith('cap-')) {
+          const ratio = Math.min(CAP_STEP[1], Math.max(CAP_STEP[0], desired / kMult[id]));
+          const next = Math.min(CAP_RANGE[1], Math.max(CAP_RANGE[0], kMult[id] * ratio));
+          const applied = next / kMult[id];
+          kMult[id] = next;
+          // Mundo mais rico ou mais pobre: estoque e capacidade escalam juntos (a densidade S/K não muda).
+          for (const x of tiles[id]) {
+            x.S = stockAt(x, id, step + 1) * applied;
+            x.K = x.K0 * next;
+            x.t0 = step + 1;
+          }
+        }
+      }
+      timeline.push({
+        day: timeline.length + 1,
+        peak: peakAt(t),
+        woodRate: day.ms.wood ? (day.units.wood / day.ms.wood) * HOUR : 0,
+        woodDist: day.units.wood ? day.dist.wood / day.units.wood : 0,
+        woodStock: meanAll,
+        kWood: kMult.wood,
+        pressureWood: pressure.wood,
+      });
+      for (const k of ['units', 'dist', 'ms']) for (const id of Object.keys(day[k])) day[k][id] = 0;
+      day.online = 0;
+      day.samples = 0;
     }
   }
 
@@ -226,6 +296,7 @@ function simulate({ t90, peak, policy }) {
     depletedNear: lastWeek.reduce((s, h) => s + h.depleted, 0) / lastWeek.length,
     woodMeanStock: lastWeek.at(-1)?.meanAll ?? 1,
     multRange: [multMin, multMax],
+    timeline,
   };
 }
 
@@ -237,6 +308,11 @@ function ceiling(id) {
 
 const fmt = (x, d = 0) => x.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const H = (h) => h * HOUR;
+if (TIMELINE) {
+  runTimeline();
+  process.exit(0);
+}
+
 const scenarios = [];
 const t90Grid = T90S ?? (QUICK ? [24] : [6, 24, 72, 168]);
 const peaks = PEAKS ?? (QUICK ? [200] : [50, 200, 1000]);
@@ -267,4 +343,22 @@ for (const s of scenarios) {
       `(${Date.now() - started} ms)`,
     ].join(' | '),
   );
+}
+
+function runTimeline() {
+  const t90h = T90S?.[0] ?? 24;
+  const t90 = { wood: H(t90h), fruit: H(t90h / 3), stone: H(90 * 24) };
+  console.log(`Linha do tempo: ${DAYS} dias; T90 madeira ${t90h} h; ${hubs.length} assentamento(s); abandono abaixo de ${LEAVE * 100}% de K; população ${RAMP ? RAMP.map(([d, p]) => `dia ${d}: ${p}`).join(' → ') : 'fixa'}`);
+  for (const policy of TIMELINE) {
+    const { timeline } = simulate({ t90, peak: PEAKS?.[0] ?? 200, policy });
+    console.log(`
+## ${policy}`);
+    console.log('semana | pico (fim) | madeira/h | dist. madeira | estoque madeira | capacidade × | pressão madeira');
+    for (let w = 0; w < Math.ceil(timeline.length / 7); w++) {
+      const days = timeline.slice(w * 7, w * 7 + 7);
+      const avg = (k) => days.reduce((a, d) => a + d[k], 0) / days.length;
+      const last = days.at(-1);
+      console.log([w + 1, fmt(last.peak), fmt(avg('woodRate')), fmt(avg('woodDist'), 1), `${fmt(avg('woodStock') * 100)}%`, fmt(last.kWood, 2), fmt(avg('pressureWood'), 2)].join(' | '));
+    }
+  }
 }

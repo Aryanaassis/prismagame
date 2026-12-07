@@ -98,3 +98,8 @@
 - DEC-31 (minério: prospecção decrescente até acabar, renovação extremamente lenta), DEC-32 (recolonização pelos vizinhos), DEC-33 (extinção permitida, com criação, preservação, zoológicos e agropecuária de clãs como contrapeso), DEC-34 (sucessão sim; terraformar de propósito, muito lento e caro). Registradas no estudo 17 §8.
 - Estudo 18 (`docs/study/18-tempo-de-recuperacao.md`) com o simulador `server/scripts/ecology-balance.mjs`. Achados: com o conteúdo atual o mundo sustenta ~1,3 coletor de madeira a 72 h; sem coleta dependente da densidade todo renovável colapsa com qualquer tempo; com ela, o tempo vira distância até o recurso; 5 cidades rendem 65–70% a mais que 1; renovação por jogadores online piora servidores pequenos e só imita capacidade nos grandes. Recomendação: tempo fixo por recurso, capacidade calibrada pela população de projeto, válvula global lenta e anunciada.
 - Defeito encontrado e corrigido no próprio simulador: a recolonização a partir de 2% de K criava estoque do nada a cada esvaziamento; os números publicados são da versão corrigida, com balanço de massa conferido.
+
+## 2026-12-07 — Respostas do PO ao estudo 18 e calibração automática
+
+- DEC-35 (T90 por recurso), DEC-36 (coleta dependente da densidade), DEC-37 (servidor se calibra automática e dinamicamente), DEC-38 (nenhuma cidade inicial; conflita com Manifesto Cap. IV §1.4 Regra 3 — emenda pendente), DEC-39 (válvula global lenta e anunciada).
+- Estudo 18 §9: simulador ganhou população variável (`--ramp`) e controladores de capacidade (`--timeline`). Com população crescendo 20×, a calibração por demanda medida mantém 600–900 madeiras/h e 6–12 hexes de distância; sem calibração não existe capacidade fixa que sirva a 50 e a 1.000 jogadores. Perguntas Q6–Q8 ao PO.
