@@ -4,6 +4,7 @@
  */
 import type { ActionJob, JobStatus } from '../domain/action-job';
 import type { ResourceDefinition } from '../domain/content';
+import type { Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
 import type { CharacterSkill } from '../domain/skills';
@@ -155,6 +156,14 @@ export interface CatalogResource {
 export interface Catalog {
   readonly items: readonly CatalogItem[];
   readonly resources: readonly CatalogResource[];
+}
+
+/** Bioma como o cliente o vê (spec 003 FR-004): vem do conteúdo, não do banco. */
+export interface CatalogBiome {
+  readonly id: string;
+  readonly name: string;
+  readonly traversal: Traversal;
+  readonly moveCost: number;
 }
 
 /** Consultas sem lock (lado de leitura). Autorização fica na aplicação, não aqui. */

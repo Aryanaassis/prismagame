@@ -1,6 +1,7 @@
 /**
  * Movimento entre hexágonos como ação com timer (Manifesto Cap. II Art. 3; spec 001 FR-012).
- * Só para um vizinho imediato; o tempo vem do conteúdo (DEC-09), nunca de constante de código.
+ * Só para um vizinho imediato; o tempo vem do conteúdo (DEC-09), nunca de constante de código:
+ * moveTimeMs × custo do bioma de destino (spec 003; DEC-29).
  */
 import { type Axial, isAdjacent } from './hex';
 
@@ -12,6 +13,8 @@ export interface MoveStartInput {
   readonly target: Axial;
   readonly targetExists: boolean;
   readonly targetRequiresVessel: boolean;
+  /** Multiplicador do bioma de destino (1 para terreno sem custo conhecido). */
+  readonly targetMoveCost: number;
   readonly moveTimeMs: number;
 }
 
@@ -20,5 +23,5 @@ export function validateMoveStart(input: MoveStartInput): { ok: true; durationMs
   if (!isAdjacent(input.character.position, input.target)) return { ok: false, reason: 'NOT_ADJACENT' };
   if (!input.targetExists) return { ok: false, reason: 'NO_SUCH_TILE' };
   if (input.targetRequiresVessel) return { ok: false, reason: 'REQUIRES_VESSEL' };
-  return { ok: true, durationMs: input.moveTimeMs };
+  return { ok: true, durationMs: Math.round(input.moveTimeMs * input.targetMoveCost) };
 }

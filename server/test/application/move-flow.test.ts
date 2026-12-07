@@ -7,12 +7,17 @@ const TILES = [
   { coord: { q: 0, r: 0 }, resources: { wood: 100 } },
   { coord: { q: 1, r: 0 }, resources: { wood: 100 } },
   { coord: { q: -1, r: 0 }, terrain: 'WATER', resources: {} },
+  { coord: { q: 0, r: -1 }, terrain: 'MOUNTAIN', resources: {} },
 ];
+const BIOMES = new Map([
+  ['WATER', { requiresVessel: true, moveCost: 1 }],
+  ['MOUNTAIN', { requiresVessel: false, moveCost: 1.6 }],
+]);
 const input = { playerId: 'player-of-c1', characterId: 'c1', target: { q: 1, r: 0 } };
 
 function world() {
   const w = buildWorld({ tiles: TILES });
-  return { ...w, moveDeps: { ...w.deps, moveTimeMs: 3000, waterTerrains: new Set(['WATER']) } };
+  return { ...w, moveDeps: { ...w.deps, moveTimeMs: 3000, biomes: BIOMES } };
 }
 
 describe('Fluxo de Ação — movimento', () => {
@@ -41,6 +46,11 @@ describe('Fluxo de Ação — movimento', () => {
     [{ ...input, target: { q: 0, r: 1 } }, 'NO_SUCH_TILE'],
   ])('rejeita %j', async (bad, reason) => {
     expect(await startMove(world().moveDeps, bad)).toEqual({ ok: false, reason });
+  });
+
+  it('montanha: o job dura moveTimeMs × custo do bioma de destino (spec 003)', async () => {
+    const w = world();
+    expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: -1 } })).toEqual({ ok: true, jobId: 'job-1', completesAt: w.clock.now() + 4800 });
   });
 
   it('água exige embarcação: REQUIRES_VESSEL sem criar job nem evento (spec 002 FR-007)', async () => {

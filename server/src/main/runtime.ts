@@ -66,7 +66,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     queries: deps.queries,
     admin: { admin: deps.admin, clock },
     moveTimeMs: deps.content.moveTimeMs,
-    waterTerrains: new Set(deps.content.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id)),
+    biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,

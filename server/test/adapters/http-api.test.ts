@@ -24,6 +24,11 @@ const TEMPLATE = {
   inventoryWeightMax: 30_000,
 };
 
+const BIOMES = [
+  { id: 'WATER', name: 'Mar', traversal: 'WATER' as const, moveCost: 1 },
+  { id: 'MOUNTAIN', name: 'Montanha', traversal: 'LAND' as const, moveCost: 1.6 },
+];
+
 function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof buildWorld>; identity: MemoryIdentityUnitOfWork } {
   const world = buildWorld({
     characters: [],
@@ -40,7 +45,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     queries: world.uow.queries(),
     admin: { admin: world.uow, clock: world.clock },
     moveTimeMs: 3000,
-    waterTerrains: new Set(['WATER']),
+    biomes: BIOMES,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     authRateLimiter: fixedWindowRateLimiter({ limit, windowMs: 60_000, clock: world.clock }),
@@ -137,7 +142,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
-      waterTerrains: new Set(['WATER']),
+      biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE,
       authRateLimiter: fixedWindowRateLimiter({ limit: 1, windowMs: 60_000, clock: world.clock }),
@@ -165,7 +170,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
-      waterTerrains: new Set(['WATER']),
+      biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE,
       authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
@@ -335,6 +340,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const res = await request(app, { method: 'GET', url: '/v1/catalog' });
     expect(res.statusCode).toBe(200);
     expect(res.json().resources).toEqual([expect.objectContaining({ id: 'wood', requiredToolTag: 'axe' })]);
+    // spec 003 FR-004: biomas e tempo base vêm do conteúdo, para o cliente estimar a duração do passo
+    expect(res.json()).toMatchObject({ biomes: BIOMES, moveTimeMs: 3000 });
   });
 
   it('coordenadas fora do esquema são 400', async () => {

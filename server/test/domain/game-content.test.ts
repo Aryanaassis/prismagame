@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { generateContentWorld, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
+import { generateContentWorld, movementRules, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
 
 const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
 
@@ -31,6 +31,19 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(share).toBeLessThanOrEqual(0.45);
   });
 
+  it('custo de movimento por bioma (spec 003): todos em [0,5; 5]; base do estudo 13', () => {
+    expect(ALPHA.biomes.every((b) => b.moveCost >= 0.5 && b.moveCost <= 5)).toBe(true);
+    const cost = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.moveCost]));
+    expect([cost.PLAINS, cost.FOREST, cost.MOUNTAIN, cost.DESERT, cost.TUNDRA, cost.SWAMP, cost.RIVER]).toEqual([1, 1.3, 1.6, 1.4, 1.4, 1.5, 2]);
+  });
+
+  it('movementRules: custo e embarcação por bioma', () => {
+    const rules = movementRules(ALPHA.biomes);
+    expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
+    expect(rules.get('WATER')?.requiresVessel).toBe(true);
+    expect(rules.size).toBe(30);
+  });
+
   it('só Mar e Arquipélago exigem embarcação (DEC-22; spec 002 Q2)', () => {
     expect(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id).sort()).toEqual(['ARCHIPELAGO', 'WATER']);
   });
@@ -57,11 +70,14 @@ describe('validateContent detecta violações', () => {
     ['rendimento negativo', { resources: [{ ...ALPHA.resources[0]!, yieldBase: -1 }] }, /rendimento negativo/],
     ['chance > 1', { resources: [{ ...ALPHA.resources[0]!, gainChance: 2 }] }, /gainChance/],
     ['ganho fracionário', { resources: [{ ...ALPHA.resources[0]!, gainAmount: 0.5 }] }, /gainAmount/],
-    ['bioma sem regra', { biomes: [...ALPHA.biomes, { id: 'LAVA', name: 'Lava', traversal: 'LAND', resources: {} }] }, /bioma sem regra: LAVA/],
+    ['bioma sem regra', { biomes: [...ALPHA.biomes, { id: 'LAVA', name: 'Lava', traversal: 'LAND', moveCost: 1, resources: {} }] }, /bioma sem regra: LAVA/],
     ['bioma com recurso inexistente', { biomes: firstBiome({ resources: { nada: 1 } }) }, /recurso inexistente nada/],
     ['estoque negativo', { biomes: firstBiome({ resources: { [ALPHA.resources[0]!.id]: -5 } }) }, /estoque inválido/],
     ['id de bioma fora do padrão', { biomes: firstBiome({ id: 'water' }) }, /bioma water: id/],
     ['travessia desconhecida', { biomes: firstBiome({ traversal: 'AIR' }) }, /travessia/],
+    ['custo de movimento ausente', { biomes: firstBiome({ moveCost: undefined }) }, /custo de movimento/],
+    ['custo de movimento zero', { biomes: firstBiome({ moveCost: 0 }) }, /custo de movimento/],
+    ['custo de movimento acima do teto', { biomes: firstBiome({ moveCost: 5.5 }) }, /custo de movimento/],
     ['bioma sem nome', { biomes: firstBiome({ name: ' ' }) }, /sem nome/],
     ['nenhum bioma de terra', { biomes: ALPHA.biomes.map((b) => ({ ...b, traversal: 'WATER' as const })) }, /terra/],
     ['regras vazias', { world: { ...ALPHA.world, rules: [] } }, /ao menos uma regra/],

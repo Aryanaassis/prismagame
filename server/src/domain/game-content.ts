@@ -37,11 +37,17 @@ export interface ResourceContent {
 export type Traversal = 'LAND' | 'WATER';
 export const TRAVERSALS: readonly Traversal[] = ['LAND', 'WATER'];
 
+/** Limites do custo de movimento (spec 003 Q2, provisórios). */
+export const MOVE_COST_MIN = 0.5;
+export const MOVE_COST_MAX = 5;
+
 export interface BiomeContent {
   /** Mesmo padrão do terreno no editor cartográfico: MAIÚSCULO_COM_SUBLINHADO. */
   readonly id: string;
   readonly name: string;
   readonly traversal: Traversal;
+  /** Multiplicador do tempo de movimento ao entrar num hex do bioma (spec 003; valores provisórios, Q1). */
+  readonly moveCost: number;
   /** Estoque inicial por recurso em cada hexágono do bioma (valores provisórios: spec 002 Q3). */
   readonly resources: Readonly<Record<string, number>>;
 }
@@ -96,6 +102,9 @@ export function validateContent(c: GameContent): string[] {
     if (!BIOME_ID.test(b.id)) errors.push(`bioma ${b.id}: id deve ser MAIÚSCULO_COM_SUBLINHADO (1–30)`);
     if (!b.name?.trim()) errors.push(`bioma ${b.id}: sem nome`);
     if (!TRAVERSALS.includes(b.traversal)) errors.push(`bioma ${b.id}: travessia desconhecida ${String(b.traversal)}`);
+    if (!(Number.isFinite(b.moveCost) && b.moveCost >= MOVE_COST_MIN && b.moveCost <= MOVE_COST_MAX)) {
+      errors.push(`bioma ${b.id}: custo de movimento deve estar em [${MOVE_COST_MIN}, ${MOVE_COST_MAX}]`);
+    }
     for (const [resourceId, stock] of Object.entries(b.resources)) {
       if (!resources.has(resourceId)) errors.push(`bioma ${b.id}: recurso inexistente ${resourceId}`);
       if (!isNonNegativeInt(stock)) errors.push(`bioma ${b.id}: estoque inválido de ${resourceId}`);
@@ -133,4 +142,14 @@ export function validateWorld(c: GameContent, world: readonly GeneratedHex[]): s
   if (!spawn) return [`nascimento fora do mundo gerado (${q}, ${r})`];
   const traversal = c.biomes.find((b) => b.id === spawn.biome)?.traversal;
   return traversal === 'LAND' ? [] : [`nascimento em ${spawn.biome} (travessia ${traversal ?? 'desconhecida'}): precisa ser terra`];
+}
+
+export interface MovementRule {
+  readonly requiresVessel: boolean;
+  readonly moveCost: number;
+}
+
+/** Regras de movimento por bioma, montadas num só lugar (spec 002 FR-007; spec 003). */
+export function movementRules(biomes: readonly Pick<BiomeContent, 'id' | 'traversal' | 'moveCost'>[]): ReadonlyMap<string, MovementRule> {
+  return new Map(biomes.map((b) => [b.id, { requiresVessel: b.traversal === 'WATER', moveCost: b.moveCost }]));
 }

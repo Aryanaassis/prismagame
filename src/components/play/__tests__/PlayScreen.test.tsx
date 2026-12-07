@@ -11,6 +11,8 @@ const CATALOG: Catalog = {
     { id: 'wood', name: 'Madeira', weightGrams: 1000, toolTag: null },
   ],
   resources: [{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
+  biomes: [{ id: 'PLAINS', name: 'Planície', traversal: 'LAND', moveCost: 1 }],
+  moveTimeMs: 3000,
 };
 const HERO: CharacterState = {
   id: 'c1',
@@ -135,7 +137,7 @@ describe('PlayScreen', () => {
     expect(s.gather).toHaveBeenCalledWith('wood');
 
     fireEvent.keyDown(screen.getByLabelText('Planície (1, 0)'), { key: 'Enter' });
-    fireEvent.click(screen.getByText('Mover para cá'));
+    fireEvent.click(screen.getByText('Mover para cá · 3,0 s'));
     expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 });
 
     fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: 'x' });

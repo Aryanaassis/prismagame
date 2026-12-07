@@ -113,7 +113,7 @@ Scenario: Regeneração explícita
 | Q1 | Tamanho do mundo | raio 42 (5.419 hexes, ≈ os 5.400 da tentativa anterior), parâmetro de conteúdo |
 | Q2 | `RIVER` e `MANGROVE` exigem embarcação? `FLOATING_ISLANDS` são alcançáveis como? | `RIVER`, `MANGROVE` e `FLOATING_ISLANDS` como `LAND`; só `WATER` e `ARCHIPELAGO` exigem embarcação |
 | Q3 | Recursos de cada um dos 30 biomas (só existem madeira, pedra e frutas) | estoques provisórios com os 3 recursos atuais; biomas inóspitos com pouco ou nada |
-| Q4 | Tempo de movimento por bioma (Q10 da spec 001: fixo) | segue fixo (`moveTimeMs`) para todos os biomas |
+| Q4 | Tempo de movimento por bioma (Q10 da spec 001: fixo) | **resolvida** pela DEC-29 e pela spec 003: `moveTimeMs` × custo do bioma |
 | Q5 | Proporções e regras de cada bioma | tabela provisória no conteúdo, calibrada para água ≈ 38% (a referência) e os 30 presentes |
 | Q6 | Arte dos outros 23 biomas | fallback de cor; sem imagem |
 

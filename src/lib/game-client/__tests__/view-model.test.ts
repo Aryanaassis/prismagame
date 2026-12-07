@@ -11,6 +11,11 @@ const CATALOG: Catalog = {
     { id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' },
     { id: 'fruit', itemId: 'fruit', requiredSkillId: 'foraging', requiredToolTag: null },
   ],
+  biomes: [
+    { id: 'FOREST', name: 'Floresta', traversal: 'LAND', moveCost: 1.3 },
+    { id: 'WATER', name: 'Mar', traversal: 'WATER', moveCost: 1 },
+  ],
+  moveTimeMs: 3000,
 };
 
 const HERO: CharacterState = {
@@ -63,11 +68,23 @@ describe('tileActions (menu contextual)', () => {
   });
 
   it('vizinho: mover; longe: nada; ocupado: tudo desabilitado', () => {
-    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá', enabled: true }]);
+    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá · 3,9 s', enabled: true }]);
     expect(tileActions(tile(2, 0), HERO, CATALOG)).toEqual([]);
     const busy = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
     expect(tileActions(tile(1, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false });
     expect(tileActions(tile(0, 0, { wood: 1 }), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
+  });
+});
+
+describe('tileActions — movimento por bioma (spec 003)', () => {
+  it('estimativa = moveTimeMs × custo do destino; terreno fora do catálogo usa custo 1, como o servidor', () => {
+    expect(tileActions({ ...tile(1, 0), terrain: 'DESCONHECIDO' }, HERO, CATALOG)[0]).toMatchObject({ label: 'Mover para cá · 3,0 s', enabled: true });
+  });
+
+  it('água: desabilitado com o motivo, sem estimativa (spec 002 FR-007)', () => {
+    expect(tileActions({ ...tile(1, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
+      { kind: 'move', label: 'Mover para cá', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
+    ]);
   });
 });
 

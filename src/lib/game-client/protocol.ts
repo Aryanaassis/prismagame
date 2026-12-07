@@ -64,9 +64,20 @@ export interface CatalogResource {
   readonly requiredToolTag: string | null;
 }
 
+/** Bioma do conteúdo do servidor (spec 003 FR-004): base da estimativa do passo e da recusa na água. */
+export interface CatalogBiome {
+  readonly id: string;
+  readonly name: string;
+  readonly traversal: 'LAND' | 'WATER';
+  readonly moveCost: number;
+}
+
 export interface Catalog {
   readonly items: readonly CatalogItem[];
   readonly resources: readonly CatalogResource[];
+  readonly biomes: readonly CatalogBiome[];
+  /** Tempo base de um passo; a duração efetiva é a calculada pelo servidor. */
+  readonly moveTimeMs: number;
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

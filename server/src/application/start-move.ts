@@ -3,6 +3,7 @@
  * Mesmo Fluxo de Ação da coleta: valida → persiste job + ocupado na mesma transação → agenda gatilho.
  */
 import type { ActionJob } from '../domain/action-job';
+import type { MovementRule } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
 import { type MoveRejection, validateMoveStart } from '../domain/movement';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -14,8 +15,8 @@ export interface StartMoveDeps {
   readonly ids: IdGenerator;
   readonly scheduler: JobScheduler;
   readonly moveTimeMs: number;
-  /** Biomas de travessia WATER do conteúdo (spec 002). */
-  readonly waterTerrains: ReadonlySet<string>;
+  /** Regras de movimento por bioma do conteúdo: embarcação (spec 002) e custo (spec 003). */
+  readonly biomes: ReadonlyMap<string, MovementRule>;
 }
 
 export interface StartMoveInput {
@@ -37,8 +38,16 @@ async function createMoveJob(store: GameStore, deps: StartMoveDeps, input: Start
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
   const tile = await store.lockTile(input.target);
-  const targetRequiresVessel = tile?.terrain !== undefined && deps.waterTerrains.has(tile.terrain);
-  const validation = validateMoveStart({ character, target: input.target, targetExists: tile !== null, targetRequiresVessel, moveTimeMs: deps.moveTimeMs });
+  // Terreno fora do conteúdo (ex.: pintado por editor antigo): sem embarcação e custo 1.
+  const rule = tile?.terrain === undefined ? undefined : deps.biomes.get(tile.terrain);
+  const validation = validateMoveStart({
+    character,
+    target: input.target,
+    targetExists: tile !== null,
+    targetRequiresVessel: rule?.requiresVessel ?? false,
+    targetMoveCost: rule?.moveCost ?? 1,
+    moveTimeMs: deps.moveTimeMs,
+  });
   if (!validation.ok) return validation;
 
   const now = deps.clock.now();

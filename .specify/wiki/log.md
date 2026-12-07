@@ -86,3 +86,9 @@
 - Cliente: tabela de 30 biomas (nome, cor, sigla única de 2 letras, arte para 7), contraste medido; arte de IA em `public/biomes/`.
 - `tsconfig.json` passa a excluir `Firebase_Arqueologia/` (a pasta inflava a catraca de 66 para 452 erros). `dev.ts` aceita `CONTENT_FILE` para testar cenários ao vivo.
 - Evidência: servidor 355 verdes e 20 pulados, cobertura 99,25% linhas / 93,81% ramos; `npm run ci` PASS; catraca 64 (base 66); smoke OK; prova ao vivo `REQUIRES_VESSEL`. Detalhes por tarefa em `.specify/specs/002-mundo-30-biomas/tasks.md`.
+
+## 2026-12-07 — Respostas do PO: ecologia, movimento por bioma, commits em main
+
+- DEC-28: reposição de recursos por um sistema ecológico autossustentável. Estudo em `docs/study/17-ecologia-autossustentavel.md`: crescimento logístico avaliado sob demanda (sem relógio global), rendimento máximo sustentável, sucessão de bioma com histerese, fauna por região (Rosenzweig–MacArthur) com refúgios. Cinco perguntas ao PO antes da spec.
+- DEC-29: spec 003 concluída. Cada bioma tem `moveCost` (provisório, base no estudo 13); passo = `round(moveTimeMs × custo do destino)`; o catálogo publica os biomas e o cliente mostra "Mover para cá · 4,8 s" e desabilita a água. Evidência: servidor 363 verdes, cobertura 99,25% / 93,9%; `npm run ci` PASS; catraca 64; ao vivo PLAINS 3.051 ms × MOUNTAIN 4.848 ms.
+- DEC-30: commits em `main`, assinados com o e-mail da conta do PO. Primeiro commit do trabalho acumulado: `4b4051c` (precedido de `64669f5`, `.gitignore`). `download.zip` (pacote do Firebase com `.env`) e `Downloads/` (arte de terceiros sem licença verificada) ficaram fora. O push exige login interativo no GitHub, feito pelo PO.

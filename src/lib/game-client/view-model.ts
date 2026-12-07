@@ -47,12 +47,26 @@ export function errorMessage(code: string): string {
 export function tileActions(tile: Tile, character: CharacterState, catalog: Catalog): TileAction[] {
   const distance = hexDistance(tile.coord, character.position);
   const busy = character.activeJob !== null;
-  if (distance === 1) return [busy ? { kind: 'move', label: 'Mover para cá', enabled: false, hint: ERROR_MESSAGES.BUSY } : { kind: 'move', label: 'Mover para cá', enabled: true }];
+  if (distance === 1) return [moveAction(tile, busy, catalog)];
   if (distance !== 0) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   return Object.entries(tile.resources)
     .filter(([, stock]) => stock > 0)
     .map(([resourceId]) => gatherAction(resourceId, { busy, tools, catalog, character }));
+}
+
+/** Mover a um vizinho, com a duração estimada pelo custo do bioma de destino (spec 003). O servidor decide. */
+function moveAction(tile: Tile, busy: boolean, catalog: Catalog): TileAction {
+  const biome = catalog.biomes.find((b) => b.id === tile.terrain);
+  if (biome?.traversal === 'WATER') return { kind: 'move', label: 'Mover para cá', enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
+  // Terreno fora do catálogo: custo 1, a mesma regra do servidor.
+  const label = `Mover para cá · ${formatSeconds(Math.round(catalog.moveTimeMs * (biome?.moveCost ?? 1)))}`;
+  return busy ? { kind: 'move', label, enabled: false, hint: ERROR_MESSAGES.BUSY } : { kind: 'move', label, enabled: true };
+}
+
+/** 4800 → "4,8 s". */
+export function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 }
 
 function gatherAction(
