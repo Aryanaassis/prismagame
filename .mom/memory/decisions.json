@@ -197,6 +197,27 @@
       "title": "Raridade por categoria da fonte; qualidade separada; sem trava de item",
       "choice": "(a) A raridade de um item procedural e sorteada por tabela de pesos propria da categoria da criatura/fonte. (b) Qualidade (craft, Cap. IV Art. 2) e raridade (loot) sao eixos distintos: qualidade age nos stats base, raridade traz modificadores. (c) Itens nao tem trava de nivel nem de skill: a HitChance do Cap. IV 1.1 ja limita a eficacia de quem tem skill baixa.",
       "rationale": "PO concordou com as recomendacoes em 2026-12-07. Nao cria atributo de sorte nem nivel de personagem que a Lei nao define."
+    },
+    {
+      "id": "DEC-28",
+      "date": "2026-12-07",
+      "title": "Reposicao de recursos por sistema ecologico autossustentavel (estudo)",
+      "choice": "Antes de definir reposicao de estoque dos hexes, estudar um sistema ecologico autossustentavel: recursos e criaturas se regeneram e interagem segundo dinamicas de populacao, em vez de um respawn fixo.",
+      "rationale": "Resposta do PO a pergunta 7 da arqueologia (estoque hoje so cai). Estudo antes de spec (DEC-04)."
+    },
+    {
+      "id": "DEC-29",
+      "date": "2026-12-07",
+      "title": "Tempo de movimento varia por bioma",
+      "choice": "O tempo para entrar num hex depende do bioma de destino (custo de terreno), substituindo o moveTimeMs fixo da spec 002 Q4.",
+      "rationale": "Resposta do PO a pergunta 8; ja previsto na Visao de Regiao da tentativa anterior. Valores sao parametros de conteudo provisorios ate o PO calibrar."
+    },
+    {
+      "id": "DEC-30",
+      "date": "2026-12-07",
+      "title": "Commits direto em main",
+      "choice": "Commits e push vao para main no repositorio origin (github.com/alantaru/prismmagame). Autor dos commits do agente: Isaac Oliveira com o e-mail da conta.",
+      "rationale": "Resposta do PO a pergunta 3 e escolha de autoria no mesmo dia."
     }
   ]
 }
