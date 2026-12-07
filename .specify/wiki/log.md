@@ -1,0 +1,88 @@
+# Diário técnico (append-only)
+
+## 2026-12-06 — Bootstrap do Gaunlet
+
+- Auditoria inicial do projeto sob o Gaunlet: 3 achados críticos de segurança, 9 arquivos acima de 700 linhas (S5), suíte com 5 falhas no último registro (2025-10-23). Detalhes em `AGENTS.md` §6.
+- Criados: `AGENTS.md`, `CLAUDE.md`, `.gaunlet` (junção), `ferramentas/`, `.specify/`, `.mom/`; scripts no `package.json`. Decisões DEC-00 a DEC-03.
+- Pendente: Node.js ausente na máquina — gauntlet, validate, jest e baseline ainda não executados.
+- Corrigidos 19 links quebrados (caminho errado; destino existia). Restam 8 apontando para documentos nunca versionados — aguardam decisão do PO.
+
+## 2026-12-06 — Servidor autoritativo: identidade, API, eventos, conteúdo, movimento
+
+- Entregues T-106, T-107, T-201, T-202, T-301, T-303, T-304, T-401; parciais T-302/T-305 (Redis e Docker só verificáveis na CI — sem Docker nesta máquina).
+- Evidência medida (servidor): 25 suítes, 240 testes verdes (19 pulados = PostgreSQL real, só na CI); cobertura 98,8% linhas / 93,9% ramos; `tsc` estrito 0 erros; Gauntlet `--tudo` PASS (0 regressões, 73 de dívida); `npm audit --omit=dev`: 0 vulnerabilidades.
+- Smoke ponta a ponta contra o processo compilado (composição dev): registro → login → WS → personagem → coleta (5438 ms, fórmula: 5454) → BUSY → ACTION_COMPLETED → estado → viewport (19 hex) → movimento. 0 erros no log.
+- Achados de primeira classe corrigidos: (1) nada marcava `is_online` — toda coleta real seria cancelada; (2) personagem criado com o jogador já conectado nascia offline; (3) `?radius=` recusado por falta de coerção — validação por padrão estrito; (4) conteúdo divergia do canônico (Fibra/Colinas → Frutas/Montanha); (5) S3 barrou aninhamento 6 — refatorado.
+- Desvio de processo declarado: `accounts.ts` escrito antes dos testes (TDD invertido).
+- Decisões DEC-11 (movimento como job), DEC-12 (presença), DEC-13 (stack HTTP/WS/fila).
+
+## 2026-12-06 — Integração pelo proxy, trilha WORM, endurecimento
+
+- Smoke ponta a ponta **através do Next** (`/v1/*` reescrito para :8080; WS direto): catálogo → registro → login → WS → personagem → coleta (5444 ms) → BUSY → ACTION_COMPLETED → estado → viewport → movimento. 0 erros; `/play` 200. O smoke passou a falhar com mensagem clara quando a resposta não é JSON (antes: exceção crua).
+- T-203/T-402/T-403 concluídas. Cadeia SHA-256 na auditoria (migração 005, fail-fast se houver registros sem hash), `GET /v1/admin/audit/verify`; teste prova detecção mesmo com o trigger desligado. DEC-14, DEC-15, DEC-16.
+- Limite global por IP (20 req/s, `Retry-After`) em todas as rotas; cabeçalhos de segurança nas páginas do Next (nosniff, DENY, referrer, permissions). CSP estrita fica pendente (exige nonces).
+- Acessibilidade medida, não presumida: o contorno amarelo de seleção dava 1,80:1 sobre Planície → contorno duplo (pior caso 3,72:1, WCAG 1.4.11) e inicial do terreno no hexágono (1.4.1).
+- Evidência: servidor 30 suítes, 291 verdes (19 pulados = PG real na CI), 99,1% linhas / 94,5% ramos, tsc 0; cliente 45 suítes/271; ratchet 66/66; Gauntlet PASS (0 regressões, 73 dívida); validate PASS.
+- **Achado aberto (não mascarado):** 1 falha intermitente do contrato GameStore sobre PGlite em 6 execuções completas; não reproduziu nas 5 seguintes nem nesta. Hipótese: cache frio do ts-jest sob carga paralela (timeout). Proibido retry automático; investigar com `--runInBand` repetido na CI.
+- M360 da Fase I: 180 células (6 módulos × 30 POVs), 171 🟢 / 9 🟡 / 0 🔴, C = 95,0% — PASS **no limiar**, sem rebaixar alertas. Alertas: CI nunca executada, PG real/flaky, sem backup/RTO, LGPD sem exclusão/exportação, WS sem fan-out multi-instância, sem teste de carga, sem regra de duas pessoas, sem CSP estrita, chaves a trocar (PO). Ressalva: auditor = autor → T-502 obrigatório.
+- Teto de 5 conexões WS por jogador (429) e guias Pixellab corrigidos para `PIXELLAB_API_KEY` (só servidor).
+
+## 2026-12-07 — Causa da instabilidade dos testes do servidor
+
+- Capturado: 2 falhas eram **timeout de 5 s** (não asserção) no 1º teste das suítes de rede real (`ws-gateway`, `http-api`): carregamento a frio de Fastify/ajv/ws sob CPU disputada (suítes PGlite/WASM em ~138 s, Next + servidor dev no ar). Correção: orçamento explícito de 20 s nas suítes de rede (as de PG já têm 60 s) e esperas fixas (`tick`, `wait(120)`) trocadas por `eventually(condição, prazo)` — sem retry, regressão real continua falhando.
+- Validado no pior caso (Next + servidor dev ativos): 3/3 execuções completas com cobertura verdes, 292 testes.
+- **Achado aberto:** "worker failed to exit gracefully" em toda execução paralela completa; nenhuma suíte vaza isolada com `--detectOpenHandles` (handle provável de PGlite/WASM, invisível à ferramenta). Não silenciado; investigar com `--runInBand` por grupos.
+
+## 2026-12-07 — LGPD: exportação e eliminação da conta
+
+- Entregue T-505 (DEC-17). Achado de primeira classe durante o projeto: apagar personagem com evento pendente no outbox faria o relay em memória **lançar exceção em todo lote** (`requireCharacter`), parando os eventos de todos os jogadores; no PostgreSQL o JOIN deixaria eventos presos. A eliminação apaga os eventos e há teste de contrato provando que o relay segue.
+- Evidência: contratos LGPD verdes em memória **e** PGlite; servidor 31 suítes/305 verdes (20 pulados = PG real), 99,0% linhas / 94,1% ramos; cliente 45/275, 100% no módulo `/play`; smoke compilado em porta isolada (:8081) cobre exportação, senha errada (403), exclusão (204), sessão e login mortos; ratchet, Gauntlet (0 regressões) e validate PASS.
+- M360 revisado: 172/8/0, C = 95,6%, por entrega com evidência (nenhuma reclassificação). Gerador do dossiê movido do temporário para `docs/auditoria/` (reprodutível).
+- Desvio de processo declarado: o caso de uso `privacy.ts` foi escrito no mesmo passo do seu teste (vermelho não observado em separado; nos contratos foi).
+- Firebase CLI 15.38.1 instalada no Node portátil para a "arqueologia" das tentativas anteriores; aguarda `firebase login` do PO (nenhuma conta autorizada na máquina).
+
+## 2026-12-07 — Teste de carga e capacidade
+
+- `server/scripts/load.mjs`: N jogadores virtuais com o ciclo real do cliente (coletar → evento WS → reconsultar → mover se recusado), IP por jogador via XFF de proxy confiável; orçamentos: p95 HTTP de jogo ≤ 250 ms, atraso de evento p95 ≤ 1 s, 0 5xx, 0 jobs sem evento.
+- Medido na composição **dev** (memória), porta isolada: 50 jogadores/45 s → 1518 req, p95 135 ms, evento p95 227 ms, 459 jobs todos com evento, 0 erros — **OK**. 200 jogadores/60 s → ~92 req/s, p95 1,8 s, evento p95 2,5 s, ainda 0 perdas e 0 erros — **satura**.
+- Diagnóstico por perfil de CPU (`--cpu-prof`), não por suposição: processo ~55% ocioso na janela de jogo; único custo relevante `structuredClone` (15%). Gargalo = fila única de transações do adaptador em memória clonando o mundo (só dev). O caminho de produção (PG com travas por linha + BullMQ) **não foi medido** (sem Docker; PGlite também é serial).
+- Capacidade de autenticação é limitada por projeto: scrypt N=2^17 ≈ 128 MiB e ~0,1 s por hash, 4 em paralelo (pool libuv) → rajada de 200 cadastros+logins levou ~38 s. Mitigações possíveis (decisão do PO): `UV_THREADPOOL_SIZE` (custa RAM: threads × 128 MiB), instâncias de autenticação separadas.
+- CI: passo de carga (50 jogadores, 30 s) no job `system` contra PostgreSQL+Redis reais, com override `docker-compose.load.yml` (TRUST_PROXY da bridge, só CI). M360 M05 × POV 19 segue 🟡 com evidência medida.
+- Backup: runbook `docs/runbooks/backup-e-restauracao.md` e ensaio `server/scripts/backup-drill.sh` no job `system` (para o servidor, dump, restaura em banco novo, compara contagens e trigger da auditoria). Riscos registrados: restaurar ressuscita sessões revogadas (procedimento revoga todas) e eliminações LGPD posteriores ao backup (falta registro externo de eliminações). Ensaio ainda não executado: depende da CI.
+
+## 2026-12-07 — CSP estrita no /play e uma regressão de build introduzida e corrigida
+
+- CSP com nonce por requisição (`src/middleware.ts`, política pura em `src/lib/security/csp.ts`, 100% testada), só em `/play` (DEC-18). Verificada **no navegador** em dev e num build de produção servido à parte: handlers inline injetados bloqueados; `eval` bloqueado em produção (`EvalError` + violação `script-src`); `connect-src` libera só o WS do jogo e bloqueia o resto; 0 scripts inline sem nonce.
+- Armadilhas de medição evitadas: (1) `curl` não executa JS — prova exige navegador; (2) o `eval` avaliado pela extensão via DevTools passa por `allowUnsafeEvalBlockedByCSP` — o teste válido roda o `eval` num tique posterior, dentro de script da página.
+- Achado: `upgrade-insecure-requests` reescreveu `ws://` → `wss://` (violação observada) — quebraria os eventos num deploy http. Removido; https passa a ser imposto por HSTS (sem includeSubDomains/preload: decisão do PO).
+- **Regressão que eu introduzi e capturei:** para o middleware compilar, tirei o `babel.config.js` da raiz (ele desligava o SWC). O build de produção passou a falhar em `/game/faction`. Prova por bisseção: a versão commitada (Babel) construía. Causa raiz: `GameProvider.tsx` usava `placeBuildingAtTile` no array de dependências de um hook 800 linhas antes de declará-lo — sob Babel ES5 virava `undefined` em silêncio (memo desatualizado); sob SWC, `ReferenceError`. Corrigido declarando antes de usar (bloco movido, sem mudança de lógica; tamanho do arquivo igual ao baseline S5). Varredura de todo o `src/` por dependências de hook usadas antes da declaração: nenhum outro caso.
+- Lição de processo: nenhum portão rodava `next build`. Adicionado ao job `gates` da CI.
+- Erro operacional meu: um build com `NEXT_DIST_DIR` (variável inexistente no Next) escreveu no `.next` do site de dev em uso; o site foi reiniciado com cache limpo. Pastas temporárias `D:/prismma-baseline-tmp` e `D:/prismma-swc-tmp` ficaram no disco (remoção barrada pela verificação de segurança; junções para `node_modules` desfeitas antes) — apagar manualmente.
+- Evidência: cliente 48 suítes/281 testes; ratchet, Gauntlet (0 regressões, 73 dívida) e validate PASS; M360 173/7/0, C = 96,1%.
+
+## 2026-12-07 — `npm run ci` nunca tinha passado nesta máquina (orquestrador, não os portões)
+
+- Achado ao retomar: `npm run ci` dava BLOCKED em Gauntlet e Validator, embora os dois passassem isolados. Causa: `ferramentas/ci.mjs` (1) usa `shell: true` no Windows sem pôr aspas nos argumentos e (2) faz `.split(' ')` no caminho padrão do validador; com a raiz em `D:\Prismma Game 2`, o Node recebia `D:\Prismma` (`Cannot find module`). As evidências anteriores vinham dos portões rodados um a um, não do orquestrador.
+- Correção local em `ferramentas/ci.mjs`: aspas nos argumentos com espaço quando há shell; o caminho padrão do validador deixa de ser dividido. **Desvio declarado:** a cópia deixa de ser idêntica a `.gaunlet/03-gauntlet/ci.mjs`. Pendente reportar e corrigir no repositório do Gaunlet.
+- Evidência: `npm run ci` → Gauntlet PASS (0 regressões, 73 dívida), Validator PASS, Jest 48 suítes/281 testes, VEREDITO PASS. Catraca de tipagem: 64 erros (baseline 66), PASS.
+
+## 2026-12-07 — Arqueologia 01: workspace "Prismma Game" do Firebase Studio
+
+- 9 workspaces encontrados no Firebase Studio (todos arquivados; o Studio será desligado em 22/03/2027). Escavado o primeiro: "Prismma Game" (`studio-1098550524`, projeto `prismma-online-legacy-forger`), desarquivado com autorização do PO.
+- Empacotado no próprio workspace (com `.git`, sem `node_modules`/`.next`); o PO extraiu em `Firebase_Arqueologia/`, agora no `.gitignore` (tem `.git` e `.env` próprios). SHA-256 conferido; `git fsck` limpo; 278 commits.
+- Achados: persistência em JSON no disco (sem Firestore); terminou com 404 sem solução; 38% dos prompts eram "continue". Inspirações: geração de itens em camadas (sem IA, peso em gramas), culling/LoD do mapa, gerador de mundo semeado com 14 biomas. Estudo: `docs/study/arqueologia-01-prismma-game.md`.
+- Falha de ferramenta: "Zip & Download" do Studio abriu uma aba de autenticação que não respondia à automação; o download foi concluído pelo PO.
+- Estudo aprofundado por camada (mesmo dia): mundo, motor de eventos, itens/loot, conteúdo, renderização, interface, admin, IA, difusão MMO. Achados: o código define 30 biomas, mas o gerador (semente 1338) só produz 14, e 16 são código morto; o gerador de itens nunca foi escrito (placeholders); preço de compra e venda vinha do cliente; o "redutor puro" usava `Math.random` e mutava o estado. Matriz de aproveitamento e 6 perguntas ao PO em `docs/study/arqueologia-01-prismma-game.md`. DEC-19 (itens em camadas) e DEC-20 (14 biomas) registradas por ordem do PO.
+- `D:\PRISMMA`, `D:\PRISMMA_DEF`, `D:\PRISMMA_FIREBASE`: outro projeto, por indicação do PO; fora da arqueologia.
+- Respostas do PO à arqueologia: 30 biomas (DEC-21), sistema de embarcações para água (DEC-22), moeda no loot adiada para estudo após biomas e criaturas (DEC-23), arte de IA como placeholder (DEC-24), fim da escavação no Firebase (DEC-25). Em aberto: semântica do `modifierBudget` e escolha de raridade e requisito de item.
+- PO concorda com as recomendações (DEC-26: `modifierBudget` como faixa de rolagem; DEC-27: raridade por tabela de peso da fonte, qualidade e raridade em eixos separados, sem nível de item).
+- Leitura integral dos 23 documentos da arqueologia (blueprint, 4 planos, 18 specs): visão consolidada em `docs/study/arqueologia-01-prismma-game.md` §3.10. Novas perguntas ao PO: (7) reposição de recursos dos hexes; (8) tempo de movimento por bioma.
+
+## 2026-12-07 — Spec 002 (Mundo: 30 biomas e gerador procedural) concluída
+
+- Gerador puro no domínio (`world-noise.ts`, `world-gen.ts`): ruído semeado, FBM com máscara de ilha, campos normalizados por posto, clima ranqueado só na terra, classificação por regras de conteúdo com validação (inclusive regra inalcançável). Semente 1338, raio 42: 5.419 hexes em 230 ms, 30/30 biomas, água 38,0%.
+- `world_meta` + `world_audit` (migração 007): o loader recusa mundo divergente ou legado; a troca só acontece por `npm run regenerate-world -- --confirm --operator <quem>`, numa transação (cancela jobs ativos, realoca quem fica fora do mundo ou na água, audita).
+- Movimento para Mar ou Arquipélago → `REQUIRES_VESSEL` até a spec de embarcações (DEC-22).
+- Cliente: tabela de 30 biomas (nome, cor, sigla única de 2 letras, arte para 7), contraste medido; arte de IA em `public/biomes/`.
+- `tsconfig.json` passa a excluir `Firebase_Arqueologia/` (a pasta inflava a catraca de 66 para 452 erros). `dev.ts` aceita `CONTENT_FILE` para testar cenários ao vivo.
+- Evidência: servidor 355 verdes e 20 pulados, cobertura 99,25% linhas / 93,81% ramos; `npm run ci` PASS; catraca 64 (base 66); smoke OK; prova ao vivo `REQUIRES_VESSEL`. Detalhes por tarefa em `.specify/specs/002-mundo-30-biomas/tasks.md`.

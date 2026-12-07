@@ -1,0 +1,212 @@
+/**
+ * Suíte de contrato da porta UnitOfWork/GameStore.
+ * Todo adaptador (memória, Postgres) DEVE passar nela — ver docs/central-system.md §5.
+ */
+import type { ActionJob } from '../../src/domain/action-job';
+import type { GameStore, UnitOfWork } from '../../src/application/ports';
+import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
+import { characterSeed, WOOD } from '../support/world';
+
+export type StoreFactory = (seed: MemoryWorldSeed) => Promise<UnitOfWork>;
+
+export const C1 = '00000000-0000-4000-8000-0000000000c1';
+const C2 = '00000000-0000-4000-8000-0000000000c2';
+const C3 = '00000000-0000-4000-8000-0000000000c3';
+const P1 = '00000000-0000-4000-8000-0000000000a1';
+const J1 = '00000000-0000-4000-8000-0000000000f1';
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const SEED: MemoryWorldSeed = {
+  characters: [
+    characterSeed(C1, { playerId: P1 }),
+    characterSeed(C2, { playerId: uuid(902) }),
+    characterSeed(C3, { playerId: uuid(903) }),
+  ],
+  tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } }],
+  resources: [WOOD],
+  items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+};
+
+const job = (overrides: Partial<ActionJob> = {}): ActionJob => ({
+  id: J1,
+  characterId: C1,
+  type: 'GATHER',
+  resourceId: 'wood',
+  target: { q: 0, r: 0 },
+  status: 'PENDING',
+  createdAt: 0,
+  completesAt: 100,
+  ...overrides,
+});
+
+const gather = (quantity: number) => ({
+  characterId: C1,
+  tile: { q: 0, r: 0 },
+  resource: WOOD,
+  quantity,
+  weightAddedGrams: quantity * 1000,
+  skills: [{ skillId: 'woodcutting', value: 101, isLocked: false }],
+});
+
+export function describeGameStoreContract(name: string, factory: StoreFactory): void {
+  describe(`contrato GameStore — ${name}`, () => {
+    let uow: UnitOfWork;
+    const tx = <T>(work: (store: GameStore) => Promise<T>) => uow.run(work);
+    beforeEach(async () => {
+      uow = await factory(SEED);
+    });
+
+    it('lê personagem com etiquetas de ferramenta derivadas do inventário', async () => {
+      const c = await tx((s) => s.lockCharacter(C1));
+      expect(c).toMatchObject({ id: C1, playerId: P1, busyJobId: null, inventoryWeightCurrent: 2000, toolTags: ['axe'] });
+      expect(await tx((s) => s.lockCharacter(uuid(999)))).toBeNull();
+    });
+
+    it('insertCharacter cria com skills, itens e peso; nome repetido é NAME_TAKEN', async () => {
+      const novo = {
+        id: uuid(500),
+        playerId: P1,
+        name: 'Aethelred',
+        position: { q: 0, r: 0 },
+        skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+        startingItems: { 'primitive-axe': 1, wood: 2 },
+        inventoryWeightMax: 30_000,
+        isOnline: true,
+      };
+      expect(await tx((s) => s.insertCharacter(novo))).toBe('OK');
+      expect(await tx((s) => s.lockCharacter(uuid(500)))).toMatchObject({
+        playerId: P1, busyJobId: null, isOnline: true, toolTags: ['axe'], inventoryWeightCurrent: 4000, skills: novo.skills,
+      });
+      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(501) }))).toBe('NAME_TAKEN');
+    });
+
+    it('presença: setPlayerOnline marca os personagens do jogador; markAllOffline zera todos', async () => {
+      await tx((s) => s.setPlayerOnline(P1, false));
+      expect((await tx((s) => s.lockCharacter(C1)))?.isOnline).toBe(false);
+      await tx((s) => s.setPlayerOnline(P1, true));
+      expect((await tx((s) => s.lockCharacter(C1)))?.isOnline).toBe(true);
+      await tx((s) => s.markAllOffline());
+      expect((await tx((s) => s.lockCharacter(C1)))?.isOnline).toBe(false);
+    });
+
+    it('moveCharacter atualiza a posição', async () => {
+      await tx((s) => s.moveCharacter(C1, { q: 1, r: -1 }));
+      expect((await tx((s) => s.lockCharacter(C1)))?.position).toEqual({ q: 1, r: -1 });
+    });
+
+    it('job de movimento persiste sem recurso', async () => {
+      await tx((s) => s.insertJob(job({ id: uuid(800), type: 'MOVE', resourceId: null, target: { q: 1, r: 0 } })));
+      expect(await tx((s) => s.claimDueJob(uuid(800), 99_999_999))).toMatchObject({ type: 'MOVE', resourceId: null, target: { q: 1, r: 0 } });
+    });
+
+    it('setSkillLock altera só a trava da skill indicada', async () => {
+      await tx((s) => s.setSkillLock(C1, 'woodcutting', true));
+      expect((await tx((s) => s.lockCharacter(C1)))?.skills).toEqual([{ skillId: 'woodcutting', value: 100, isLocked: true }]);
+    });
+
+    it('lê tile e recurso; ausentes viram null', async () => {
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } });
+      expect(await tx((s) => s.lockTile({ q: 5, r: 5 }))).toBeNull();
+      expect(await tx((s) => s.getResource('wood'))).toEqual(WOOD);
+      expect(await tx((s) => s.getResource('x'))).toBeNull();
+    });
+
+    it('recusa job com id duplicado', async () => {
+      await tx((s) => s.insertJob(job()));
+      await expect(tx((s) => s.insertJob(job()))).rejects.toThrow();
+    });
+
+    it('claimDueJob: só PENDING vencido, e só uma vez', async () => {
+      await tx((s) => s.insertJob(job()));
+      expect(await tx((s) => s.claimDueJob(J1, 99))).toBeNull();
+      expect(await tx((s) => s.claimDueJob(J1, 100))).toMatchObject({ id: J1, status: 'RESOLVING' });
+      expect(await tx((s) => s.claimDueJob(J1, 100))).toBeNull();
+      expect(await tx((s) => s.claimDueJob(uuid(998), 100))).toBeNull();
+    });
+
+    it('finishJob respeita a máquina de estados', async () => {
+      await tx((s) => s.insertJob(job()));
+      await expect(tx((s) => s.finishJob(J1, 'DONE'))).rejects.toThrow(/transição inválida/);
+      await tx((s) => s.claimDueJob(J1, 100));
+      await tx((s) => s.finishJob(J1, 'DONE'));
+      await expect(tx((s) => s.finishJob(J1, 'CANCELLED'))).rejects.toThrow(/transição inválida/);
+      await expect(tx((s) => s.finishJob(uuid(998), 'DONE'))).rejects.toThrow();
+    });
+
+    it('applyGather move recurso do tile para o inventário e atualiza peso e skills', async () => {
+      await tx((s) => s.applyGather(gather(3)));
+      const c = await tx((s) => s.lockCharacter(C1));
+      expect(c?.inventoryWeightCurrent).toBe(5000);
+      expect(c?.skills).toEqual([{ skillId: 'woodcutting', value: 101, isLocked: false }]);
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.resources.wood).toBe(7);
+    });
+
+    it('applyGather com quantidade 0 não cria item', async () => {
+      await tx((s) => s.applyGather(gather(0)));
+      expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(2000);
+    });
+
+    it('applyGather recusa deixar o tile negativo ou tile inexistente', async () => {
+      await expect(tx((s) => s.applyGather(gather(11)))).rejects.toThrow();
+      await expect(tx((s) => s.applyGather({ ...gather(1), tile: { q: 9, r: 9 } }))).rejects.toThrow();
+    });
+
+    it('setCharacterBusy em personagem inexistente falha', async () => {
+      await expect(tx((s) => s.setCharacterBusy(uuid(999), null))).rejects.toThrow();
+    });
+
+    it('findOverdueJobIds: só PENDING vencidos, ordem de vencimento, com limite', async () => {
+      await tx(async (s) => {
+        await s.insertJob(job({ id: uuid(1), characterId: C1, completesAt: 50 }));
+        await s.insertJob(job({ id: uuid(2), characterId: C2, completesAt: 10 }));
+        await s.insertJob(job({ id: uuid(3), characterId: C3, completesAt: 500 }));
+      });
+      expect(await tx((s) => s.findOverdueJobIds(100, 10))).toEqual([uuid(2), uuid(1)]);
+      expect(await tx((s) => s.findOverdueJobIds(100, 1))).toEqual([uuid(2)]);
+    });
+
+    it('outbox: eventos saem em ordem com dono e id; publicados não voltam', async () => {
+      const ev = (jobId: string, type: 'ACTION_STARTED' | 'ACTION_COMPLETED') => ({ type, characterId: C1, jobId, occurredAt: 10, payload: { n: 1 } });
+      await tx(async (s) => {
+        await s.appendEvent(ev(uuid(700), 'ACTION_STARTED'));
+        await s.appendEvent(ev(uuid(700), 'ACTION_COMPLETED'));
+      });
+      const pending = await tx((s) => s.fetchUnpublishedEvents(10));
+      expect(pending.map((e) => [e.type, e.playerId, e.payload])).toEqual([
+        ['ACTION_STARTED', P1, { n: 1 }],
+        ['ACTION_COMPLETED', P1, { n: 1 }],
+      ]);
+      expect(pending[0]!.eventId).toBeLessThan(pending[1]!.eventId);
+      await tx((s) => s.markEventsPublished([pending[0]!.eventId], 20));
+      expect((await tx((s) => s.fetchUnpublishedEvents(10))).map((e) => e.type)).toEqual(['ACTION_COMPLETED']);
+      expect(await tx((s) => s.fetchUnpublishedEvents(0))).toEqual([]);
+    });
+
+    it('deleteCharactersOf (LGPD): apaga personagens, jobs e eventos do jogador; os de outros ficam; o relay segue', async () => {
+      await tx(async (s) => {
+        await s.insertJob(job());
+        await s.setCharacterBusy(C1, J1);
+        await s.appendEvent({ type: 'ACTION_STARTED', characterId: C1, jobId: J1, occurredAt: 10, payload: {} });
+        await s.appendEvent({ type: 'ACTION_STARTED', characterId: C2, jobId: uuid(701), occurredAt: 11, payload: {} });
+      });
+      expect(await tx((s) => s.deleteCharactersOf(P1))).toBe(1);
+      expect(await tx((s) => s.lockCharacter(C1))).toBeNull();
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toBeNull();
+      expect((await tx((s) => s.fetchUnpublishedEvents(10))).map((e) => e.characterId)).toEqual([C2]);
+      expect(await tx((s) => s.lockCharacter(C2))).not.toBeNull();
+      expect(await tx((s) => s.deleteCharactersOf(P1))).toBe(0);
+    });
+
+    it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
+      await expect(
+        tx(async (s) => {
+          await s.insertJob(job());
+          await s.setCharacterBusy(C1, J1);
+          throw new Error('aborta');
+        }),
+      ).rejects.toThrow('aborta');
+      expect(await tx((s) => s.claimDueJob(J1, 1000))).toBeNull();
+      expect((await tx((s) => s.lockCharacter(C1)))?.busyJobId).toBeNull();
+    });
+  });
+}

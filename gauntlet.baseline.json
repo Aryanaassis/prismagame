@@ -1,0 +1,463 @@
+{
+  "version": 1,
+  "files": {
+    "src/app/admin/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'AdminDashboard'",
+        "value": 99
+      }
+    ],
+    "src/app/api/pixellab-proxy/route.ts": [
+      {
+        "gate": "S1",
+        "subject": "função 'POST'",
+        "value": 63
+      }
+    ],
+    "src/app/game/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'WorldMapPage'",
+        "value": 343
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'WorldMapPage'",
+        "value": 42
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 7
+      }
+    ],
+    "src/app/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'Home'",
+        "value": 67
+      }
+    ],
+    "src/app/pixellab-demo/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'PixellabDemoPage'",
+        "value": 269
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'PixellabDemoPage'",
+        "value": 26
+      }
+    ],
+    "src/app/sprites/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'SpritesPage'",
+        "value": 319
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/app/unified/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'UnifiedInterfacePage'",
+        "value": 84
+      }
+    ],
+    "src/components/admin/CreatureSpawnManager.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'CreatureSpawnManager'",
+        "value": 285
+      }
+    ],
+    "src/components/admin/GameElementSelector.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'GameElementSelector'",
+        "value": 139
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'GameElementSelector'",
+        "value": 16
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/admin/HerbSpawnManager.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'HerbSpawnManager'",
+        "value": 290
+      }
+    ],
+    "src/components/admin/SpriteCreator.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'SpriteCreator'",
+        "value": 647
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'SpriteCreator'",
+        "value": 55
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/admin/SpriteManager.tsx": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 858
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'SpriteManager'",
+        "value": 238
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'SpriteManager'",
+        "value": 33
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'SpriteManager_Duplicate_Removed'",
+        "value": 239
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'SpriteManager_Duplicate_Removed'",
+        "value": 33
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 8
+      }
+    ],
+    "src/components/admin/SpriteUpload.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'SpriteUpload'",
+        "value": 342
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'SpriteUpload'",
+        "value": 33
+      }
+    ],
+    "src/components/game/AlchemyLabPanel.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 8
+      }
+    ],
+    "src/components/game/battle-status.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 7
+      }
+    ],
+    "src/components/game/BattleView.tsx": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1145
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'BattleView'",
+        "value": 1133
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'BattleView'",
+        "value": 359
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 11
+      }
+    ],
+    "src/components/game/CraftingPanel.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 9
+      }
+    ],
+    "src/components/game/DungeonView.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'DungeonView'",
+        "value": 114
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'DungeonView'",
+        "value": 16
+      }
+    ],
+    "src/components/game/EquipmentInventoryPanel.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/game/GameProvider.tsx": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 2721
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 10
+      }
+    ],
+    "src/components/game/GameView.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 9
+      }
+    ],
+    "src/components/game/item-icons.tsx": [
+      {
+        "gate": "S2",
+        "subject": "função 'getItemIconById'",
+        "value": 17
+      }
+    ],
+    "src/components/game/page.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'WorldMapPage'",
+        "value": 176
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'WorldMapPage'",
+        "value": 26
+      }
+    ],
+    "src/components/game/PlayerProfilePanel.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/game/QuestsPanel.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/game/RegionGrid.tsx": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1284
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 8
+      }
+    ],
+    "src/components/game/RegionView.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'RegionView'",
+        "value": 222
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'RegionView'",
+        "value": 48
+      },
+      {
+        "gate": "S4",
+        "subject": "função 'RegionView'",
+        "value": 6
+      }
+    ],
+    "src/components/game/SpriteDemo.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/game/TileActions.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/components/game/WorldEvents.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'WorldEvents'",
+        "value": 52
+      }
+    ],
+    "src/components/layout/DockLayout.tsx": [
+      {
+        "gate": "S1",
+        "subject": "função 'DockLayout'",
+        "value": 366
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'DockLayout'",
+        "value": 55
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 9
+      }
+    ],
+    "src/components/ui/chart.tsx": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 7
+      }
+    ],
+    "src/components/ui/sidebar.tsx": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 764
+      }
+    ],
+    "src/hooks/usePixellab.ts": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 7
+      }
+    ],
+    "src/lib/__tests__/pixellab-client.test.ts": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/lib/__tests__/types.test.ts": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/lib/alchemy-data.ts": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1148
+      }
+    ],
+    "src/lib/data.ts": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1260
+      }
+    ],
+    "src/lib/herb-spawn-config.ts": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1122
+      }
+    ],
+    "src/lib/pixellab-client.ts": [
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ],
+    "src/lib/pixellab-examples.ts": [
+      {
+        "gate": "S1",
+        "subject": "função 'exampleCreateDungeonTiles'",
+        "value": 54
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'exampleCreatePartyMembers'",
+        "value": 67
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'exampleCreateMultipleBiomes'",
+        "value": 75
+      }
+    ],
+    "src/lib/pixellab-utils.ts": [
+      {
+        "gate": "S1",
+        "subject": "função 'createCompleteCharacter'",
+        "value": 56
+      },
+      {
+        "gate": "S1",
+        "subject": "função 'createConnectedTilesets'",
+        "value": 54
+      }
+    ],
+    "src/lib/pixellab.ts": [
+      {
+        "gate": "S1",
+        "subject": "função 'batchCreateAssets'",
+        "value": 64
+      },
+      {
+        "gate": "S2",
+        "subject": "função 'batchCreateAssets'",
+        "value": 13
+      }
+    ],
+    "src/lib/sprites.ts": [
+      {
+        "gate": "S5",
+        "subject": "arquivo",
+        "value": 1442
+      },
+      {
+        "gate": "S3",
+        "subject": "arquivo",
+        "value": 6
+      }
+    ]
+  }
+}

@@ -1,0 +1,81 @@
+import { actionProgress, errorMessage, formatKg, formatSkill, tileActions } from '../view-model';
+import type { Catalog, CharacterState, Tile } from '../protocol';
+
+const CATALOG: Catalog = {
+  items: [
+    { id: 'primitive-axe', name: 'Machado Primitivo', weightGrams: 2000, toolTag: 'axe' },
+    { id: 'wood', name: 'Madeira', weightGrams: 1000, toolTag: null },
+    { id: 'fruit', name: 'Frutas', weightGrams: 200, toolTag: null },
+  ],
+  resources: [
+    { id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' },
+    { id: 'fruit', itemId: 'fruit', requiredSkillId: 'foraging', requiredToolTag: null },
+  ],
+};
+
+const HERO: CharacterState = {
+  id: 'c',
+  name: 'Ana',
+  position: { q: 0, r: 0 },
+  isOnline: true,
+  skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+  inventory: { 'primitive-axe': 1 },
+  inventoryWeightCurrent: 2000,
+  inventoryWeightMax: 30000,
+  activeJob: null,
+};
+
+const tile = (q: number, r: number, resources: Record<string, number> = {}): Tile => ({ coord: { q, r }, terrain: 'FOREST', resources });
+
+describe('formatação', () => {
+  it('skill e peso', () => {
+    expect(formatSkill(100)).toBe('10.0');
+    expect(formatSkill(1234)).toBe('123.4');
+    expect(formatKg(2500)).toMatch(/^2,5 kg$/);
+  });
+  it('mensagens de erro conhecidas e genérica', () => {
+    expect(errorMessage('BUSY')).toBe('Seu personagem já está ocupado.');
+    expect(errorMessage('QUALQUER')).toBe('Algo deu errado. Tente novamente.');
+    expect(errorMessage('REQUIRES_VESSEL')).toBe('É preciso uma embarcação para entrar na água.');
+  });
+});
+
+describe('tileActions (menu contextual)', () => {
+  it('no próprio hexágono: coletar recursos com estoque, com motivo quando indisponível', () => {
+    expect(tileActions(tile(0, 0, { wood: 5, fruit: 3, stone: 0 }), HERO, CATALOG)).toEqual([
+      { kind: 'gather', resourceId: 'wood', label: 'Coletar Madeira', enabled: true },
+      { kind: 'gather', resourceId: 'fruit', label: 'Coletar Frutas', enabled: false, hint: 'Você não tem a habilidade necessária.' },
+    ]);
+  });
+
+  it('sem a ferramenta exigida', () => {
+    const semMachado = { ...HERO, inventory: {} };
+    expect(tileActions(tile(0, 0, { wood: 5 }), semMachado, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Você não tem a ferramenta necessária.' });
+  });
+
+  it('itens desconhecidos no inventário não contam como ferramenta', () => {
+    const estranho = { ...HERO, inventory: { 'item-sumido': 1 } };
+    expect(tileActions(tile(0, 0, { wood: 5 }), estranho, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Você não tem a ferramenta necessária.' });
+  });
+
+  it('recurso fora do catálogo usa o id como nome', () => {
+    expect(tileActions(tile(0, 0, { gem: 1 }), HERO, CATALOG)).toEqual([{ kind: 'gather', resourceId: 'gem', label: 'Coletar gem', enabled: true }]);
+  });
+
+  it('vizinho: mover; longe: nada; ocupado: tudo desabilitado', () => {
+    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá', enabled: true }]);
+    expect(tileActions(tile(2, 0), HERO, CATALOG)).toEqual([]);
+    const busy = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
+    expect(tileActions(tile(1, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false });
+    expect(tileActions(tile(0, 0, { wood: 1 }), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
+  });
+});
+
+describe('actionProgress', () => {
+  it('fração limitada a [0, 1]', () => {
+    expect(actionProgress(0, 100, 50)).toBe(0.5);
+    expect(actionProgress(0, 100, -10)).toBe(0);
+    expect(actionProgress(0, 100, 500)).toBe(1);
+    expect(actionProgress(100, 100, 0)).toBe(1);
+  });
+});

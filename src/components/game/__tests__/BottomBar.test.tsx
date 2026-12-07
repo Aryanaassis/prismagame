@@ -19,6 +19,7 @@ jest.mock('lucide-react', () => ({
   Star: () => <div data-testid="star-icon">Star</div>,
   Hammer: () => <div data-testid="hammer-icon">Hammer</div>,
   Scroll: () => <div data-testid="scroll-icon">Scroll</div>,
+  FlaskConical: () => <div data-testid="flask-conical-icon">FlaskConical</div>,
 }));
 
 // Mock data
@@ -117,6 +118,7 @@ describe('BottomBar', () => {
     expect(screen.getByTestId('scroll-icon')).toBeInTheDocument();
     expect(screen.getByTestId('message-icon')).toBeInTheDocument();
     expect(screen.getByTestId('scroll-text-icon')).toBeInTheDocument();
+    expect(screen.getByTestId('flask-conical-icon')).toBeInTheDocument();
   });
 
   it('should handle missing player context gracefully', () => {

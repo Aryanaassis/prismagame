@@ -1,0 +1,58 @@
+/**
+ * Composição do servidor HTTP (Fastify). Sem regra de negócio: só fronteira, validação e mapeamento.
+ */
+import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAccountRoutes, type AccountRouteDeps } from './account-routes';
+import { registerAdminRoutes, type AdminRouteDeps } from './admin-routes';
+import { registerCharacterRoutes, type CharacterRouteDeps } from './character-routes';
+import { registerPrivacyRoutes } from './privacy-routes';
+import type { RateLimiter } from './rate-limiter';
+
+export type HttpDeps = AccountRouteDeps &
+  CharacterRouteDeps &
+  AdminRouteDeps & {
+    readonly logger?: boolean;
+    /** Proxies confiáveis (IPs/CIDRs): só deles o X-Forwarded-For define o IP do cliente (rate limit). */
+    readonly trustedProxies?: readonly string[];
+    /** Limite global por IP em TODAS as rotas (anti-flood); o de autenticação é adicional e mais estrito. */
+    readonly requestRateLimiter?: RateLimiter;
+  };
+
+const BODY_LIMIT_BYTES = 16 * 1024;
+
+export function buildHttpServer(deps: HttpDeps): FastifyInstance {
+  const app = Fastify({
+    logger: deps.logger ?? false,
+    bodyLimit: BODY_LIMIT_BYTES,
+    trustProxy: deps.trustedProxies && deps.trustedProxies.length > 0 ? [...deps.trustedProxies] : false,
+    // Sem coerção e sem remoção silenciosa de campos: entrada fora do contrato é 400.
+    ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allErrors: false } },
+  });
+
+  const limiter = deps.requestRateLimiter;
+  if (limiter) {
+    app.addHook('onRequest', async (request, reply) => {
+      if (!limiter.allow(request.ip)) await reply.code(429).header('retry-after', '1').send({ error: 'RATE_LIMITED' });
+    });
+  }
+
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('cache-control', 'no-store');
+    reply.header('referrer-policy', 'no-referrer');
+    return payload;
+  });
+
+  app.setErrorHandler((error: { statusCode?: number; validation?: unknown }, request, reply) => {
+    if (error.validation) return reply.code(400).send({ error: 'INVALID_REQUEST' });
+    request.log.error(error);
+    return reply.code(error.statusCode && error.statusCode < 500 ? error.statusCode : 500).send({ error: 'INTERNAL_ERROR' });
+  });
+
+  app.get('/healthz', async () => ({ status: 'ok' }));
+  registerAccountRoutes(app, deps);
+  registerCharacterRoutes(app, deps);
+  registerAdminRoutes(app, deps);
+  registerPrivacyRoutes(app, deps);
+  return app;
+}

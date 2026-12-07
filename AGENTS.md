@@ -1,0 +1,150 @@
+# AGENTS.md — Prismma Eternal
+
+> **Leia `.gaunlet/AGENTS.md` ANTES de qualquer trabalho.** O Gaunlet é a bíblia universal.
+> Este arquivo define a identidade e as regras ESPECÍFICAS deste projeto; o Gaunlet define o que vale para TODOS.
+> Hierarquia (Diretriz Zero): este `AGENTS.md` > `CLAUDE.md` > `.specify/specs/` > código.
+
+---
+
+## 0. Diretriz de Engenharia (DEC-04, ordem do PO em 2026-12-06)
+
+> **Objetivo:** entregar o MMO Prismma Eternal. O que não existe ganha um plano robusto **antes** do código.
+> **Padrão:** as práticas mais maduras da indústria para sistemas complexos. Não é sugestão: é portão.
+
+| Área | Norma adotada | Como é verificada aqui |
+|---|---|---|
+| Processo | SDD (spec → plano → tasks → código), Definition of Ready/Done | `.specify/specs/`, `validate.mjs` |
+| Arquitetura | Clean/Hexagonal Architecture (portas e adaptadores), C4 para documentação, ADRs | portão A1, `docs/central-system.md`, `.mom/memory/decisions.json` |
+| Qualidade de produto | ISO/IEC 25010 (confiabilidade, segurança, manutenibilidade, desempenho) | M360 em cada marco |
+| Testes | Pirâmide de testes, TDD, **contract tests** de portas, integração com banco real, cobertura do servidor ≥ 95% linhas e ≥ 90% ramos | Jest + `coverageThreshold`, CI com PostgreSQL |
+| Consistência | Fonte única da verdade no PostgreSQL, transações ACID, transactional outbox, resolução idempotente, reconciliação | contract suite + teste de concorrência (SC-001) |
+| Segurança | OWASP ASVS nível 2, OWASP Top 10, menor privilégio, zero segredos no repositório (12-factor) | rito adversário, `npm audit`, revisão de rotas |
+| Operação | SLOs explícitos, logs estruturados, métricas, migrações só para frente | `docs/central-system.md` §7 |
+| Versionamento | Git Flow do Manifesto Cap. VI (`master`/`develop`/`feature/*`), Conventional Commits, SemVer, PR com revisão + CI verde | CI (`.github/workflows/ci.yml`) |
+| Dívida | Nunca escondida: baseline do Gauntlet e **catraca** de tipagem (só pode cair) | `gauntlet.baseline.json`, `ferramentas/tsc-baseline.json` |
+
+**Regras derivadas:**
+1. Código novo nasce limpo: o Gauntlet passa **sem baseline** em `server/`.
+2. Nenhuma fórmula de jogo é inventada: o que o manifesto não define vira **parâmetro de conteúdo** com valor provisório marcado e uma pergunta aberta ao PO (spec 001, seção Q).
+3. Nenhum portão de CI usa `continue-on-error`. Dívida antiga entra no baseline ou na catraca.
+
+---
+
+## 1. Identidade
+
+| Item | Valor |
+|---|---|
+| Produto | Prismma Eternal — simulador de sociedade medieval fantástica, massivo e persistente, em mapa hexagonal (Manifesto Cap. I) |
+| Servidor (alvo canônico) | Node.js + TypeScript (`server/`), PostgreSQL, Redis, WebSocket, Docker (Manifesto Cap. II Art. 4) |
+| Cliente | Next.js 15 · React 18 · TypeScript · Tailwind · Radix/Shadcn (`src/`) |
+| Estado atual do cliente | **Protótipo single-player** (estado em `localStorage`, regras em componentes). Referência de UX, **não** de regras |
+| Testes | Cliente: Jest + Testing Library (`src/**/__tests__/`). Servidor: Jest + ts-jest (`server/test/`) |
+| Rodar o cliente | `npm run dev` → `http://localhost:9002/` |
+| Arquitetura | [`docs/central-system.md`](docs/central-system.md) · Roteiro: [`docs/implementation-guide.md`](docs/implementation-guide.md) |
+
+### Hierarquia das fontes de design (achado de 1ª classe, 2026-12-06)
+1. **Manifestos** `docs/Manifesto do Mundo Vindouro Capítulo I–VI` — declaram-se "a Lei"; desvio exige novo artigo.
+2. Specs SDD (`.specify/specs/`).
+3. Estudos e planos (`docs/study/`, `docs/plano-*.md`, `docs/subsystems/`, `Info/`).
+4. `docs/blueprint.md` e o protótipo em `src/` — **divergem do manifesto em vários pontos** (tabela abaixo).
+
+| Tema | Manifesto (vence) | Divergente | Status |
+|---|---|---|---|
+| Backend | PostgreSQL + Redis + Node (Cap. II Art. 4) | Firebase/Firestore (`docs/blueprint.md`); `firebase` em `package.json` | Manifesto adotado (DEC-05) |
+| Taxa de mercado | 5% ajustável pelo prefeito (Cap. IV 3.2) | 1% (`src/lib/economy.ts`) | Protótipo é dívida; corrigir na Fase II |
+| Atributos/vida base | 4 atributos, vida/vigor/mana 100 (Cap. II 1.2) | 5 atributos (inclui `speed`), vida 50, mana 20 (`src/lib/data.ts`) | Servidor segue o manifesto |
+| Combate | Fórmulas de acerto/dano/mitigação (Cap. IV 1.1) | variação aleatória e crítico próprios (`BattleView.tsx`) | Fase II implementa o manifesto |
+| Fluxo git | "GitHub Flow" (Cap. II Art. 4) **×** Git Flow master/develop/feature (Cap. VI Art. 3) | — | **Conflito interno do manifesto**; adotado Cap. VI (mais específico e posterior), pendente PO (DEC-06) |
+
+### Conexão com o Gaunlet
+`.gaunlet` é uma **junção local** para `D:\Gaunlet`, fora do git. Em outra máquina: `cmd /c mklink /J .gaunlet <caminho>` (Windows) ou `ln -s <caminho> .gaunlet`.
+
+---
+
+## 2. Imutáveis (Art. VIII)
+
+> Fonte: **os manifestos**, não o protótipo. Nada abaixo muda sem ordem expressa do PO. Espelho em [`.mom/constraints/rules.json`](.mom/constraints/rules.json).
+
+| ID | Sujeito | Regra | Fonte |
+|---|---|---|---|
+| IMM-001 | Esquema de dados | Entidades e tipos do Códice (Players, Characters, Skills, CharacterSkills, Items, CharacterInventory, HexTiles, Clans) | Cap. II Art. 1 |
+| IMM-002 | Fluxo de Ação | Iniciação → validação no servidor → job → resolução atômica → notificação | Cap. II Art. 2 |
+| IMM-003 | Unidades | Skills inteiras ×10 (teto total 7000); peso em gramas; coordenadas axiais | Cap. II 1.2–1.3, Art. 3 |
+| IMM-004 | Duração de ação | `base_time / (1 + skill * 0.01)` | Cap. II Art. 2 |
+| IMM-005 | Leis de sistema | Fórmulas de combate, Protocolo de Prioridade, sumidouros/fontes de moeda, governança e guerra | Cap. IV |
+| IMM-006 | Escopo e portões de fase | MVP restrito; fases com critérios de saída | Cap. VI |
+| IMM-007 | Proteções de estabilidade | Rollback transacional, resolução idempotente, reconciliador, índice de job ativo único | `docs/central-system.md` §5 |
+
+Os valores do protótipo (`SELLING_CONFIG`, veneno, prontidão, tabelas de caça) **não** são imutáveis: são dívida a reconciliar com o Cap. IV.
+
+---
+
+## 3. Camadas (anéis A1) — [`ferramentas/gauntlet.config.json`](ferramentas/gauntlet.config.json)
+
+**Servidor (`server/src/`)**, imports relativos e portanto verificados pelo A1:
+
+| Anel | Pasta | Pode importar |
+|---:|---|---|
+| 0 | `domain/` | nada |
+| 1 | `application/` | `domain` |
+| 2 | `adapters/` | `domain`, `application` |
+| 3 | `main/` | tudo |
+
+**Cliente (`src/`)**: `lib`=0 · `ai`/`hooks`/`contexts`=1 · `components`=2 · `app`=3.
+
+> ⚠️ **Limitações conhecidas do `gauntlet.mjs` universal** (reportar ao repositório do Gaunlet):
+> 1. só verifica imports relativos, e o cliente usa majoritariamente o alias `@/` (≈416 de ≈508 imports);
+> 2. casa anéis **por prefixo** (`"application".startsWith("app")`), por isso as chaves do servidor vêm antes em `rings`. Sonda negativa (import `domain → adapters`) comprovou que o A1 bloqueia no servidor.
+
+---
+
+## 4. Build & test
+
+```bash
+# Cliente e portões
+npm test                     # Jest do cliente
+npm run gauntlet:all         # S1-S5, A1, N1 na árvore (contra o baseline)
+npm run validate:docs        # links .md + .mom + specs
+npm run typecheck:ratchet    # tsc do cliente: erros só podem cair
+npm run ci                   # gauntlet + validate + jest
+
+# Servidor (em server/)
+npm test                     # domínio, aplicação, contratos (memória + PostgreSQL/PGlite)
+npm run test:coverage        # com limiares de cobertura
+TEST_DATABASE_URL=postgres://… npm test   # + PostgreSQL real e concorrência multi-conexão
+```
+
+Node.js: nesta máquina há um Node 22 LTS **portátil** em `%LOCALAPPDATA%\Programs\node-portable` (fora do PATH do sistema).
+
+---
+
+## 5. Definition of Done
+
+Lista universal: [`.gaunlet/06-steering-por-projeto/definition-of-done.md`](.gaunlet/06-steering-por-projeto/definition-of-done.md). Específico deste projeto:
+- Gauntlet sem regressão; `server/` sem baseline.
+- Servidor: cobertura nos limiares e suíte de contrato verde em **todos** os adaptadores.
+- Feature exercitada de ponta a ponta (navegador ou cliente de teste), não só unitário.
+- Commit em Conventional Commits descrevendo o que mudou.
+
+---
+
+## 6. Dívida declarada (medida em 2026-12-06, Node 22.23.5)
+
+| Item | Situação |
+|---|---|
+| Segurança | ✅ path traversal em `user-sprites` corrigido · ✅ proxy restrito (lista de endpoints, sem CORS aberto) · ✅ `.kilocode/mcp.json` fora do git. **Pendente do PO:** trocar as chaves Pixellab e Brave expostas em disco; renomear `NEXT_PUBLIC_PIXELLAB_API_KEY` → `PIXELLAB_API_KEY` em `.env.local`. `/admin` sem autenticação (resolvido pelo servidor na Fase I) |
+| Testes do cliente | 226/226 verdes (38 suítes) |
+| Tipagem do cliente | 66 erros (`tsc --noEmit`), sob catraca; `next.config.ts` ignora erros de build |
+| Gauntlet | 73 itens no baseline (S1, S2, S3, S4, S5), 0 regressões |
+| Dependências | `genkit` importado e não declarado (código morto); `firebase` declarado e não usado |
+| Fonte de verdade do cliente | conteúdo duplicado entre `lib/data.ts` e `lib/game-catalog.ts` |
+| Docs | ✅ 0 links quebrados |
+
+---
+
+## 7. Governança
+
+- Decisões: [`.mom/memory/decisions.json`](.mom/memory/decisions.json) (append-only) · Regras: [`.mom/constraints/rules.json`](.mom/constraints/rules.json)
+- Constituição SDD: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
+- Specs ativas: [`001-mvp-core-loop`](.specify/specs/001-mvp-core-loop/spec.md) (portão da Alfa) · [`002-mundo-30-biomas`](.specify/specs/002-mundo-30-biomas/spec.md) (mundo, concluída em 2026-12-07)
+- Wiki: [`.specify/wiki/index.md`](.specify/wiki/index.md) · diário: [`.specify/wiki/log.md`](.specify/wiki/log.md)

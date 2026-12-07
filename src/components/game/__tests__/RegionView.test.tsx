@@ -4,7 +4,7 @@ import { GameProvider } from '../GameProvider';
 import RegionView from '../RegionView';
 
 // Mock dos componentes filhos
-jest.mock('../RegionGrid', () => {
+jest.mock('@/components/game/RegionGrid', () => {
   const MockRegionGrid = ({ onTileClick }: { onTileClick: (tile: any) => void }) => {
     return (
       <div data-testid="region-grid">

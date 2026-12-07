@@ -1,11 +1,11 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Enemy } from '@/lib/types';
@@ -85,10 +85,19 @@ const CreatureForm = ({ creature, onSave, onCancel }: { creature: Partial<Enemy>
     );
 };
 
-export default function CreatureManager() {
+export default function CreatureManager({ editId, onBackToCatalog }: { editId?: string, onBackToCatalog?: () => void }) {
     const { enemies, updateEnemy } = usePlayer();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingCreature, setEditingCreature] = useState<Partial<Enemy> | null>(null);
+
+    useEffect(() => {
+        if (!editId) return;
+        const target = enemies.find(e => e.id === editId);
+        if (target) {
+            setEditingCreature(target);
+            setIsDialogOpen(true);
+        }
+    }, [editId, enemies]);
 
     const handleSave = (creatureData: Enemy) => {
         updateEnemy(creatureData);
@@ -109,6 +118,9 @@ export default function CreatureManager() {
                         <DialogTitle>{editingCreature?.id ? 'Edit Creature' : 'Add Creature'}</DialogTitle>
                     </DialogHeader>
                     {editingCreature && <CreatureForm creature={editingCreature} onSave={handleSave} onCancel={() => setIsDialogOpen(false)} />}
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => { setIsDialogOpen(false); onBackToCatalog?.(); }}>Voltar ao Catálogo</Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 

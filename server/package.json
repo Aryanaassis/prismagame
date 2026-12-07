@@ -1,0 +1,33 @@
+{
+  "name": "prismma-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor autoritativo do Prismma Eternal (ver docs/central-system.md)",
+  "scripts": {
+    "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js -c jest.config.js",
+    "test:coverage": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js -c jest.config.js --coverage",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main/index.js",
+    "dev": "node dist/main/dev.js",
+    "smoke": "node scripts/smoke.mjs",
+    "regenerate-world": "node dist/main/regenerate-world.js"
+  },
+  "dependencies": {
+    "bullmq": "5.81.6",
+    "fastify": "5.12.8",
+    "ioredis": "5.11.1",
+    "pg": "8.23.1",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "20.17.17",
+    "@types/pg": "8.23.1",
+    "@types/ws": "8.18.2",
+    "typescript": "5.7.3"
+  },
+  "engines": {
+    "node": ">=22 <23"
+  }
+}

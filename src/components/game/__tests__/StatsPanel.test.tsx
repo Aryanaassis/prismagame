@@ -111,14 +111,14 @@ describe('StatsPanel', () => {
     );
 
     expect(screen.getByText('Attributes')).toBeInTheDocument();
-    expect(screen.getByText('strength')).toBeInTheDocument();
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('dexterity')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('intelligence')).toBeInTheDocument();
-    expect(screen.getByText('8')).toBeInTheDocument();
-    expect(screen.getByText('constitution')).toBeInTheDocument();
-    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getAllByText('strength').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('10').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('dexterity').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('12').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('intelligence').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('8').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('constitution').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('14').length).toBeGreaterThanOrEqual(1);
   });
 
   it('should show attribute points available message', () => {

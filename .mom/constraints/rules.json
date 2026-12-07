@@ -1,0 +1,20 @@
+{
+  "project": "Prismma Eternal",
+  "spec_version": "1.1.0",
+  "constraints": [
+    "Os manifestos (docs/Manifesto ... Capitulos I-VI) sao a fonte canonica de regras e constantes (IMM-001..IMM-006 em AGENTS.md secao 2). O prototipo em src/ nao e fonte de regra.",
+    "O esquema de dados do Cap. II Art. 1 e contrato: mudanca exige migracao nova (so para frente) + spec aprovada.",
+    "Protecoes de consistencia do servidor (rollback transacional, resolucao idempotente, reconciliador, indice de job ativo unico) nunca sao removidas sem substituto validado (IMM-007).",
+    "Aneis A1 do servidor: domain(0) <- application(1) <- adapters(2) <- main(3), com imports relativos. Cliente: lib(0) <- ai/hooks/contexts(1) <- components(2) <- app(3).",
+    "Regras de jogo vivem em server/src/domain como funcoes puras; o servidor e autoritativo e o cliente so envia intencoes.",
+    "Aleatoriedade de regra de jogo deve ser injetavel (gerador passado como parametro) para testes deterministicos.",
+    "Zero segredos no repositorio: chaves de API so em .env* (ignorado pelo git) e nunca com prefixo NEXT_PUBLIC_ se forem de servidor.",
+    "Rotas de API validam e sanitizam toda entrada do cliente antes de tocar disco ou rede.",
+    "Nova dependencia exige justificativa registrada em .mom/memory/decisions.json.",
+    "Nomes seguem camelCase/PascalCase/UPPER_SNAKE (N1). Arquivo novo passa nos portoes S1-S5; arquivo tocado nao piora o baseline.",
+    "Uma escolha arquitetural so e valida com decisao registrada em .mom/memory/decisions.json (append-only).",
+    "Marcos arquiteturais e releases exigem auditoria M360 (matriz Modulos x 30 POVs, conformidade >= 95% e zero criticos).",
+    "Todo adaptador de uma porta passa na mesma suite de contrato (server/test/contract).",
+    "Nenhum portao de CI usa continue-on-error; divida antiga fica no baseline do Gauntlet ou na catraca de tipagem."
+  ]
+}

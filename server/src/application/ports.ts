@@ -1,0 +1,168 @@
+/**
+ * Portas da camada de aplicação (Clean Architecture: a aplicação define, os adaptadores implementam).
+ * Ref: docs/central-system.md §4–§5.
+ */
+import type { ActionJob, JobStatus } from '../domain/action-job';
+import type { ResourceDefinition } from '../domain/content';
+import type { GatherCharacterState, TileState } from '../domain/gather';
+import type { Axial } from '../domain/hex';
+import type { CharacterSkill } from '../domain/skills';
+
+export interface Clock {
+  /** Epoch em milissegundos, sempre do servidor. */
+  now(): number;
+}
+
+export interface IdGenerator {
+  newId(): string;
+}
+
+export interface CharacterRecord extends GatherCharacterState {
+  readonly id: string;
+  readonly playerId: string;
+  readonly isOnline: boolean;
+}
+
+export interface GatherApplication {
+  readonly characterId: string;
+  readonly tile: Axial;
+  readonly resource: ResourceDefinition;
+  readonly quantity: number;
+  readonly weightAddedGrams: number;
+  readonly skills: readonly CharacterSkill[];
+}
+
+export interface NewCharacter {
+  readonly id: string;
+  readonly playerId: string;
+  readonly name: string;
+  readonly position: Axial;
+  readonly skills: readonly CharacterSkill[];
+  readonly startingItems: Readonly<Record<string, number>>;
+  readonly inventoryWeightMax: number;
+  /** Presença no nascimento: o jogador pode já estar conectado ao criar o personagem. */
+  readonly isOnline: boolean;
+}
+
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+
+export interface GameEvent {
+  readonly type: GameEventType;
+  readonly characterId: string;
+  readonly jobId: string;
+  readonly occurredAt: number;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+/** Evento do outbox pronto para entrega: identificador para deduplicação e dono para roteamento. */
+export interface OutboxEvent extends GameEvent {
+  readonly eventId: number;
+  readonly playerId: string;
+}
+
+export interface EventPublisher {
+  /** Entrega ao(s) cliente(s) do jogador. Lançar = não entregue (o relay tenta de novo). */
+  publish(event: OutboxEvent): Promise<void>;
+}
+
+/** Operações dentro de UMA transação. Leituras com "lock" bloqueiam a linha até o commit. */
+export interface GameStore {
+  /** Cria o personagem com skills e itens iniciais; o peso atual é calculado pelos itens. */
+  insertCharacter(character: NewCharacter): Promise<'OK' | 'NAME_TAKEN'>;
+  setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void>;
+  /** Presença (Cap. II: "vivo e online?"): marca todos os personagens do jogador. */
+  setPlayerOnline(playerId: string, isOnline: boolean): Promise<void>;
+  moveCharacter(characterId: string, to: Axial): Promise<void>;
+  /** Boot: nenhuma conexão sobrevive a um reinício; zera presença órfã. */
+  markAllOffline(): Promise<void>;
+  /**
+   * Direito de eliminação (LGPD art. 18): apaga os personagens do jogador com inventário, skills, jobs
+   * e eventos do outbox (evento órfão travaria o relay). Devolve quantos personagens foram apagados.
+   */
+  deleteCharactersOf(playerId: string): Promise<number>;
+  lockCharacter(characterId: string): Promise<CharacterRecord | null>;
+  lockTile(coord: Axial): Promise<TileState | null>;
+  getResource(resourceId: string): Promise<ResourceDefinition | null>;
+  insertJob(job: ActionJob): Promise<void>;
+  setCharacterBusy(characterId: string, jobId: string | null): Promise<void>;
+  /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
+  claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
+  finishJob(jobId: string, status: Extract<JobStatus, 'DONE' | 'CANCELLED'>): Promise<void>;
+  applyGather(application: GatherApplication): Promise<void>;
+  appendEvent(event: GameEvent): Promise<void>;
+  findOverdueJobIds(now: number, limit: number): Promise<string[]>;
+  /** Eventos ainda não publicados, em ordem, travados para esta transação (SKIP LOCKED). */
+  fetchUnpublishedEvents(limit: number): Promise<OutboxEvent[]>;
+  markEventsPublished(eventIds: readonly number[], now: number): Promise<void>;
+}
+
+export interface UnitOfWork {
+  /** Executa `work` atomicamente: tudo é confirmado, ou nada (exceção ⇒ rollback). */
+  run<T>(work: (store: GameStore) => Promise<T>): Promise<T>;
+}
+
+export interface JobScheduler {
+  /** Agenda o gatilho de resolução. Perder um gatilho é tolerado: o reconciliador cobre. */
+  schedule(jobId: string, runAt: number): Promise<void>;
+}
+
+/* ---------------------------- Lado de leitura ---------------------------- */
+
+export interface CharacterSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Axial;
+}
+
+export interface ActiveJobView {
+  readonly jobId: string;
+  readonly type: string;
+  readonly resourceId: string | null;
+  readonly target: Axial;
+  readonly completesAt: number;
+}
+
+export interface CharacterView extends CharacterSummary {
+  readonly playerId: string;
+  readonly isOnline: boolean;
+  readonly skills: readonly CharacterSkill[];
+  readonly inventory: Readonly<Record<string, number>>;
+  readonly inventoryWeightCurrent: number;
+  readonly inventoryWeightMax: number;
+  readonly activeJob: ActiveJobView | null;
+}
+
+export interface TileView {
+  readonly coord: Axial;
+  readonly terrain: string;
+  readonly resources: Readonly<Record<string, number>>;
+}
+
+export interface CatalogItem {
+  readonly id: string;
+  readonly name: string;
+  readonly weightGrams: number;
+  readonly toolTag: string | null;
+}
+
+export interface CatalogResource {
+  readonly id: string;
+  readonly itemId: string;
+  readonly requiredSkillId: string;
+  readonly requiredToolTag: string | null;
+}
+
+export interface Catalog {
+  readonly items: readonly CatalogItem[];
+  readonly resources: readonly CatalogResource[];
+}
+
+/** Consultas sem lock (lado de leitura). Autorização fica na aplicação, não aqui. */
+export interface GameQueries {
+  /** Catálogo público vigente (reflete edições do admin), ordenado por id. */
+  catalog(): Promise<Catalog>;
+  listCharacters(playerId: string): Promise<CharacterSummary[]>;
+  getCharacter(characterId: string): Promise<CharacterView | null>;
+  /** Hexágonos existentes a até `radius` passos de `center`, ordenados por (q, r). */
+  tilesInRadius(center: Axial, radius: number): Promise<TileView[]>;
+}

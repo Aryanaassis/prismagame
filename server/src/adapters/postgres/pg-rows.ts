@@ -1,0 +1,92 @@
+/** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
+import type { ActionJob, ActionType, JobStatus } from '../../domain/action-job';
+import type { ResourceDefinition } from '../../domain/content';
+import type { CharacterSkill } from '../../domain/skills';
+import type { CharacterRecord } from '../../application/ports';
+
+export interface CharacterRow {
+  id: string;
+  player_id: string;
+  q_coord: number;
+  r_coord: number;
+  is_online: boolean;
+  busy_job_id: string | null;
+  inventory_weight_current: number;
+  inventory_weight_max: number;
+}
+
+export interface JobRow {
+  id: string;
+  character_id: string;
+  action_type: string;
+  resource_id: string | null;
+  q_coord: number;
+  r_coord: number;
+  status: string;
+  created_ms: string | number;
+  completes_ms: string | number;
+}
+
+export interface ResourceRow {
+  id: string;
+  item_key: string;
+  weight: number;
+  skill_name: string;
+  required_tool_tag: string | null;
+  base_time_ms: number;
+  yield_base: number;
+  yield_per_skill_point: number;
+  gain_chance: number;
+  gain_amount: number;
+}
+
+const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
+
+export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms`;
+
+export const RESOURCE_SELECT = `SELECT rd.id, i.item_key, i.weight, s.skill_name, rd.required_tool_tag, rd.base_time_ms,
+  rd.yield_base, rd.yield_per_skill_point, rd.gain_chance, rd.gain_amount
+  FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id`;
+
+export function toCharacter(row: CharacterRow, skills: CharacterSkill[], toolTags: string[]): CharacterRecord {
+  return {
+    id: row.id,
+    playerId: row.player_id,
+    position: { q: row.q_coord, r: row.r_coord },
+    isOnline: row.is_online,
+    busyJobId: row.busy_job_id,
+    skills,
+    toolTags,
+    inventoryWeightCurrent: row.inventory_weight_current,
+    inventoryWeightMax: row.inventory_weight_max,
+  };
+}
+
+export function toJob(row: JobRow): ActionJob {
+  return {
+    id: row.id,
+    characterId: row.character_id,
+    type: row.action_type as ActionType,
+    resourceId: row.resource_id,
+    target: { q: row.q_coord, r: row.r_coord },
+    status: row.status as JobStatus,
+    createdAt: Number(row.created_ms),
+    completesAt: Number(row.completes_ms),
+  };
+}
+
+export function toResource(row: ResourceRow): ResourceDefinition {
+  return {
+    id: row.id,
+    itemId: row.item_key,
+    itemWeightGrams: row.weight,
+    requiredSkillId: row.skill_name,
+    requiredToolTag: row.required_tool_tag,
+    baseTimeMs: row.base_time_ms,
+    yieldBase: row.yield_base,
+    yieldPerSkillPoint: row.yield_per_skill_point,
+    gainChance: row.gain_chance,
+    gainAmount: row.gain_amount,
+  };
+}

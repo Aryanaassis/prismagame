@@ -1,0 +1,68 @@
+import { PGlite } from '@electric-sql/pglite';
+import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
+import { migrate } from '../../src/adapters/postgres/migrate';
+import type { SqlDatabase, SqlTx } from '../../src/adapters/postgres/sql';
+
+/** PostgreSQL real (WASM) em memória, migrado com as migrações de produção. */
+export async function freshDatabase(): Promise<{ db: SqlDatabase; close: () => Promise<void> }> {
+  const pg = new PGlite();
+  const db: SqlDatabase = { transaction: (work) => pg.transaction((tx) => work(tx as unknown as SqlTx)) };
+  await migrate(db);
+  return { db, close: () => pg.close() };
+}
+
+export async function seedDatabase(db: SqlDatabase, seed: MemoryWorldSeed): Promise<void> {
+  await db.transaction(async (tx) => {
+    await seedCatalog(tx, seed);
+    for (const tile of seed.tiles) {
+      await tx.query(`INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources) VALUES ($1, $2, $4, $3)`, [
+        tile.coord.q,
+        tile.coord.r,
+        JSON.stringify(tile.resources),
+        tile.terrain ?? 'UNKNOWN',
+      ]);
+    }
+    for (const c of seed.characters) await seedCharacter(tx, c);
+  });
+}
+
+async function seedCatalog(tx: SqlTx, seed: MemoryWorldSeed): Promise<void> {
+  const skillNames = new Set([...seed.characters.flatMap((c) => c.skills.map((s) => s.skillId)), ...seed.resources.map((r) => r.requiredSkillId)]);
+  for (const name of skillNames) await tx.query('INSERT INTO skills (skill_name) VALUES ($1)', [name]);
+  for (const [key, item] of Object.entries(seed.items)) {
+    await tx.query(
+      `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $5, $2, $3, TRUE, $4)`,
+      [key, item.toolTag ? 'TOOL' : 'RESOURCE', item.weightGrams, item.toolTag ? JSON.stringify({ tool_tag: item.toolTag }) : null, key],
+    );
+  }
+  for (const r of seed.resources) {
+    await tx.query(
+      `INSERT INTO resource_definitions (id, item_id, required_skill_id, required_tool_tag, base_time_ms, yield_base, yield_per_skill_point, gain_chance, gain_amount)
+       VALUES ($1, (SELECT id FROM items WHERE item_key = $2), (SELECT id FROM skills WHERE skill_name = $3), $4, $5, $6, $7, $8, $9)`,
+      [r.id, r.itemId, r.requiredSkillId, r.requiredToolTag, r.baseTimeMs, r.yieldBase, r.yieldPerSkillPoint, r.gainChance, r.gainAmount],
+    );
+  }
+}
+
+async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]): Promise<void> {
+  await tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, $2, 'x') ON CONFLICT DO NOTHING`, [c.playerId, `${c.playerId}@test`]);
+  const weight = await tx.query<{ w: number }>(
+    `SELECT COALESCE(SUM(i.weight * q.qty), 0)::int AS w FROM jsonb_each_text($1::jsonb) AS e(key, qty_text)
+       CROSS JOIN LATERAL (SELECT e.qty_text::int AS qty) q JOIN items i ON i.item_key = e.key`,
+    [JSON.stringify(c.inventory)],
+  );
+  await tx.query(
+    `INSERT INTO characters (id, player_id, char_name, q_coord, r_coord, is_online, inventory_weight_current, inventory_weight_max)
+     VALUES ($1, $2, $8, $3, $4, $5, $6, $7)`,
+    [c.id, c.playerId, c.position.q, c.position.r, c.isOnline, weight.rows[0]?.w ?? 0, c.inventoryWeightMax, c.id],
+  );
+  for (const s of c.skills) {
+    await tx.query(
+      `INSERT INTO character_skills (character_id, skill_id, value, is_locked) VALUES ($1, (SELECT id FROM skills WHERE skill_name = $2), $3, $4)`,
+      [c.id, s.skillId, s.value, s.isLocked],
+    );
+  }
+  for (const [key, qty] of Object.entries(c.inventory)) {
+    await tx.query(`INSERT INTO character_inventory (character_id, item_id, quantity) VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3)`, [c.id, key, qty]);
+  }
+}

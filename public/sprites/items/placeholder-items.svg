@@ -1,0 +1,46 @@
+<svg width="256" height="128" xmlns="http://www.w3.org/2000/svg">
+  <!-- Wood Resource -->
+  <rect x="0" y="0" width="32" height="32" fill="#8b4513" stroke="#000" stroke-width="1"/>
+  <text x="16" y="20" text-anchor="middle" fill="white" font-size="8">WOOD</text>
+  
+  <!-- Stone Resource -->
+  <rect x="32" y="0" width="32" height="32" fill="#696969" stroke="#000" stroke-width="1"/>
+  <text x="48" y="20" text-anchor="middle" fill="white" font-size="8">STONE</text>
+  
+  <!-- Iron Resource -->
+  <rect x="64" y="0" width="32" height="32" fill="#a9a9a9" stroke="#000" stroke-width="1"/>
+  <text x="80" y="20" text-anchor="middle" fill="black" font-size="8">IRON</text>
+  
+  <!-- Gold Resource -->
+  <rect x="96" y="0" width="32" height="32" fill="#ffd700" stroke="#000" stroke-width="1"/>
+  <text x="112" y="20" text-anchor="middle" fill="black" font-size="8">GOLD</text>
+  
+  <!-- Food Resource -->
+  <rect x="128" y="0" width="32" height="32" fill="#ff6347" stroke="#000" stroke-width="1"/>
+  <text x="144" y="20" text-anchor="middle" fill="white" font-size="8">FOOD</text>
+  
+  <!-- Sword Weapon -->
+  <rect x="160" y="0" width="32" height="32" fill="#c0c0c0" stroke="#000" stroke-width="1"/>
+  <text x="176" y="20" text-anchor="middle" fill="black" font-size="8">SWORD</text>
+  
+  <!-- Shield Armor -->
+  <rect x="192" y="0" width="32" height="32" fill="#b8860b" stroke="#000" stroke-width="1"/>
+  <text x="208" y="20" text-anchor="middle" fill="white" font-size="8">SHIELD</text>
+  
+  <!-- Potion Consumable -->
+  <rect x="224" y="0" width="32" height="32" fill="#9370db" stroke="#000" stroke-width="1"/>
+  <text x="240" y="20" text-anchor="middle" fill="white" font-size="8">POTION</text>
+  
+  <!-- Tools Row -->
+  <rect x="0" y="32" width="32" height="32" fill="#d2691e" stroke="#000" stroke-width="1"/>
+  <text x="16" y="52" text-anchor="middle" fill="white" font-size="8">AXE</text>
+  
+  <rect x="32" y="32" width="32" height="32" fill="#2f4f4f" stroke="#000" stroke-width="1"/>
+  <text x="48" y="52" text-anchor="middle" fill="white" font-size="8">PICK</text>
+  
+  <rect x="64" y="32" width="32" height="32" fill="#8fbc8f" stroke="#000" stroke-width="1"/>
+  <text x="80" y="52" text-anchor="middle" fill="black" font-size="8">HERB</text>
+  
+  <rect x="96" y="32" width="32" height="32" fill="#ff4500" stroke="#000" stroke-width="1"/>
+  <text x="112" y="52" text-anchor="middle" fill="white" font-size="8">FIRE</text>
+</svg>

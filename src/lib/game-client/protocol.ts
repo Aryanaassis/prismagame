@@ -1,0 +1,83 @@
+/**
+ * Contrato do cliente com o servidor autoritativo (server/src/adapters/http, server/src/adapters/ws).
+ * O cliente nunca decide regra de jogo: só envia intenções e exibe o estado que o servidor devolve.
+ */
+
+export interface Axial {
+  readonly q: number;
+  readonly r: number;
+}
+
+export interface CharacterSkill {
+  readonly skillId: string;
+  /** Valor armazenado ×10 (100 = 10.0). */
+  readonly value: number;
+  readonly isLocked: boolean;
+}
+
+export interface CharacterSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Axial;
+}
+
+export interface ActiveJob {
+  readonly jobId: string;
+  readonly type: string;
+  readonly resourceId: string | null;
+  readonly target: Axial;
+  readonly completesAt: number;
+}
+
+export interface CharacterState extends CharacterSummary {
+  readonly isOnline: boolean;
+  readonly skills: readonly CharacterSkill[];
+  readonly inventory: Readonly<Record<string, number>>;
+  readonly inventoryWeightCurrent: number;
+  readonly inventoryWeightMax: number;
+  readonly activeJob: ActiveJob | null;
+}
+
+export interface Tile {
+  readonly coord: Axial;
+  readonly terrain: string;
+  readonly resources: Readonly<Record<string, number>>;
+}
+
+export interface Viewport {
+  readonly center: Axial;
+  readonly radius: number;
+  readonly tiles: readonly Tile[];
+}
+
+export interface CatalogItem {
+  readonly id: string;
+  readonly name: string;
+  readonly weightGrams: number;
+  readonly toolTag: string | null;
+}
+
+export interface CatalogResource {
+  readonly id: string;
+  readonly itemId: string;
+  readonly requiredSkillId: string;
+  readonly requiredToolTag: string | null;
+}
+
+export interface Catalog {
+  readonly items: readonly CatalogItem[];
+  readonly resources: readonly CatalogResource[];
+}
+
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+
+export interface GameEvent {
+  readonly eventId: number;
+  readonly type: GameEventType;
+  readonly characterId: string;
+  readonly jobId: string;
+  readonly occurredAt: number;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; details?: readonly string[] };

@@ -1,0 +1,228 @@
+/**
+ * GameStore sobre PostgreSQL. Garantias (docs/central-system.md §5):
+ * - `lockCharacter`/`lockTile` usam `SELECT … FOR UPDATE`;
+ * - `claimDueJob` é um UPDATE condicional: sob concorrência, só uma transação vence;
+ * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
+ */
+import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
+import type { ResourceDefinition } from '../../domain/content';
+import type { TileState } from '../../domain/gather';
+import type { Axial } from '../../domain/hex';
+import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, NewCharacter, OutboxEvent } from '../../application/ports';
+import { type CharacterRow, type JobRow, type ResourceRow, toCharacter, toJob, toResource, JOB_COLUMNS, RESOURCE_SELECT } from './pg-rows';
+import type { SqlTx } from './sql';
+
+const ALL_STATUSES: readonly JobStatus[] = ['PENDING', 'RESOLVING', 'DONE', 'CANCELLED'];
+const MS = 'to_timestamp($MS::double precision / 1000)';
+const ms = (placeholder: string) => MS.replace('$MS', placeholder);
+
+export class PgGameStore implements GameStore {
+  constructor(private readonly tx: SqlTx) {}
+
+  async insertCharacter(c: NewCharacter): Promise<'OK' | 'NAME_TAKEN'> {
+    const { rows } = await this.tx.query(
+      `INSERT INTO characters (id, player_id, char_name, q_coord, r_coord, inventory_weight_max, is_online)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (char_name) DO NOTHING RETURNING id`,
+      [c.id, c.playerId, c.name, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
+    );
+    if (rows.length === 0) return 'NAME_TAKEN';
+    for (const skill of c.skills) {
+      await this.tx.query(
+        `INSERT INTO character_skills (character_id, skill_id, value, is_locked)
+         VALUES ($1, (SELECT id FROM skills WHERE skill_name = $2), $3, $4)`,
+        [c.id, skill.skillId, skill.value, skill.isLocked],
+      );
+    }
+    for (const [itemKey, quantity] of Object.entries(c.startingItems)) {
+      await this.tx.query(
+        `INSERT INTO character_inventory (character_id, item_id, quantity) VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3)`,
+        [c.id, itemKey, quantity],
+      );
+    }
+    await this.tx.query(
+      `UPDATE characters SET inventory_weight_current = (
+         SELECT COALESCE(SUM(i.weight * ci.quantity), 0) FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1)
+       WHERE id = $1`,
+      [c.id],
+    );
+    return 'OK';
+  }
+
+  async setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void> {
+    await this.tx.query(
+      `UPDATE character_skills SET is_locked = $3
+        WHERE character_id = $1 AND skill_id = (SELECT id FROM skills WHERE skill_name = $2)`,
+      [characterId, skillId, isLocked],
+    );
+  }
+
+  async setPlayerOnline(playerId: string, isOnline: boolean): Promise<void> {
+    await this.tx.query('UPDATE characters SET is_online = $2 WHERE player_id = $1', [playerId, isOnline]);
+  }
+
+  async deleteCharactersOf(playerId: string): Promise<number> {
+    // Solta o busy_job antes: a FK characters → action_jobs não tem cascata (jobs caem em cascata ao apagar o personagem).
+    await this.tx.query('UPDATE characters SET busy_job_id = NULL WHERE player_id = $1', [playerId]);
+    await this.tx.query('DELETE FROM event_outbox WHERE character_id IN (SELECT id FROM characters WHERE player_id = $1)', [playerId]);
+    const { rows } = await this.tx.query('DELETE FROM characters WHERE player_id = $1 RETURNING id', [playerId]);
+    return rows.length;
+  }
+
+  async moveCharacter(characterId: string, to: Axial): Promise<void> {
+    await this.tx.query('UPDATE characters SET q_coord = $2, r_coord = $3 WHERE id = $1', [characterId, to.q, to.r]);
+  }
+
+  async markAllOffline(): Promise<void> {
+    await this.tx.query('UPDATE characters SET is_online = FALSE WHERE is_online');
+  }
+
+  async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
+    const { rows } = await this.tx.query<CharacterRow>(
+      `SELECT id, player_id, q_coord, r_coord, is_online, busy_job_id, inventory_weight_current, inventory_weight_max
+         FROM characters WHERE id = $1 FOR UPDATE`,
+      [characterId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return toCharacter(row, await this.skillsOf(characterId), await this.toolTagsOf(characterId));
+  }
+
+  async lockTile(coord: Axial): Promise<TileState | null> {
+    const { rows } = await this.tx.query<{ terrain_type: string; resources: Record<string, number> }>(
+      'SELECT terrain_type, resources FROM hex_tiles WHERE q_coord = $1 AND r_coord = $2 FOR UPDATE',
+      [coord.q, coord.r],
+    );
+    return rows[0] ? { coord: { q: coord.q, r: coord.r }, terrain: rows[0].terrain_type, resources: rows[0].resources } : null;
+  }
+
+  async getResource(resourceId: string): Promise<ResourceDefinition | null> {
+    const { rows } = await this.tx.query<ResourceRow>(`${RESOURCE_SELECT} WHERE rd.id = $1`, [resourceId]);
+    return rows[0] ? toResource(rows[0]) : null;
+  }
+
+  async insertJob(job: ActionJob): Promise<void> {
+    await this.tx.query(
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')})`,
+      [job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt],
+    );
+  }
+
+  async setCharacterBusy(characterId: string, jobId: string | null): Promise<void> {
+    const { rows } = await this.tx.query('UPDATE characters SET busy_job_id = $2 WHERE id = $1 RETURNING id', [characterId, jobId]);
+    if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+  }
+
+  async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {
+    const { rows } = await this.tx.query<JobRow>(
+      `UPDATE action_jobs SET status = 'RESOLVING'
+        WHERE id = $1 AND status = 'PENDING' AND completes_at <= ${ms('$2')}
+        RETURNING ${JOB_COLUMNS}`,
+      [jobId, now],
+    );
+    return rows[0] ? toJob(rows[0]) : null;
+  }
+
+  async finishJob(jobId: string, status: 'DONE' | 'CANCELLED'): Promise<void> {
+    const allowedFrom = ALL_STATUSES.filter((from) => canTransition(from, status));
+    const { rows } = await this.tx.query<{ status: string }>(
+      `UPDATE action_jobs SET status = $2 WHERE id = $1 AND status = ANY($3::text[]) RETURNING status`,
+      [jobId, status, allowedFrom],
+    );
+    if (rows.length === 0) throw new Error(`transição inválida ou job inexistente: ${jobId} -> ${status}`);
+  }
+
+  async applyGather(application: GatherApplication): Promise<void> {
+    await this.takeFromTile(application);
+    if (application.quantity > 0) await this.addToInventory(application);
+    await this.tx.query('UPDATE characters SET inventory_weight_current = inventory_weight_current + $2 WHERE id = $1', [
+      application.characterId,
+      application.weightAddedGrams,
+    ]);
+    for (const skill of application.skills) {
+      await this.tx.query(
+        `UPDATE character_skills SET value = $3
+          WHERE character_id = $1 AND skill_id = (SELECT id FROM skills WHERE skill_name = $2)`,
+        [application.characterId, skill.skillId, skill.value],
+      );
+    }
+  }
+
+  async appendEvent(event: GameEvent): Promise<void> {
+    await this.tx.query(
+      `INSERT INTO event_outbox (event_type, character_id, job_id, occurred_at, payload) VALUES ($1, $2, $3, ${ms('$4')}, $5)`,
+      [event.type, event.characterId, event.jobId, event.occurredAt, JSON.stringify(event.payload)],
+    );
+  }
+
+  async findOverdueJobIds(now: number, limit: number): Promise<string[]> {
+    const { rows } = await this.tx.query<{ id: string }>(
+      `SELECT id FROM action_jobs WHERE status = 'PENDING' AND completes_at <= ${ms('$1')} ORDER BY completes_at LIMIT $2`,
+      [now, limit],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  async fetchUnpublishedEvents(limit: number): Promise<OutboxEvent[]> {
+    const { rows } = await this.tx.query<{
+      id: string; event_type: GameEventType; character_id: string; job_id: string; occurred_ms: string; payload: Record<string, unknown>; player_id: string;
+    }>(
+      `SELECT o.id, o.event_type, o.character_id, o.job_id, ROUND(EXTRACT(EPOCH FROM o.occurred_at) * 1000)::bigint AS occurred_ms,
+              o.payload, c.player_id
+         FROM event_outbox o JOIN characters c ON c.id = o.character_id
+        WHERE o.published_at IS NULL ORDER BY o.id LIMIT $1 FOR UPDATE OF o SKIP LOCKED`,
+      [limit],
+    );
+    return rows.map((r) => ({
+      eventId: Number(r.id),
+      type: r.event_type,
+      characterId: r.character_id,
+      jobId: r.job_id,
+      occurredAt: Number(r.occurred_ms),
+      payload: r.payload,
+      playerId: r.player_id,
+    }));
+  }
+
+  async markEventsPublished(eventIds: readonly number[], now: number): Promise<void> {
+    await this.tx.query(`UPDATE event_outbox SET published_at = ${ms('$2')} WHERE id = ANY($1::bigint[])`, [eventIds, now]);
+  }
+
+  private async takeFromTile({ tile, resource, quantity }: GatherApplication): Promise<void> {
+    const { rows } = await this.tx.query(
+      `UPDATE hex_tiles
+          SET resources = jsonb_set(resources, ARRAY[$3::text], to_jsonb(COALESCE((resources->>$3)::int, 0) - $4))
+        WHERE q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$3)::int, 0) >= $4
+        RETURNING q_coord`,
+      [tile.q, tile.r, resource.id, quantity],
+    );
+    if (rows.length === 0) throw new Error(`tile inexistente ou recurso insuficiente em ${tile.q},${tile.r}`);
+  }
+
+  private async addToInventory({ characterId, resource, quantity }: GatherApplication): Promise<void> {
+    await this.tx.query(
+      `INSERT INTO character_inventory (character_id, item_id, quantity)
+       VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3)
+       ON CONFLICT (character_id, item_id) DO UPDATE SET quantity = character_inventory.quantity + EXCLUDED.quantity`,
+      [characterId, resource.itemId, quantity],
+    );
+  }
+
+  private async skillsOf(characterId: string) {
+    const { rows } = await this.tx.query<{ skill_name: string; value: number; is_locked: boolean }>(
+      `SELECT s.skill_name, cs.value, cs.is_locked FROM character_skills cs JOIN skills s ON s.id = cs.skill_id
+        WHERE cs.character_id = $1 ORDER BY s.id`,
+      [characterId],
+    );
+    return rows.map((r) => ({ skillId: r.skill_name, value: r.value, isLocked: r.is_locked }));
+  }
+
+  private async toolTagsOf(characterId: string): Promise<string[]> {
+    const { rows } = await this.tx.query<{ tag: string }>(
+      `SELECT DISTINCT i.effects->>'tool_tag' AS tag FROM character_inventory ci JOIN items i ON i.id = ci.item_id
+        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1`,
+      [characterId],
+    );
+    return rows.map((r) => r.tag);
+  }
+}

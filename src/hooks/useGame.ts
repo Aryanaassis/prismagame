@@ -1,0 +1,213 @@
+'use client';
+/**
+ * Sessão de jogo no cliente: autenticação, escolha de personagem e estado autoritativo.
+ * Regra de ouro: o estado exibido vem SEMPRE do servidor (reconsulta a cada evento/reconexão).
+ * Composta por hooks pequenos de responsabilidade única (feedback, mundo, eventos, conta).
+ */
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import type { GameApi } from '@/lib/game-client/api';
+import type { EventStreamHandlers } from '@/lib/game-client/events';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, Viewport } from '@/lib/game-client/protocol';
+import { errorMessage } from '@/lib/game-client/view-model';
+
+export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
+
+export interface GameDeps {
+  readonly api: GameApi;
+  readonly openEvents: (handlers: EventStreamHandlers) => () => void;
+  readonly viewportRadius?: number;
+}
+
+type Check = <T>(result: ApiResult<T>) => result is { ok: true; data: T };
+
+/** Fase, erro e o personagem escolhido; `check` trata 401 (volta à entrada) e traduz erros. */
+function useFeedback() {
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const selected = useRef<string | null>(null);
+  const check = useCallback(<T,>(result: ApiResult<T>): result is { ok: true; data: T } => {
+    if (result.ok) return true;
+    if (result.status === 401) {
+      selected.current = null;
+      setPhase('signedOut');
+    }
+    setError(errorMessage(result.error));
+    return false;
+  }, []) as Check;
+  return { phase, setPhase, error, setError, selected, check };
+}
+
+/** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
+function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [character, setCharacter] = useState<CharacterState | null>(null);
+  const [viewport, setViewport] = useState<Viewport | null>(null);
+
+  const refreshWorld = useCallback(async () => {
+    const id = selected.current;
+    if (!id) return;
+    const [c, v] = await Promise.all([api.character(id), api.viewport(id, radius)]);
+    if (check(c)) setCharacter(c.data);
+    if (check(v)) setViewport(v.data);
+  }, [api, check, radius, selected]);
+
+  const ensureCatalog = useCallback(async () => {
+    if (catalog) return;
+    const result = await api.catalog();
+    if (check(result)) setCatalog(result.data);
+  }, [api, catalog, check]);
+
+  const clear = useCallback(() => {
+    setCharacter(null);
+    setViewport(null);
+  }, []);
+
+  return { catalog, character, viewport, refreshWorld, ensureCatalog, clear };
+}
+
+/** Fluxo de eventos enquanto se joga: eventos do personagem e reconexões disparam reconsulta. */
+function useEventFeed(active: boolean, deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void> }) {
+  const [connected, setConnected] = useState(false);
+  const [lastEvent, setLastEvent] = useState<GameEvent | null>(null);
+  const { openEvents, selected, refreshWorld } = deps;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    return openEvents({
+      onEvent: (event) => {
+        if (event.characterId !== selected.current) return;
+        setLastEvent(event);
+        void refreshWorld();
+      },
+      onConnected: () => {
+        setConnected(true);
+        void refreshWorld();
+      },
+      onDisconnected: () => setConnected(false),
+    });
+  }, [active, openEvents, refreshWorld, selected]);
+
+  return { connected, lastEvent };
+}
+
+export function useGame({ api, openEvents, viewportRadius = 6 }: GameDeps) {
+  const fb = useFeedback();
+  const { selected, check, setPhase, setError } = fb;
+  const world = useWorld(api, viewportRadius, selected, check);
+  const feed = useEventFeed(fb.phase === 'playing', { openEvents, selected, refreshWorld: world.refreshWorld });
+  const [characters, setCharacters] = useState<CharacterSummary[]>([]);
+
+  const refreshCharacters = useCallback(async () => {
+    const result = await api.listCharacters();
+    if (!result.ok && result.status === 401) return setPhase('signedOut');
+    if (!check(result)) return;
+    setCharacters(result.data.characters);
+    setPhase('choosing');
+  }, [api, check, setPhase]);
+
+  useEffect(() => {
+    void refreshCharacters();
+  }, [refreshCharacters]);
+
+  const account = useAccount({ api, check, setError, setPhase, selected, refreshCharacters, world });
+
+  /** Comando de jogo: o servidor valida; em sucesso, reconsulta (o evento também reconsultará). */
+  const command = useCallback(
+    async (send: (id: string) => Promise<ApiResult<unknown>>) => {
+      const id = selected.current;
+      if (!id) return;
+      setError(null);
+      if (check(await send(id))) await world.refreshWorld();
+    },
+    [check, selected, setError, world],
+  );
+
+  return {
+    phase: fb.phase,
+    characters,
+    catalog: world.catalog,
+    character: world.character,
+    viewport: world.viewport,
+    error: fb.error,
+    connected: feed.connected,
+    lastEvent: feed.lastEvent,
+    ...account,
+    gather: (resourceId: string) => command((id) => api.gather(id, resourceId, world.character?.position ?? { q: 0, r: 0 })),
+    move: (target: Axial) => command((id) => api.move(id, target)),
+    toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
+    dismissError: () => setError(null),
+  };
+}
+
+interface AccountDeps {
+  readonly api: GameApi;
+  readonly check: Check;
+  readonly setError: (message: string | null) => void;
+  readonly setPhase: (phase: Phase) => void;
+  readonly selected: MutableRefObject<string | null>;
+  readonly refreshCharacters: () => Promise<void>;
+  readonly world: ReturnType<typeof useWorld>;
+}
+
+/** Conta e personagem: entrar, sair, escolher e criar. */
+function useAccount(deps: AccountDeps) {
+  const { api, check, setError, setPhase, selected, refreshCharacters, world } = deps;
+  const signIn = useCallback(
+    async (mode: 'login' | 'register', email: string, password: string) => {
+      setError(null);
+      if (mode === 'register' && !check(await api.register(email, password))) return;
+      if (!check(await api.login(email, password))) return;
+      await refreshCharacters();
+    },
+    [api, check, refreshCharacters, setError],
+  );
+
+  const signOut = useCallback(async () => {
+    await api.logout();
+    selected.current = null;
+    world.clear();
+    setPhase('signedOut');
+  }, [api, selected, setPhase, world]);
+
+  const select = useCallback(
+    async (characterId: string) => {
+      setError(null);
+      selected.current = characterId;
+      await world.ensureCatalog();
+      await world.refreshWorld();
+      setPhase('playing');
+    },
+    [selected, setError, setPhase, world],
+  );
+
+  const createCharacter = useCallback(
+    async (name: string) => {
+      setError(null);
+      const result = await api.createCharacter(name);
+      if (check(result)) await select(result.data.characterId);
+    },
+    [api, check, select, setError],
+  );
+
+  const deleteAccount = useDeleteAccount(deps);
+  return { signIn, signOut, select, createCharacter, deleteAccount };
+}
+
+/** LGPD: exclusão da própria conta. Senha errada não sai da conta; sucesso volta à entrada. */
+function useDeleteAccount(deps: AccountDeps) {
+  const { api, check, setError, setPhase, selected, world } = deps;
+  return useCallback(
+    async (password: string) => {
+      setError(null);
+      const result = await api.deleteAccount(password);
+      if (!result.ok && result.error === 'INVALID_CREDENTIALS') return setError('Senha incorreta: a conta não foi excluída.');
+      if (!check(result)) return;
+      selected.current = null;
+      world.clear();
+      setPhase('signedOut');
+    },
+    [api, check, selected, setError, setPhase, world],
+  );
+}
+
+export type GameSession = ReturnType<typeof useGame>;

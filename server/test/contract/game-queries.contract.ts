@@ -1,0 +1,87 @@
+/** Suíte de contrato da porta GameQueries (lado de leitura): memória e PostgreSQL DEVEM concordar. */
+import type { GameQueries, UnitOfWork } from '../../src/application/ports';
+import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
+import { characterSeed, WOOD } from '../support/world';
+
+export type QueriesFactory = (seed: MemoryWorldSeed) => Promise<{ queries: GameQueries; uow: UnitOfWork }>;
+
+const P1 = '00000000-0000-4000-8000-0000000000a1';
+const P2 = '00000000-0000-4000-8000-0000000000a2';
+const C1 = '00000000-0000-4000-8000-0000000000c1';
+const C2 = '00000000-0000-4000-8000-0000000000c2';
+const C3 = '00000000-0000-4000-8000-0000000000c3';
+const J1 = '00000000-0000-4000-8000-0000000000f1';
+
+const SEED: MemoryWorldSeed = {
+  characters: [
+    characterSeed(C1, { playerId: P1, position: { q: 1, r: -1 }, inventory: { 'primitive-axe': 1, wood: 3 } }),
+    characterSeed(C2, { playerId: P1 }),
+    characterSeed(C3, { playerId: P2 }),
+  ],
+  tiles: [
+    { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } },
+    { coord: { q: 1, r: 0 }, terrain: 'HILLS', resources: {} },
+    { coord: { q: 2, r: 0 }, terrain: 'PLAINS', resources: {} },
+    { coord: { q: -1, r: 1 }, terrain: 'FOREST', resources: { wood: 1 } },
+    { coord: { q: 0, r: -1 }, terrain: 'HILLS', resources: {} },
+  ],
+  resources: [WOOD],
+  items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+};
+
+export function describeGameQueriesContract(name: string, factory: QueriesFactory): void {
+  describe(`contrato GameQueries — ${name}`, () => {
+    it('catálogo: itens e recursos vigentes, ordenados por id', async () => {
+      const { queries } = await factory(SEED);
+      const catalog = await queries.catalog();
+      expect(catalog.items.map((i) => [i.id, i.weightGrams, i.toolTag])).toEqual([
+        ['primitive-axe', 2000, 'axe'],
+        ['wood', 1000, null],
+      ]);
+      expect(catalog.items.every((i) => i.name.length > 0)).toBe(true);
+      expect(catalog.resources).toEqual([{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }]);
+    });
+
+    it('lista só os personagens do jogador, com nome e posição', async () => {
+      const { queries } = await factory(SEED);
+      const mine = await queries.listCharacters(P1);
+      expect(mine.map((c) => c.id).sort()).toEqual([C1, C2]);
+      expect(mine.find((c) => c.id === C1)).toEqual({ id: C1, name: expect.any(String), position: { q: 1, r: -1 } });
+      expect(await queries.listCharacters('00000000-0000-4000-8000-000000000999')).toEqual([]);
+    });
+
+    it('estado completo do personagem, incluindo inventário e job ativo', async () => {
+      const { queries, uow } = await factory(SEED);
+      expect(await queries.getCharacter(C1)).toMatchObject({
+        id: C1,
+        playerId: P1,
+        position: { q: 1, r: -1 },
+        isOnline: true,
+        skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+        inventory: { 'primitive-axe': 1, wood: 3 },
+        inventoryWeightCurrent: 5000,
+        inventoryWeightMax: 30_000,
+        activeJob: null,
+      });
+      await uow.run(async (s) => {
+        await s.insertJob({ id: J1, characterId: C1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 1_000, completesAt: 7_000 });
+        await s.setCharacterBusy(C1, J1);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 7_000 });
+      expect(await queries.getCharacter('00000000-0000-4000-8000-000000000999')).toBeNull();
+    });
+
+    it('viewport: só hexágonos dentro do raio, ordenados por (q, r)', async () => {
+      const { queries } = await factory(SEED);
+      const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      expect(tiles).toEqual([
+        { coord: { q: -1, r: 1 }, terrain: 'FOREST', resources: { wood: 1 } },
+        { coord: { q: 0, r: -1 }, terrain: 'HILLS', resources: {} },
+        { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } },
+        { coord: { q: 1, r: 0 }, terrain: 'HILLS', resources: {} },
+      ]);
+      expect((await queries.tilesInRadius({ q: 0, r: 0 }, 2)).length).toBe(5);
+      expect(await queries.tilesInRadius({ q: 50, r: 50 }, 3)).toEqual([]);
+    });
+  });
+}

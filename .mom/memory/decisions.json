@@ -1,0 +1,202 @@
+{
+  "project": "Prismma Eternal",
+  "component": "mmo (cliente-web + servidor)",
+  "decisions": [
+    {
+      "id": "DEC-00",
+      "date": "2026-12-06",
+      "title": "Adocao do Gaunlet (biblia universal)",
+      "choice": "Projeto regido pelo Gaunlet: AGENTS.md na raiz + .gaunlet (juncao para D:\\Gaunlet) + ferramentas/ + .specify/ + .mom/.",
+      "rationale": "Pedido do PO apos auditoria inicial (2026-12-06): instituir portoes de qualidade e governanca rastreavel."
+    },
+    {
+      "id": "DEC-01",
+      "date": "2026-12-06",
+      "title": "Mapeamento dos aneis A1",
+      "choice": "lib=0; ai, hooks, contexts=1; components=2; app=3.",
+      "rationale": "Reflete o fluxo real medido do codigo (UI depende de lib; app compoe tudo). Proposto pelo agente; pendente confirmacao do PO."
+    },
+    {
+      "id": "DEC-02",
+      "date": "2026-12-06",
+      "title": "Conexao .gaunlet como juncao local fora do git",
+      "choice": ".gaunlet e juncao (mklink /J) para D:\\Gaunlet e fica no .gitignore; ferramentas/ sao copias versionadas.",
+      "rationale": "Modo A (symlink) do Gaunlet mantem a biblia atualizada sem duplicar; caminho e especifico da maquina, logo nao versionado. As ferramentas sao copiadas para o CI funcionar sem a juncao."
+    },
+    {
+      "id": "DEC-03",
+      "date": "2026-12-06",
+      "title": "Runner de testes do CI",
+      "choice": "ferramentas/ci-jest.mjs define GAUNLET_TEST_RUNNER=npx e GAUNLET_TEST_ARGS='jest --ci' e importa ci.mjs intacto.",
+      "rationale": "O ci.mjs universal assume vitest; o projeto usa Jest. Ponte sem dependencia nova e sem editar a copia da ferramenta."
+    },
+    {
+      "id": "DEC-04",
+      "date": "2026-12-06",
+      "title": "Diretriz de engenharia para entregar o MMO",
+      "choice": "Adotar como portao as normas da AGENTS.md secao 0 (SDD, Clean/Hexagonal, C4, ADR, ISO/IEC 25010, OWASP ASVS L2, contract tests, ACID + outbox, Git Flow, Conventional Commits, SemVer, catraca de divida).",
+      "rationale": "Ordem expressa do PO: entregar o MMO seguindo as normas mais rigorosas e maduras da industria."
+    },
+    {
+      "id": "DEC-05",
+      "date": "2026-12-06",
+      "title": "Stack do servidor: manifesto vence o blueprint",
+      "choice": "Node.js + TypeScript, PostgreSQL (fonte da verdade), Redis (gatilho de fila e pub/sub), WebSocket, Docker. Firebase nao sera usado.",
+      "rationale": "Manifesto Cap. II Art. 4 canoniza a stack e exige novo artigo para desvio; docs/blueprint.md (Firebase) e hierarquicamente inferior. Achado de 1a classe declarado na AGENTS.md secao 1."
+    },
+    {
+      "id": "DEC-06",
+      "date": "2026-12-06",
+      "title": "Fluxo git: Git Flow do Cap. VI",
+      "choice": "master (producao, tags), develop (integracao), feature/* via PR com revisao e CI verde.",
+      "rationale": "Conflito interno do manifesto (Cap. II diz GitHub Flow; Cap. VI detalha Git Flow). Adotado o Cap. VI por ser mais especifico e posterior. PENDENTE confirmacao do PO."
+    },
+    {
+      "id": "DEC-07",
+      "date": "2026-12-06",
+      "title": "Consistencia do Fluxo de Acao",
+      "choice": "Job persistido no PostgreSQL na mesma transacao que ocupa o personagem; Redis e apenas gatilho; resolucao por UPDATE condicional PENDING->RESOLVING; reconciliador para gatilhos perdidos; transactional outbox para notificacoes; indice unico de job ativo por personagem.",
+      "rationale": "Criterio de saida da Alfa (Cap. VI): nenhuma acao perdida, nenhum recurso duplicado. Fila sozinha nao garante isso (dual write). Mantem Redis como fila canonica (Cap. II Art. 4)."
+    },
+    {
+      "id": "DEC-08",
+      "date": "2026-12-06",
+      "title": "Dependencias do servidor",
+      "choice": "pg 8.23.1 (driver de producao, versao exata); @electric-sql/pglite 0.6.1 (dev: PostgreSQL real em WASM para testes); @types/pg. npm audit: 0 vulnerabilidades.",
+      "rationale": "pg e o driver padrao do ecossistema Node para PostgreSQL. PGlite permite testar SQL real sem Docker/servidor na maquina de desenvolvimento; a concorrencia multi-conexao e provada na CI com PostgreSQL 16."
+    },
+    {
+      "id": "DEC-09",
+      "date": "2026-12-06",
+      "title": "Parametros de jogo sem formula canonica viram conteudo",
+      "choice": "Rendimento, chance/quantidade de ganho de skill e tempo base sao colunas de resource_definitions (editaveis pelo designer), com valores provisorios marcados.",
+      "rationale": "Diretriz Primaria proibe inventar regra. Manifesto Cap. II Art. 2 nao define essas formulas; Cap. V preve editores. Perguntas Q1-Q9 da spec 001 aguardam o PO."
+    },
+    {
+      "id": "DEC-10",
+      "date": "2026-12-06",
+      "title": "Catraca de tipagem do cliente",
+      "choice": "ferramentas/tsc-ratchet.mjs bloqueia qualquer aumento dos 66 erros de tsc existentes; baseline so pode cair.",
+      "rationale": "Tornar a CI honesta: nem esconder a divida (continue-on-error) nem deixa-la eternamente vermelha."
+    },
+    {
+      "id": "DEC-11",
+      "date": "2026-12-06",
+      "title": "Movimento como tipo de job",
+      "choice": "ActionJob.type = GATHER | MOVE; resource_id nulo em MOVE, imposto por CHECK (migracao 003). Tempo de movimento no conteudo (moveTimeMs), questao Q10 ao PO.",
+      "rationale": "Reusa o Fluxo de Acao inteiro (claim idempotente, reconciliador, outbox) em vez de um segundo mecanismo."
+    },
+    {
+      "id": "DEC-12",
+      "date": "2026-12-06",
+      "title": "Presenca dirigida pela conexao de eventos",
+      "choice": "Online = ha conexao WebSocket autenticada aberta; boot zera presenca; personagem criado com jogador conectado nasce online. MVP com gateway unico; com replicas, contagem global em Redis.",
+      "rationale": "Cap. II exige validar 'vivo e online' na resolucao; nenhum caminho de producao marcava is_online (achado de primeira classe)."
+    },
+    {
+      "id": "DEC-13",
+      "date": "2026-12-06",
+      "title": "Stack HTTP/WS/fila do servidor",
+      "choice": "Fastify 5 (esquemas JSON estritos), ws 8 (noServer, upgrade autenticado), BullMQ 5 + ioredis 5 (fila so como gatilho), versoes exatas; composicao dev em memoria com o mesmo runtime.",
+      "rationale": "Validacao na fronteira nativa, 0 vulnerabilidades no npm audit, e smoke real local sem infraestrutura."
+    },
+    {
+      "id": "DEC-14",
+      "date": "2026-12-06",
+      "title": "IP do cliente atras de proxy (TRUST_PROXY)",
+      "choice": "X-Forwarded-For so e honrado quando vem de proxies listados explicitamente em TRUST_PROXY; sem lista, vale o IP do socket. Limite global 20 req/s por IP em todas as rotas, mais o de autenticacao (10/min).",
+      "rationale": "Atras do Next/balanceador todos os pedidos teriam o mesmo IP e o rate limit puniria todos; confiar em XFF de qualquer origem permitiria forjar IP e contornar o limite."
+    },
+    {
+      "id": "DEC-15",
+      "date": "2026-12-06",
+      "title": "Admin so via CLI; trilha de auditoria WORM com cadeia SHA-256",
+      "choice": "Papel admin concedido apenas pelo CLI grant-role (sem rota HTTP). admin_audit e append-only por trigger e cada registro carrega previous_hash/entry_hash = SHA-256(anterior || JSON canonico); escrita serializada por advisory lock; GET /v1/admin/audit/verify recalcula a cadeia.",
+      "rationale": "Sem rota de escalacao de privilegio; o trigger barra alteracao acidental e a cadeia torna detectavel ate a adulteracao de um DBA que desligue o trigger (testado)."
+    },
+    {
+      "id": "DEC-16",
+      "date": "2026-12-06",
+      "title": "Strangler Fig do cliente: /play novo, /game legado mantido",
+      "choice": "O cliente autoritativo vive em /play consumindo /v1 pelo rewrite do Next (mesma origem, cookie HttpOnly sem CORS); a rota legada /game fica intocada ate o PO decidir remove-la.",
+      "rationale": "Substituicao incremental sem quebrar o que existe; remocao de funcionalidade visivel e decisao do PO."
+    },
+    {
+      "id": "DEC-17",
+      "date": "2026-12-07",
+      "title": "Direitos do titular (LGPD art. 18): anonimizar a conta, apagar o jogo",
+      "choice": "DELETE /v1/accounts/me exige a senha atual e usa o limite de autenticacao; apaga personagens, jobs e eventos do outbox; a linha do jogador fica anonimizada (email erased+<id>@erased.invalid, senha '!', status 'erased') e as sessoes sao revogadas. Saga em 2 passos idempotentes: personagens antes da conta. GET /v1/accounts/me/export entrega conta + personagens como anexo JSON.",
+      "rationale": "admin_audit e append-only e referencia players: DELETE da linha quebraria a trilha legal. Apagar eventos orfaos e obrigatorio (no adaptador em memoria o relay lancaria excecao em todo lote). Ordem da saga: se o 2o passo falhar o titular segue autenticado e pode repetir; o inverso deixaria dados sem ninguem capaz de pedir de novo."
+    },
+    {
+      "id": "DEC-18",
+      "date": "2026-12-07",
+      "title": "CSP com nonce no /play; SWC no Next, Babel so no Jest",
+      "choice": "Middleware gera nonce por requisicao (strict-dynamic, sem unsafe-inline; unsafe-eval so em dev) apenas para /play, que passa a ser dinamica; https imposto por HSTS 1 ano, sem upgrade-insecure-requests. babel.config.js da raiz movido para babel.jest.config.js (so o Jest usa); o Next volta ao SWC. CI ganha 'next build' como portao.",
+      "rationale": "Babel na raiz desligava o SWC e quebrava o middleware (import attributes do Next). Trocar revelou uma zona morta temporal latente no GameProvider legado (dependencia de hook usada antes de declarada; sob Babel ES5 era undefined silencioso) - corrigida declarando antes de usar. upgrade-insecure-requests reescrevia ws->wss e quebraria eventos em deploy http (medido no navegador). Build de producao com SWC: JS compartilhado 207 kB -> 102 kB."
+    },
+    {
+      "id": "DEC-19",
+      "date": "2026-12-07",
+      "title": "Itens em camadas como formato de conteudo (ordem do PO)",
+      "choice": "Adotado o formato da tentativa anterior (Firebase Studio, ITEM_GENERATION_PLAN.md): modelo base -> modificadores prefixo/sufixo (allowedTags, rarityWeight, minItemLevel) -> niveis de raridade (orcamento de modificadores) -> unicos. Geracao deterministica e scriptada, sem IA, com RNG injetavel no servidor.",
+      "rationale": "Ordem do PO em 2026-12-07 apos a arqueologia 01. Compativel com IMM-003 (peso em gramas). Os numeros (stats, pesos de raridade, orcamentos) nao sao lei: entram como parametros de conteudo provisorios ate o Cap. IV defini-los; formulas de combate seguem o Manifesto."
+    },
+    {
+      "id": "DEC-20",
+      "date": "2026-12-07",
+      "title": "14 biomas no mundo (ordem do PO)",
+      "choice": "O mundo passa a ter os 14 biomas da tentativa anterior: water, archipelago, swamp, plains, steppe, forest, petrified_forest, hills, mountain, volcanic, glacier, jungle, ashlands, tundra. Entram como conteudo (tipos de HexTile), mantendo os 3 do alpha.json.",
+      "rationale": "Ordem do PO em 2026-12-07 apos a arqueologia 01. Recursos, tempos e travessia de cada bioma ainda nao definidos: parametros de conteudo provisorios, com pergunta aberta ao PO. A distribuicao (5400 hexes, agua 38%) e referencia, nao lei."
+    },
+    {
+      "id": "DEC-21",
+      "date": "2026-12-07",
+      "title": "30 biomas (substitui DEC-20)",
+      "choice": "O mundo tem os 30 biomas definidos na tentativa anterior (TileType): os 14 do mapa salvo + desert, taiga, savanna, badlands, mesa, canyon, mushroom_forest, crystal_caves, faelands, boneyard, haunted_woods, mangrove, wasteland, obsidian_fields, floating_islands, river. O gerador de mundo deve ser recalibrado para que todos possam surgir.",
+      "rationale": "Ordem do PO em 2026-12-07. Na semente 1338 o gerador antigo so produz 14 (ruido normalizado concentrado perto de 0,5; weird>0,9 e t>0,8 nunca ocorreram). Recursos, travessia e tempos por bioma: parametros de conteudo provisorios ate definicao."
+    },
+    {
+      "id": "DEC-22",
+      "date": "2026-12-07",
+      "title": "Agua e arquipelago exigem sistema de embarcacoes",
+      "choice": "Hexes de agua (e de travessia aquatica) so sao atravessados com embarcacao. Sera especificado um sistema de embarcacoes complexo, escalavel e aprimoravel (upgrades), com spec SDD propria antes de qualquer codigo.",
+      "rationale": "Ordem do PO em 2026-12-07. Agua ocupa ~38% do mapa de referencia: navegacao e sistema central, nao detalhe. Manifesto nao define embarcacoes: tudo o que nao for ordem do PO vira parametro de conteudo com pergunta aberta (DEC-04 regra 2)."
+    },
+    {
+      "id": "DEC-23",
+      "date": "2026-12-07",
+      "title": "Moeda no loot: estudo adiado",
+      "choice": "Nenhuma moeda no loot ate um estudo robusto, feito quando todos os biomas e criaturas estiverem definidos. Ate la, a entrada type=gold das tabelas de loot nao e implementada.",
+      "rationale": "Ordem do PO em 2026-12-07. Tensao registrada: Manifesto Cap. IV 3.1 diz que a moeda nasce primariamente da venda de trofeus a NPCs e de contratos governamentais, o que sugere loot de trofeus, nao de ouro."
+    },
+    {
+      "id": "DEC-24",
+      "date": "2026-12-07",
+      "title": "Arte de bioma gerada por IA como placeholder",
+      "choice": "As 7 imagens de bioma da tentativa anterior (desert, forest, hills, jungle, mountain, plains, water) podem ser usadas como arte provisoria.",
+      "rationale": "Autorizacao do PO em 2026-12-07. Sao placeholders: arte final fica em aberto; os outros 23 biomas ficam sem imagem ate decisao."
+    },
+    {
+      "id": "DEC-25",
+      "date": "2026-12-07",
+      "title": "Fim da arqueologia no Firebase",
+      "choice": "A escavacao dos workspaces do Firebase Studio para no primeiro (Prismma Game). Os outros 8 nao serao baixados; o trabalho segue neste repositorio.",
+      "rationale": "Ordem do PO em 2026-12-07."
+    },
+    {
+      "id": "DEC-26",
+      "date": "2026-12-07",
+      "title": "Modificadores: faixa de rolagem; so stats da Lei",
+      "choice": "modifierBudget e interpretado como faixa de rolagem: cada modificador tem faixa [min,max] e a raridade desloca o sorteio para o topo da faixa. Modificadores so alteram stats que as formulas do Manifesto leem (dano da arma, atributos, armadura); critChance e speed do modelo antigo nao entram sem novo artigo.",
+      "rationale": "PO concordou com a recomendacao em 2026-12-07. Variedade entre itens da mesma raridade alimenta mercado e craft; evita o abismo de poder de somar quantidade e intensidade. Cap. IV 1.1 so le WeaponDamage, atributo relevante e armadura."
+    },
+    {
+      "id": "DEC-27",
+      "date": "2026-12-07",
+      "title": "Raridade por categoria da fonte; qualidade separada; sem trava de item",
+      "choice": "(a) A raridade de um item procedural e sorteada por tabela de pesos propria da categoria da criatura/fonte. (b) Qualidade (craft, Cap. IV Art. 2) e raridade (loot) sao eixos distintos: qualidade age nos stats base, raridade traz modificadores. (c) Itens nao tem trava de nivel nem de skill: a HitChance do Cap. IV 1.1 ja limita a eficacia de quem tem skill baixa.",
+      "rationale": "PO concordou com as recomendacoes em 2026-12-07. Nao cria atributo de sorte nem nivel de personagem que a Lei nao define."
+    }
+  ]
+}

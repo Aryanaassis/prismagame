@@ -129,7 +129,7 @@ const TradePanel = ({ player, onBuy, onSell, onClose }: TradePanelProps) => {
   const { items } = usePlayer();
   const playerSellableItems = player.inventory.filter(item => {
     const details = items.find(d => d.id === item.id);
-    return details && details.value && details.type !== 'cosmetic';
+    return details && details.value && details.type !== 'cosmetic' && !details.adminOnly;
   });
 
   return (
@@ -152,7 +152,12 @@ const TradePanel = ({ player, onBuy, onSell, onClose }: TradePanelProps) => {
           <h3 className="font-bold text-center">Merchant's Wares</h3>
           <ScrollArea className="h-full bg-muted/30 p-4 rounded-lg border">
             <div className="space-y-2">
-              {mockMerchantInventory.map((item, index) => (
+              {mockMerchantInventory
+                .filter(inv => {
+                  const details = items.find(d => d.id === inv.id);
+                  return details && !details.adminOnly;
+                })
+                .map((item, index) => (
                 <div key={index} className="flex justify-between items-center p-2 rounded-md bg-background border">
                   <TradeItem item={item} />
                   <TradeDialog 

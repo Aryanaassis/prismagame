@@ -102,12 +102,12 @@ const BattleStatus = () => {
       <CardContent>
         <div className="flex justify-between items-center mb-2">
           <div className="text-center">
-            <p className="font-bold text-red-400 flex items-center gap-1"><Swords size={14}/> {challenger.name}</p>
-            <p className="text-sm">{challengerScore}</p>
+            <div className="font-bold text-red-400 flex items-center gap-1"><Swords size={14}/> {challenger.name}</div>
+            <div className="text-sm">{challengerScore}</div>
           </div>
           <div className="text-center">
-            <p className="font-bold text-blue-400 flex items-center gap-1"><Shield size={14}/> {defender.name}</p>
-            <p className="text-sm">{defenderScore}</p>
+            <div className="font-bold text-blue-400 flex items-center gap-1"><Shield size={14}/> {defender.name}</div>
+            <div className="text-sm">{defenderScore}</div>
           </div>
         </div>
         <Progress value={challengerPercentage} className="h-4 [&>*]:bg-red-500" />

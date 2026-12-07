@@ -1,0 +1,114 @@
+/** GameQueries sobre PostgreSQL: leituras sem lock, numa transação curta (snapshot consistente). */
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
+import type { CharacterSkill } from '../../domain/skills';
+import type { Axial } from '../../domain/hex';
+import type { SqlDatabase } from './sql';
+
+interface CharacterViewRow {
+  id: string;
+  char_name: string;
+  player_id: string;
+  q_coord: number;
+  r_coord: number;
+  is_online: boolean;
+  inventory_weight_current: number;
+  inventory_weight_max: number;
+  job_id: string | null;
+  action_type: string | null;
+  resource_id: string | null;
+  job_q: number | null;
+  job_r: number | null;
+  completes_ms: string | null;
+}
+
+export class PgGameQueries implements GameQueries {
+  constructor(private readonly db: SqlDatabase) {}
+
+  catalog(): Promise<Catalog> {
+    return this.db.transaction(async (tx) => {
+      const items = await tx.query<{ item_key: string; item_name: string; weight: number; tool_tag: string | null }>(
+        `SELECT item_key, item_name, weight, effects->>'tool_tag' AS tool_tag FROM items ORDER BY item_key`,
+      );
+      const resources = await tx.query<{ id: string; item_key: string; skill_name: string; required_tool_tag: string | null }>(
+        `SELECT rd.id, i.item_key, s.skill_name, rd.required_tool_tag
+           FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id ORDER BY rd.id`,
+      );
+      return {
+        items: items.rows.map((r) => ({ id: r.item_key, name: r.item_name, weightGrams: r.weight, toolTag: r.tool_tag })),
+        resources: resources.rows.map((r) => ({ id: r.id, itemId: r.item_key, requiredSkillId: r.skill_name, requiredToolTag: r.required_tool_tag })),
+      };
+    });
+  }
+
+  listCharacters(playerId: string): Promise<CharacterSummary[]> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ id: string; char_name: string; q_coord: number; r_coord: number }>(
+        'SELECT id, char_name, q_coord, r_coord FROM characters WHERE player_id = $1 ORDER BY created_at, id',
+        [playerId],
+      );
+      return rows.map((r) => ({ id: r.id, name: r.char_name, position: { q: r.q_coord, r: r.r_coord } }));
+    });
+  }
+
+  getCharacter(characterId: string): Promise<CharacterView | null> {
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<CharacterViewRow>(
+        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max,
+                j.id AS job_id, j.action_type, j.resource_id, j.q_coord AS job_q, j.r_coord AS job_r,
+                ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
+           FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
+          WHERE c.id = $1`,
+        [characterId],
+      );
+      const c = rows[0];
+      if (!c) return null;
+      const skills = await tx.query<{ skill_name: string; value: number; is_locked: boolean }>(
+        'SELECT s.skill_name, cs.value, cs.is_locked FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = $1 ORDER BY s.skill_name',
+        [characterId],
+      );
+      const inventory = await tx.query<{ item_key: string; quantity: number }>(
+        'SELECT i.item_key, ci.quantity FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1',
+        [characterId],
+      );
+      return toView(c, skills.rows, inventory.rows);
+    });
+  }
+
+  tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
+    return this.db.transaction(async (tx) => {
+      // Caixa delimitadora (usa a PK) + distância hexagonal exata.
+      const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; resources: Record<string, number> }>(
+        `SELECT q_coord, r_coord, terrain_type, resources FROM hex_tiles
+          WHERE q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
+            AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
+            AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
+          ORDER BY q_coord, r_coord`,
+        [center.q, center.r, radius],
+      );
+      return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, terrain: r.terrain_type, resources: r.resources }));
+    });
+  }
+}
+
+function toView(
+  c: CharacterViewRow,
+  skills: ReadonlyArray<{ skill_name: string; value: number; is_locked: boolean }>,
+  inventory: ReadonlyArray<{ item_key: string; quantity: number }>,
+): CharacterView {
+  const activeJob =
+    c.job_id === null
+      ? null
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, completesAt: Number(c.completes_ms) };
+  return {
+    id: c.id,
+    name: c.char_name,
+    playerId: c.player_id,
+    position: { q: c.q_coord, r: c.r_coord },
+    isOnline: c.is_online,
+    skills: skills.map((s): CharacterSkill => ({ skillId: s.skill_name, value: s.value, isLocked: s.is_locked })),
+    inventory: Object.fromEntries(inventory.map((i) => [i.item_key, i.quantity])),
+    inventoryWeightCurrent: c.inventory_weight_current,
+    inventoryWeightMax: c.inventory_weight_max,
+    activeJob,
+  };
+}

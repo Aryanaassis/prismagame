@@ -245,8 +245,8 @@ describe('EquipmentInventoryPanel', () => {
     );
 
     // Should render equipped items
-    expect(screen.getByAltText('Iron Sword')).toBeInTheDocument();
-    expect(screen.getByAltText('Leather Armor')).toBeInTheDocument();
+    expect(screen.getByLabelText('Iron Sword')).toBeInTheDocument();
+    expect(screen.getByLabelText('Leather Armor')).toBeInTheDocument();
   });
 
   it('should render inventory items', () => {
@@ -260,9 +260,9 @@ describe('EquipmentInventoryPanel', () => {
     );
 
     // Should render inventory items
-    expect(screen.getByAltText('Health Potion')).toBeInTheDocument();
-    expect(screen.getByAltText('Wooden Shield')).toBeInTheDocument();
-    expect(screen.getByAltText('Silver Ring')).toBeInTheDocument();
+    expect(screen.getByLabelText('Health Potion')).toBeInTheDocument();
+    expect(screen.getByLabelText('Wooden Shield')).toBeInTheDocument();
+    expect(screen.getByLabelText('Silver Ring')).toBeInTheDocument();
   });
 
   it('should show quantity for stackable items', () => {
@@ -276,7 +276,7 @@ describe('EquipmentInventoryPanel', () => {
     );
 
     // Health potion should show quantity 3
-    const potionImages = screen.getAllByAltText('Health Potion');
+    const potionImages = screen.getAllByLabelText('Health Potion');
     // The quantity badge should be present
     expect(screen.getByText('3')).toBeInTheDocument();
   });
@@ -291,7 +291,7 @@ describe('EquipmentInventoryPanel', () => {
       />
     );
 
-    const swordImage = screen.getByAltText('Iron Sword');
+    const swordImage = screen.getByLabelText('Iron Sword');
     fireEvent.click(swordImage);
 
     expect(mockOnUnequip).toHaveBeenCalledWith('mainHand');
@@ -307,7 +307,7 @@ describe('EquipmentInventoryPanel', () => {
       />
     );
 
-    const shieldImage = screen.getByAltText('Wooden Shield');
+    const shieldImage = screen.getByLabelText('Wooden Shield');
     fireEvent.click(shieldImage);
 
     expect(mockOnEquip).toHaveBeenCalledWith({ id: 'shield-1', quantity: 1 });
@@ -323,7 +323,7 @@ describe('EquipmentInventoryPanel', () => {
       />
     );
 
-    const potionImage = screen.getByAltText('Health Potion');
+    const potionImage = screen.getByLabelText('Health Potion');
     fireEvent.click(potionImage);
 
     expect(mockOnUse).toHaveBeenCalledWith({ id: 'potion-1', quantity: 3 });
@@ -365,8 +365,12 @@ describe('EquipmentInventoryPanel', () => {
       />
     );
 
-    // Should render empty inventory slots
-    expect(screen.getAllByTestId('item-image')).toHaveLength(2); // Only equipped items
+    // Should render only equipped items
+    expect(screen.getByLabelText('Iron Sword')).toBeInTheDocument();
+    expect(screen.getByLabelText('Leather Armor')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Health Potion')).toBeNull();
+    expect(screen.queryByLabelText('Wooden Shield')).toBeNull();
+    expect(screen.queryByLabelText('Silver Ring')).toBeNull();
   });
 
   it('should handle items without details', () => {

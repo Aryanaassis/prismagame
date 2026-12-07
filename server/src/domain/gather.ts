@@ -1,0 +1,99 @@
+/**
+ * Regras puras da coleta: validação de início, duração e resolução.
+ * Ref: Manifesto Cap. II Art. 2 (Fluxo de Ação, exemplo canônico "Minerar Ferro").
+ */
+import type { ResourceDefinition } from './content';
+import { type Axial, sameHex } from './hex';
+import type { Rng } from './random';
+import { type CharacterSkill, applySkillGain, findSkill, skillPoints } from './skills';
+
+export interface GatherCharacterState {
+  readonly position: Axial;
+  readonly busyJobId: string | null;
+  readonly skills: readonly CharacterSkill[];
+  readonly toolTags: readonly string[];
+  readonly inventoryWeightCurrent: number;
+  readonly inventoryWeightMax: number;
+}
+
+export interface TileState {
+  readonly coord: Axial;
+  /** Id do bioma (conteúdo); ausente só em mundos de teste sem terreno. */
+  readonly terrain?: string;
+  readonly resources: Readonly<Record<string, number>>;
+}
+
+export interface GatherContext {
+  readonly character: GatherCharacterState;
+  readonly tile: TileState;
+  readonly resource: ResourceDefinition;
+  readonly target: Axial;
+}
+
+export type StartRejection =
+  | 'BUSY'
+  | 'NOT_AT_LOCATION'
+  | 'RESOURCE_UNAVAILABLE'
+  | 'MISSING_TOOL'
+  | 'MISSING_SKILL'
+  | 'OVERWEIGHT';
+
+export type StartValidation = { ok: true; durationMs: number } | { ok: false; reason: StartRejection };
+
+export interface GatherOutcome {
+  readonly quantity: number;
+  readonly weightAddedGrams: number;
+  readonly skillGain: number;
+  readonly skills: CharacterSkill[];
+}
+
+/** `base_time / (1 + skill * 0.01)`, com `skill` em pontos de exibição (spec 001 Q6). */
+export function computeActionDuration(baseTimeMs: number, skillStoredValue: number): number {
+  return Math.round(baseTimeMs / (1 + skillPoints(skillStoredValue) * 0.01));
+}
+
+/** Verificações na ordem do manifesto: estado, localização, recursos, ferramentas, skill; depois peso. */
+export function validateGatherStart(ctx: GatherContext): StartValidation {
+  const rejection = findStartRejection(ctx);
+  if (rejection) return { ok: false, reason: rejection };
+  const skill = findSkill(ctx.character.skills, ctx.resource.requiredSkillId) as CharacterSkill;
+  return { ok: true, durationMs: computeActionDuration(ctx.resource.baseTimeMs, skill.value) };
+}
+
+function findStartRejection({ character, tile, resource, target }: GatherContext): StartRejection | null {
+  if (character.busyJobId !== null) return 'BUSY';
+  if (!sameHex(character.position, target) || !sameHex(tile.coord, target)) return 'NOT_AT_LOCATION';
+  if (availableInTile(tile, resource) <= 0) return 'RESOURCE_UNAVAILABLE';
+  if (resource.requiredToolTag !== null && !character.toolTags.includes(resource.requiredToolTag)) return 'MISSING_TOOL';
+  if (!findSkill(character.skills, resource.requiredSkillId)) return 'MISSING_SKILL';
+  if (carryableUnits(character, resource) < 1) return 'OVERWEIGHT';
+  return null;
+}
+
+export function resolveGather(ctx: GatherContext, rng: Rng): GatherOutcome {
+  const { character, resource } = ctx;
+  const quantity = gatherQuantity(ctx);
+  const skills = character.skills;
+  if (quantity === 0) return { quantity: 0, weightAddedGrams: 0, skillGain: 0, skills: [...skills] };
+
+  const rolledGain = rng.next() < resource.gainChance ? resource.gainAmount : 0;
+  const updated = applySkillGain(skills, resource.requiredSkillId, rolledGain);
+  const before = findSkill(skills, resource.requiredSkillId)?.value ?? 0;
+  const after = findSkill(updated, resource.requiredSkillId)?.value ?? 0;
+  return { quantity, weightAddedGrams: quantity * resource.itemWeightGrams, skillGain: after - before, skills: updated };
+}
+
+function gatherQuantity({ character, tile, resource }: GatherContext): number {
+  const skillValue = findSkill(character.skills, resource.requiredSkillId)?.value ?? 0;
+  const rolled = Math.floor(resource.yieldBase + skillPoints(skillValue) * resource.yieldPerSkillPoint);
+  return Math.max(0, Math.min(rolled, availableInTile(tile, resource), carryableUnits(character, resource)));
+}
+
+function availableInTile(tile: TileState, resource: ResourceDefinition): number {
+  return tile.resources[resource.id] ?? 0;
+}
+
+function carryableUnits(character: GatherCharacterState, resource: ResourceDefinition): number {
+  const free = character.inventoryWeightMax - character.inventoryWeightCurrent;
+  return Math.floor(free / resource.itemWeightGrams);
+}

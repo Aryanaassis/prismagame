@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Swords, Shield } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -75,6 +76,32 @@ const BattleStatus = () => {
         <p className="text-center text-sm font-bold mt-2">
             {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
         </p>
+        <div className="flex justify-center items-center gap-2 mt-2">
+          {player.ailments?.poisoned && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="text-xs rounded bg-purple-100 text-purple-700 px-2 py-0.5">Envenenado</span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <span>Sofrendo dano por veneno. Use antídoto.</span>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          {((player.ailments?.poisonResistUntil ?? 0) > Date.now()) && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="text-xs rounded bg-green-100 text-green-700 px-2 py-0.5">Resistência</span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <span>Resistente a veneno por {(() => { const ms = (player.ailments?.poisonResistUntil ?? 0) - Date.now(); const rem = Math.max(0, ms); const m = Math.floor(rem/60000); const s = Math.floor((rem%60000)/1000); return `${m}m ${s}s`; })()}</span>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+        </div>
         {canContribute && (
             <Button className="w-full mt-4" size="sm" onClick={() => handleContributeToBattle(strongholdInBattle!.id)}>
                 <Swords className="mr-2"/> Fight for your Faction! (+10 pts)

@@ -1,0 +1,402 @@
+import type { FastifyInstance } from 'fastify';
+import { buildHttpServer } from '../../src/adapters/http/server';
+import { MemoryIdentityUnitOfWork } from '../../src/adapters/memory/memory-identity';
+import { scryptHasher } from '../../src/adapters/crypto/scrypt-hasher';
+import { sessionTokens } from '../../src/adapters/crypto/session-tokens';
+import { fixedWindowRateLimiter } from '../../src/adapters/http/rate-limiter';
+import { buildWorld, WOOD } from '../support/world';
+import { request, fetchRaw } from '../support/http-client';
+
+// Suíte de integração com sockets reais (servidor em loopback): sob carga paralela (suítes PGlite/WASM ocupando CPU),
+// o 1º teste paga o carregamento a frio de Fastify/ajv/ws e passou de 5 s (medido em 2026-12-07). Orçamento explícito e finito.
+jest.setTimeout(20_000);
+
+const apps: FastifyInstance[] = [];
+afterAll(async () => {
+  await Promise.all(apps.map((a) => a.close()));
+});
+
+const PASSWORD = 'cavalo correto bateria grampo';
+const TEMPLATE = {
+  spawn: { q: 0, r: 0 },
+  skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+  startingItems: { 'primitive-axe': 1 },
+  inventoryWeightMax: 30_000,
+};
+
+function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof buildWorld>; identity: MemoryIdentityUnitOfWork } {
+  const world = buildWorld({
+    characters: [],
+    resources: [WOOD],
+    tiles: [
+      { coord: { q: 0, r: 0 }, resources: { wood: 1_000_000 } },
+      { coord: { q: 1, r: 0 }, resources: {} },
+      { coord: { q: -1, r: 0 }, terrain: 'WATER', resources: {} },
+    ],
+  });
+  const identity = new MemoryIdentityUnitOfWork();
+  const app = buildHttpServer({
+    game: world.deps,
+    queries: world.uow.queries(),
+    admin: { admin: world.uow, clock: world.clock },
+    moveTimeMs: 3000,
+    waterTerrains: new Set(['WATER']),
+    accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
+    template: TEMPLATE,
+    authRateLimiter: fixedWindowRateLimiter({ limit, windowMs: 60_000, clock: world.clock }),
+    secureCookies: true,
+  });
+  apps.push(app);
+  return { app, world, identity };
+}
+
+async function signedIn(app: FastifyInstance, email = 'a@b.co') {
+  await request(app, { method: 'POST', url: '/v1/accounts', payload: { email, password: PASSWORD } });
+  const res = await request(app, { method: 'POST', url: '/v1/sessions', payload: { email, password: PASSWORD } });
+  const cookie = res.cookies.find((c) => c.name === 'prismma_session');
+  if (!cookie) throw new Error('sem cookie de sessão');
+  return { cookie: `prismma_session=${cookie.value}`, bearer: `Bearer ${cookie.value}` };
+}
+
+describe('API HTTP — contas e sessões', () => {
+  it('GET /healthz responde ok', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'GET', url: '/healthz' })).json()).toEqual({ status: 'ok' });
+  });
+
+  it('registra (201), recusa e-mail repetido (409) e entrada inválida (400)', async () => {
+    const { app } = server();
+    const created = await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'a@b.co', password: PASSWORD } });
+    expect(created.statusCode).toBe(201);
+    expect((await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'a@b.co', password: PASSWORD } })).statusCode).toBe(409);
+    const weak = await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'c@d.co', password: 'curta' } });
+    expect(weak.statusCode).toBe(400);
+    expect(weak.json()).toEqual({ error: 'PASSWORD_TOO_SHORT' });
+  });
+
+  it('esquema rejeita campos extras e tipos errados (validação na fronteira)', async () => {
+    const { app } = server();
+    const extra = await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'a@b.co', password: PASSWORD, role: 'admin' } });
+    expect(extra.statusCode).toBe(400);
+    const wrongType = await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 1, password: PASSWORD } });
+    expect(wrongType.statusCode).toBe(400);
+  });
+
+  it('login define cookie HttpOnly, Secure, SameSite=Strict; credencial errada é 401 genérico', async () => {
+    const { app } = server();
+    await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'a@b.co', password: PASSWORD } });
+    const ok = await request(app, { method: 'POST', url: '/v1/sessions', payload: { email: 'a@b.co', password: PASSWORD } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.cookies[0]).toMatchObject({ name: 'prismma_session', httpOnly: true, secure: true, sameSite: 'Strict', path: '/' });
+    const bad = await request(app, { method: 'POST', url: '/v1/sessions', payload: { email: 'a@b.co', password: 'senha errada bem longa' } });
+    expect(bad.statusCode).toBe(401);
+    expect(bad.json()).toEqual({ error: 'INVALID_CREDENTIALS' });
+  });
+
+  it('limita tentativas de login por IP (429)', async () => {
+    const { app } = server(2);
+    const attempt = () => request(app, { method: 'POST', url: '/v1/sessions', payload: { email: 'x@y.co', password: PASSWORD } });
+    expect((await attempt()).statusCode).toBe(401);
+    expect((await attempt()).statusCode).toBe(401);
+    expect((await attempt()).statusCode).toBe(429);
+  });
+
+  it('logout revoga a sessão', async () => {
+    const { app } = server();
+    const { cookie } = await signedIn(app);
+    expect((await request(app, { method: 'DELETE', url: '/v1/sessions', headers: { cookie } })).statusCode).toBe(204);
+    expect((await request(app, { method: 'POST', url: '/v1/characters', headers: { cookie }, payload: { name: 'Aethelred' } })).statusCode).toBe(401);
+  });
+
+  it('limita também o registro por IP (429)', async () => {
+    const { app } = server(1);
+    const reg = (email: string) => request(app, { method: 'POST', url: '/v1/accounts', payload: { email, password: PASSWORD } });
+    expect((await reg('a@b.co')).statusCode).toBe(201);
+    expect((await reg('c@d.co')).statusCode).toBe(429);
+  });
+
+  it('falha interna vira 500 genérico, sem vazar detalhes', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app);
+    world.uow.failNext('insertCharacter');
+    const res = await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'INTERNAL_ERROR' });
+  });
+
+  it('JSON malformado é 400 (erro de cliente preserva o status)', async () => {
+    const { app } = server();
+    const res = await fetchRaw(app, '/v1/accounts', '{nao-e-json');
+    expect(res.status).toBe(400);
+  });
+
+  it('atrás de proxy confiável, o rate limit é por cliente real (X-Forwarded-For)', async () => {
+    const world = buildWorld({ characters: [] });
+    const app = buildHttpServer({
+      game: world.deps,
+      queries: world.uow.queries(),
+      admin: { admin: world.uow, clock: world.clock },
+      moveTimeMs: 3000,
+      waterTerrains: new Set(['WATER']),
+      accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
+      template: TEMPLATE,
+      authRateLimiter: fixedWindowRateLimiter({ limit: 1, windowMs: 60_000, clock: world.clock }),
+      secureCookies: true,
+      trustedProxies: ['127.0.0.1', '::1', '::ffff:127.0.0.1'],
+    });
+    apps.push(app);
+    const attempt = (ip: string) => request(app, { method: 'POST', url: '/v1/sessions', headers: { 'x-forwarded-for': ip }, payload: { email: 'x@y.co', password: PASSWORD } });
+    expect((await attempt('203.0.113.1')).statusCode).toBe(401);
+    expect((await attempt('203.0.113.1')).statusCode).toBe(429);
+    expect((await attempt('203.0.113.2')).statusCode).toBe(401);
+  });
+
+  it('sem proxy confiável, X-Forwarded-For é ignorado (não dá para burlar o limite)', async () => {
+    const { app } = server(1);
+    const attempt = (ip: string) => request(app, { method: 'POST', url: '/v1/sessions', headers: { 'x-forwarded-for': ip }, payload: { email: 'x@y.co', password: PASSWORD } });
+    expect((await attempt('203.0.113.1')).statusCode).toBe(401);
+    expect((await attempt('203.0.113.2')).statusCode).toBe(429);
+  });
+
+  it('limite global por IP vale para qualquer rota (inclusive leituras), com Retry-After', async () => {
+    const world = buildWorld({ characters: [] });
+    const app = buildHttpServer({
+      game: world.deps,
+      queries: world.uow.queries(),
+      admin: { admin: world.uow, clock: world.clock },
+      moveTimeMs: 3000,
+      waterTerrains: new Set(['WATER']),
+      accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
+      template: TEMPLATE,
+      authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
+      requestRateLimiter: fixedWindowRateLimiter({ limit: 2, windowMs: 1_000, clock: world.clock }),
+      secureCookies: true,
+    });
+    apps.push(app);
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+    const limited = await request(app, { method: 'GET', url: '/v1/catalog' });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers['retry-after']).toBe('1');
+    world.clock.advance(1_000);
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).statusCode).toBe(200);
+  });
+
+  it('LGPD: exporta os próprios dados como anexo; exige sessão', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'GET', url: '/v1/accounts/me/export' })).statusCode).toBe(401);
+    const { cookie } = await signedIn(app, 'titular@b.co');
+    await request(app, { method: 'POST', url: '/v1/characters', headers: { cookie }, payload: { name: 'Titular' } });
+    const res = await request(app, { method: 'GET', url: '/v1/accounts/me/export', headers: { cookie } });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-disposition']).toContain('attachment');
+    expect(res.json().account.email).toBe('titular@b.co');
+    expect(res.json().characters.map((c: { name: string }) => c.name)).toEqual(['Titular']);
+    expect(res.body).not.toContain('scrypt');
+  });
+
+  it('LGPD: elimina a conta com reconfirmação de senha; sessão e cookie morrem; e-mail fica livre', async () => {
+    const { app } = server();
+    const { cookie } = await signedIn(app, 'sair@b.co');
+    await request(app, { method: 'POST', url: '/v1/characters', headers: { cookie }, payload: { name: 'Partindo' } });
+    const sem = { method: 'DELETE' as const, url: '/v1/accounts/me' };
+    expect((await request(app, { ...sem, payload: { password: PASSWORD } })).statusCode).toBe(401);
+    expect((await request(app, { ...sem, headers: { cookie }, payload: {} })).statusCode).toBe(400);
+    expect((await request(app, { ...sem, headers: { cookie }, payload: { password: 'errada errada errada' } })).statusCode).toBe(403);
+    const ok = await request(app, { ...sem, headers: { cookie }, payload: { password: PASSWORD } });
+    expect(ok.statusCode).toBe(204);
+    expect(ok.cookies.find((c) => c.name === 'prismma_session')?.value).toBe('');
+    expect((await request(app, { method: 'GET', url: '/v1/characters', headers: { cookie } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: '/v1/sessions', payload: { email: 'sair@b.co', password: PASSWORD } })).statusCode).toBe(401);
+    const again = await signedIn(app, 'sair@b.co');
+    expect((await request(app, { method: 'GET', url: '/v1/characters', headers: { cookie: again.cookie } })).json().characters).toEqual([]);
+  });
+
+  it('LGPD: a eliminação usa o limite estrito de autenticação (anti força bruta)', async () => {
+    const { app } = server(3);
+    const { cookie } = await signedIn(app, 'bruto@b.co');
+    expect((await request(app, { method: 'DELETE', url: '/v1/accounts/me', headers: { cookie }, payload: { password: 'x' } })).statusCode).toBe(403);
+    expect((await request(app, { method: 'DELETE', url: '/v1/accounts/me', headers: { cookie }, payload: { password: 'x' } })).statusCode).toBe(429);
+  });
+
+  it('respostas da API trazem cabeçalhos de segurança e não são cacheadas', async () => {
+    const { app } = server();
+    const res = await request(app, { method: 'GET', url: '/healthz' });
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('API HTTP — personagem e Fluxo de Ação', () => {
+  it('rotas de jogo exigem sessão (401)', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'POST', url: '/v1/characters/x/actions/gather', payload: { resourceId: 'wood', target: { q: 0, r: 0 } } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'PUT', url: '/v1/characters/x/skills/woodcutting/lock', payload: { isLocked: true } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: '/v1/characters', payload: { name: 'Aethelred' } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: 'Bearer forjado' }, payload: { name: 'Aethelred' } })).statusCode).toBe(401);
+  });
+
+  it('cria personagem, inicia coleta (202) e recusa a segunda ação (409 BUSY)', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app);
+    const created = await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } });
+    expect(created.statusCode).toBe(201);
+    const { characterId } = created.json();
+
+    const gather = { resourceId: 'wood', target: { q: 0, r: 0 } };
+    const started = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/gather`, headers: { authorization: bearer }, payload: gather });
+    expect(started.statusCode).toBe(202);
+    expect(started.json()).toMatchObject({ jobId: expect.any(String), completesAt: expect.any(Number) });
+    expect(world.scheduler.scheduled).toHaveLength(1);
+
+    const again = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/gather`, headers: { authorization: bearer }, payload: gather });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toEqual({ error: 'BUSY' });
+  });
+
+  it('não deixa um jogador agir com o personagem de outro (403)', async () => {
+    const { app } = server();
+    const owner = await signedIn(app, 'dono@b.co');
+    const intruder = await signedIn(app, 'intruso@b.co');
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: owner.bearer }, payload: { name: 'Aethelred' } })).json();
+    const res = await request(app, {
+      method: 'POST',
+      url: `/v1/characters/${characterId}/actions/gather`,
+      headers: { authorization: intruder.bearer },
+      payload: { resourceId: 'wood', target: { q: 0, r: 0 } },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('trava de skill (204) e erros mapeados (404/422)', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const lock = (id: string, skill: string) =>
+      request(app, { method: 'PUT', url: `/v1/characters/${id}/skills/${skill}/lock`, headers: { authorization: bearer }, payload: { isLocked: true } });
+    expect((await lock(characterId, 'woodcutting')).statusCode).toBe(204);
+    expect((await lock(characterId, 'alchemy')).statusCode).toBe(422);
+    expect((await lock('nao-existe', 'woodcutting')).statusCode).toBe(404);
+  });
+
+  it('nome inválido (400) e repetido (409)', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const create = (name: string) => request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name } });
+    expect((await create('<script>')).statusCode).toBe(400);
+    expect((await create('Aethelred')).statusCode).toBe(201);
+    expect((await create('Aethelred')).statusCode).toBe(409);
+  });
+
+  it('leituras: meus personagens, estado e viewport — só do dono', async () => {
+    const { app } = server();
+    const owner = await signedIn(app, 'dono@b.co');
+    const other = await signedIn(app, 'outro@b.co');
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: owner.bearer }, payload: { name: 'Aethelred' } })).json();
+
+    const list = await request(app, { method: 'GET', url: '/v1/characters', headers: { authorization: owner.bearer } });
+    expect(list.json()).toEqual({ characters: [{ id: characterId, name: 'Aethelred', position: { q: 0, r: 0 } }] });
+    expect((await request(app, { method: 'GET', url: '/v1/characters', headers: { authorization: other.bearer } })).json()).toEqual({ characters: [] });
+
+    const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: owner.bearer } });
+    expect(view.json()).toMatchObject({ id: characterId, inventory: { 'primitive-axe': 1 }, activeJob: null });
+    expect(view.json().playerId).toBeUndefined();
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: other.bearer } })).statusCode).toBe(403);
+
+    const vp = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=1`, headers: { authorization: owner.bearer } });
+    expect(vp.statusCode).toBe(200);
+    expect(vp.json()).toMatchObject({ center: { q: 0, r: 0 }, radius: 1, tiles: [expect.objectContaining({ coord: { q: -1, r: 0 }, terrain: 'WATER' }), expect.objectContaining({ coord: { q: 0, r: 0 } }), expect.objectContaining({ coord: { q: 1, r: 0 } })] });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport`, headers: { authorization: owner.bearer } })).json().radius).toBe(20);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=99`, headers: { authorization: owner.bearer } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/x/viewport?radius=1`, headers: { authorization: owner.bearer } })).statusCode).toBe(404);
+    expect((await request(app, { method: 'GET', url: '/v1/characters' })).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}` })).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport` })).statusCode).toBe(401);
+  });
+
+  it('movimento: 202 ao vizinho, 422 se não adjacente, 401 sem sessão', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const move = (target: { q: number; r: number }, headers: Record<string, string> = { authorization: bearer }) =>
+      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/move`, headers, payload: { target } });
+    expect((await move({ q: 3, r: 0 })).json()).toEqual({ error: 'NOT_ADJACENT' });
+    expect((await move({ q: 3, r: 0 })).statusCode).toBe(422);
+    const water = await move({ q: -1, r: 0 });
+    expect([water.statusCode, water.json()]).toEqual([422, { error: 'REQUIRES_VESSEL' }]);
+    expect((await move({ q: 1, r: 0 }, {})).statusCode).toBe(401);
+    const ok = await move({ q: 1, r: 0 });
+    expect(ok.statusCode).toBe(202);
+    expect((await move({ q: 1, r: 0 })).statusCode).toBe(409);
+  });
+
+  it('catálogo público', async () => {
+    const { app } = server();
+    const res = await request(app, { method: 'GET', url: '/v1/catalog' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().resources).toEqual([expect.objectContaining({ id: 'wood', requiredToolTag: 'axe' })]);
+  });
+
+  it('coordenadas fora do esquema são 400', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const res = await request(app, {
+      method: 'POST',
+      url: '/v1/characters/x/actions/gather',
+      headers: { authorization: bearer },
+      payload: { resourceId: 'wood', target: { q: 1.5, r: 0 } },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('API HTTP — editores (admin)', () => {
+  async function asAdmin() {
+    const ctx = server();
+    const player = await signedIn(ctx.app, 'jogador@b.co');
+    await ctx.identity.run((s) => s.insertPlayer({ id: 'adm', email: 'adm@b.co', passwordHash: 'x' }));
+    await ctx.identity.run((s) => s.setRole('adm@b.co', 'admin'));
+    await request(ctx.app, { method: 'POST', url: '/v1/accounts', payload: { email: 'chefe@b.co', password: PASSWORD } });
+    await ctx.identity.run((s) => s.setRole('chefe@b.co', 'admin'));
+    const admin = await signedIn(ctx.app, 'chefe@b.co');
+    return { ...ctx, admin: { authorization: admin.bearer }, player: { authorization: player.bearer } };
+  }
+
+  it('admin edita hexágono e item; tudo aparece na auditoria', async () => {
+    const { app, admin } = await asAdmin();
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/1/0', headers: admin, payload: { terrain: 'MOUNTAIN', resources: { wood: 3 } } })).statusCode).toBe(204);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/items/iron-axe', headers: admin, payload: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' } })).statusCode).toBe(204);
+    expect((await request(app, { method: 'DELETE', url: '/v1/admin/tiles/1/0', headers: admin })).statusCode).toBe(204);
+    const audit = await request(app, { method: 'GET', url: '/v1/admin/audit?limit=2', headers: admin });
+    expect(audit.json().entries.map((e: { action: string; target: string }) => [e.action, e.target])).toEqual([
+      ['TILE_DELETE', '1,0'],
+      ['ITEM_UPSERT', 'iron-axe'],
+    ]);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit', headers: admin })).json().entries).toHaveLength(3);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit/verify', headers: admin })).json()).toEqual({ intact: true, firstBrokenId: null });
+  });
+
+  it('jogador comum recebe 403; sem sessão, 401', async () => {
+    const { app, player } = await asAdmin();
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/1/0', headers: player, payload: { terrain: 'X', resources: {} } })).statusCode).toBe(403);
+    expect((await request(app, { method: 'DELETE', url: '/v1/admin/tiles/1/0', headers: player })).statusCode).toBe(403);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/items/wood', headers: player, payload: { name: 'x', type: 'RESOURCE', weightGrams: 1 } })).statusCode).toBe(403);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit', headers: player })).statusCode).toBe(403);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit/verify', headers: player })).statusCode).toBe(403);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit/verify' })).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit' })).statusCode).toBe(401);
+    expect((await request(app, { method: 'DELETE', url: '/v1/admin/tiles/1/0' })).statusCode).toBe(401);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/1/0', payload: { terrain: 'X', resources: {} } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/items/wood', payload: { name: 'x', type: 'RESOURCE', weightGrams: 1 } })).statusCode).toBe(401);
+  });
+
+  it('erros mapeados: 400 com detalhes, 404, 409', async () => {
+    const { app, admin } = await asAdmin();
+    const invalid = await request(app, { method: 'PUT', url: '/v1/admin/tiles/0/0', headers: admin, payload: { terrain: 'FOREST', resources: { ouro: 1 } } });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'INVALID_EDIT', details: ['recurso desconhecido: ouro'] });
+    expect((await request(app, { method: 'DELETE', url: '/v1/admin/tiles/9/9', headers: admin })).statusCode).toBe(404);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/abc/0', headers: admin, payload: { terrain: 'X', resources: {} } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit?limit=-1', headers: admin })).statusCode).toBe(400);
+  });
+});

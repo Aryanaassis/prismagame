@@ -10,10 +10,11 @@ interface NpcDialogPanelProps {
   npc: NPC;
   playerQuests: PlayerQuest[];
   onAcceptQuest: (questId: string) => void;
+  onCapture: () => void;
   onClose: () => void;
 }
 
-const NpcDialogPanel = ({ npc, playerQuests, onAcceptQuest, onClose }: NpcDialogPanelProps) => {
+const NpcDialogPanel = ({ npc, playerQuests, onAcceptQuest, onCapture, onClose }: NpcDialogPanelProps) => {
   const availableQuests = mockQuests.filter(q => 
     npc.questIds.includes(q.id) && !playerQuests.some(pq => pq.questId === q.id)
   );
@@ -34,9 +35,14 @@ const NpcDialogPanel = ({ npc, playerQuests, onAcceptQuest, onClose }: NpcDialog
             <UserSquare size={20} />
             {npc.name}
           </CardTitle>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={onCapture}>
+              Capturar
+            </Button>
+            <Button variant="ghost" size="icon" onClick={onClose}>
+              <X />
+            </Button>
+          </div>
         </div>
         <CardDescription>{npc.description}</CardDescription>
       </CardHeader>

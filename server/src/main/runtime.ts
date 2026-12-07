@@ -1,0 +1,133 @@
+/**
+ * Montagem comum do servidor (HTTP + WebSocket + laços de reconciliação e outbox).
+ * Produção (index.ts) e desenvolvimento (dev.ts) só diferem nos adaptadores injetados.
+ */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import type { FastifyInstance } from 'fastify';
+import { fixedWindowRateLimiter } from '../adapters/http/rate-limiter';
+import { buildHttpServer } from '../adapters/http/server';
+import { attachEventGateway } from '../adapters/ws/event-gateway';
+import { authenticate, type AccountDeps } from '../application/accounts';
+import { resetPresence, setPresence } from '../application/presence';
+import type { AdminUnitOfWork } from '../application/admin-ports';
+import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
+import { reconcileJobs } from '../application/reconcile-jobs';
+import { relayOutbox } from '../application/relay-outbox';
+import { resolveJob } from '../application/resolve-job';
+import type { GameContent } from '../domain/game-content';
+import type { Rng } from '../domain/random';
+import { startPeriodic } from './periodic';
+
+export const CONTENT_FILE = join(__dirname, '..', '..', 'content', 'alpha.json');
+
+export function readContent(file: string = CONTENT_FILE): GameContent {
+  return JSON.parse(readFileSync(file, 'utf8')) as GameContent;
+}
+
+export interface RuntimeDeps {
+  readonly uow: UnitOfWork;
+  readonly queries: GameQueries;
+  readonly admin: AdminUnitOfWork;
+  readonly accounts: AccountDeps;
+  readonly clock: Clock;
+  readonly ids: IdGenerator;
+  readonly rng: Rng;
+  readonly content: GameContent;
+  /** Recebe a função de resolução para montar o gatilho (fila Redis ou timer). */
+  readonly makeScheduler: (resolve: (jobId: string) => Promise<unknown>) => JobScheduler;
+  readonly allowedOrigins: readonly string[];
+  readonly trustedProxies: readonly string[];
+  readonly secureCookies: boolean;
+  readonly reconcileGraceMs: number;
+  readonly reconcileIntervalMs: number;
+  readonly outboxIntervalMs: number;
+  readonly logger: boolean;
+}
+
+export interface Runtime {
+  readonly app: FastifyInstance;
+  /** Resolve um job (usado pelo worker da fila em produção). */
+  resolve(jobId: string): Promise<unknown>;
+  stop(): Promise<void>;
+}
+
+export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
+  const { uow, clock, ids, rng } = deps;
+  await resetPresence({ uow });
+
+  const resolve = (jobId: string) => resolveJob({ uow, clock, rng }, jobId);
+  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
+
+  // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
+  let isConnected: (playerId: string) => boolean = () => false;
+  const app = buildHttpServer({
+    game,
+    queries: deps.queries,
+    admin: { admin: deps.admin, clock },
+    moveTimeMs: deps.content.moveTimeMs,
+    waterTerrains: new Set(deps.content.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id)),
+    isPlayerOnline: (playerId) => isConnected(playerId),
+    accounts: deps.accounts,
+    template: deps.content.characterTemplate,
+    authRateLimiter: fixedWindowRateLimiter({ limit: 10, windowMs: 60_000, clock }),
+    // Uso legítimo do cliente fica muito abaixo de 20 req/s por IP (ações são serializadas pelo BUSY).
+    requestRateLimiter: fixedWindowRateLimiter({ limit: 20, windowMs: 1_000, clock }),
+    secureCookies: deps.secureCookies,
+    trustedProxies: deps.trustedProxies,
+    logger: deps.logger,
+  });
+  const log = app.log;
+
+  const gateway = attachEventGateway(app.server, {
+    path: '/v1/events',
+    allowedOrigins: deps.allowedOrigins,
+    authenticate: (token) => authenticate(deps.accounts, token),
+    onPresence: (playerId, isOnline) => setPresence({ uow }, playerId, isOnline),
+    onError: (error) => log.error({ err: error }, 'falha ao gravar presença'),
+  });
+  isConnected = gateway.isConnected;
+
+  const stopReconciler = startPeriodic(
+    async () => {
+      const report = await reconcileJobs({ uow, clock, rng }, { graceMs: deps.reconcileGraceMs, batchSize: 100 });
+      if (report.resolved + report.cancelled > 0) log.info({ report }, 'reconciliador resolveu jobs órfãos');
+    },
+    deps.reconcileIntervalMs,
+    (error) => log.error({ err: error }, 'reconciliador falhou'),
+  );
+  const stopRelay = startPeriodic(
+    () => relayOutbox({ uow, publisher: gateway.publisher, clock }, { batchSize: 200 }),
+    deps.outboxIntervalMs,
+    (error) => log.error({ err: error }, 'relay do outbox falhou'),
+  );
+
+  return {
+    app,
+    resolve,
+    async stop() {
+      await Promise.allSettled([stopReconciler(), stopRelay()]);
+      await gateway.close();
+      await app.close();
+    },
+  };
+}
+
+/** Encerramento elegante em SIGTERM/SIGINT (orquestradores enviam SIGTERM antes de matar). */
+export function onShutdown(log: FastifyInstance['log'], close: () => Promise<void>): void {
+  let shuttingDown = false;
+  const handler = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log.info({ signal }, 'encerrando com elegância');
+    close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        log.error({ err: error }, 'falha no encerramento');
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGTERM', () => handler('SIGTERM'));
+  process.on('SIGINT', () => handler('SIGINT'));
+}

@@ -1,0 +1,25 @@
+/** Mapeamento único de motivos de rejeição do domínio/aplicação para status HTTP. */
+
+const STATUS_BY_REASON: Readonly<Record<string, number>> = {
+  INVALID_EMAIL: 400,
+  PASSWORD_TOO_SHORT: 400,
+  PASSWORD_TOO_LONG: 400,
+  INVALID_NAME: 400,
+  INVALID_CREDENTIALS: 401,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  CHARACTER_NOT_FOUND: 404,
+  EMAIL_TAKEN: 409,
+  NAME_TAKEN: 409,
+  BUSY: 409,
+  INVALID_EDIT: 400,
+  TILE_NOT_FOUND: 404,
+  TILE_OCCUPIED: 409,
+  WEIGHT_OVERFLOW: 409,
+  RATE_LIMITED: 429,
+};
+
+/** Rejeições de regra de jogo válidas sintaticamente, mas impossíveis no estado atual: 422. */
+export function statusForReason(reason: string): number {
+  return STATUS_BY_REASON[reason] ?? 422;
+}

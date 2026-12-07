@@ -1,0 +1,105 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { InvalidContentError, loadContent, regenerateWorld, WorldMismatchError } from '../../src/adapters/postgres/content-loader';
+import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
+import type { SqlDatabase } from '../../src/adapters/postgres/sql';
+import { createCharacter } from '../../src/application/characters';
+import { setPresence } from '../../src/application/presence';
+import { startGather } from '../../src/application/start-gather';
+import { type GameContent, generateContentWorld } from '../../src/domain/game-content';
+import { seededRng } from '../../src/domain/random';
+import { GENERATOR_VERSION } from '../../src/domain/world-gen';
+import { freshDatabase } from '../support/pg-world';
+import { ManualClock, RecordingScheduler } from '../support/world';
+
+jest.setTimeout(60_000);
+
+const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
+/** Mundo novo: mesmo conteúdo, raio menor (30 → 3·30·31 + 1 = 2791 hexes). */
+const SMALLER: GameContent = { ...ALPHA, worldRadius: 30 };
+const PLAYER = '00000000-0000-4000-8000-0000000000f1';
+const NOW = Date.UTC(2026, 11, 7);
+let n = 0;
+const ids = { newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
+
+const scalar = async <T>(db: SqlDatabase, sql: string, params: unknown[] = []): Promise<T> =>
+  (await db.transaction((tx) => tx.query<{ v: T }>(sql, params))).rows[0]!.v;
+
+async function character(db: SqlDatabase, name: string, at?: { q: number; r: number }): Promise<string> {
+  const created = await createCharacter({ uow: new PgUnitOfWork(db), ids, template: ALPHA.characterTemplate }, { playerId: PLAYER, name });
+  if (!created.ok) throw new Error(created.reason);
+  if (at) await db.transaction((tx) => tx.query('UPDATE characters SET q_coord = $2, r_coord = $3 WHERE id = $1', [created.characterId, at.q, at.r]));
+  return created.characterId;
+}
+
+describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita")', () => {
+  it('numa transação: troca os hexes, cancela jobs ativos, realoca quem ficou fora ou na água e audita', async () => {
+    const newWorld = generateContentWorld(SMALLER);
+    const water = newWorld.find((h) => h.biome === 'WATER')!.coord;
+    const outside = { q: 40, r: 0 }; // existe no raio 42, não no 30
+
+    const { db, close } = await freshDatabase();
+    try {
+      await loadContent(db, ALPHA);
+      await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, 'regen@test', 'x')`, [PLAYER]));
+      const worker = await character(db, 'Trabalhador');
+      const swimmer = await character(db, 'Nadador', water);
+      const lost = await character(db, 'Perdido', outside);
+      const uow = new PgUnitOfWork(db);
+      await setPresence({ uow }, PLAYER, true);
+      const deps = { uow, clock: new ManualClock(NOW), ids, scheduler: new RecordingScheduler(), rng: seededRng(1) };
+      const started = await startGather(deps, { playerId: PLAYER, characterId: worker, resourceId: 'wood', target: ALPHA.characterTemplate.spawn });
+      if (!started.ok) throw new Error(started.reason);
+
+      const summary = await regenerateWorld(db, SMALLER, { operator: 'ops@teste', now: NOW });
+
+      expect(summary).toEqual({ tilesBefore: 5419, tilesAfter: 2791, jobsCancelled: 1, charactersRelocated: 2 });
+      expect(await scalar(db, 'SELECT count(*)::int AS v FROM hex_tiles')).toBe(2791);
+      expect(await scalar(db, `SELECT status AS v FROM action_jobs WHERE id = $1`, [started.jobId])).toBe('CANCELLED');
+      expect(await scalar(db, 'SELECT count(*)::int AS v FROM characters WHERE busy_job_id IS NOT NULL')).toBe(0);
+      expect(await scalar(db, `SELECT payload AS v FROM event_outbox WHERE job_id = $1 AND event_type = 'ACTION_CANCELLED'`, [started.jobId])).toEqual({ reason: 'WORLD_REGENERATED' });
+      const { q, r } = ALPHA.characterTemplate.spawn;
+      for (const id of [worker, swimmer, lost]) {
+        expect(await scalar(db, `SELECT json_build_object('q', q_coord, 'r', r_coord) AS v FROM characters WHERE id = $1`, [id])).toEqual({ q, r });
+      }
+
+      const audit = await db.transaction((tx) => tx.query('SELECT operator, generator_version, tiles_before, tiles_after, jobs_cancelled, characters_relocated FROM world_audit'));
+      expect(audit.rows).toEqual([
+        { operator: 'ops@teste', generator_version: GENERATOR_VERSION, tiles_before: 5419, tiles_after: 2791, jobs_cancelled: 1, characters_relocated: 2 },
+      ]);
+      await expect(db.transaction((tx) => tx.query('DELETE FROM world_audit'))).rejects.toThrow(/append-only/);
+
+      // o mundo novo passa a ser o oficial: o loader o aceita e recusa o antigo
+      expect(await loadContent(db, SMALLER)).toEqual({ tilesInserted: 0 });
+      await expect(loadContent(db, ALPHA)).rejects.toBeInstanceOf(WorldMismatchError);
+    } finally {
+      await close();
+    }
+  });
+
+  it('também substitui um banco legado (hexes sem world_meta) e funciona num banco vazio', async () => {
+    const { db, close } = await freshDatabase();
+    try {
+      await db.transaction((tx) => tx.query(`INSERT INTO hex_tiles (q_coord, r_coord, terrain_type) VALUES (0, 0, 'FOREST'), (99, 0, 'PLAINS')`));
+      expect(await regenerateWorld(db, ALPHA, { operator: 'ops', now: NOW })).toEqual({ tilesBefore: 2, tilesAfter: 5419, jobsCancelled: 0, charactersRelocated: 0 });
+      expect(await loadContent(db, ALPHA)).toEqual({ tilesInserted: 0 });
+    } finally {
+      await close();
+    }
+  });
+
+  it('conteúdo inválido ou nascimento na água: recusa sem alterar nada', async () => {
+    const { db, close } = await freshDatabase();
+    try {
+      await loadContent(db, ALPHA);
+      await expect(regenerateWorld(db, { ...ALPHA, biomes: [] }, { operator: 'ops', now: NOW })).rejects.toBeInstanceOf(InvalidContentError);
+      const drowned = { ...ALPHA, characterTemplate: { ...ALPHA.characterTemplate, spawn: { q: 42, r: 0 } } };
+      await expect(regenerateWorld(db, drowned, { operator: 'ops', now: NOW })).rejects.toThrow(/nascimento em WATER/);
+      await expect(regenerateWorld(db, ALPHA, { operator: ' ', now: NOW })).rejects.toThrow(/operador/);
+      expect(await scalar(db, 'SELECT count(*)::int AS v FROM world_audit')).toBe(0);
+      expect(await scalar(db, 'SELECT count(*)::int AS v FROM hex_tiles')).toBe(5419);
+    } finally {
+      await close();
+    }
+  });
+});

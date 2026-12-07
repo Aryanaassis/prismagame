@@ -1,18 +1,20 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Player } from '@/lib/types';
 import Link from 'next/link';
 import { Shield, Coins } from 'lucide-react';
 import { usePlayer } from '@/contexts/PlayerContext';
 import { useState, useEffect } from 'react';
+import { Switch } from '@/components/ui/switch';
 
 interface PlayerProfilePanelProps {
   player: Player;
 }
 
 const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
-  const { factions, items } = usePlayer();
+  const { factions, items, updatePlayer } = usePlayer();
   const avatar = items.find(img => img.id === 'player-avatar');
   const playerFaction = factions.find(f => f.id === player.factionId);
   const [actionProgress, setActionProgress] = useState(0);
@@ -39,7 +41,7 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         }
         const totalDuration = endTime - startTime;
         const elapsed = now - startTime;
-        const progress = Math.min(100, (elapsed / totalDuration) * 100);
+        const progress = totalDuration > 0 ? Math.min(100, (elapsed / totalDuration) * 100) : 0;
 
         if (player.travel) setTravelProgress(progress);
         else setActionProgress(progress);
@@ -107,7 +109,33 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
         <div>
           <div className="flex justify-between text-sm mb-1">
             <span>HP</span>
-            <span>{player.hp.current} / {player.hp.max}</span>
+            <span className="flex items-center gap-2">
+              {player.hp.current} / {player.hp.max}
+              {player.ailments?.poisoned && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-xs rounded bg-purple-100 text-purple-700 px-2 py-0.5">Envenenado</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <span>Sofrendo dano por veneno. Use antídoto.</span>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+              {((player.ailments?.poisonResistUntil ?? 0) > Date.now()) && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-xs rounded bg-green-100 text-green-700 px-2 py-0.5">Resistência</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <span>Resistente a veneno por {(() => { const ms = (player.ailments?.poisonResistUntil ?? 0) - Date.now(); const rem = Math.max(0, ms); const m = Math.floor(rem/60000); const s = Math.floor((rem%60000)/1000); return `${m}m ${s}s`; })()}</span>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </span>
           </div>
           <Progress value={(player.hp.current / player.hp.max) * 100} aria-label="Health points" />
         </div>
@@ -130,6 +158,28 @@ const PlayerProfilePanel = ({ player }: PlayerProfilePanelProps) => {
                 <span className="text-muted-foreground font-medium flex items-center gap-2"><Coins size={14}/> Gold</span>
                 <span className="font-bold text-lg text-yellow-400">{player.gold.toLocaleString('en-US')}</span>
             </div>
+        </div>
+        <div className="border-t pt-3">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground text-xs">Velocidade infinita (dev)</span>
+            <Switch
+              checked={!!player.settings?.devInfiniteSpeed}
+              onCheckedChange={(checked) => {
+                updatePlayer((draft) => {
+                  draft.settings = draft.settings || {};
+                  draft.settings.devInfiniteSpeed = checked;
+                  if (checked) {
+                    if (draft.travel) {
+                      draft.travel.endTime = Date.now();
+                    }
+                    if (draft.currentAction?.type === 'moving') {
+                      draft.currentAction.endTime = Date.now();
+                    }
+                  }
+                });
+              }}
+            />
+          </div>
         </div>
       </CardContent>
     </Card>

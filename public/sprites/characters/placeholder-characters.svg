@@ -1,0 +1,49 @@
+<svg width="256" height="128" xmlns="http://www.w3.org/2000/svg">
+  <!-- Player Character -->
+  <rect x="0" y="0" width="32" height="32" fill="#4169e1" stroke="#000" stroke-width="1"/>
+  <circle cx="16" cy="12" r="4" fill="#ffd700"/>
+  <rect x="12" y="16" width="8" height="12" fill="#ffd700"/>
+  <text x="16" y="28" text-anchor="middle" fill="white" font-size="6">PLAYER</text>
+  
+  <!-- NPC Merchant -->
+  <rect x="32" y="0" width="32" height="32" fill="#32cd32" stroke="#000" stroke-width="1"/>
+  <circle cx="48" cy="12" r="4" fill="#ffa500"/>
+  <rect x="44" y="16" width="8" height="12" fill="#ffa500"/>
+  <text x="48" y="28" text-anchor="middle" fill="white" font-size="6">MERCH</text>
+  
+  <!-- Warrior NPC -->
+  <rect x="64" y="0" width="32" height="32" fill="#dc143c" stroke="#000" stroke-width="1"/>
+  <circle cx="80" cy="12" r="4" fill="#c0c0c0"/>
+  <rect x="76" y="16" width="8" height="12" fill="#c0c0c0"/>
+  <text x="80" y="28" text-anchor="middle" fill="white" font-size="6">WARRIOR</text>
+  
+  <!-- Mage NPC -->
+  <rect x="96" y="0" width="32" height="32" fill="#9370db" stroke="#000" stroke-width="1"/>
+  <circle cx="112" cy="12" r="4" fill="#ffffff"/>
+  <rect x="108" y="16" width="8" height="12" fill="#ffffff"/>
+  <text x="112" y="28" text-anchor="middle" fill="white" font-size="6">MAGE</text>
+  
+  <!-- Animal Creature -->
+  <rect x="128" y="0" width="32" height="32" fill="#8b4513" stroke="#000" stroke-width="1"/>
+  <circle cx="144" cy="12" r="4" fill="#daa520"/>
+  <rect x="140" y="16" width="8" height="12" fill="#daa520"/>
+  <text x="144" y="28" text-anchor="middle" fill="white" font-size="6">ANIMAL</text>
+  
+  <!-- Monster Creature -->
+  <rect x="160" y="0" width="32" height="32" fill="#8b0000" stroke="#000" stroke-width="1"/>
+  <circle cx="176" cy="12" r="4" fill="#ff0000"/>
+  <rect x="172" y="16" width="8" height="12" fill="#ff0000"/>
+  <text x="176" y="28" text-anchor="middle" fill="white" font-size="6">MONSTER</text>
+  
+  <!-- Villager NPC -->
+  <rect x="192" y="0" width="32" height="32" fill="#2e8b57" stroke="#000" stroke-width="1"/>
+  <circle cx="208" cy="12" r="4" fill="#deb887"/>
+  <rect x="204" y="16" width="8" height="12" fill="#deb887"/>
+  <text x="208" y="28" text-anchor="middle" fill="white" font-size="6">VILLAGER</text>
+  
+  <!-- Royal NPC -->
+  <rect x="224" y="0" width="32" height="32" fill="#ffd700" stroke="#000" stroke-width="1"/>
+  <circle cx="240" cy="12" r="4" fill="#800080"/>
+  <rect x="236" y="16" width="8" height="12" fill="#800080"/>
+  <text x="240" y="28" text-anchor="middle" fill="black" font-size="6">ROYAL</text>
+</svg>

@@ -58,18 +58,22 @@ jest.mock('react-hook-form', () => ({
 
 // Mock do Immer
 jest.mock('immer', () => ({
-  produce: jest.fn((state, recipe) => {
+  // Minimal imitation of Immer's produce that returns a new state
+  produce: (base, recipe) => {
     if (typeof recipe === 'function') {
-      return recipe(state);
+      // Deep clone to avoid mutating previous state reference
+      const draft = base == null ? base : JSON.parse(JSON.stringify(base));
+      recipe(draft);
+      return draft;
     }
-    return state;
-  }),
+    return base;
+  },
 }));
 
 // Mock do Lucide React já configurado via moduleNameMapper no jest.config.js
 
-// Mock do window.matchMedia
-Object.defineProperty(window, 'matchMedia', {
+// Mock do window.matchMedia (só em jsdom: suítes com `@jest-environment node`, ex.: middleware, não têm window)
+if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: jest.fn().mockImplementation(query => ({
     matches: false,

@@ -1,11 +1,47 @@
 {
   "mcpServers": {
-    "git": {
-      "command": "uvx",
+    "pixellab": {
+      "command": "npx",
       "args": [
-        "mcp-server-git",
-        "--repository",
-        "/home/user/studio/"
+        "mcp-remote@latest",
+        "https://api.pixellab.ai/mcp",
+        "--transport",
+        "http-only",
+        "--header",
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": {
+        "AUTH_HEADER": "Bearer 6f4e2399-8236-4d81-bcaf-97e74cc3f7f7"
+      },
+      "alwaysAllow": [
+        "create_character",
+        "animate_character",
+        "get_character",
+        "list_characters"
+      ]
+    },
+    "sequentialthinking": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ]
+    },
+    "brave-search": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-brave-search"
+      ],
+      "env": {
+        "BRAVE_API_KEY": "BSAQ-My6DbkqqNMMFH-ufEh1yy5qSDc"
+      }
+    },
+    "memory": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
       ]
     }
   }

@@ -1,0 +1,53 @@
+/** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
+import { type Axial, hexDistance } from '../../domain/hex';
+import type { MemoryState } from './memory-state';
+
+export class MemoryGameQueries implements GameQueries {
+  constructor(private readonly read: () => MemoryState) {}
+
+  async catalog(): Promise<Catalog> {
+    const state = this.read();
+    const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
+    return {
+      items: Object.entries(state.items)
+        .map(([id, i]) => ({ id, name: i.name ?? id, weightGrams: i.weightGrams, toolTag: i.toolTag ?? null }))
+        .sort(byId),
+      resources: Object.values(state.resources)
+        .map((r) => ({ id: r.id, itemId: r.itemId, requiredSkillId: r.requiredSkillId, requiredToolTag: r.requiredToolTag }))
+        .sort(byId),
+    };
+  }
+
+  async listCharacters(playerId: string): Promise<CharacterSummary[]> {
+    return Object.values(this.read().characters)
+      .filter((c) => c.playerId === playerId)
+      .map((c) => ({ id: c.id, name: c.name, position: c.position }));
+  }
+
+  async getCharacter(characterId: string): Promise<CharacterView | null> {
+    const state = this.read();
+    const c = state.characters[characterId];
+    if (!c) return null;
+    const job = c.busyJobId ? state.jobs[c.busyJobId] : undefined;
+    return {
+      id: c.id,
+      name: c.name,
+      playerId: c.playerId,
+      position: c.position,
+      isOnline: c.isOnline,
+      skills: c.skills,
+      inventory: { ...(state.inventories[c.id] ?? {}) },
+      inventoryWeightCurrent: c.inventoryWeightCurrent,
+      inventoryWeightMax: c.inventoryWeightMax,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, target: job.target, completesAt: job.completesAt } : null,
+    };
+  }
+
+  async tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
+    return Object.values(this.read().tiles)
+      .filter((t) => hexDistance(t.coord, center) <= radius)
+      .sort((a, b) => a.coord.q - b.coord.q || a.coord.r - b.coord.r)
+      .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', resources: { ...t.resources } }));
+  }
+}

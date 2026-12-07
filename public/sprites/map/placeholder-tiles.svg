@@ -1,0 +1,33 @@
+<svg width="256" height="256" xmlns="http://www.w3.org/2000/svg">
+  <!-- Ocean Tile -->
+  <rect x="0" y="0" width="32" height="32" fill="#1e90ff" stroke="#000" stroke-width="1"/>
+  <text x="16" y="20" text-anchor="middle" fill="white" font-size="8">OCEAN</text>
+  
+  <!-- Beach Tile -->
+  <rect x="32" y="0" width="32" height="32" fill="#f4a460" stroke="#000" stroke-width="1"/>
+  <text x="48" y="20" text-anchor="middle" fill="black" font-size="8">BEACH</text>
+  
+  <!-- Grass Tile -->
+  <rect x="64" y="0" width="32" height="32" fill="#32cd32" stroke="#000" stroke-width="1"/>
+  <text x="80" y="20" text-anchor="middle" fill="white" font-size="8">GRASS</text>
+  
+  <!-- Forest Tile -->
+  <rect x="96" y="0" width="32" height="32" fill="#228b22" stroke="#000" stroke-width="1"/>
+  <text x="112" y="20" text-anchor="middle" fill="white" font-size="8">FOREST</text>
+  
+  <!-- Mountain Tile -->
+  <rect x="128" y="0" width="32" height="32" fill="#8b4513" stroke="#000" stroke-width="1"/>
+  <text x="144" y="20" text-anchor="middle" fill="white" font-size="8">MOUNT</text>
+  
+  <!-- Desert Tile -->
+  <rect x="160" y="0" width="32" height="32" fill="#daa520" stroke="#000" stroke-width="1"/>
+  <text x="176" y="20" text-anchor="middle" fill="black" font-size="8">DESERT</text>
+  
+  <!-- Stone Tile -->
+  <rect x="192" y="0" width="32" height="32" fill="#808080" stroke="#000" stroke-width="1"/>
+  <text x="208" y="20" text-anchor="middle" fill="white" font-size="8">STONE</text>
+  
+  <!-- Water Tile -->
+  <rect x="224" y="0" width="32" height="32" fill="#4169e1" stroke="#000" stroke-width="1"/>
+  <text x="240" y="20" text-anchor="middle" fill="white" font-size="8">WATER</text>
+</svg>

@@ -1,0 +1,125 @@
+# Integração contínua — Manifesto Cap. VI Art. 3 ("a cada push, testes e lint automaticamente")
+# e Gaunlet (portões S1-S5/A1/N1, validador de docs/MOM). Nenhum portão é "continue-on-error":
+# dívida pré-existente é controlada por baseline/catraca, nunca escondida.
+name: ci
+
+on:
+  push:
+    branches: [main, master, develop, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Portões Gaunlet + cliente
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Gauntlet (árvore inteira contra o baseline)
+        run: node ferramentas/gauntlet.mjs --tudo
+      - name: Validador de docs, MOM e specs
+        run: node ferramentas/validate.mjs
+      - name: Catraca de tipagem do cliente
+        run: node ferramentas/tsc-ratchet.mjs
+      - name: Testes do cliente
+        run: npx jest --ci
+      # Testes não constroem a aplicação: sem este passo, uma quebra só de build (ex.: zona morta temporal
+      # revelada pelo SWC em /game/faction, 2026-12-07) passaria verde até o deploy.
+      - name: Build de produção do cliente (Next.js / SWC)
+        run: npx next build
+
+  server:
+    name: Servidor autoritativo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: prismma_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/prismma_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Tipagem estrita
+        run: npm run typecheck
+        working-directory: server
+      - name: Testes + cobertura (inclui PostgreSQL real e concorrência)
+        run: npm run test:coverage
+        working-directory: server
+      - name: Auditoria de dependências de produção
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: server
+      - name: Build de produção
+        run: npm run build
+        working-directory: server
+      - name: Smoke do processo (composição dev, em memória)
+        working-directory: server
+        run: |
+          PORT=8137 node dist/main/dev.js > dev.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:8137/healthz && break; sleep 0.5; done
+          node scripts/smoke.mjs http://127.0.0.1:8137 http://localhost:9002 || (cat dev.log; exit 1)
+
+  system:
+    name: Sistema completo (Docker Compose — PostgreSQL + Redis + servidor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Subir o sistema
+        run: docker compose up --build -d --wait
+        working-directory: server
+      - name: Smoke ponta a ponta (fila BullMQ real, PostgreSQL real)
+        working-directory: server
+        run: |
+          npm ci --omit=dev
+          node scripts/smoke.mjs http://127.0.0.1:8080 http://localhost:9002
+      - name: Carga no caminho de produção (50 jogadores, 30 s; falha se p95 HTTP > 250 ms, evento p95 > 1 s ou 5xx)
+        working-directory: server
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --wait server
+          node scripts/load.mjs http://127.0.0.1:8080 50 30
+      - name: Ensaio de backup e restauração (pg_dump → banco novo → contagens + trigger da auditoria)
+        working-directory: server
+        run: bash scripts/backup-drill.sh
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color
+        working-directory: server
+      - name: Derrubar
+        if: always()
+        run: docker compose down -v
+        working-directory: server

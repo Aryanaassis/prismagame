@@ -1,0 +1,223 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { useGame } from '../useGame';
+import type { GameApi } from '@/lib/game-client/api';
+import type { EventStreamHandlers } from '@/lib/game-client/events';
+import type { CharacterState } from '@/lib/game-client/protocol';
+
+const HERO: CharacterState = {
+  id: 'c1',
+  name: 'Ana',
+  position: { q: 0, r: 0 },
+  isOnline: true,
+  skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+  inventory: { 'primitive-axe': 1 },
+  inventoryWeightCurrent: 2000,
+  inventoryWeightMax: 30000,
+  activeJob: null,
+};
+const ok = <T,>(data: T) => Promise.resolve({ ok: true as const, data });
+const fail = (status: number, error: string) => Promise.resolve({ ok: false as const, status, error });
+
+function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
+  return {
+    register: jest.fn(() => ok({ playerId: 'p' })),
+    login: jest.fn(() => ok({ expiresAt: 1 })),
+    logout: jest.fn(() => ok(undefined)),
+    deleteAccount: jest.fn(() => ok(undefined)),
+    catalog: jest.fn(() => ok({ items: [], resources: [] })),
+    listCharacters: jest.fn(() => ok({ characters: [{ id: 'c1', name: 'Ana', position: { q: 0, r: 0 } }] })),
+    createCharacter: jest.fn(() => ok({ characterId: 'c2' })),
+    character: jest.fn(() => ok(HERO)),
+    viewport: jest.fn(() => ok({ center: { q: 0, r: 0 }, radius: 6, tiles: [] })),
+    gather: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    setSkillLock: jest.fn(() => ok(undefined)),
+    ...overrides,
+  };
+}
+
+function setup(api: GameApi) {
+  let handlers: EventStreamHandlers | null = null;
+  const stop = jest.fn();
+  const openEvents = jest.fn((h: EventStreamHandlers) => {
+    handlers = h;
+    return stop;
+  });
+  const hook = renderHook(() => useGame({ api, openEvents }));
+  return { ...hook, stop, openEvents, handlers: () => handlers! };
+}
+
+describe('useGame', () => {
+  it('sem sessão (401) vai para a tela de entrada; login leva à escolha de personagem', async () => {
+    const listCharacters = jest
+      .fn()
+      .mockImplementationOnce(() => fail(401, 'UNAUTHENTICATED'))
+      .mockImplementation(() => ok({ characters: [] }));
+    const api = fakeApi({ listCharacters });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('signedOut'));
+    await act(() => result.current.signIn('register', 'a@b.co', 'senha longa demais'));
+    expect(api.register).toHaveBeenCalledWith('a@b.co', 'senha longa demais');
+    expect(result.current.phase).toBe('choosing');
+  });
+
+  it('erro de login vira mensagem amigável e não avança', async () => {
+    const api = fakeApi({ listCharacters: jest.fn(() => fail(401, 'UNAUTHENTICATED')), login: jest.fn(() => fail(401, 'INVALID_CREDENTIALS')) });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('signedOut'));
+    await act(() => result.current.signIn('login', 'a@b.co', 'x'));
+    expect(result.current.error).toBe('E-mail ou senha incorretos.');
+    expect(result.current.phase).toBe('signedOut');
+  });
+
+  it('escolher personagem carrega catálogo, estado e viewport, e abre o fluxo de eventos', async () => {
+    const api = fakeApi();
+    const { result, openEvents, stop, unmount } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    expect(result.current.phase).toBe('playing');
+    expect(result.current.character).toEqual(HERO);
+    expect(api.viewport).toHaveBeenCalledWith('c1', 6);
+    expect(openEvents).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('eventos do personagem e reconexões reconsultam o servidor; de outro personagem, não', async () => {
+    const api = fakeApi();
+    const { result, handlers } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    const calls = () => (api.character as jest.Mock).mock.calls.length;
+    const before = calls();
+    await act(async () => handlers().onEvent({ eventId: 1, type: 'ACTION_COMPLETED', characterId: 'outro', jobId: 'j', occurredAt: 1, payload: {} }));
+    expect(calls()).toBe(before);
+    await act(async () => handlers().onEvent({ eventId: 2, type: 'ACTION_COMPLETED', characterId: 'c1', jobId: 'j', occurredAt: 1, payload: {} }));
+    await waitFor(() => expect(calls()).toBe(before + 1));
+    expect(result.current.lastEvent?.eventId).toBe(2);
+    await act(async () => handlers().onConnected());
+    await waitFor(() => expect(result.current.connected).toBe(true));
+    act(() => handlers().onDisconnected());
+    expect(result.current.connected).toBe(false);
+  });
+
+  it('comandos: coletar no hexágono atual, mover, travar skill; erro do servidor vira mensagem', async () => {
+    const api = fakeApi({ move: jest.fn(() => fail(422, 'NOT_ADJACENT')) });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    await act(() => result.current.gather('wood'));
+    expect(api.gather).toHaveBeenCalledWith('c1', 'wood', { q: 0, r: 0 });
+    await act(() => result.current.toggleLock('woodcutting', true));
+    expect(api.setSkillLock).toHaveBeenCalledWith('c1', 'woodcutting', true);
+    await act(() => result.current.move({ q: 5, r: 0 }));
+    expect(result.current.error).toBe('Só é possível mover para um hexágono vizinho.');
+    act(() => result.current.dismissError());
+    expect(result.current.error).toBeNull();
+  });
+
+  it('criar personagem já entra no jogo; sessão expirada no meio volta para a entrada', async () => {
+    const api = fakeApi();
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.createCharacter('Bia'));
+    expect(api.character).toHaveBeenCalledWith('c2');
+    expect(result.current.phase).toBe('playing');
+
+    (api.gather as jest.Mock).mockImplementationOnce(() => fail(401, 'UNAUTHENTICATED'));
+    await act(() => result.current.gather('wood'));
+    expect(result.current.phase).toBe('signedOut');
+    await act(() => result.current.gather('wood'));
+    expect(api.gather).toHaveBeenCalledTimes(1);
+  });
+
+  it('LGPD: excluir a conta volta à entrada; senha errada não sai; outro erro vira mensagem', async () => {
+    const deleteAccount = jest
+      .fn()
+      .mockImplementationOnce(() => fail(403, 'INVALID_CREDENTIALS'))
+      .mockImplementationOnce(() => fail(0, 'NETWORK_ERROR'))
+      .mockImplementation(() => ok(undefined));
+    const api = fakeApi({ deleteAccount });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    await act(() => result.current.deleteAccount('errada'));
+    expect(result.current.error).toBe('Senha incorreta: a conta não foi excluída.');
+    expect(result.current.phase).toBe('playing');
+    await act(() => result.current.deleteAccount('certa'));
+    expect(result.current.error).toBe('Sem conexão com o servidor.');
+    expect(result.current.phase).toBe('playing');
+    await act(() => result.current.deleteAccount('certa'));
+    expect(deleteAccount).toHaveBeenLastCalledWith('certa');
+    expect(result.current.phase).toBe('signedOut');
+    expect(result.current.character).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it('sair encerra a sessão; erro ao listar personagens vira mensagem', async () => {
+    const api = fakeApi();
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.signOut());
+    expect(api.logout).toHaveBeenCalled();
+    expect(result.current.phase).toBe('signedOut');
+
+    const broken = setup(fakeApi({ listCharacters: jest.fn(() => fail(0, 'NETWORK_ERROR')) }));
+    await waitFor(() => expect(broken.result.current.error).toBe('Sem conexão com o servidor.'));
+    expect(broken.result.current.phase).toBe('loading');
+  });
+
+  it('registro recusado não tenta login; catálogo é carregado uma vez só', async () => {
+    const api = fakeApi({ register: jest.fn(() => fail(409, 'EMAIL_TAKEN')) });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.signIn('register', 'a@b.co', 'x'));
+    expect(api.login).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('Este e-mail já está em uso.');
+    await act(() => result.current.select('c1'));
+    await act(() => result.current.select('c1'));
+    expect(api.catalog).toHaveBeenCalledTimes(1);
+  });
+
+  it('falhas parciais: viewport/catálogo/estado indisponíveis viram mensagem sem travar a tela', async () => {
+    const api = fakeApi({
+      catalog: jest.fn(() => fail(503, 'HTTP_503')),
+      viewport: jest.fn(() => fail(0, 'NETWORK_ERROR')),
+      character: jest.fn(() => fail(500, 'INTERNAL_ERROR')),
+    });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    expect(result.current.phase).toBe('playing');
+    expect(result.current.catalog).toBeNull();
+    expect(result.current.character).toBeNull();
+    expect(result.current.error).toBe('Sem conexão com o servidor.');
+    // Sem estado carregado, a coleta mira a origem; o servidor é quem valida a localização.
+    await act(() => result.current.gather('wood'));
+    expect(api.gather).toHaveBeenCalledWith('c1', 'wood', { q: 0, r: 0 });
+  });
+
+  it('comandos e reconsultas sem personagem escolhido não chamam o servidor', async () => {
+    const api = fakeApi();
+    const { result, handlers } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.move({ q: 1, r: 0 }));
+    expect(api.move).not.toHaveBeenCalled();
+    await act(() => result.current.select('c1'));
+    await act(() => result.current.signOut());
+    const before = (api.character as jest.Mock).mock.calls.length;
+    expect(result.current.phase).toBe('signedOut');
+    // Um evento tardio do socket já encerrado não reconsulta nada.
+    await act(async () => handlers().onConnected());
+    expect((api.character as jest.Mock).mock.calls.length).toBe(before);
+  });
+
+  it('nome repetido na criação vira mensagem e não entra no jogo', async () => {
+    const api = fakeApi({ createCharacter: jest.fn(() => fail(409, 'NAME_TAKEN')) });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.createCharacter('Ana'));
+    expect(result.current.error).toBe('Este nome já está em uso.');
+    expect(result.current.phase).toBe('choosing');
+  });
+});

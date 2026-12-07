@@ -75,9 +75,9 @@ World Map (hexágonos) e Region Map (quadrados). Barra de progresso indica tempo
 - Persistidas como deltas na região.
 
 ## Dependências
-- [Geração Procedural](./world-generation.md)
-- [Tempo Real](./real-time-and-sync.md)
-- [Eventos](./events-api.md)
+- [Geração Procedural](../../../docs/subsystems/world-generation.md)
+- [Tempo Real](../../../docs/subsystems/real-time-and-sync.md)
+- [Eventos](../../../docs/subsystems/events-api.md)
 
 ## Backlog (MVP)
 - Pathfinding simples entre hex adjacentes.

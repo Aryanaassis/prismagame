@@ -1,0 +1,164 @@
+import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
+import type { ResourceDefinition } from '../../domain/content';
+import type { TileState } from '../../domain/gather';
+import type { Axial } from '../../domain/hex';
+import type { CharacterRecord, GameEvent, GameStore, GatherApplication, NewCharacter, OutboxEvent } from '../../application/ports';
+import { type MemoryState, inventoryWeight, tileKey } from './memory-state';
+
+/** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
+export class MemoryGameStore implements GameStore {
+  constructor(
+    private readonly state: MemoryState,
+    private readonly beforeCall: (method: keyof GameStore) => void,
+  ) {}
+
+  async insertCharacter(c: NewCharacter): Promise<'OK' | 'NAME_TAKEN'> {
+    this.beforeCall('insertCharacter');
+    if (Object.values(this.state.characters).some((row) => row.name === c.name)) return 'NAME_TAKEN';
+    this.state.inventories[c.id] = { ...c.startingItems };
+    this.state.characters[c.id] = {
+      id: c.id,
+      playerId: c.playerId,
+      name: c.name,
+      position: c.position,
+      isOnline: c.isOnline,
+      busyJobId: null,
+      skills: [...c.skills],
+      inventoryWeightCurrent: inventoryWeight(c.startingItems, this.state.items),
+      inventoryWeightMax: c.inventoryWeightMax,
+    };
+    return 'OK';
+  }
+
+  async setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void> {
+    this.beforeCall('setSkillLock');
+    const row = this.requireCharacter(characterId);
+    row.skills = row.skills.map((s) => (s.skillId === skillId ? { ...s, isLocked } : s));
+  }
+
+  async setPlayerOnline(playerId: string, isOnline: boolean): Promise<void> {
+    this.beforeCall('setPlayerOnline');
+    for (const row of Object.values(this.state.characters)) if (row.playerId === playerId) row.isOnline = isOnline;
+  }
+
+  async deleteCharactersOf(playerId: string): Promise<number> {
+    this.beforeCall('deleteCharactersOf');
+    const ids = Object.values(this.state.characters).filter((c) => c.playerId === playerId).map((c) => c.id);
+    for (const id of ids) delete this.state.characters[id];
+    for (const [jobId, job] of Object.entries(this.state.jobs)) if (ids.includes(job.characterId)) delete this.state.jobs[jobId];
+    this.state.events = this.state.events.filter((e) => !ids.includes(e.characterId));
+    return ids.length;
+  }
+
+  async moveCharacter(characterId: string, to: Axial): Promise<void> {
+    this.beforeCall('moveCharacter');
+    this.requireCharacter(characterId).position = to;
+  }
+
+  async markAllOffline(): Promise<void> {
+    this.beforeCall('markAllOffline');
+    for (const row of Object.values(this.state.characters)) row.isOnline = false;
+  }
+
+  async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
+    this.beforeCall('lockCharacter');
+    const row = this.state.characters[characterId];
+    if (!row) return null;
+    const { name: _name, ...record } = row;
+    return { ...record, toolTags: this.toolTagsOf(characterId) };
+  }
+
+  async lockTile(coord: Axial): Promise<TileState | null> {
+    this.beforeCall('lockTile');
+    return this.state.tiles[tileKey(coord)] ?? null;
+  }
+
+  async getResource(resourceId: string): Promise<ResourceDefinition | null> {
+    this.beforeCall('getResource');
+    return this.state.resources[resourceId] ?? null;
+  }
+
+  async insertJob(job: ActionJob): Promise<void> {
+    this.beforeCall('insertJob');
+    if (this.state.jobs[job.id]) throw new Error(`job duplicado: ${job.id}`);
+    this.state.jobs[job.id] = job;
+  }
+
+  async setCharacterBusy(characterId: string, jobId: string | null): Promise<void> {
+    this.beforeCall('setCharacterBusy');
+    this.requireCharacter(characterId).busyJobId = jobId;
+  }
+
+  async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {
+    this.beforeCall('claimDueJob');
+    const job = this.state.jobs[jobId];
+    if (!job || !isClaimable(job, now)) return null;
+    const claimed: ActionJob = { ...job, status: 'RESOLVING' };
+    this.state.jobs[jobId] = claimed;
+    return claimed;
+  }
+
+  async finishJob(jobId: string, status: 'DONE' | 'CANCELLED'): Promise<void> {
+    this.beforeCall('finishJob');
+    const job = this.state.jobs[jobId];
+    if (!job) throw new Error(`job inexistente: ${jobId}`);
+    if (!canTransition(job.status, status)) throw new Error(`transição inválida: ${job.status} -> ${status}`);
+    this.state.jobs[jobId] = { ...job, status };
+  }
+
+  async applyGather(application: GatherApplication): Promise<void> {
+    this.beforeCall('applyGather');
+    const { characterId, resource, quantity } = application;
+    const tile = this.state.tiles[tileKey(application.tile)];
+    if (!tile) throw new Error(`tile inexistente: ${tileKey(application.tile)}`);
+    const remaining = (tile.resources[resource.id] ?? 0) - quantity;
+    if (remaining < 0) throw new Error('recurso do tile ficaria negativo');
+    this.state.tiles[tileKey(application.tile)] = { ...tile, resources: { ...tile.resources, [resource.id]: remaining } };
+    const inventory = this.state.inventories[characterId] ?? {};
+    if (quantity > 0) inventory[resource.itemId] = (inventory[resource.itemId] ?? 0) + quantity;
+    this.state.inventories[characterId] = inventory;
+    const character = this.requireCharacter(characterId);
+    character.inventoryWeightCurrent += application.weightAddedGrams;
+    character.skills = [...application.skills];
+  }
+
+  async appendEvent(event: GameEvent): Promise<void> {
+    this.beforeCall('appendEvent');
+    this.state.events.push({ ...event, eventId: this.state.events.length + 1, publishedAt: null });
+  }
+
+  async findOverdueJobIds(now: number, limit: number): Promise<string[]> {
+    this.beforeCall('findOverdueJobIds');
+    return Object.values(this.state.jobs)
+      .filter((job) => isClaimable(job, now))
+      .sort((a, b) => a.completesAt - b.completesAt)
+      .slice(0, limit)
+      .map((job) => job.id);
+  }
+
+  async fetchUnpublishedEvents(limit: number): Promise<OutboxEvent[]> {
+    this.beforeCall('fetchUnpublishedEvents');
+    return this.state.events
+      .filter((e) => e.publishedAt === null)
+      .slice(0, limit)
+      .map(({ publishedAt: _published, ...event }) => ({ ...event, playerId: this.requireCharacter(event.characterId).playerId }));
+  }
+
+  async markEventsPublished(eventIds: readonly number[], now: number): Promise<void> {
+    this.beforeCall('markEventsPublished');
+    for (const e of this.state.events) if (eventIds.includes(e.eventId)) e.publishedAt = now;
+  }
+
+  private requireCharacter(characterId: string) {
+    const row = this.state.characters[characterId];
+    if (!row) throw new Error(`personagem inexistente: ${characterId}`);
+    return row;
+  }
+
+  private toolTagsOf(characterId: string): string[] {
+    const inventory = this.state.inventories[characterId] ?? {};
+    return Object.keys(inventory)
+      .map((itemId) => this.state.items[itemId]?.toolTag)
+      .filter((tag): tag is string => typeof tag === 'string');
+  }
+}

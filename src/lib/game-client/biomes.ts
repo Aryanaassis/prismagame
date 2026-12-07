@@ -1,0 +1,75 @@
+/**
+ * Apresentação dos 30 biomas no cliente (spec 002 FR-011/FR-012): nome, cor, sigla de 2 letras e arte.
+ * Ids e nomes espelham `server/content/alpha.json`; um teste impede que divirjam. Regras (travessia, recursos)
+ * ficam só no servidor.
+ */
+export interface BiomeStyle {
+  readonly name: string;
+  readonly fill: string;
+  /** Duas letras, únicas entre os biomas: o terreno não depende só da cor (WCAG 1.4.1). */
+  readonly abbr: string;
+  /** Arte placeholder gerada por IA (DEC-24); ausente = sem arte ainda. */
+  readonly image?: string;
+}
+
+export const BIOMES: Readonly<Record<string, BiomeStyle>> = {
+  WATER: { name: 'Mar', fill: '#1d4e89', abbr: 'Ma', image: '/biomes/water.png' },
+  ARCHIPELAGO: { name: 'Arquipélago', fill: '#276a8d', abbr: 'Aq' },
+  SWAMP: { name: 'Pântano', fill: '#4b5d3a', abbr: 'Pt' },
+  MANGROVE: { name: 'Manguezal', fill: '#3e6b55', abbr: 'Mg' },
+  RIVER: { name: 'Rio', fill: '#3d8fd1', abbr: 'Ri' },
+  GLACIER: { name: 'Geleira', fill: '#c9e6f2', abbr: 'Gl' },
+  VOLCANIC: { name: 'Vulcânico', fill: '#8a2f1d', abbr: 'Vu' },
+  MOUNTAIN: { name: 'Montanha', fill: '#7a6f62', abbr: 'Mo', image: '/biomes/mountain.png' },
+  FLOATING_ISLANDS: { name: 'Ilhas Flutuantes', fill: '#a7c7e7', abbr: 'If' },
+  CRYSTAL_CAVES: { name: 'Cavernas de Cristal', fill: '#8c79d0', abbr: 'Cr' },
+  MUSHROOM_FOREST: { name: 'Floresta de Cogumelos', fill: '#9b5c8f', abbr: 'Cg' },
+  FAELANDS: { name: 'Terras Feéricas', fill: '#d58fd0', abbr: 'Fe' },
+  BONEYARD: { name: 'Ossário', fill: '#d8d0bd', abbr: 'Os' },
+  HAUNTED_WOODS: { name: 'Bosque Assombrado', fill: '#3b3550', abbr: 'Ba' },
+  CANYON: { name: 'Cânion', fill: '#c7773f', abbr: 'Cn' },
+  OBSIDIAN_FIELDS: { name: 'Campos de Obsidiana', fill: '#2b2733', abbr: 'Ob' },
+  ASHLANDS: { name: 'Terras de Cinzas', fill: '#6e6a67', abbr: 'Ci' },
+  BADLANDS: { name: 'Ermos', fill: '#a8553a', abbr: 'Er' },
+  PETRIFIED_FOREST: { name: 'Floresta Petrificada', fill: '#8f8574', abbr: 'Fp' },
+  TAIGA: { name: 'Taiga', fill: '#2e5d4b', abbr: 'Tg' },
+  TUNDRA: { name: 'Tundra', fill: '#a9b8a8', abbr: 'Tu' },
+  DESERT: { name: 'Deserto', fill: '#e3c27a', abbr: 'De', image: '/biomes/desert.png' },
+  MESA: { name: 'Mesa', fill: '#d9967a', abbr: 'Me' },
+  SAVANNA: { name: 'Savana', fill: '#c8b25a', abbr: 'Sv' },
+  HILLS: { name: 'Colinas', fill: '#7fa055', abbr: 'Co', image: '/biomes/hills.png' },
+  WASTELAND: { name: 'Terra Devastada', fill: '#9c8d6a', abbr: 'Td' },
+  STEPPE: { name: 'Estepe', fill: '#a3a86a', abbr: 'Es' },
+  JUNGLE: { name: 'Selva', fill: '#1f7a3a', abbr: 'Se', image: '/biomes/jungle.png' },
+  FOREST: { name: 'Floresta', fill: '#2f6b3a', abbr: 'Fl', image: '/biomes/forest.png' },
+  PLAINS: { name: 'Planície', fill: '#b9a94f', abbr: 'Pl', image: '/biomes/plains.png' },
+};
+
+const UNKNOWN_FILL = '#555555';
+
+/** Estilo do bioma; um terreno desconhecido (conteúdo mais novo que o cliente) ainda é legível. */
+export function biomeStyle(terrain: string): BiomeStyle {
+  return BIOMES[terrain] ?? { name: terrain, fill: UNKNOWN_FILL, abbr: terrain.slice(0, 2) };
+}
+
+export const DARK_INK = '#0f172a';
+export const LIGHT_INK = '#f8fafc';
+
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+}
+
+/** Razão de contraste WCAG 2.x entre duas cores #rrggbb. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Tinta (escura ou clara) de maior contraste sobre a cor dada: usada na sigla. */
+export function inkFor(fill: string): string {
+  return contrastRatio(fill, DARK_INK) >= contrastRatio(fill, LIGHT_INK) ? DARK_INK : LIGHT_INK;
+}

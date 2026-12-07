@@ -1,0 +1,120 @@
+/**
+ * Esquemas JSON da fronteira HTTP. `additionalProperties: false` + coerção desligada (server.ts):
+ * nada que não esteja no contrato chega aos casos de uso (OWASP ASVS V5.1).
+ */
+
+const COORD = { type: 'integer', minimum: -1_000_000, maximum: 1_000_000 } as const;
+const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } as const;
+
+export const credentialsBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['email', 'password'],
+  properties: {
+    email: { type: 'string', minLength: 3, maxLength: 255 },
+    password: { type: 'string', minLength: 1, maxLength: 512 },
+  },
+} as const;
+
+export const eraseAccountBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['password'],
+  properties: { password: { type: 'string', minLength: 1, maxLength: 512 } },
+} as const;
+
+export const createCharacterBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: { name: { type: 'string', minLength: 1, maxLength: 100 } },
+} as const;
+
+export const gatherBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['resourceId', 'target'],
+  properties: {
+    resourceId: ID,
+    target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
+  },
+} as const;
+
+export const moveBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['target'],
+  properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
+} as const;
+
+export const skillLockBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['isLocked'],
+  properties: { isLocked: { type: 'boolean' } },
+} as const;
+
+export const characterParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['characterId'],
+  properties: { characterId: ID },
+} as const;
+
+export const viewportQuery = {
+  type: 'object',
+  additionalProperties: false,
+  // Query string é sempre texto e a coerção global está desligada: padrão estrito 0–20, conversão explícita na rota.
+  properties: { radius: { type: 'string', pattern: '^(?:[0-9]|1[0-9]|20)$' } },
+} as const;
+
+const COORD_TEXT = { type: 'string', pattern: '^-?[0-9]{1,7}$' } as const;
+
+export const tileParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['q', 'r'],
+  properties: { q: COORD_TEXT, r: COORD_TEXT },
+} as const;
+
+export const tileEditBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['terrain', 'resources'],
+  properties: {
+    terrain: { type: 'string', maxLength: 30 },
+    resources: { type: 'object', maxProperties: 32, propertyNames: ID, additionalProperties: { type: 'integer' } },
+  },
+} as const;
+
+export const itemParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['itemId'],
+  properties: { itemId: ID },
+} as const;
+
+export const itemEditBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'type', 'weightGrams'],
+  properties: {
+    name: { type: 'string', maxLength: 200 },
+    type: { type: 'string', maxLength: 30 },
+    weightGrams: { type: 'integer' },
+    toolTag: { type: 'string', maxLength: 30 },
+  },
+} as const;
+
+export const auditQuery = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { limit: { type: 'string', pattern: '^[0-9]{1,3}$' } },
+} as const;
+
+export const skillParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['characterId', 'skillId'],
+  properties: { characterId: ID, skillId: ID },
+} as const;

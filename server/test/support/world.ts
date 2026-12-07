@@ -1,0 +1,68 @@
+import { MemoryUnitOfWork, type MemoryWorldSeed } from '../../src/adapters/memory/memory-unit-of-work';
+import type { Clock, IdGenerator, JobScheduler } from '../../src/application/ports';
+import type { ResourceDefinition } from '../../src/domain/content';
+import { seededRng } from '../../src/domain/random';
+
+export const WOOD: ResourceDefinition = {
+  id: 'wood',
+  itemId: 'wood',
+  itemWeightGrams: 1000,
+  requiredSkillId: 'woodcutting',
+  requiredToolTag: 'axe',
+  baseTimeMs: 10_000,
+  yieldBase: 1,
+  yieldPerSkillPoint: 0.1,
+  gainChance: 1,
+  gainAmount: 1,
+};
+
+export class ManualClock implements Clock {
+  constructor(private current = 1_000_000) {}
+  now(): number {
+    return this.current;
+  }
+  advance(ms: number): void {
+    this.current += ms;
+  }
+}
+
+export class RecordingScheduler implements JobScheduler {
+  readonly scheduled: Array<{ jobId: string; runAt: number }> = [];
+  failing = false;
+  async schedule(jobId: string, runAt: number): Promise<void> {
+    if (this.failing) throw new Error('fila indisponível');
+    this.scheduled.push({ jobId, runAt });
+  }
+}
+
+export function sequentialIds(prefix = 'job'): IdGenerator {
+  let n = 0;
+  return { newId: () => `${prefix}-${++n}` };
+}
+
+export function characterSeed(id: string, overrides: Partial<MemoryWorldSeed['characters'][number]> = {}) {
+  return {
+    id,
+    playerId: `player-of-${id}`,
+    position: { q: 0, r: 0 },
+    isOnline: true,
+    skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+    inventory: { 'primitive-axe': 1 },
+    inventoryWeightMax: 30_000,
+    ...overrides,
+  };
+}
+
+export function buildWorld(seed: Partial<MemoryWorldSeed> = {}) {
+  const fullSeed: MemoryWorldSeed = {
+    characters: seed.characters ?? [characterSeed('c1')],
+    tiles: seed.tiles ?? [{ coord: { q: 0, r: 0 }, resources: { wood: 1_000_000 } }],
+    resources: seed.resources ?? [WOOD],
+    items: seed.items ?? { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+  };
+  const uow = new MemoryUnitOfWork(fullSeed);
+  const clock = new ManualClock();
+  const scheduler = new RecordingScheduler();
+  const deps = { uow, clock, scheduler, ids: sequentialIds(), rng: seededRng(1) };
+  return { ...deps, deps };
+}

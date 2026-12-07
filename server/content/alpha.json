@@ -1,0 +1,717 @@
+{
+  "version": "alpha-2",
+  "skills": [
+    {
+      "id": "woodcutting",
+      "description": "Cortar árvores para obter madeira.",
+      "primaryAttribute": "strength"
+    },
+    {
+      "id": "mining",
+      "description": "Extrair pedra do solo rochoso.",
+      "primaryAttribute": "strength"
+    },
+    {
+      "id": "foraging",
+      "description": "Colher frutas silvestres.",
+      "primaryAttribute": "dexterity"
+    }
+  ],
+  "items": [
+    {
+      "id": "primitive-axe",
+      "name": "Machado Primitivo",
+      "type": "TOOL",
+      "weightGrams": 2000,
+      "toolTag": "axe"
+    },
+    {
+      "id": "wood",
+      "name": "Madeira",
+      "type": "RESOURCE",
+      "weightGrams": 1000
+    },
+    {
+      "id": "stone",
+      "name": "Pedra",
+      "type": "RESOURCE",
+      "weightGrams": 1500
+    },
+    {
+      "id": "fruit",
+      "name": "Frutas",
+      "type": "RESOURCE",
+      "weightGrams": 200
+    }
+  ],
+  "resources": [
+    {
+      "id": "wood",
+      "itemId": "wood",
+      "requiredSkillId": "woodcutting",
+      "requiredToolTag": "axe",
+      "baseTimeMs": 6000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.02,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "stone",
+      "itemId": "stone",
+      "requiredSkillId": "mining",
+      "requiredToolTag": null,
+      "baseTimeMs": 8000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "fruit",
+      "itemId": "fruit",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 4000,
+      "yieldBase": 2,
+      "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    }
+  ],
+  "biomes": [
+    {
+      "id": "WATER",
+      "name": "Mar",
+      "traversal": "WATER",
+      "resources": {}
+    },
+    {
+      "id": "ARCHIPELAGO",
+      "name": "Arquipélago",
+      "traversal": "WATER",
+      "resources": {}
+    },
+    {
+      "id": "SWAMP",
+      "name": "Pântano",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 60,
+        "fruit": 40
+      }
+    },
+    {
+      "id": "MANGROVE",
+      "name": "Manguezal",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 80,
+        "fruit": 40
+      }
+    },
+    {
+      "id": "RIVER",
+      "name": "Rio",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 60
+      }
+    },
+    {
+      "id": "GLACIER",
+      "name": "Geleira",
+      "traversal": "LAND",
+      "resources": {}
+    },
+    {
+      "id": "VOLCANIC",
+      "name": "Vulcânico",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 150
+      }
+    },
+    {
+      "id": "MOUNTAIN",
+      "name": "Montanha",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 300,
+        "wood": 20
+      }
+    },
+    {
+      "id": "FLOATING_ISLANDS",
+      "name": "Ilhas Flutuantes",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 100,
+        "stone": 50
+      }
+    },
+    {
+      "id": "CRYSTAL_CAVES",
+      "name": "Cavernas de Cristal",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 250
+      }
+    },
+    {
+      "id": "MUSHROOM_FOREST",
+      "name": "Floresta de Cogumelos",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 80,
+        "wood": 40
+      }
+    },
+    {
+      "id": "FAELANDS",
+      "name": "Terras Feéricas",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 150,
+        "wood": 60
+      }
+    },
+    {
+      "id": "BONEYARD",
+      "name": "Ossário",
+      "traversal": "LAND",
+      "resources": {}
+    },
+    {
+      "id": "HAUNTED_WOODS",
+      "name": "Bosque Assombrado",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 120
+      }
+    },
+    {
+      "id": "CANYON",
+      "name": "Cânion",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 200
+      }
+    },
+    {
+      "id": "OBSIDIAN_FIELDS",
+      "name": "Campos de Obsidiana",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 200
+      }
+    },
+    {
+      "id": "ASHLANDS",
+      "name": "Terras de Cinzas",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 60
+      }
+    },
+    {
+      "id": "BADLANDS",
+      "name": "Ermos",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 120
+      }
+    },
+    {
+      "id": "PETRIFIED_FOREST",
+      "name": "Floresta Petrificada",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 150
+      }
+    },
+    {
+      "id": "TAIGA",
+      "name": "Taiga",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 180,
+        "fruit": 20
+      }
+    },
+    {
+      "id": "TUNDRA",
+      "name": "Tundra",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 20,
+        "stone": 30
+      }
+    },
+    {
+      "id": "DESERT",
+      "name": "Deserto",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 40
+      }
+    },
+    {
+      "id": "MESA",
+      "name": "Mesa",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 180
+      }
+    },
+    {
+      "id": "SAVANNA",
+      "name": "Savana",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 120,
+        "wood": 40
+      }
+    },
+    {
+      "id": "HILLS",
+      "name": "Colinas",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 150,
+        "fruit": 60
+      }
+    },
+    {
+      "id": "WASTELAND",
+      "name": "Terra Devastada",
+      "traversal": "LAND",
+      "resources": {
+        "stone": 30
+      }
+    },
+    {
+      "id": "STEPPE",
+      "name": "Estepe",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 80,
+        "stone": 40
+      }
+    },
+    {
+      "id": "JUNGLE",
+      "name": "Selva",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 150,
+        "fruit": 120
+      }
+    },
+    {
+      "id": "FOREST",
+      "name": "Floresta",
+      "traversal": "LAND",
+      "resources": {
+        "wood": 200,
+        "fruit": 50
+      }
+    },
+    {
+      "id": "PLAINS",
+      "name": "Planície",
+      "traversal": "LAND",
+      "resources": {
+        "fruit": 250,
+        "stone": 30
+      }
+    }
+  ],
+  "worldRadius": 42,
+  "world": {
+    "seed": 1338,
+    "elevation": {
+      "octaves": 5,
+      "frequency": 0.04,
+      "persistence": 0.5,
+      "lacunarity": 2,
+      "islandPower": 1.8
+    },
+    "moistureFrequency": 0.07,
+    "temperatureFrequency": 0.04,
+    "weirdnessFrequency": 0.3,
+    "riverFrequency": 0.03,
+    "temperatureLatitudeWeight": 0.3,
+    "seaLevel": 0.38,
+    "rules": [
+      {
+        "biome": "WATER",
+        "when": {
+          "elevation": [
+            0,
+            0.34
+          ]
+        }
+      },
+      {
+        "biome": "ARCHIPELAGO",
+        "when": {
+          "elevation": [
+            0.34,
+            0.38
+          ]
+        }
+      },
+      {
+        "biome": "FLOATING_ISLANDS",
+        "when": {
+          "elevation": [
+            0.85,
+            1
+          ],
+          "weirdness": [
+            0.95,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "GLACIER",
+        "when": {
+          "elevation": [
+            0.9,
+            1
+          ],
+          "temperature": [
+            0,
+            0.35
+          ]
+        }
+      },
+      {
+        "biome": "VOLCANIC",
+        "when": {
+          "elevation": [
+            0.9,
+            1
+          ],
+          "temperature": [
+            0.65,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "MOUNTAIN",
+        "when": {
+          "elevation": [
+            0.9,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "RIVER",
+        "when": {
+          "elevation": [
+            0.38,
+            0.85
+          ],
+          "river": [
+            0,
+            0.035
+          ]
+        }
+      },
+      {
+        "biome": "MANGROVE",
+        "when": {
+          "elevation": [
+            0.38,
+            0.46
+          ],
+          "moisture": [
+            0.75,
+            1
+          ],
+          "temperature": [
+            0.5,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "SWAMP",
+        "when": {
+          "elevation": [
+            0.38,
+            0.46
+          ],
+          "moisture": [
+            0.75,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "CRYSTAL_CAVES",
+        "when": {
+          "weirdness": [
+            0.94,
+            1
+          ],
+          "elevation": [
+            0.7,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "MUSHROOM_FOREST",
+        "when": {
+          "weirdness": [
+            0.94,
+            1
+          ],
+          "moisture": [
+            0.6,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "FAELANDS",
+        "when": {
+          "weirdness": [
+            0.94,
+            1
+          ],
+          "temperature": [
+            0.6,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "BONEYARD",
+        "when": {
+          "weirdness": [
+            0.94,
+            1
+          ],
+          "moisture": [
+            0,
+            0.4
+          ]
+        }
+      },
+      {
+        "biome": "HAUNTED_WOODS",
+        "when": {
+          "weirdness": [
+            0.94,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "CANYON",
+        "when": {
+          "weirdness": [
+            0.88,
+            0.94
+          ],
+          "elevation": [
+            0.7,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "OBSIDIAN_FIELDS",
+        "when": {
+          "weirdness": [
+            0.88,
+            0.94
+          ],
+          "moisture": [
+            0,
+            0.25
+          ]
+        }
+      },
+      {
+        "biome": "ASHLANDS",
+        "when": {
+          "weirdness": [
+            0.88,
+            0.94
+          ],
+          "temperature": [
+            0,
+            0.3
+          ]
+        }
+      },
+      {
+        "biome": "BADLANDS",
+        "when": {
+          "weirdness": [
+            0.88,
+            0.94
+          ],
+          "temperature": [
+            0.7,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "PETRIFIED_FOREST",
+        "when": {
+          "weirdness": [
+            0.88,
+            0.94
+          ]
+        }
+      },
+      {
+        "biome": "TAIGA",
+        "when": {
+          "temperature": [
+            0,
+            0.12
+          ],
+          "moisture": [
+            0.5,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "TUNDRA",
+        "when": {
+          "temperature": [
+            0,
+            0.12
+          ]
+        }
+      },
+      {
+        "biome": "DESERT",
+        "when": {
+          "temperature": [
+            0.88,
+            1
+          ],
+          "moisture": [
+            0,
+            0.4
+          ]
+        }
+      },
+      {
+        "biome": "MESA",
+        "when": {
+          "temperature": [
+            0.88,
+            1
+          ],
+          "elevation": [
+            0.6,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "SAVANNA",
+        "when": {
+          "temperature": [
+            0.88,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "HILLS",
+        "when": {
+          "elevation": [
+            0.75,
+            0.9
+          ]
+        }
+      },
+      {
+        "biome": "WASTELAND",
+        "when": {
+          "moisture": [
+            0,
+            0.08
+          ]
+        }
+      },
+      {
+        "biome": "STEPPE",
+        "when": {
+          "moisture": [
+            0,
+            0.25
+          ]
+        }
+      },
+      {
+        "biome": "JUNGLE",
+        "when": {
+          "moisture": [
+            0.82,
+            1
+          ],
+          "temperature": [
+            0.5,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "FOREST",
+        "when": {
+          "moisture": [
+            0.55,
+            1
+          ]
+        }
+      },
+      {
+        "biome": "PLAINS"
+      }
+    ]
+  },
+  "moveTimeMs": 3000,
+  "characterTemplate": {
+    "spawn": {
+      "q": 0,
+      "r": 0
+    },
+    "skills": [
+      {
+        "skillId": "woodcutting",
+        "value": 100,
+        "isLocked": false
+      },
+      {
+        "skillId": "mining",
+        "value": 100,
+        "isLocked": false
+      },
+      {
+        "skillId": "foraging",
+        "value": 100,
+        "isLocked": false
+      }
+    ],
+    "startingItems": {
+      "primitive-axe": 1
+    },
+    "inventoryWeightMax": 30000
+  }
+}

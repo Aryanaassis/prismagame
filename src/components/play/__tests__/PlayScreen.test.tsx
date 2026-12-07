@@ -1,0 +1,188 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { PlayScreen } from '../PlayScreen';
+import type { GameSession } from '@/hooks/useGame';
+import type { Catalog, CharacterState, Viewport } from '@/lib/game-client/protocol';
+
+const ORIGIN = { q: 0, r: 0 };
+const EAST = { q: 1, r: 0 };
+const CATALOG: Catalog = {
+  items: [
+    { id: 'primitive-axe', name: 'Machado Primitivo', weightGrams: 2000, toolTag: 'axe' },
+    { id: 'wood', name: 'Madeira', weightGrams: 1000, toolTag: null },
+  ],
+  resources: [{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
+};
+const HERO: CharacterState = {
+  id: 'c1',
+  name: 'Ana',
+  position: { q: 0, r: 0 },
+  isOnline: true,
+  skills: [{ skillId: 'woodcutting', value: 105, isLocked: false }],
+  inventory: { 'primitive-axe': 1, wood: 2 },
+  inventoryWeightCurrent: 4000,
+  inventoryWeightMax: 30000,
+  activeJob: null,
+};
+const VIEW: Viewport = {
+  center: { q: 0, r: 0 },
+  radius: 1,
+  tiles: [
+    { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 5 } },
+    { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} },
+    { coord: { q: 3, r: 0 }, terrain: 'DESCONHECIDO', resources: {} },
+  ],
+};
+
+function session(overrides: Partial<GameSession> = {}): GameSession {
+  return {
+    phase: 'playing',
+    characters: [],
+    catalog: CATALOG,
+    character: HERO,
+    viewport: VIEW,
+    error: null,
+    connected: true,
+    lastEvent: null,
+    signIn: jest.fn(async () => undefined),
+    signOut: jest.fn(async () => undefined),
+    select: jest.fn(async () => undefined),
+    createCharacter: jest.fn(async () => undefined),
+    gather: jest.fn(async () => undefined),
+    move: jest.fn(async () => undefined),
+    toggleLock: jest.fn(async () => undefined),
+    deleteAccount: jest.fn(async () => undefined),
+    dismissError: jest.fn(),
+    ...overrides,
+  };
+}
+
+describe('PlayScreen', () => {
+  it('LGPD: painel da conta oferece download dos dados e exclusão só com senha e confirmação', async () => {
+    const s = session();
+    render(<PlayScreen session={s} />);
+    expect(screen.getByText('Baixar meus dados (JSON)')).toHaveAttribute('href', '/v1/accounts/me/export');
+    const erase = screen.getByText('Excluir conta permanentemente');
+    expect(erase).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: 'minha senha' } });
+    expect(erase).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Entendo que a exclusão é permanente'));
+    expect(erase).toBeEnabled();
+    fireEvent.click(erase);
+    await waitFor(() => expect(s.deleteAccount).toHaveBeenCalledWith('minha senha'));
+  });
+
+  it('LGPD: o painel também aparece na escolha de personagem (conta sem personagens)', () => {
+    render(<PlayScreen session={session({ phase: 'choosing', characters: [] })} />);
+    expect(screen.getByText('Minha conta e privacidade')).toBeInTheDocument();
+  });
+
+  it('fases de carregamento', () => {
+    const { rerender } = render(<PlayScreen session={session({ phase: 'loading' })} />);
+    expect(screen.getByText('Conectando ao servidor…')).toBeInTheDocument();
+    rerender(<PlayScreen session={session({ character: null })} />);
+    expect(screen.getByText('Carregando o mundo…')).toBeInTheDocument();
+  });
+
+  it('entrada: alterna para criar conta e envia credenciais', async () => {
+    const s = session({ phase: 'signedOut' });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByText('Não tem conta? Criar conta'));
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'a@b.co' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'senha bem longa' } });
+    fireEvent.click(screen.getByText('Criar conta e entrar'));
+    await waitFor(() => expect(s.signIn).toHaveBeenCalledWith('register', 'a@b.co', 'senha bem longa'));
+    fireEvent.click(screen.getByText('Já tem conta? Entrar'));
+    expect(screen.getAllByText('Entrar').length).toBeGreaterThan(0);
+  });
+
+  it('escolha de personagem: lista, seleciona, cria e sai', async () => {
+    const s = session({ phase: 'choosing', characters: [{ id: 'c1', name: 'Ana', position: { q: 2, r: -1 } }] });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByText('Ana'));
+    expect(s.select).toHaveBeenCalledWith('c1');
+    fireEvent.change(screen.getByLabelText('Novo personagem'), { target: { value: '  Bia  ' } });
+    fireEvent.click(screen.getByText('Criar'));
+    await waitFor(() => expect(s.createCharacter).toHaveBeenCalledWith('Bia'));
+    fireEvent.click(screen.getByText('Sair'));
+    expect(s.signOut).toHaveBeenCalled();
+  });
+
+  it('sem personagens mostra o convite para criar', () => {
+    render(<PlayScreen session={session({ phase: 'choosing', characters: [] })} />);
+    expect(screen.getByText('Você ainda não tem personagens.')).toBeInTheDocument();
+  });
+
+  it('jogo: mapa, inventário com nomes e peso, skills e menu contextual', () => {
+    const s = session();
+    render(<PlayScreen session={s} />);
+    expect(screen.getByText('Ana')).toBeInTheDocument();
+    expect(screen.getByText('online')).toBeInTheDocument();
+    expect(screen.getByText('Machado Primitivo')).toBeInTheDocument();
+    expect(screen.getByText('×2')).toBeInTheDocument();
+    expect(screen.getByText(/4,0 kg/)).toBeInTheDocument();
+    expect(screen.getByText('10.5')).toBeInTheDocument();
+    expect(screen.getByText('Clique num hexágono para ver as ações.')).toBeInTheDocument();
+
+    expect(screen.queryByTestId('selection')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
+    expect(screen.getByTestId('selection')).toBeInTheDocument();
+    expect(screen.getByLabelText('Floresta (0, 0) — você está aqui')).toHaveAttribute('aria-selected', 'true');
+    // spec 002: sigla de 2 letras no mapa (não só cor) e arte do bioma no painel; terreno sem tabela cai na sigla do id
+    expect(screen.getByText('Fl')).toBeInTheDocument();
+    expect(screen.getByText('DE')).toBeInTheDocument();
+    expect(screen.getByAltText('Paisagem: Floresta')).toHaveAttribute('src', '/biomes/forest.png');
+    fireEvent.click(screen.getByText('Coletar Madeira'));
+    expect(s.gather).toHaveBeenCalledWith('wood');
+
+    fireEvent.keyDown(screen.getByLabelText('Planície (1, 0)'), { key: 'Enter' });
+    fireEvent.click(screen.getByText('Mover para cá'));
+    expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 });
+
+    fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: 'x' });
+    fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: ' ' });
+    expect(screen.getByText('Longe demais para agir aqui.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Travar Lenhador'));
+    expect(s.toggleLock).toHaveBeenCalledWith('woodcutting', true);
+    fireEvent.click(screen.getByText('Sair'));
+    expect(s.signOut).toHaveBeenCalled();
+  });
+
+  it('ação em andamento, reconexão, skill desconhecida, item fora do catálogo e erro', () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const traveling = { jobId: 'j', type: 'MOVE', resourceId: null, target: EAST, completesAt: 1_002_500 };
+    const odd = { ...HERO, skills: [{ skillId: 'alquimia', value: 1, isLocked: true }], inventory: { gema: 1 }, activeJob: traveling };
+    const s = session({ connected: false, catalog: null, error: 'Seu personagem já está ocupado.', character: odd });
+    const { rerender } = render(<PlayScreen session={s} />);
+    expect(screen.getByText('reconectando…')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Viajando para (1, 0)… 3s');
+    expect(screen.getByText('gema')).toBeInTheDocument();
+    expect(screen.getByText('alquimia')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Fechar'));
+    expect(s.dismissError).toHaveBeenCalled();
+
+    const gathering = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, completesAt: 999_000 };
+    const late = { ...s.character!, activeJob: gathering };
+    rerender(<PlayScreen session={{ ...s, character: late }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Coletando… concluindo');
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    jest.useRealTimers();
+  });
+
+  it('sem ação em andamento mostra que está livre', () => {
+    render(<PlayScreen session={session()} />);
+    expect(screen.getByText('Livre para agir.')).toBeInTheDocument();
+  });
+
+  it('hexágono selecionado que sai do viewport (após mover) limpa o menu; ação indisponível mostra o motivo', () => {
+    const s = session({ character: { ...HERO, inventory: {} } });
+    const { rerender } = render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
+    expect(screen.getByText('Você não tem a ferramenta necessária.')).toBeInTheDocument();
+    expect(screen.getByText('Coletar Madeira')).toBeDisabled();
+    rerender(<PlayScreen session={{ ...s, viewport: { ...VIEW, tiles: VIEW.tiles.slice(1) } }} />);
+    expect(screen.getByText('Clique num hexágono para ver as ações.')).toBeInTheDocument();
+  });
+});

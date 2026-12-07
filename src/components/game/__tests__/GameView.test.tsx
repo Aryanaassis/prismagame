@@ -11,6 +11,12 @@ jest.mock('lucide-react', () => ({
   Trees: () => <div data-testid="trees-icon">Trees</div>,
   Leaf: () => <div data-testid="leaf-icon">Leaf</div>,
   User: () => <div data-testid="user-icon">User</div>,
+  Sun: () => <div data-testid="sun-icon">Sun</div>,
+  Snowflake: () => <div data-testid="snowflake-icon">Snowflake</div>,
+  Move: () => <div data-testid="move-icon">Move</div>,
+  Clock: () => <div data-testid="clock-icon">Clock</div>,
+  X: () => <div data-testid="x-icon">X</div>,
+  Flame: () => <div data-testid="flame-icon">Flame</div>,
 }));
 
 // Mock child components
@@ -73,6 +79,7 @@ describe('GameView', () => {
     updatePlayer: jest.fn(),
     setCurrentView: jest.fn(),
     handleMoveToHex: jest.fn(),
+    handleMoveWithinRegion: jest.fn(),
     handleLevelUp: jest.fn(),
     quests: [],
     handleUpdateQuests: jest.fn(),

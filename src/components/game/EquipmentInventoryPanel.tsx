@@ -1,4 +1,6 @@
-import Image from 'next/image';
+// Using icons for items instead of AI-generated images
+import * as React from 'react';
+import { ItemIcon } from './item-icons';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -7,6 +9,7 @@ import { Dices, HelpCircle, Shield, Shirt, Swords, Footprints, Bot, Gem, ShieldO
 import { Player, Item, InventoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface EquipmentInventoryPanelProps {
   player: Player;
@@ -31,13 +34,21 @@ const ItemSlot = ({
   quantity,
   playerLevel,
   emptyIcon,
-  onClick
+  onClick,
+  draggable,
+  onDragStart,
+  onDragOver,
+  onDrop
 }: { 
   item: Item | null; 
   quantity?: number;
   playerLevel: number;
   emptyIcon: React.ReactNode;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent) => void;
+  draggable?: boolean;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDrop?: (e: React.DragEvent) => void;
 }) => {
   const isButton = !!onClick;
   const Component = isButton ? 'button' : 'div';
@@ -51,14 +62,20 @@ const ItemSlot = ({
           <Component
             onClick={onClick}
             disabled={isButton && !meetsRequirements}
+            draggable={draggable}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
             className={cn(
-              "aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors relative text-muted-foreground",
+              "aspect-square w-16 h-16 bg-muted/50 rounded-md border border-dashed flex items-center justify-center cursor-pointer hover:bg-muted hover:border-primary transition-colors relative text-muted-foreground shrink-0",
               !meetsRequirements && "cursor-not-allowed opacity-50"
             )}
           >
             {item ? (
               <>
-                <Image src={item.imageUrl} alt={item.name} width={48} height={48} className="pixelated" data-ai-hint={item.aiHint} />
+                <span aria-label={item.name} className="text-foreground">
+                  <ItemIcon item={item} size={28} />
+                </span>
                 {quantity && quantity > 1 && (
                   <div className="absolute bottom-1 right-1 text-xs font-bold text-white bg-black/50 px-1 rounded">
                     {quantity}
@@ -101,7 +118,31 @@ const ItemSlot = ({
 
 
 const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: EquipmentInventoryPanelProps) => {
-  const { items } = usePlayer();
+  const { items, handleMoveInventoryItem, grantAdminItem, grantItemQuantity, roadBuildOrientation, setRoadBuildOrientation, handleSortInventory, handleSplitInventoryItem, handleMoveItemToEquipment } = usePlayer();
+  const isAdminPage = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const [dragSourceIndex, setDragSourceIndex] = React.useState<number | null>(null);
+  const [orientationModalOpen, setOrientationModalOpen] = React.useState(false);
+  const [pendingUseItem, setPendingUseItem] = React.useState<InventoryItem | null>(null);
+  const [tempOrientation, setTempOrientation] = React.useState<
+    | 'vertical'
+    | 'diagUp'
+    | 'diagDown'
+    | 'segN'
+    | 'segNE'
+    | 'segSE'
+    | 'segS'
+    | 'segSW'
+    | 'segNW'
+  >(roadBuildOrientation ?? 'vertical');
+  // Garantir sempre a última referência de onUse para evitar closures antigas
+  const onUseRef = React.useRef(onUse);
+  React.useEffect(() => { onUseRef.current = onUse; }, [onUse]);
+  const hasRoadKit = React.useMemo(() => {
+    return player.inventory.some(inv => {
+      const details = items.find(i => i.id === inv.id);
+      return details?.effects?.buildTemplateId === 'road-foundation';
+    });
+  }, [player.inventory, items]);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Equipment */}
@@ -109,16 +150,28 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: Equipmen
         <CardHeader>
           <CardTitle className="text-lg font-headline">Equipment</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-3 sm:grid-cols-4 gap-4">
+        <CardContent className="grid [grid-template-columns:repeat(auto-fit,minmax(80px,1fr))] gap-1 auto-rows-[minmax(88px,auto)] justify-items-center">
           {Object.entries(player.equipment).map(([slot, item]) => (
-            <div key={slot} className="flex flex-col items-center gap-1">
+            <div
+              key={slot}
+              className="flex flex-col items-center gap-0.5 w-full min-h-[88px]"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const source = dragSourceIndex ?? Number(e.dataTransfer.getData('text/plain'));
+                if (typeof source === 'number' && !Number.isNaN(source)) {
+                  handleMoveItemToEquipment(source, slot as keyof Player['equipment']);
+                }
+                setDragSourceIndex(null);
+              }}
+            >
               <ItemSlot 
                 item={item ?? null}
                 playerLevel={player.level}
                 emptyIcon={slotIcons[slot as keyof Player['equipment']]}
                 onClick={item ? () => onUnequip(slot as keyof Player['equipment']) : undefined}
               />
-              <p className="text-xs text-muted-foreground capitalize">{slot.replace(/(\d)/, ' $1')}</p>
+              <p className="text-[9px] leading-3 text-muted-foreground capitalize text-center w-full truncate">{slot.replace(/(\d)/, ' $1')}</p>
             </div>
           ))}
         </CardContent>
@@ -128,21 +181,50 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: Equipmen
       <Card className="lg:col-span-2">
         <CardHeader className="flex flex-row justify-between items-center">
           <CardTitle className="text-lg font-headline">Inventory (Backpack)</CardTitle>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm"><Dices className="mr-2 h-4 w-4" />Sort</Button>
+          <div className="flex gap-2 items-center">
+            <Button variant="outline" size="sm" onClick={() => handleSortInventory('name')}><Dices className="mr-2 h-4 w-4" />Sort</Button>
+            <Button variant="outline" size="sm" onClick={() => grantItemQuantity('kit-road-foundation', 9)}>
+              +9 Kits Fundação
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => grantItemQuantity('kit-road-segment', 12)}>
+              +12 Kits Segmento
+            </Button>
+            {isAdminPage && (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => grantAdminItem('boots-of-haste')}>
+                  Conceder item admin
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => grantAdminItem('road-creator-instant')}>
+                  +1 Criador Instantâneo de Estradas
+                </Button>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-auto">
-            <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2 pr-4">
+            <div className="grid [grid-template-columns:repeat(auto-fill,minmax(64px,1fr))] gap-2 pr-2">
               {player.inventory.map((invItem, index) => {
                 const itemDetails = items.find(i => i.id === invItem.id);
-                const getAction = () => {
-                    if (!itemDetails) return undefined;
-                    if (itemDetails.slot) return () => onEquip(invItem);
-                    if (itemDetails.type === 'consumable') return () => onUse(invItem);
-                    return undefined;
-                }
+                const handleClick = (e?: React.MouseEvent) => {
+                  if (e?.shiftKey && invItem.quantity > 1) {
+                    const half = Math.max(1, Math.floor(invItem.quantity / 2));
+                    handleSplitInventoryItem(index, half);
+                    return;
+                  }
+                  if (!itemDetails) return;
+                  if (itemDetails.slot) return onEquip(invItem);
+                  if (itemDetails.type === 'consumable') {
+                    if (itemDetails.effects?.buildTemplateId && itemDetails.effects.buildTemplateId.startsWith('road')) {
+                      setPendingUseItem(invItem);
+                      setTempOrientation(roadBuildOrientation ?? 'vertical');
+                      setOrientationModalOpen(true);
+                      return;
+                    }
+                    // Usar sempre a última referência para evitar closures antigas
+                    return onUseRef.current?.(invItem);
+                  }
+                };
                 return (
                   <ItemSlot 
                     key={`${invItem.id}-${index}`} 
@@ -150,18 +232,100 @@ const EquipmentInventoryPanel = ({ player, onEquip, onUnequip, onUse }: Equipmen
                     quantity={invItem.quantity}
                     playerLevel={player.level}
                     emptyIcon={<div />}
-                    onClick={getAction()}
+                    onClick={handleClick}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragSourceIndex(index);
+                      e.dataTransfer.setData('text/plain', String(index));
+                    }}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const source = dragSourceIndex ?? Number(e.dataTransfer.getData('text/plain'));
+                      const target = index;
+                      if (typeof source === 'number' && !Number.isNaN(source)) {
+                        handleMoveInventoryItem(source, target);
+                      }
+                      setDragSourceIndex(null);
+                    }}
                   />
                 )
               })}
               {/* Fill remaining slots */}
               {Array.from({ length: 24 - player.inventory.length }).map((_, index) => (
-                <ItemSlot key={`empty-${index}`} item={null} playerLevel={player.level} emptyIcon={<div />} />
+                <ItemSlot
+                  key={`empty-${index}`}
+                  item={null}
+                  playerLevel={player.level}
+                  emptyIcon={<div />}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const source = dragSourceIndex ?? Number(e.dataTransfer.getData('text/plain'));
+                    if (typeof source === 'number' && !Number.isNaN(source)) {
+                      handleMoveInventoryItem(source, player.inventory.length);
+                    }
+                    setDragSourceIndex(null);
+                  }}
+                />
               ))}
             </div>
           </ScrollArea>
         </CardContent>
       </Card>
+
+      {/* Modal de escolha de orientação da estrada */}
+      <Dialog open={orientationModalOpen} onOpenChange={(open) => {
+        setOrientationModalOpen(open);
+        if (!open) setPendingUseItem(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Escolher orientação da estrada</DialogTitle>
+          </DialogHeader>
+          {(() => {
+            const itemDetails = pendingUseItem ? items.find(i => i.id === pendingUseItem.id) : null;
+            const buildId = itemDetails?.effects?.buildTemplateId;
+            const isSegmentKit = buildId === 'road-segment';
+            return (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">Orientação:</span>
+                  {isSegmentKit ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant={tempOrientation === 'segN' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segN')}>↑ N</Button>
+                      <Button size="sm" variant={tempOrientation === 'segNE' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segNE')}>↗ NE</Button>
+                      <Button size="sm" variant={tempOrientation === 'segSE' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segSE')}>↘ SE</Button>
+                      <Button size="sm" variant={tempOrientation === 'segS' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segS')}>↓ S</Button>
+                      <Button size="sm" variant={tempOrientation === 'segSW' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segSW')}>↙ SW</Button>
+                      <Button size="sm" variant={tempOrientation === 'segNW' ? 'default' : 'secondary'} onClick={() => setTempOrientation('segNW')}>↖ NW</Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant={tempOrientation === 'vertical' ? 'default' : 'secondary'} onClick={() => setTempOrientation('vertical')}>│ Vertical</Button>
+                      <Button size="sm" variant={tempOrientation === 'diagUp' ? 'default' : 'secondary'} onClick={() => setTempOrientation('diagUp')}>/ Diagonal ↑</Button>
+                      <Button size="sm" variant={tempOrientation === 'diagDown' ? 'default' : 'secondary'} onClick={() => setTempOrientation('diagDown')}>\ Diagonal ↓</Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => { setOrientationModalOpen(false); setPendingUseItem(null); }}>Cancelar</Button>
+            <Button onClick={() => {
+              if (pendingUseItem) {
+                // Atualiza orientação e adia o uso para o próximo tick,
+                // garantindo que o contexto já reflita a nova orientação.
+                setRoadBuildOrientation(tempOrientation);
+                setTimeout(() => onUseRef.current?.(pendingUseItem), 0);
+              }
+              setOrientationModalOpen(false);
+              setPendingUseItem(null);
+            }}>Usar kit</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

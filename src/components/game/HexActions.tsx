@@ -2,20 +2,26 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Eye, Move, Clock } from 'lucide-react';
+import { Eye, Move, Clock, Route } from 'lucide-react';
 import { AxialCoordinates, StrongholdClaim } from '@/lib/types';
 import { BiomeType, getTileInfo } from './GameView';
 import { usePlayer } from '@/contexts/PlayerContext';
+import { getSpeedMultiplier, getEncumbrancePenalty } from '@/lib/player-speed';
+import { getWorldTimePerHexMinutes } from '@/components/game/movement';
 
 interface HexActionsProps {
   coords: AxialCoordinates;
   tileInfo: { type: BiomeType };
   stronghold: StrongholdClaim | null | undefined;
-  onMove: () => void;
+  // Novo fluxo: traçar caminho e iniciar movimento
+  onTracePath?: () => void;
+  onStartTravel?: () => void;
+  // Compatibilidade legada: mover diretamente
+  onMove?: () => void;
   onView: () => void;
 }
 
-const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActionsProps) => {
+const HexActions = ({ coords, tileInfo, stronghold, onTracePath, onStartTravel, onMove, onView }: HexActionsProps) => {
   const { player, strongholds } = usePlayer();
   const isPlayerAtHex = player.worldPosition.q === coords.q && player.worldPosition.r === coords.r;
   const canInteract = !player.travel;
@@ -30,10 +36,9 @@ const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActions
   const to = coords;
   const distance = Math.max(Math.abs(from.q - to.q), Math.abs(from.r - to.r), Math.abs(-from.q-from.r - (-to.q-to.r)));
   const destinationTileInfo = getTileInfo(to.q, to.r, strongholds);
-  let timePerHex = 2; // minutes for plains
-  if(destinationTileInfo.type === 'forest') timePerHex = 3;
-  if(destinationTileInfo.type === 'mountain') timePerHex = 4;
-  const travelTimeInMinutes = distance * timePerHex;
+  const timePerHex = getWorldTimePerHexMinutes(destinationTileInfo.type);
+  const speedMultiplier = getSpeedMultiplier(player);
+  const travelTimeInMinutes = (distance * timePerHex) / Math.max(1, speedMultiplier);
 
 
   return (
@@ -41,6 +46,15 @@ const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActions
       <div className="border-b pb-2 mb-2 text-center">
         <p className="font-bold">Region ({coords.q}, {coords.r})</p>
         <p className="text-sm capitalize text-muted-foreground">{tileInfo.type}</p>
+        {!isPlayerAtHex && (
+          <p className="text-[10px] text-muted-foreground">
+            {(() => {
+              const enc = getEncumbrancePenalty(player);
+              const encText = enc > 0 ? `, encumbrance: -${Math.round(enc * 100)}%` : '';
+              return `Velocidade: x${player.settings?.devInfiniteSpeed ? '∞' : Math.max(1, speedMultiplier).toFixed(2)}${encText}, terreno: ${destinationTileInfo.type} ${timePerHex.toFixed(1)} min/hex`;
+            })()}
+          </p>
+        )}
          {!isPlayerAtHex && travelTimeInMinutes > 0 && (
           <p className="text-xs text-accent flex items-center justify-center gap-1 mt-1">
             <Clock size={12}/> {travelTimeInMinutes.toFixed(1)} min travel
@@ -48,9 +62,22 @@ const HexActions = ({ coords, tileInfo, stronghold, onMove, onView }: HexActions
         )}
       </div>
       {!isPlayerAtHex && (
-        <Button size="sm" onClick={onMove} disabled={!canInteract}>
-          <Move className="mr-2" /> Move Here
-        </Button>
+        <div className="flex gap-2">
+          {onTracePath && onStartTravel ? (
+            <>
+              <Button size="sm" onClick={onTracePath} disabled={!canInteract}>
+                <Route className="mr-2" /> Traçar Caminho até aqui
+              </Button>
+              <Button size="sm" variant="secondary" onClick={onStartTravel} disabled={!canInteract}>
+                <Move className="mr-2" /> Iniciar Movimento
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" onClick={onMove} disabled={!canInteract}>
+              <Move className="mr-2" /> Move Here
+            </Button>
+          )}
+        </div>
       )}
       {isPlayerAtHex && (
         <Button size="sm" variant="secondary" onClick={onView} disabled={!canInteract}>

@@ -1,0 +1,43 @@
+# Ambiente completo local/CI: PostgreSQL 16 + Redis 7 + servidor autoritativo.
+# Uso: docker compose up --build -d && node scripts/smoke.mjs http://127.0.0.1:8080 http://localhost:9002
+# Credenciais abaixo são SÓ de desenvolvimento local; produção injeta segredos pelo orquestrador.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: prismma
+      POSTGRES_PASSWORD: prismma-dev-only
+      POSTGRES_DB: prismma
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prismma -d prismma"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://prismma:prismma-dev-only@postgres:5432/prismma
+      REDIS_URL: redis://redis:6379
+      ALLOWED_ORIGINS: http://localhost:9002
+      INSECURE_COOKIES: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata:

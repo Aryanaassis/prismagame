@@ -1,292 +1,72 @@
 
 'use client';
 
-import { useEffect, useState, MouseEvent, TouchEvent, useRef, useMemo } from 'react';
+import React, { useEffect, useState, MouseEvent, TouchEvent, useRef, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Trees, Mountain, Leaf, Waves, ShieldCheck } from 'lucide-react';
-import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ArrowLeft, Trees, Mountain, Leaf, Waves, ShieldCheck, ZoomIn, ZoomOut } from 'lucide-react';
+import { Enemy, AxialCoordinates, InventoryItem, Player, NPC, HarvestableResource, PlayerAction, BiomeId } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import RegionGrid, { getRegionTileInfo, TileInfo } from '@/components/game/RegionGrid';
-import { usePlayer } from '@/contexts/PlayerContext';
+import TileActions from '@/components/game/TileActions';
 import TradePanel from '@/components/game/TradePanel';
 import NpcDialogPanel from '@/components/game/NpcDialogPanel';
+import { usePlayer } from '@/contexts/PlayerContext';
 import { mockNPCs } from '@/lib/data';
 import { getTileInfo as getWorldTileInfo, BiomeType } from '@/components/game/GameView';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
-import TileActions from './TileActions';
+import { getBiomeTTL } from '@/components/game/ttl';
 import { produce } from 'immer';
-import { cn } from '@/lib/utils';
-import BattleStatus from '../battle-status';
+import { getSpeedMultiplier, getEncumbrancePenalty } from '@/lib/player-speed';
+import { getTerrainCost, getRoadMultiplier } from '@/components/game/movement';
+import { evaluateReadiness, getReadinessTooltip } from '@/lib/gating';
+import { herbSpawnConfig, getHerbSpawnChance, canHerbSpawn } from '@/lib/herb-spawn-config';
+import { getBiomeEnemies, getBiomeNPCs } from '@/lib/game-catalog';
+import TileDetails from '@/components/game/TileDetails';
 
 interface RegionViewProps {
-    regionId: string;
-    panOffset: { x: number; y: number };
-    hasDragged: boolean;
-    onPanStart: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
-    onPanMove: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
-    onPanEnd: () => void;
-}
-
-// A simple pseudo-random generator based on coordinates to keep it deterministic
-const pseudoRandomForCoord = (seed: string) => {
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) {
-        h = (h * 31 + seed.charCodeAt(i)) | 0;
-    }
-    const x = Math.sin(h) * 10000;
-    return x - Math.floor(x);
+  regionId: string;
+  panOffset: { x: number; y: number };
+  hasDragged: boolean;
+  onPanStart: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+  onPanMove: (e: MouseEvent<HTMLDivElement> | TouchEvent<HTMLDivElement>) => void;
+  onPanEnd: () => void;
 }
 
 export default function RegionView({ regionId, panOffset, hasDragged, onPanStart, onPanMove, onPanEnd }: RegionViewProps) {
-  const { toast } = useToast();
-  const { player, updatePlayer, handleLevelUp, updateQuestProgress, quests, handleUpdateQuests, setCurrentView, handleStartHunting, handleStartHarvesting, addLog, handleSellItem, items, enemies } = usePlayer();
-  
-  const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
-  const [interactingWithNpc, setInteractingWithNpc] = useState<NPC | null>(null);
-  const [isTrading, setIsTrading] = useState(false);
-  const [tiles, setTiles] = useState<TileInfo[][]>([]);
-  const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { 
+    player, 
+    strongholds, 
+    enemies: allEnemies, 
+    entityPositions, 
+    initializeEntityPositions,
+    handleMoveWithinRegion,
+    handleCollectHerb,
+    handleStartHunting,
+    handleStartHarvesting,
+    setCurrentView,
+    setLastEngagedRegionTile
+  } = usePlayer();
 
+  const [selectedTile, setSelectedTile] = useState<AxialCoordinates | null>(null);
+  const [showTradePanel, setShowTradePanel] = useState(false);
+  const [showNpcDialog, setShowNpcDialog] = useState(false);
+  const [selectedNpc, setSelectedNpc] = useState<NPC | null>(null);
 
   const [q, r] = (regionId as string).split('_').map(Number);
-  
-  const worldHexInfo = getWorldTileInfo(q, r, player.strongholds);
-  const biome = worldHexInfo.type;
+  const worldHexInfo = getWorldTileInfo(q, r, strongholds ?? player?.strongholds ?? []);
+  const biome = worldHexInfo.type as BiomeType;
 
-  const fortressCoords = useMemo(() => {
-    const gridSize = 16;
-    const seed = `${q}_${r}_fortress`;
-    // Generate a random but deterministic position, avoiding the direct edges (0 and gridSize-1)
-    const fortressQ = Math.floor(pseudoRandomForCoord(seed + '_q') * (gridSize - 4)) + 2;
-    const fortressR = Math.floor(pseudoRandomForCoord(seed + '_r') * (gridSize - 4)) + 2;
-    return { q: fortressQ, r: fortressR };
-  }, [q, r]);
+  const biomeEnemyIds = useMemo(() => getBiomeEnemies(biome as BiomeId), [biome]);
+  const biomeNpcIds = useMemo(() => getBiomeNPCs(biome as BiomeId), [biome]);
+  const biomeEnemies = useMemo(() => allEnemies.filter((e) => biomeEnemyIds.includes(e.id)), [allEnemies, biomeEnemyIds]);
+  const biomeNPCs = useMemo(() => mockNPCs.filter((n) => biomeNpcIds.includes(n.id)), [biomeNpcIds]);
 
   useEffect(() => {
-    const gridSize = 16;
-    const initialTiles: TileInfo[][] = [];
-    for (let row = 0; row < gridSize; row++) {
-        const tileRow: TileInfo[] = [];
-        for (let col = 0; col < gridSize; col++) {
-            tileRow.push(getRegionTileInfo(col, row, biome, fortressCoords, enemies, mockNPCs));
-        }
-        initialTiles.push(tileRow);
-    }
-    setTiles(initialTiles);
-  }, [biome, fortressCoords, enemies]);
+    initializeEntityPositions(`${q}_${r}`, biomeNPCs, biomeEnemies);
+  }, [q, r, biomeNPCs, biomeEnemies, initializeEntityPositions]);
 
-  // This useEffect hook now manages the movement timer lifecycle.
-  useEffect(() => {
-    if (player.currentAction?.type !== 'moving') {
-      return;
-    }
-
-    // A reference to the action that started this effect
-    const action = player.currentAction;
-    
-    const moveDuration = action.endTime - Date.now();
-
-    const moveTimeout = setTimeout(() => {
-      updatePlayer(draft => {
-        // Only complete the move if the current action is the one that started this timer
-        if (draft.currentAction === action) {
-          draft.position = action.to;
-          draft.currentAction = null;
-          
-          const arrivalMessage = `You arrived at tile <strong>(${action.to.q}, ${action.to.r})</strong>.`;
-          
-          // Use a timeout to ensure toast is not called during render
-          setTimeout(() => {
-            toast({ title: 'Arrived!', description: `You reached tile (${action.to.q}, ${action.to.r}).`});
-            addLog(arrivalMessage);
-          }, 0);
-        }
-      });
-    }, moveDuration);
-    
-    // Cleanup function to clear the timeout if the component unmounts or the action changes
-    return () => {
-      clearTimeout(moveTimeout);
-    };
-  }, [player.currentAction, updatePlayer, toast, addLog]);
-
- const handleMove = (coords: AxialCoordinates) => {
-    if (player.currentAction) return;
-    
-    const action = player.currentAction;
-    if (action?.type === 'moving') {
-      // If already moving, just return. The new click will be ignored.
-      return;
-    }
-
-    const from = player.position;
-    const to = coords;
-    
-    const distance = Math.abs(from.q - to.q) + Math.abs(from.r - to.r);
-    const targetTileInfo = tiles[to.r][to.q];
-    const terrainCost = ['forest', 'mountain'].includes(targetTileInfo.type) ? 1.5 : 1;
-    const moveDuration = distance * 1000 * terrainCost; // 1 second per tile base
-
-    const newAction: PlayerAction = {
-      type: 'moving',
-      startTime: Date.now(),
-      endTime: Date.now() + moveDuration,
-      from,
-      to,
-    };
-    
-    updatePlayer(draft => {
-      draft.currentAction = newAction;
-    });
-    
-    setSelectedTile(null);
-    setIsTrading(false);
-    setInteractingWithNpc(null);
-
-    const message = `Moving to tile <strong>(${coords.q}, ${coords.r})</strong>. Will take ${(moveDuration / 1000).toFixed(1)} seconds.`;
-    toast({
-      title: 'Moving...',
-      description: `Moving to tile (${coords.q}, ${coords.r}). Will take ${(moveDuration / 1000).toFixed(1)} seconds.`,
-    });
-    addLog(message);
-  };
-
-  const handleHarvest = (resource: HarvestableResource, tileCoords: AxialCoordinates) => {
-      handleStartHarvesting(resource, () => {
-        setTiles(produce(draft => {
-            if (tileCoords.r < draft.length && tileCoords.q < draft[tileCoords.r].length) {
-                const tile = draft[tileCoords.r][tileCoords.q];
-                const resourceIndex = tile.resources.indexOf(resource);
-                if (resourceIndex > -1) {
-                    tile.resources.splice(resourceIndex, 1);
-                }
-
-                const remainingResources = tile.resources.filter(r => r === resource).length;
-                if (remainingResources === 0 && !tile.enemy && !tile.npc) {
-                   const hasOtherResources = tile.resources.length > 0;
-                   if (!hasOtherResources) {
-                     tile.type = tile.baseType;
-                     switch (tile.baseType) {
-                       case 'forest': tile.icon = <Trees size={18} />; break;
-                       case 'mountain': tile.icon = <Mountain size={18} />; break;
-                       case 'plains': tile.icon = <Leaf size={18} />; break;
-                       case 'water': tile.icon = <Waves size={18} />; break;
-                     }
-                   }
-                }
-            }
-        }));
-      });
-  };
-
-
-  const handleAttack = async (enemy: Enemy) => {
-    const totalAttack = Object.values(player.equipment).reduce(
-        (sum, item) => sum + (item?.stats?.attack ?? 0),
-        player.stats.strength
-    );
-    const totalDefense = Object.values(player.equipment).reduce(
-        (sum, item) => sum + (item?.stats?.defense ?? 0),
-        player.stats.constitution
-    );
-
-    let playerHP = player.hp.current;
-    let enemyHP = enemy.hp;
-    let battleLog: string[] = [];
-
-    while (playerHP > 0 && enemyHP > 0) {
-        const playerDamage = Math.max(1, totalAttack - enemy.defense);
-        enemyHP -= playerDamage;
-        battleLog.push(`You hit <strong>${enemy.name}</strong> for ${playerDamage} damage.`);
-        if (enemyHP <= 0) break;
-
-        const enemyDamage = Math.max(1, enemy.attack - totalDefense);
-        playerHP -= enemyDamage;
-        battleLog.push(`<strong>${enemy.name}</strong> hits you for ${enemyDamage} damage.`);
-    }
-
-    battleLog.forEach(log => addLog(log));
-
-    if (playerHP > 0) {
-        const rewards = enemy.rewards;
-        updatePlayer(draft => {
-            draft.hp.current = playerHP;
-            draft.gold += rewards.gold;
-            rewards.loot.forEach(lootItem => {
-                const existingItem = draft.inventory.find(i => i.id === lootItem.id);
-                if (existingItem) {
-                    existingItem.quantity += lootItem.quantity;
-                } else {
-                    draft.inventory.push({ ...lootItem });
-                }
-            });
-        });
-
-        setTiles(produce(draft => {
-            if (player.position.r < draft.length && player.position.q < draft[player.position.r].length) {
-                draft[player.position.r][player.position.q].enemy = null;
-            }
-        }));
-        
-        handleLevelUp(player.exp.current, rewards.exp, player.exp.max);
-        
-        const successMessage = `You defeated the <strong>${enemy.name}</strong>! You gained ${rewards.exp} EXP and ${rewards.gold} Gold.`;
-        toast({
-            title: `You defeated the ${enemy.name}!`,
-            description: `You gained ${rewards.exp} EXP and ${rewards.gold} Gold.`,
-        });
-        addLog(successMessage);
-        await updateQuestProgress('defeat', enemy.id);
-    } else {
-        updatePlayer(draft => {
-            draft.hp.current = 0;
-        });
-        const defeatMessage = "You have been defeated!";
-        toast({
-            variant: 'destructive',
-            title: defeatMessage,
-            description: 'You should rest to recover your health.',
-        });
-        addLog(`<span class="text-destructive">${defeatMessage}</span>`);
-    }
-  };
-
-  const handleBuyItem = (itemToBuy: InventoryItem) => {
-    const itemDetails = items.find(i => i.id === itemToBuy.id);
-    const cost = (itemDetails?.value ?? 0) * itemToBuy.quantity;
-
-    if (player.gold < cost) {
-      toast({ variant: 'destructive', title: 'Not enough gold!' });
-      return;
-    }
-
-    updatePlayer(draft => {
-      draft.gold -= cost;
-      const existingItem = draft.inventory.find(i => i.id === itemToBuy.id);
-      if (existingItem) {
-        existingItem.quantity += itemToBuy.quantity;
-      } else {
-        draft.inventory.push({ ...itemToBuy });
-      }
-    });
-    const message = `You bought ${itemToBuy.quantity}x <strong>${itemDetails?.name}</strong>.`;
-    toast({ title: 'Purchase successful!', description: `You bought ${itemToBuy.quantity}x ${itemDetails?.name}.` });
-    addLog(message);
-  };
-  
-  const handleTalk = () => {
-    if (!selectedTile) return;
-    const tileInfo = tiles[selectedTile.r][selectedTile.q];
-    if (tileInfo.npc) {
-        handleMove(selectedTile);
-        setInteractingWithNpc(tileInfo.npc);
-        addLog(`You start a conversation with <strong>${tileInfo.npc.name}</strong>.`);
-    }
-  };
-  
   const handleTileClick = (coords: AxialCoordinates) => {
     if (hasDragged) return;
-
     if (selectedTile && selectedTile.q === coords.q && selectedTile.r === coords.r) {
       setSelectedTile(null);
     } else {
@@ -294,97 +74,184 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     }
   };
 
-  const currentTileInfo = selectedTile ? tiles[selectedTile.r]?.[selectedTile.q] : null;
+  // Generate tiles using getRegionTileInfo
+  const tiles: TileInfo[][] = useMemo(() => {
+    const gridSize = 16;
+    const regionStronghold = strongholds?.find(s => s.regionId === `${q}_${r}`);
+    const fortressCoords = regionStronghold ? { q: regionStronghold.q, r: regionStronghold.r } : undefined;
+    
+    const tilesArray: TileInfo[][] = [];
+    for (let row = 0; row < gridSize; row++) {
+      const rowTiles: TileInfo[] = [];
+      for (let col = 0; col < gridSize; col++) {
+        const tileInfo = getRegionTileInfo(
+          col,
+          row,
+          biome,
+          `${q}_${r}`,
+          fortressCoords,
+          biomeEnemies,
+          biomeNPCs
+        );
+        rowTiles.push(tileInfo);
+      }
+      tilesArray.push(rowTiles);
+    }
+    return tilesArray;
+  }, [q, r, biome, strongholds, biomeEnemies, biomeNPCs]);
 
-  const mainContent = () => {
-    if (interactingWithNpc) {
-      return <NpcDialogPanel 
-                npc={interactingWithNpc}
-                playerQuests={quests}
-                onAcceptQuest={(questId) => handleUpdateQuests('accept', questId)}
-                onClose={() => setInteractingWithNpc(null)}
-              />;
-    }
-    if (isTrading) {
-      return <TradePanel 
-                player={player}
-                onBuy={handleBuyItem}
-                onSell={(item) => handleSellItem(item, regionId)}
-                onClose={() => setIsTrading(false)}
-              />;
-    }
-    return (
-      <div 
-        className="w-full h-full cursor-grab relative"
-        onMouseDown={onPanStart}
-        onMouseMove={onPanMove}
-        onMouseUp={onPanEnd}
-        onMouseLeave={onPanEnd}
-        onTouchStart={onPanStart}
-        onTouchMove={onPanMove}
-        onTouchEnd={onPanEnd}
-        style={{ touchAction: 'none' }}
-      >
-        <div 
-            className="absolute top-1/2 left-1/2"
-            style={{ 
-                transform: `translate(calc(-50% + ${panOffset.x}px), calc(-50% + ${panOffset.y}px)) scale(1)`,
-                transition: 'transform 0.1s linear'
-            }}
-        >
-            <RegionGrid
-              regionId={`${q}_${r}`}
-              player={player}
-              selectedTile={selectedTile}
-              onTileClick={handleTileClick}
-              biome={biome}
-              tiles={tiles}
-              className="w-[90vw] h-[90vw] md:w-[70vh] md:h-[70vh] max-w-[90vh] max-h-[90vw]"
-            />
-        </div>
-         <Popover open={!!selectedTile} onOpenChange={(isOpen) => !isOpen && setSelectedTile(null)}>
-            <PopoverTrigger asChild>
-                {/* This is a virtual trigger. We control the popover programmatically. */}
-                <div />
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-2" align="center" side="bottom">
-            {currentTileInfo && selectedTile && (
-                <TileActions
-                    player={player}
-                    tileInfo={currentTileInfo}
-                    tileCoords={selectedTile}
-                    onMove={() => handleMove(selectedTile)}
-                    onHarvest={handleHarvest}
-                    onAttack={() => handleAttack(currentTileInfo.enemy!)}
-                    onTalk={handleTalk}
-                    onTrade={() => {
-                        handleMove(selectedTile);
-                        setIsTrading(true);
-                        addLog("You approach the merchant.");
-                    }}
-                    onHunt={handleStartHunting}
-                />
-            )}
-            </PopoverContent>
-        </Popover>
-      </div>
-    );
+  // Handler functions for TileActions
+  const handleMove = (coords: AxialCoordinates) => {
+    handleMoveWithinRegion(coords);
+    // Close the actions panel immediately to avoid auto-open after movement
+    setSelectedTile(null);
   };
 
+  const handleHarvest = (resource: HarvestableResource, coords: AxialCoordinates) => {
+    // Inicia coleta do recurso e fecha o popover ao concluir
+    handleStartHarvesting(resource, () => {
+      setSelectedTile(null);
+    });
+  };
+
+  const handleAttack = () => {
+    if (!selectedTile) return;
+    const tileInfo = tiles[selectedTile.r]?.[selectedTile.q];
+    if (tileInfo?.enemy) {
+      setLastEngagedRegionTile(regionId, selectedTile);
+      setCurrentView({
+        type: 'battle',
+        enemyId: tileInfo.enemy.id,
+        returnTo: { type: 'region', regionId }
+      });
+      setSelectedTile(null);
+    }
+  };
+
+  const handleTrade = () => {
+    if (!selectedTile) return;
+    const tileInfo = tiles[selectedTile.r]?.[selectedTile.q];
+    if (tileInfo?.npc) {
+      setSelectedNpc(tileInfo.npc);
+      setShowTradePanel(true);
+    }
+  };
+
+  const handleTalk = () => {
+    if (!selectedTile) return;
+    const tileInfo = tiles[selectedTile.r]?.[selectedTile.q];
+    if (tileInfo?.npc) {
+      setSelectedNpc(tileInfo.npc);
+      setShowNpcDialog(true);
+    }
+  };
+
+  const handleHunt = () => {
+    // Use o bioma do tile selecionado se disponível; fallback para bioma do hex mundial
+    let biomeType: BiomeType = getWorldTileInfo(player.worldPosition.q, player.worldPosition.r, strongholds).type as BiomeType;
+    if (selectedTile) {
+      const tInfo = tiles[selectedTile.r]?.[selectedTile.q];
+      if (tInfo?.type) {
+        biomeType = tInfo.type as BiomeType;
+      }
+    }
+    // Não feche o popover se a prontidão bloquear a ação, para evitar a sensação de "nada aconteceu"
+    const readiness = evaluateReadiness(player, biomeType);
+    handleStartHunting(biomeType);
+    if (readiness.severity !== 'block') {
+      setSelectedTile(null);
+    }
+  };
+
+  // Get selected tile info for TileActions
+  const selectedTileInfo = selectedTile ? tiles[selectedTile.r]?.[selectedTile.q] : null;
 
   return (
-    <div className="h-full flex flex-col">
-        <div className="p-4 flex items-center gap-4 border-b flex-shrink-0 self-stretch">
-            <Button variant="outline" size="icon" onClick={() => setCurrentView({ type: 'world' })}>
-            <ArrowLeft />
-            <span className="sr-only">Back to World Map</span>
-            </Button>
-            <div>
-            <h1 className="text-lg font-headline text-primary capitalize">Region: The {biome} of ({q}, {r})</h1>
-            <p className="text-sm text-muted-foreground">World Coordinates: ({q}, {r})</p>
-            </div>
-        </div>
-        {mainContent()}
+    <div 
+      className="w-full h-full cursor-grab"
+      onMouseDown={selectedTile ? undefined : onPanStart}
+      onMouseMove={selectedTile ? undefined : onPanMove}
+      onMouseUp={selectedTile ? undefined : onPanEnd}
+      onMouseLeave={selectedTile ? undefined : onPanEnd}
+      onTouchStart={selectedTile ? undefined : onPanStart}
+      onTouchMove={selectedTile ? undefined : onPanMove}
+      onTouchEnd={selectedTile ? undefined : onPanEnd}
+    >
+      <RegionGrid
+        regionId={`${q}_${r}`}
+        player={player as Player}
+        selectedTile={selectedTile}
+        onTileClick={handleTileClick}
+        biome={biome}
+        tiles={tiles}
+        entityPositions={entityPositions?.[`${q}_${r}`] || {}}
+        npcs={biomeNPCs}
+        enemies={biomeEnemies}
+      />
+      
+      {/* TileActions Popover */}
+      {selectedTile && selectedTileInfo && (
+        <Popover open={!!selectedTile} onOpenChange={(open) => !open && setSelectedTile(null)}>
+          <PopoverTrigger asChild>
+            <div 
+              className="absolute pointer-events-none"
+              style={{
+                left: `${selectedTile.q * 32 + 16}px`,
+                top: `${selectedTile.r * 32 + 16}px`,
+                transform: 'translate(-50%, -50%)'
+              }}
+            />
+          </PopoverTrigger>
+          <PopoverContent
+            className="w-auto p-2"
+            style={{ touchAction: 'none' }}
+          >
+            <TileDetails
+              player={player as Player}
+              tileInfo={selectedTileInfo}
+              tileCoords={selectedTile}
+            />
+            <TileActions
+              player={player as Player}
+              tileInfo={selectedTileInfo}
+              tileCoords={selectedTile}
+              onMove={handleMove}
+              onHarvest={handleHarvest}
+              onAttack={handleAttack}
+              onTrade={handleTrade}
+              onTalk={handleTalk}
+              onHunt={handleHunt}
+            />
+          </PopoverContent
+          >
+        </Popover>
+      )}
+
+      {showTradePanel && selectedNpc && (
+        <TradePanel 
+          player={player as Player} 
+          npc={selectedNpc} 
+          regionId={`${q}_${r}`} 
+          onClose={() => {
+            setShowTradePanel(false);
+            setSelectedNpc(null);
+            setSelectedTile(null);
+          }}
+        />
+      )}
+
+      {showNpcDialog && selectedNpc && (
+        <NpcDialogPanel 
+          player={player as Player} 
+          npc={selectedNpc} 
+          regionId={`${q}_${r}`} 
+          onClose={() => {
+            setShowNpcDialog(false);
+            setSelectedNpc(null);
+            setSelectedTile(null);
+          }}
+        />
+      )}
     </div>
   );
 }

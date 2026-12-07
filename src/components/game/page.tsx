@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback } from 'react';
+import React, { useState, MouseEvent, TouchEvent, useEffect, useCallback, useRef } from 'react';
 import GameView from '@/components/game/GameView';
 import RegionView from '@/components/game/RegionView';
 import { usePlayer } from '@/contexts/PlayerContext';
@@ -9,12 +9,53 @@ import BottomBar from '@/components/game/BottomBar';
 import MobileSheet from '@/components/game/MobileSheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Skeleton } from '@/components/ui/skeleton';
-
 export default function WorldMapPage() {
   const { player } = usePlayer();
   const { currentView } = player;
   const isMobile = useIsMobile();
   const [isMounted, setIsMounted] = useState(false);
+
+  // Altura ajustável do painel inferior (desktop)
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [bottomHeightPct, setBottomHeightPct] = useState<number>(0.4);
+  const [isResizing, setIsResizing] = useState(false);
+
+  useEffect(() => {
+    // Recupera altura persistida
+    try {
+      const stored = localStorage.getItem('gameBottomHeightPct');
+      if (stored) {
+        const v = parseFloat(stored);
+        if (!isNaN(v)) setBottomHeightPct(Math.min(0.85, Math.max(0.2, v)));
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    // Persiste altura
+    try {
+      localStorage.setItem('gameBottomHeightPct', String(bottomHeightPct));
+    } catch {}
+  }, [bottomHeightPct]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const onMouseMove = (e: MouseEvent) => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      const pct = 1 - y / rect.height; // altura do painel inferior
+      const clamped = Math.min(0.85, Math.max(0.2, pct));
+      setBottomHeightPct(clamped);
+    };
+    const onMouseUp = () => setIsResizing(false);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [isResizing]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -83,6 +124,7 @@ export default function WorldMapPage() {
   const handlePanEnd = useCallback(() => {
     setIsWorldPanning(false);
     setIsRegionPanning(false);
+    setHasDragged(false);
   }, []);
 
 
@@ -116,7 +158,7 @@ export default function WorldMapPage() {
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full" ref={containerRef}>
       <div className="flex-grow p-4 flex flex-col h-full items-center justify-center relative overflow-hidden">
         {isMounted && activeBattle && <BattleStatus />}
         {renderView()}
@@ -127,9 +169,19 @@ export default function WorldMapPage() {
           <BottomBar />
         </MobileSheet>
       ) : (
-        <div className="flex-shrink-0 h-[40%] border-t">
-           <BottomBar />
-        </div>
+        <>
+          <div
+            className="h-2 bg-border hover:bg-muted transition-colors cursor-row-resize"
+            onMouseDown={() => setIsResizing(true)}
+            title="Arraste para ajustar a altura do painel"
+          />
+          <div
+            className="flex-shrink-0 border-t"
+            style={{ height: `${Math.round(bottomHeightPct * 100)}%` }}
+          >
+            <BottomBar />
+          </div>
+        </>
       )}
     </div>
   );

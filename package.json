@@ -3,15 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack -p 9002",
-    "build": "NODE_ENV=production next build",
+    "dev": "next dev -p 9002",
+    "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:ci": "jest --ci --coverage"
+    "test:ci": "jest --ci --coverage",
+    "gauntlet": "node ferramentas/gauntlet.mjs",
+    "gauntlet:all": "node ferramentas/gauntlet.mjs --tudo",
+    "gauntlet:baseline": "node ferramentas/gauntlet.mjs --save-baseline",
+    "validate:docs": "node ferramentas/validate.mjs",
+    "audit": "node ferramentas/audit-matrix.mjs",
+    "ci": "node ferramentas/ci-jest.mjs",
+    "typecheck:ratchet": "node ferramentas/tsc-ratchet.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",

@@ -1,0 +1,73 @@
+{
+  "dirs": [
+    "src",
+    "server/src"
+  ],
+  "exclude": [],
+  "extensions": [
+    ".js",
+    ".ts",
+    ".jsx",
+    ".tsx",
+    ".mjs",
+    ".cjs",
+    ".py"
+  ],
+  "S1": {
+    "label": "Função <= 50 linhas",
+    "limit": 50
+  },
+  "S2": {
+    "label": "Complexidade ciclomática <= 12",
+    "limit": 12
+  },
+  "S3": {
+    "label": "Aninhamento de chaves <= 5",
+    "limit": 5
+  },
+  "S4": {
+    "label": "Parâmetros <= 5",
+    "limit": 5
+  },
+  "S5": {
+    "label": "Arquivo <= 700 linhas",
+    "limit": 700
+  },
+  "A1": {
+    "label": "Anéis de dependência (aponta para dentro)"
+  },
+  "N1": {
+    "label": "Nomenclatura (camelCase/PascalCase/UPPER_SNAKE)"
+  },
+  "M360": {
+    "label": "Auditoria Multidimensional (Matriz POVs x Módulos)",
+    "minCompliance": 95,
+    "maxCritical": 0,
+    "defaultPOVs": 30,
+    "modulos": 6,
+    "povs": 30
+  },
+  "languages": {
+    ".py": {
+      "S3": {
+        "label": "Aninhamento <= 4 blocos (if/for/while/with/try/match)",
+        "limit": 4
+      },
+      "N1": {
+        "label": "Nomenclatura PEP 8 (snake_case/PascalCase/UPPER_SNAKE)"
+      }
+    }
+  },
+  "rings": {
+    "domain": 0,
+    "application": 1,
+    "adapters": 2,
+    "main": 3,
+    "lib": 0,
+    "ai": 1,
+    "hooks": 1,
+    "contexts": 1,
+    "components": 2,
+    "app": 3
+  }
+}

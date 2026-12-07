@@ -4,11 +4,12 @@ import HexActions from '../HexActions';
 import { PlayerContext } from '../../../contexts/PlayerContext';
 import { Player, AxialCoordinates } from '@/lib/types';
 
-// Mock Lucide React icons
+// Mock Lucide React icons (added Route icon)
 jest.mock('lucide-react', () => ({
   Move: () => <span data-testid="move-icon">Move</span>,
   Eye: () => <span data-testid="eye-icon">Eye</span>,
   Clock: () => <span data-testid="clock-icon">Clock</span>,
+  Route: () => <span data-testid="route-icon">Route</span>,
   Flag: () => <span data-testid="flag-icon">Flag</span>,
   Sword: () => <span data-testid="sword-icon">Sword</span>,
   Mountain: () => <span data-testid="mountain-icon">Mountain</span>,
@@ -59,6 +60,7 @@ describe('HexActions', () => {
     updatePlayer: jest.fn(),
     setCurrentView: jest.fn(),
     handleMoveToHex: jest.fn(),
+    handleMoveWithinRegion: jest.fn(),
     handleLevelUp: jest.fn(),
     quests: [],
     handleUpdateQuests: jest.fn(),
@@ -98,7 +100,8 @@ describe('HexActions', () => {
     coords: mockCoords,
     tileInfo: mockTileInfo,
     stronghold: null,
-    onMove: jest.fn(),
+    onTracePath: jest.fn(),
+    onStartTravel: jest.fn(),
     onView: jest.fn()
   };
 
@@ -117,20 +120,31 @@ describe('HexActions', () => {
     expect(screen.getByText('forest')).toBeInTheDocument();
   });
 
-  it('should render move button for different hex', () => {
+  it('should render trace and start buttons for different hex', () => {
     renderWithProvider(<HexActions {...mockProps} />);
 
-    const moveButton = screen.getByText('Move Here');
-    expect(moveButton).toBeInTheDocument();
+    const traceButton = screen.getByText('Traçar Caminho até aqui');
+    const startButton = screen.getByText('Iniciar Movimento');
+    expect(traceButton).toBeInTheDocument();
+    expect(startButton).toBeInTheDocument();
   });
 
-  it('should call onMove when move button is clicked', () => {
+  it('should call onTracePath when trace button is clicked', () => {
     renderWithProvider(<HexActions {...mockProps} />);
 
-    const moveButton = screen.getByText('Move Here');
-    fireEvent.click(moveButton);
+    const traceButton = screen.getByText('Traçar Caminho até aqui');
+    fireEvent.click(traceButton);
 
-    expect(mockProps.onMove).toHaveBeenCalled();
+    expect(mockProps.onTracePath).toHaveBeenCalled();
+  });
+
+  it('should call onStartTravel when start button is clicked', () => {
+    renderWithProvider(<HexActions {...mockProps} />);
+
+    const startButton = screen.getByText('Iniciar Movimento');
+    fireEvent.click(startButton);
+
+    expect(mockProps.onStartTravel).toHaveBeenCalled();
   });
 
   it('should render view button for current hex', () => {

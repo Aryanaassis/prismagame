@@ -1,0 +1,8 @@
+# Override SÓ para o teste de carga na CI (job `system`): o runner fala com o container pela bridge do Docker,
+# e cada jogador virtual declara seu IP em X-Forwarded-For. Confiar na faixa das bridges (172.16.0.0/12) é
+# aceitável aqui porque nada além do runner alcança a porta; em produção TRUST_PROXY lista só o proxy real (DEC-14).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --wait server
+services:
+  server:
+    environment:
+      TRUST_PROXY: 172.16.0.0/12

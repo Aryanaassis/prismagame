@@ -1,0 +1,87 @@
+/**
+ * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
+ * Mesmo contrato do adaptador Postgres; nunca usado em produção.
+ */
+import type { ActionJob } from '../../domain/action-job';
+import type { ResourceDefinition } from '../../domain/content';
+import type { TileState } from '../../domain/gather';
+import type { Axial } from '../../domain/hex';
+import type { CharacterSkill } from '../../domain/skills';
+import type { AuditRecord } from '../../application/admin-ports';
+import type { GameEvent } from '../../application/ports';
+
+export interface OutboxRow extends GameEvent {
+  eventId: number;
+  publishedAt: number | null;
+}
+
+export interface ItemDefinition {
+  readonly weightGrams: number;
+  readonly toolTag?: string;
+  readonly name?: string;
+  readonly type?: string;
+}
+
+export interface CharacterRow {
+  id: string;
+  playerId: string;
+  name: string;
+  position: Axial;
+  isOnline: boolean;
+  busyJobId: string | null;
+  skills: CharacterSkill[];
+  inventoryWeightCurrent: number;
+  inventoryWeightMax: number;
+}
+
+export interface TileSeed extends TileState {
+  readonly terrain?: string;
+}
+
+export interface MemoryState {
+  characters: Record<string, CharacterRow>;
+  inventories: Record<string, Record<string, number>>;
+  tiles: Record<string, TileSeed>;
+  resources: Record<string, ResourceDefinition>;
+  items: Record<string, ItemDefinition>;
+  jobs: Record<string, ActionJob>;
+  events: OutboxRow[];
+  audit: Array<AuditRecord & { previousHash: string }>;
+}
+
+export interface CharacterSeed {
+  readonly id: string;
+  readonly playerId: string;
+  readonly position: Axial;
+  readonly isOnline: boolean;
+  readonly skills: readonly CharacterSkill[];
+  readonly inventory: Readonly<Record<string, number>>;
+  readonly inventoryWeightMax: number;
+}
+
+export interface MemoryWorldSeed {
+  readonly characters: readonly CharacterSeed[];
+  readonly tiles: readonly TileSeed[];
+  readonly resources: readonly ResourceDefinition[];
+  readonly items: Readonly<Record<string, ItemDefinition>>;
+}
+
+export function tileKey(coord: Axial): string {
+  return `${coord.q},${coord.r}`;
+}
+
+export function inventoryWeight(inventory: Readonly<Record<string, number>>, items: Readonly<Record<string, ItemDefinition>>): number {
+  return Object.entries(inventory).reduce((sum, [itemId, qty]) => sum + (items[itemId]?.weightGrams ?? 0) * qty, 0);
+}
+
+export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, jobs: {}, events: [], audit: [] };
+  for (const c of seed.characters) {
+    const { inventory, ...rest } = c;
+    state.inventories[c.id] = { ...inventory };
+    state.characters[c.id] = { ...rest, name: c.id, skills: [...c.skills], busyJobId: null, inventoryWeightCurrent: inventoryWeight(inventory, seed.items) };
+  }
+  for (const t of seed.tiles) state.tiles[tileKey(t.coord)] = { ...t, resources: { ...t.resources } };
+  for (const r of seed.resources) state.resources[r.id] = r;
+  return state;
+}

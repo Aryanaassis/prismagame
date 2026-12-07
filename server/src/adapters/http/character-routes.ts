@@ -1,0 +1,105 @@
+import type { FastifyInstance } from 'fastify';
+import type { AccountDeps } from '../../application/accounts';
+import { createCharacter, toggleSkillLock } from '../../application/characters';
+import type { GameQueries } from '../../application/ports';
+import { listMyCharacters, viewCharacter, viewport } from '../../application/queries';
+import type { ResolveJobDeps } from '../../application/resolve-job';
+import { startGather, type StartGatherDeps } from '../../application/start-gather';
+import { startMove } from '../../application/start-move';
+import type { CharacterTemplate } from '../../domain/content';
+import type { Axial } from '../../domain/hex';
+import { statusForReason } from './errors';
+import { characterParams, createCharacterBody, gatherBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { requireSession } from './session';
+
+export interface CharacterRouteDeps {
+  readonly game: StartGatherDeps & ResolveJobDeps;
+  readonly accounts: AccountDeps;
+  readonly template: CharacterTemplate;
+  readonly queries: GameQueries;
+  readonly moveTimeMs: number;
+  /** Biomas de travessia WATER (spec 002 FR-007). */
+  readonly waterTerrains: ReadonlySet<string>;
+  readonly isPlayerOnline?: (playerId: string) => boolean;
+}
+
+type CharacterParams = { characterId: string };
+
+export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  // Catálogo é público (nomes e regras de coleta), sem dados de jogadores.
+  app.get('/v1/catalog', async (_request, reply) => reply.send(await deps.queries.catalog()));
+
+  app.get('/v1/characters', async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    return reply.send({ characters: await listMyCharacters(deps.queries, session.playerId) });
+  });
+
+  app.get<{ Params: CharacterParams }>('/v1/characters/:characterId', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await viewCharacter(deps.queries, session.playerId, request.params.characterId);
+    if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+    const { playerId: _owner, ...character } = result.character;
+    return reply.send(character);
+  });
+
+  app.get<{ Params: CharacterParams; Querystring: { radius?: string } }>(
+    '/v1/characters/:characterId/viewport',
+    { schema: { params: characterParams, querystring: viewportQuery } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const input = { playerId: session.playerId, characterId: request.params.characterId };
+      const result = await viewport(deps.queries, request.query.radius === undefined ? input : { ...input, radius: Number(request.query.radius) });
+      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      const { ok: _ok, ...body } = result;
+      return reply.send(body);
+    },
+  );
+
+  app.post<{ Body: { name: string } }>('/v1/characters', { schema: { body: createCharacterBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await createCharacter({ uow: deps.game.uow, ids: deps.game.ids, template: deps.template, ...(deps.isPlayerOnline ? { isPlayerOnline: deps.isPlayerOnline } : {}) }, { playerId: session.playerId, name: request.body.name });
+    if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+    return reply.code(201).send({ characterId: result.characterId });
+  });
+
+  app.post<{ Params: CharacterParams; Body: { resourceId: string; target: Axial } }>(
+    '/v1/characters/:characterId/actions/gather',
+    { schema: { params: characterParams, body: gatherBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await startGather(deps.game, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  app.post<{ Params: CharacterParams; Body: { target: Axial } }>(
+    '/v1/characters/:characterId/actions/move',
+    { schema: { params: characterParams, body: moveBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await startMove({ ...deps.game, moveTimeMs: deps.moveTimeMs, waterTerrains: deps.waterTerrains }, { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
+      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  app.put<{ Params: CharacterParams & { skillId: string }; Body: { isLocked: boolean } }>(
+    '/v1/characters/:characterId/skills/:skillId/lock',
+    { schema: { params: skillParams, body: skillLockBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const { characterId, skillId } = request.params;
+      const result = await toggleSkillLock({ uow: deps.game.uow }, { playerId: session.playerId, characterId, skillId, isLocked: request.body.isLocked });
+      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      return reply.code(204).send();
+    },
+  );
+}
