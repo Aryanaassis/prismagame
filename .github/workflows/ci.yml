@@ -76,6 +76,9 @@ jobs:
       - name: Testes + cobertura (inclui PostgreSQL real e concorrência)
         run: npm run test:coverage
         working-directory: server
+      - name: Latência de resolução (SC-005, isolada — mede o servidor, não a disputa de CPU da suíte)
+        run: npm run test:latency
+        working-directory: server
       - name: Auditoria de dependências de produção
         run: npm audit --omit=dev --audit-level=high
         working-directory: server

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js -c jest.config.js",
     "test:coverage": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js -c jest.config.js --coverage",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:latency": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js -c jest.config.js --runInBand test/integration/sc005-latency.test.ts",
+    "typecheck":"tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main/index.js",
     "dev": "node dist/main/dev.js",

@@ -80,11 +80,11 @@ Scenario: Excesso de peso
 
 ## Success Criteria
 
-- [ ] SC-001: 0 perdas e 0 duplicações em teste de concorrência (≥ 1.000 resoluções concorrentes) e de falha induzida
-- [ ] SC-002: cobertura de testes > 80% no `server/` (critério Cap. VI)
-- [ ] SC-003: Gauntlet PASS em `server/` sem baseline (código novo nasce limpo)
-- [ ] SC-004: loop "coletar → skill sobe → coleta mais rápida" demonstrado ponta a ponta
-- [ ] SC-005: 99% dos jobs resolvidos em ≤ 2 s após `completes_at`
+- [x] SC-001: 0 perdas e 0 duplicações em teste de concorrência (≥ 1.000 resoluções concorrentes) e de falha induzida — `gather-flow.test.ts` "SC-001" (1.000 personagens, gatilhos ×3 concorrentes) e "falha no meio da resolução faz rollback total"; contrato memória+PGlite. Concorrência multi-conexão em PostgreSQL real: T-105 (CI do GitHub)
+- [x] SC-002: cobertura de testes > 80% no `server/` (critério Cap. VI) — 99,25% linhas, 93,88% ramos (2026-12-07)
+- [x] SC-003: Gauntlet PASS em `server/` sem baseline (código novo nasce limpo) — `npm run ci`: PASS, 0 regressões (2026-12-07)
+- [x] SC-004: loop "coletar → skill sobe → coleta mais rápida" demonstrado ponta a ponta — `gather-flow.test.ts` "SC-004"; smoke do processo real (`scripts/smoke.mjs`: SMOKE OK, 2026-12-07)
+- [x] SC-005: 99% dos jobs resolvidos em ≤ 2 s após `completes_at` — `npm run test:latency` (PostgreSQL real em PGlite, 300 jobs em rajada): p99 666 ms; carga ao vivo (`scripts/load.mjs`, 50 jogadores, 60 s, composição dev): evento p95 153 ms, máx 218 ms, 0 eventos perdidos (2026-12-07)
 
 ## Key Entities (arquivos tocados)
 
@@ -98,11 +98,11 @@ Scenario: Excesso de peso
 
 ## Edge Cases
 
-- [ ] Personagem desconecta durante a ação (Cap. II: validação final "vivo e online?") — ver Questão Q4
-- [ ] Recurso do tile esgota entre início e fim (outro jogador coletou) — resultado limitado ao disponível
-- [ ] Inventário enche entre início e fim — resultado limitado ao peso disponível
-- [ ] Skill no teto total (7000) — ganho exige perda em skill destravada? — ver Questão Q3
-- [ ] Relógio: `completes_at` sempre do servidor; tolerância de atraso do worker medida
+- [x] Personagem desconecta durante a ação (Cap. II: validação final "vivo e online?") — cancelada sem efeitos (Q4): `gather-flow.test.ts` "personagem offline no vencimento", `presence.test.ts`
+- [x] Recurso do tile esgota entre início e fim (outro jogador coletou) — resultado limitado ao disponível: `gather.test.ts` "limita ao que resta no tile" e "tile esgotado durante a ação"
+- [x] Inventário enche entre início e fim — resultado limitado ao peso disponível: `gather.test.ts` "limita ao peso livre"
+- [x] Skill no teto total (7000) — ganho limitado ao que resta, sem perda em outra skill (provisório, Q3): `skills.test.ts` "não ultrapassa o teto total"
+- [x] Relógio: `completes_at` sempre do servidor; tolerância de atraso do worker medida — `gather.test.ts` "devolve a duração calculada no servidor"; atraso medido em SC-005
 
 ## Assumptions / Questões abertas ao PO (nenhuma fórmula foi inventada)
 

@@ -1,7 +1,7 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
-import { type Axial, hexDistance } from '../../domain/hex';
-import type { MemoryState } from './memory-state';
+import { type Axial, hexesInRadius } from '../../domain/hex';
+import { type MemoryState, tileKey } from './memory-state';
 
 export class MemoryGameQueries implements GameQueries {
   constructor(private readonly read: () => MemoryState) {}
@@ -45,9 +45,11 @@ export class MemoryGameQueries implements GameQueries {
   }
 
   async tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
-    return Object.values(this.read().tiles)
-      .filter((t) => hexDistance(t.coord, center) <= radius)
-      .sort((a, b) => a.coord.q - b.coord.q || a.coord.r - b.coord.r)
+    // Visita só os hexes do raio (O(raio²)), já na ordem (q, r), em vez de varrer o mundo inteiro.
+    const tiles = this.read().tiles;
+    return hexesInRadius(center, radius)
+      .map((coord) => tiles[tileKey(coord)])
+      .filter((t) => t !== undefined)
       .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', resources: { ...t.resources } }));
   }
 }

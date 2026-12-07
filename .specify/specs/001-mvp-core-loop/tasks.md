@@ -44,8 +44,8 @@
 
 ## Fase 5 — Verificação do marco (portão da Alfa)
 
-- [ ] T-501: `npm run ci` verde e CI do GitHub verde
-- [ ] T-502: rito adversário tático (persona nova por incremento)
+- [~] T-501: `npm run ci` verde e CI do GitHub verde — local: `npm run ci` PASS e suíte do servidor 363/363 com 99,25% linhas / 93,88% ramos (2026-12-07). **CI do GitHub nunca executada:** depende do push (ação do PO)
+- [~] T-502: rito adversário tático (persona nova por incremento) — [`docs/auditoria/rito-tatico-01-alfa.md`](../../../docs/auditoria/rito-tatico-01-alfa.md), persona Mobile/Performance: 1 MAIOR (vazão do dev com o mundo grande, corrigido e medido de novo), 2 MENORES (1 corrigido, 1 aberto). **Pendente:** independência (auditor ≠ autor, exigida pela T-503)
 - [x] T-505: direitos do titular (LGPD art. 18) — exportação e eliminação da conta, API + painel no `/play`; contratos memória+PG, 4 testes de caso de uso, 3 HTTP, 4 de cliente, smoke ponta a ponta. DEC-17
 - [x] T-503: auditoria M360 da Fase I ≥ 95% e 0 críticos (`audit-matrix.mjs`) — `docs/auditoria_mestre_multidimensional_360.md`: 6×30 = 180 células, 171/9/0, **C = 95,0% (no limiar)** → revisão 2026-12-07: 172/8/0, **C = 95,6%** (LGPD entregue); gerador versionado em `docs/auditoria/gerar_dossie_m360.py`, PASS condicional a T-501 (CI) e T-502 (rito adversário, auditor ≠ autor); matriz completa exigida em `gauntlet.config.json`
 - [ ] T-504: respostas do PO às questões Q1–Q10 da spec

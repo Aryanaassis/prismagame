@@ -107,3 +107,11 @@
 ## 2026-12-07 — Calibração aprovada e emenda do Santuário
 
 - DEC-40 (calibração pela demanda medida, pressão 0,6, +25% / −5% ao dia), DEC-41 (capacidade cresce como hexes mais ricos e como terras novas), DEC-42 (mundo sem lei até existirem cidades de jogadores; emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada no `AGENTS.md`).
+
+## 2026-12-07 — Portão da Alfa: evidências do MVP
+
+- Meta do PO: atingir o MVP (Manifesto Cap. VI Art. 1). Conferidos os componentes do Art. 1 e os critérios de saída da Fase I contra a spec 001.
+- SC-005 medido pela primeira vez: `npm run test:latency` (PGlite, 300 jobs em rajada) p99 666 ms; carga ao vivo p95 do evento 153 ms. A medição só vale isolada: dentro da suíte paralela ela media a CPU (p99 6,8 s), por isso tem passo próprio na CI.
+- Rito tático 01 (persona Mobile/Performance, `docs/auditoria/rito-tatico-01-alfa.md`): achado MAIOR — a composição dev regrediu com o mundo de 5.419 hexes (p95 HTTP 500 ms > 250 ms), porque cada transação em memória copiava o estado inteiro (16 ms). Corrigido com hexes compartilhados (sempre substituídos, nunca mutados) e viewport por raio: p95 152 ms, CARGA OK.
+- Spec 001: SC-001 a SC-005 e os 5 casos de borda marcados com evidência. T-501 e T-502 parciais: CI do GitHub depende do push; rito feito pelo próprio autor (independência pendente).
+- Achado aberto, não mascarado: 1 falha intermitente da suíte do servidor em 7 execuções, sem reprodução.

@@ -59,10 +59,15 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
     this.injectedFailure = method;
   }
 
-  /** Transações serializadas sobre uma cópia de trabalho; só o sucesso substitui o estado (commit). */
+  /**
+   * Transações serializadas sobre uma cópia de trabalho; só o sucesso substitui o estado (commit).
+   * Os hexes são compartilhados (cópia rasa do mapa): os adaptadores sempre substituem o objeto de um hex,
+   * nunca o alteram no lugar. Copiar fundo os 5.419 hexes custava ~16 ms por transação e limitava a vazão do dev.
+   */
   private enqueue<T>(work: (workingCopy: MemoryState) => Promise<T>): Promise<T> {
     const result = this.queue.then(async () => {
-      const workingCopy = structuredClone(this.state);
+      const { tiles, ...rest } = this.state;
+      const workingCopy: MemoryState = { ...structuredClone(rest), tiles: { ...tiles } };
       const value = await work(workingCopy);
       this.state = workingCopy;
       return value;
