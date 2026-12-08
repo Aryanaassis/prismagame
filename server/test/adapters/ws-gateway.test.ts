@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'http';
-import type { AddressInfo } from 'net';
+import { connect as connectTcp, type AddressInfo } from 'net';
 import WebSocket from 'ws';
 import { attachEventGateway } from '../../src/adapters/ws/event-gateway';
 import type { SessionRecord } from '../../src/application/identity-ports';
@@ -14,6 +14,8 @@ const ORIGIN = 'https://jogo.prismma.test';
 const SESSIONS: Record<string, SessionRecord> = {
   'token-ana': { sessionId: 's1', playerId: 'ana', role: 'player', expiresAt: Number.MAX_SAFE_INTEGER },
   'token-bob': { sessionId: 's2', playerId: 'bob', role: 'player', expiresAt: Number.MAX_SAFE_INTEGER },
+  'token-ana2': { sessionId: 's3', playerId: 'ana', role: 'player', expiresAt: Number.MAX_SAFE_INTEGER },
+  'token-curta': { sessionId: 's4', playerId: 'eva', role: 'player', expiresAt: 1_000 },
 };
 
 const event = (playerId: string, eventId: number): OutboxEvent => ({
@@ -29,6 +31,8 @@ const event = (playerId: string, eventId: number): OutboxEvent => ({
 let server: Server;
 let presence: Array<[string, boolean]>;
 let errors: unknown[];
+let sources: string[];
+let now: number;
 let gateway: ReturnType<typeof attachEventGateway>;
 let url: string;
 
@@ -36,15 +40,25 @@ beforeEach(async () => {
   server = createServer();
   presence = [];
   errors = [];
+  sources = [];
+  now = 0;
   gateway = attachEventGateway(server, {
+    heartbeatMs: 100,
+    now: () => now,
     onPresence: async (playerId, isOnline) => {
       if (playerId === 'bob') throw new Error('banco fora');
       presence.push([playerId, isOnline]);
     },
-    onError: (e) => errors.push(e),
+    onError: (e, source) => {
+      errors.push(e);
+      sources.push(source);
+    },
     path: '/v1/events',
     allowedOrigins: [ORIGIN],
-    authenticate: async (token) => SESSIONS[token] ?? null,
+    authenticate: async (token) => {
+      if (token === 'token-boom') throw new Error('identidade fora');
+      return SESSIONS[token] ?? null;
+    },
     maxConnectionsPerPlayer: 3,
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -56,10 +70,10 @@ afterEach(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-function connect(token: string | null, origin = ORIGIN): Promise<{ socket: WebSocket; messages: unknown[] }> {
+function connect(token: string | null, origin = ORIGIN, autoPong = true): Promise<{ socket: WebSocket; messages: unknown[] }> {
   const headers: Record<string, string> = { origin };
   if (token) headers.cookie = `prismma_session=${token}`;
-  const socket = new WebSocket(url, { headers });
+  const socket = new WebSocket(url, { headers, autoPong });
   const messages: unknown[] = [];
   socket.on('message', (data) => messages.push(JSON.parse(String(data))));
   return new Promise((resolve, reject) => {
@@ -152,6 +166,92 @@ describe('gateway WebSocket de eventos', () => {
     await eventually(() => errors.length === 1);
     expect(bob.socket.readyState).toBe(WebSocket.OPEN);
     bob.socket.close();
+  });
+
+  it.each([
+    ['quadro acima do maxPayload', (s: WebSocket) => s.send('x'.repeat(5000))],
+    ['quadro de texto com UTF-8 inválido', (s: WebSocket) => s.send(Buffer.from([0xff]), { binary: false })],
+  ])('rito RT01 S-01: %s fecha só aquela conexão; o processo e os outros jogadores seguem', async (_name, attack) => {
+    const ana = await connect('token-ana');
+    const mallory = await connect('token-bob');
+    const closed = new Promise((resolve) => mallory.socket.once('close', resolve));
+    attack(mallory.socket);
+    await closed;
+    await eventually(() => errors.some((e) => e instanceof Error && 'code' in e && String(e.code).startsWith('WS_ERR_')));
+    await gateway.publisher.publish(event('ana', 7));
+    await eventually(() => ana.messages.length === 1);
+    ana.socket.close();
+  });
+
+  it.each(['//[', 'http://['])('rito RT02 S-07: upgrade com URL malformada (%s) é recusado sem derrubar o processo', async (path) => {
+    const { port } = server.address() as AddressInfo;
+    const status = await new Promise<string>((resolve, reject) => {
+      const socket = connectTcp(port, '127.0.0.1', () =>
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`),
+      );
+      socket.once('data', (data) => resolve(String(data).split('\r\n')[0] ?? ''));
+      socket.once('error', reject);
+    });
+    expect(status).toMatch(/^HTTP\/1\.1 4\d\d /);
+    const ana = await connect('token-ana');
+    await gateway.publisher.publish(event('ana', 9));
+    await eventually(() => ana.messages.length === 1);
+    ana.socket.close();
+  });
+
+  it('rito RT02 S-07: exceção na autenticação do upgrade vira 400 e é registrada, sem derrubar o processo', async () => {
+    await expect(connect('token-boom')).rejects.toThrow('HTTP 400');
+    await eventually(() => errors.some((e) => e instanceof Error && e.message === 'identidade fora'));
+    const ana = await connect('token-ana');
+    ana.socket.close();
+  });
+
+  const closeCode = (s: WebSocket) => new Promise<number>((resolve) => s.once('close', (code) => resolve(code)));
+
+  it('rito RT03 S-10: logout encerra só as conexões daquela sessão (código 4001)', async () => {
+    const aba1 = await connect('token-ana');
+    const aba2 = await connect('token-ana2');
+    const code = closeCode(aba1.socket);
+    gateway.disconnectSession('s1');
+    expect(await code).toBe(4001);
+    expect(aba2.socket.readyState).toBe(WebSocket.OPEN);
+    aba2.socket.close();
+  });
+
+  it('rito RT03 S-10: eliminação da conta encerra todas as conexões do jogador', async () => {
+    const aba1 = await connect('token-ana');
+    const aba2 = await connect('token-ana2');
+    const bob = await connect('token-bob');
+    const codes = Promise.all([closeCode(aba1.socket), closeCode(aba2.socket)]);
+    gateway.disconnectPlayer('ana');
+    expect(await codes).toEqual([4001, 4001]);
+    expect(bob.socket.readyState).toBe(WebSocket.OPEN);
+    bob.socket.close();
+  });
+
+  it('rito RT03 S-10: sessão expirada encerra a conexão no heartbeat seguinte', async () => {
+    const eva = await connect('token-curta');
+    const code = closeCode(eva.socket);
+    now = 2_000;
+    expect(await code).toBe(4001);
+  });
+
+  it('rito RT03 S-11: quem não responde ao ping é encerrado e libera a vaga; quem responde fica', async () => {
+    const mudo = await connect('token-ana', ORIGIN, false);
+    const vivo = await connect('token-bob');
+    await new Promise((resolve) => mudo.socket.once('close', resolve));
+    await eventually(() => !gateway.isConnected('ana'));
+    expect(vivo.socket.readyState).toBe(WebSocket.OPEN);
+    vivo.socket.close();
+  });
+
+  it('rito RT03 S-13: erros rotulados pela origem (presença, conexão, upgrade)', async () => {
+    const bob = await connect('token-bob');
+    await eventually(() => sources.includes('presence'));
+    bob.socket.send('x'.repeat(5000));
+    await eventually(() => sources.includes('connection'));
+    await expect(connect('token-boom')).rejects.toThrow('HTTP 400');
+    await eventually(() => sources.includes('upgrade'));
   });
 
   it('conexão fechada deixa de receber', async () => {

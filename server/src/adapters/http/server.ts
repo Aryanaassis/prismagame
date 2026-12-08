@@ -20,6 +20,14 @@ export type HttpDeps = AccountRouteDeps &
 
 const BODY_LIMIT_BYTES = 16 * 1024;
 
+const CLIENT_ERROR_CODES: Readonly<Record<number, string>> = {
+  400: 'INVALID_REQUEST',
+  404: 'NOT_FOUND',
+  405: 'METHOD_NOT_ALLOWED',
+  413: 'PAYLOAD_TOO_LARGE',
+  415: 'UNSUPPORTED_MEDIA_TYPE',
+};
+
 export function buildHttpServer(deps: HttpDeps): FastifyInstance {
   const app = Fastify({
     logger: deps.logger ?? false,
@@ -45,8 +53,15 @@ export function buildHttpServer(deps: HttpDeps): FastifyInstance {
 
   app.setErrorHandler((error: { statusCode?: number; validation?: unknown }, request, reply) => {
     if (error.validation) return reply.code(400).send({ error: 'INVALID_REQUEST' });
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      // Erro do cliente (JSON quebrado, corpo grande demais, tipo de conteúdo): não é falha do servidor, logo aviso,
+      // e o código diz o que houve. Antes saía como INTERNAL_ERROR em nível error (rito tático RT03, achado S-13).
+      request.log.warn({ err: error }, 'requisição recusada');
+      return reply.code(status).send({ error: CLIENT_ERROR_CODES[status] ?? 'INVALID_REQUEST' });
+    }
     request.log.error(error);
-    return reply.code(error.statusCode && error.statusCode < 500 ? error.statusCode : 500).send({ error: 'INTERNAL_ERROR' });
+    return reply.code(500).send({ error: 'INTERNAL_ERROR' });
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));

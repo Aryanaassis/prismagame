@@ -3,7 +3,7 @@ import { connectEventStream, createDeduper, parseEvent, reconnectDelay, RECONNEC
 class FakeSocket implements SocketLike {
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event?: { code?: number }) => void) | null = null;
   closed = false;
   close() {
     this.closed = true;
@@ -63,10 +63,25 @@ describe('connectEventStream', () => {
         onEvent: (e) => log.push(`event ${e.eventId}`),
         onConnected: () => log.push('connected'),
         onDisconnected: () => log.push('disconnected'),
+        onSessionEnded: () => log.push('session ended'),
       },
     );
     return { sockets, timers, log, stop };
   }
+
+  it('sessão encerrada pelo servidor (4001): avisa e não reconecta', () => {
+    const { sockets, timers, log } = setup();
+    sockets[0]!.onclose?.({ code: 4001 });
+    expect(log).toEqual(['disconnected', 'session ended']);
+    expect(timers).toEqual([]);
+  });
+
+  it('queda comum (1006) segue reconectando', () => {
+    const { sockets, timers, log } = setup();
+    sockets[0]!.onclose?.({ code: 1006 });
+    expect(timers).toHaveLength(1);
+    expect(log).not.toContain('session ended');
+  });
 
   it('entrega eventos uma vez só, mesmo reenviados', () => {
     const { sockets, log } = setup();

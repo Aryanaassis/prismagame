@@ -26,3 +26,11 @@ export const PIXELLAB_ALLOWED_ENDPOINTS: readonly string[] = Object.freeze([
 export function isAllowedPixellabEndpoint(value: unknown): value is string {
   return typeof value === 'string' && PIXELLAB_ALLOWED_ENDPOINTS.includes(value);
 }
+
+/**
+ * O proxy da Pixellab gasta a cota paga da chave do servidor e não exige sessão: é ferramenta de arte do
+ * desenvolvimento, fora do MVP. Em produção fica desligado (rito tático RT01, achado S-03).
+ */
+export function isPixellabProxyEnabled(nodeEnv: string | undefined): boolean {
+  return nodeEnv !== 'production';
+}

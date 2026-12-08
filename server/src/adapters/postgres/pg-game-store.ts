@@ -8,7 +8,7 @@ import { type ActionJob, type JobStatus, canTransition } from '../../domain/acti
 import type { ResourceDefinition } from '../../domain/content';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
-import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type ResourceRow, toCharacter, toJob, toResource, JOB_COLUMNS, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 
@@ -19,11 +19,17 @@ const ms = (placeholder: string) => MS.replace('$MS', placeholder);
 export class PgGameStore implements GameStore {
   constructor(private readonly tx: SqlTx) {}
 
-  async insertCharacter(c: NewCharacter): Promise<'OK' | 'NAME_TAKEN'> {
+  async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
+    // A trava na linha do jogador serializa criações concorrentes da mesma conta: sem ela, duas transações contariam
+    // o mesmo total e ambas inseririam além do limite.
+    await this.tx.query('SELECT id FROM players WHERE id = $1 FOR UPDATE', [c.playerId]);
+    const owned = await this.tx.query('SELECT COUNT(*)::int AS n FROM characters WHERE player_id = $1', [c.playerId]);
+    if ((owned.rows[0] as { n: number }).n >= maxPerPlayer) return 'CHARACTER_LIMIT';
     const { rows } = await this.tx.query(
-      `INSERT INTO characters (id, player_id, char_name, q_coord, r_coord, inventory_weight_max, is_online)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (char_name) DO NOTHING RETURNING id`,
-      [c.id, c.playerId, c.name, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
+      // Sem alvo no ON CONFLICT: vale tanto o nome exato quanto a chave de unicidade (migração 008, RT03 S-12).
+      `INSERT INTO characters (id, player_id, char_name, char_name_key, q_coord, r_coord, inventory_weight_max, is_online)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+      [c.id, c.playerId, c.name, c.nameKey, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
     );
     if (rows.length === 0) return 'NAME_TAKEN';
     for (const skill of c.skills) {

@@ -1,8 +1,9 @@
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { ResourceDefinition } from '../../domain/content';
 import type { TileState } from '../../domain/gather';
+import { characterNameKey } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
-import type { CharacterRecord, GameEvent, GameStore, GatherApplication, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type MemoryState, inventoryWeight, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
@@ -12,9 +13,11 @@ export class MemoryGameStore implements GameStore {
     private readonly beforeCall: (method: keyof GameStore) => void,
   ) {}
 
-  async insertCharacter(c: NewCharacter): Promise<'OK' | 'NAME_TAKEN'> {
+  async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
     this.beforeCall('insertCharacter');
-    if (Object.values(this.state.characters).some((row) => row.name === c.name)) return 'NAME_TAKEN';
+    const owned = Object.values(this.state.characters).filter((row) => row.playerId === c.playerId).length;
+    if (owned >= maxPerPlayer) return 'CHARACTER_LIMIT';
+    if (Object.values(this.state.characters).some((row) => characterNameKey(row.name) === c.nameKey)) return 'NAME_TAKEN';
     this.state.inventories[c.id] = { ...c.startingItems };
     this.state.characters[c.id] = {
       id: c.id,

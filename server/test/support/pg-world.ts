@@ -52,8 +52,8 @@ async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]
     [JSON.stringify(c.inventory)],
   );
   await tx.query(
-    `INSERT INTO characters (id, player_id, char_name, q_coord, r_coord, is_online, inventory_weight_current, inventory_weight_max)
-     VALUES ($1, $2, $8, $3, $4, $5, $6, $7)`,
+    `INSERT INTO characters (id, player_id, char_name, char_name_key, q_coord, r_coord, is_online, inventory_weight_current, inventory_weight_max)
+     VALUES ($1, $2, $8::text, lower($8::text), $3, $4, $5, $6, $7)`,
     [c.id, c.playerId, c.position.q, c.position.r, c.isOnline, weight.rows[0]?.w ?? 0, c.inventoryWeightMax, c.id],
   );
   for (const s of c.skills) {

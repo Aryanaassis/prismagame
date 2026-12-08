@@ -67,17 +67,38 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         id: uuid(500),
         playerId: P1,
         name: 'Aethelred',
+        nameKey: 'aethelred',
         position: { q: 0, r: 0 },
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         startingItems: { 'primitive-axe': 1, wood: 2 },
         inventoryWeightMax: 30_000,
         isOnline: true,
       };
-      expect(await tx((s) => s.insertCharacter(novo))).toBe('OK');
+      expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('OK');
       expect(await tx((s) => s.lockCharacter(uuid(500)))).toMatchObject({
         playerId: P1, busyJobId: null, isOnline: true, toolTags: ['axe'], inventoryWeightCurrent: 4000, skills: novo.skills,
       });
-      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(501) }))).toBe('NAME_TAKEN');
+      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(501) }, 3))).toBe('NAME_TAKEN');
+      // RT03 S-12: a unicidade é pela chave, não pelo texto exato.
+      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(502), playerId: uuid(902), name: 'AETHELRED' }, 3))).toBe('NAME_TAKEN');
+    });
+
+    it('rito RT02 S-04: insertCharacter recusa além do limite por jogador, também em criações concorrentes', async () => {
+      const base = {
+        playerId: P1,
+        position: { q: 0, r: 0 },
+        skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
+        startingItems: {},
+        inventoryWeightMax: 30_000,
+        isOnline: false,
+      };
+      // P1 já tem C1: com limite 3, cabem mais dois.
+      const nomes = ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco'];
+      const outcomes = await Promise.all(nomes.map((name, i) => tx((s) => s.insertCharacter({ ...base, id: uuid(600 + i), name, nameKey: name.toLowerCase() }, 3))));
+      expect(outcomes.filter((o) => o === 'OK')).toHaveLength(2);
+      expect(outcomes.filter((o) => o === 'CHARACTER_LIMIT')).toHaveLength(3);
+      // Outro jogador não é afetado.
+      expect(await tx((s) => s.insertCharacter({ ...base, playerId: uuid(902), id: uuid(700), name: 'Foxtrot', nameKey: 'foxtrot' }, 3))).toBe('OK');
     });
 
     it('presença: setPlayerOnline marca os personagens do jogador; markAllOffline zera todos', async () => {

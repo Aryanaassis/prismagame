@@ -309,6 +309,20 @@
       "title": "Q1-Q9 da spec 001 aprovadas como regra do MVP",
       "choice": "Os tratamentos provisorios da spec 001 viram regra do MVP: rendimento, chance e quantidade de ganho, tempo base como parametros de conteudo (Q1, Q2, Q7); teto total 7000 bloqueia ganho sem derrubar outra skill (Q3); acao de personagem offline cancelada sem custo (Q4); inventario 30000 g (Q5); duracao com pontos de exibicao (Q6); qualidade da ferramenta fora da duracao ate a Lei da Forja (Q8); sem teto por skill, so o total (Q9). Q10 ja resolvida por DEC-29. Revisoes vem nas specs da Fase II (ex.: DEC-36).",
       "rationale": "PO aprovou todos (2026-12-07)."
+    },
+    {
+      "id": "DEC-44",
+      "date": "2026-12-08",
+      "title": "Ate 3 personagens por conta",
+      "choice": "Cada conta (Player) tem no maximo 3 personagens. O servidor recusa o 4o com 409 CHARACTER_LIMIT; a contagem trava a linha do jogador, entao criacoes concorrentes nao furam o limite. Constante MAX_CHARACTERS_PER_PLAYER em server/src/domain/identity.ts.",
+      "rationale": "PO respondeu o achado S-04 do rito tatico RT02 (reserva de nomes em massa); o Manifesto nao define o numero."
+    },
+    {
+      "id": "DEC-45",
+      "date": "2026-12-08",
+      "title": "Nome de personagem unico sem distincao de caixa e num alfabeto so",
+      "choice": "O nome e gravado em NFC; todas as letras vem de um unico alfabeto (latino, grego, cirilico, armenio, georgiano, arabe, hebraico, japones kanji+kana, coreano hangul+hanja); a unicidade no mundo e pela chave NFKC + caixa dobrada (Nome = NOME), em coluna char_name_key com indice unico (migracao 008). O nome exibido fica como o jogador digitou.",
+      "rationale": "PO aprovou a correcao do achado S-12 do rito tatico RT03 (homoglifos e variacoes de caixa imitando outro jogador)."
     }
   ]
 }

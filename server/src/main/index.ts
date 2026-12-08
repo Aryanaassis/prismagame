@@ -61,6 +61,11 @@ async function main(): Promise<void> {
     logger: true,
   });
   const log = runtime.app.log;
+  if (config.production && config.trustedProxies.length === 0) {
+    // Rito tático RT01, achado S-02: atrás do proxy do Next sem TRUST_PROXY, todos os jogadores chegam com o IP do
+    // proxy e dividem o mesmo limite de taxa (10 logins errados por minuto bloqueiam o login de todos).
+    log.warn('TRUST_PROXY vazio em produção: se houver proxy reverso na frente, o limite de taxa por IP vale para todos juntos');
+  }
 
   const worker = new Worker<{ jobId: string }>(
     QUEUE_NAME,

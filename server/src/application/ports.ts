@@ -37,6 +37,8 @@ export interface NewCharacter {
   readonly id: string;
   readonly playerId: string;
   readonly name: string;
+  /** Chave de unicidade do nome (`characterNameKey`): o nome é único no mundo por esta chave, não pelo texto exato. */
+  readonly nameKey: string;
   readonly position: Axial;
   readonly skills: readonly CharacterSkill[];
   readonly startingItems: Readonly<Record<string, number>>;
@@ -66,10 +68,16 @@ export interface EventPublisher {
   publish(event: OutboxEvent): Promise<void>;
 }
 
+export type InsertCharacterOutcome = 'OK' | 'NAME_TAKEN' | 'CHARACTER_LIMIT';
+
 /** Operações dentro de UMA transação. Leituras com "lock" bloqueiam a linha até o commit. */
 export interface GameStore {
-  /** Cria o personagem com skills e itens iniciais; o peso atual é calculado pelos itens. */
-  insertCharacter(character: NewCharacter): Promise<'OK' | 'NAME_TAKEN'>;
+  /**
+   * Cria o personagem com skills e itens iniciais; o peso atual é calculado pelos itens.
+   * Recusa com CHARACTER_LIMIT se o jogador já tem `maxPerPlayer` personagens; a contagem trava o jogador, então
+   * criações concorrentes da mesma conta não furam o limite.
+   */
+  insertCharacter(character: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome>;
   setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void>;
   /** Presença (Cap. II: "vivo e online?"): marca todos os personagens do jogador. */
   setPlayerOnline(playerId: string, isOnline: boolean): Promise<void>;

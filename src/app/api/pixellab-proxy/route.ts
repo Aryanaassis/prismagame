@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAllowedPixellabEndpoint } from '@/lib/api-guards';
+import { isAllowedPixellabEndpoint, isPixellabProxyEnabled } from '@/lib/api-guards';
 
 // Proxy restrito para a Pixellab v2 (AGENTS.md §6):
 // - sem CORS: só a própria origem pode chamar (o navegador bloqueia outras origens);
@@ -13,6 +13,7 @@ function errorResponse(message: string, status: number) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isPixellabProxyEnabled(process.env.NODE_ENV)) return errorResponse('Não encontrado', 404);
   const apiKey = process.env.PIXELLAB_API_KEY;
   if (!apiKey) return errorResponse('Chave da API Pixellab não configurada', 500);
 

@@ -3,7 +3,7 @@ import { buildHttpServer } from '../../src/adapters/http/server';
 import { MemoryIdentityUnitOfWork } from '../../src/adapters/memory/memory-identity';
 import { scryptHasher } from '../../src/adapters/crypto/scrypt-hasher';
 import { sessionTokens } from '../../src/adapters/crypto/session-tokens';
-import { fixedWindowRateLimiter } from '../../src/adapters/http/rate-limiter';
+import { fixedWindowRateLimiter, loginFailureGuard } from '../../src/adapters/http/rate-limiter';
 import { buildWorld, WOOD } from '../support/world';
 import { request, fetchRaw } from '../support/http-client';
 
@@ -29,6 +29,12 @@ const BIOMES = [
   { id: 'MOUNTAIN', name: 'Montanha', traversal: 'LAND' as const, moveCost: 1.6 },
 ];
 
+const revoked: { sessions: string[]; players: string[] } = { sessions: [], players: [] };
+beforeEach(() => {
+  revoked.sessions = [];
+  revoked.players = [];
+});
+
 function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof buildWorld>; identity: MemoryIdentityUnitOfWork } {
   const world = buildWorld({
     characters: [],
@@ -50,6 +56,8 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     template: TEMPLATE,
     authRateLimiter: fixedWindowRateLimiter({ limit, windowMs: 60_000, clock: world.clock }),
     secureCookies: true,
+    onSessionRevoked: (sessionId) => revoked.sessions.push(sessionId),
+    onAccountErased: (playerId) => revoked.players.push(playerId),
   });
   apps.push(app);
   return { app, world, identity };
@@ -129,10 +137,41 @@ describe('API HTTP — contas e sessões', () => {
     expect(res.json()).toEqual({ error: 'INTERNAL_ERROR' });
   });
 
+  it('rito RT02 S-04: o 4º personagem da conta é 409 CHARACTER_LIMIT', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const create = (name: string) => request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name } });
+    for (const name of ['Primeiro', 'Segundo', 'Terceiro']) expect((await create(name)).statusCode).toBe(201);
+    const res = await create('Quatro');
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ error: 'CHARACTER_LIMIT' });
+  });
+
   it('JSON malformado é 400 (erro de cliente preserva o status)', async () => {
     const { app } = server();
     const res = await fetchRaw(app, '/v1/accounts', '{nao-e-json');
     expect(res.status).toBe(400);
+  });
+
+  it('rito RT03 S-13: erro do cliente tem código próprio, não INTERNAL_ERROR', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'a@b.co', password: 'x'.repeat(17_000) } })).json()).toEqual({ error: 'PAYLOAD_TOO_LARGE' });
+    const quebrado = await fetchRaw(app, '/v1/accounts', '{"email":NaN}');
+    expect(quebrado.status).toBe(400);
+    expect(await quebrado.json()).toEqual({ error: 'INVALID_REQUEST' });
+  });
+
+  it('rito RT03 S-10: logout e eliminação avisam quem mantém conexões abertas', async () => {
+    const { app } = server();
+    const { cookie } = await signedIn(app);
+    expect((await request(app, { method: 'DELETE', url: '/v1/sessions', headers: { cookie } })).statusCode).toBe(204);
+    expect(revoked.sessions).toHaveLength(1);
+    // Logout com token já revogado ou desconhecido: nada a encerrar.
+    await request(app, { method: 'DELETE', url: '/v1/sessions', headers: { cookie } });
+    expect(revoked.sessions).toHaveLength(1);
+    const outra = await signedIn(app, 'c@d.co');
+    expect((await request(app, { method: 'DELETE', url: '/v1/accounts/me', headers: { cookie: outra.cookie }, payload: { password: PASSWORD } })).statusCode).toBe(204);
+    expect(revoked.players).toHaveLength(1);
   });
 
   it('atrás de proxy confiável, o rate limit é por cliente real (X-Forwarded-For)', async () => {
@@ -154,6 +193,63 @@ describe('API HTTP — contas e sessões', () => {
     expect((await attempt('203.0.113.1')).statusCode).toBe(401);
     expect((await attempt('203.0.113.1')).statusCode).toBe(429);
     expect((await attempt('203.0.113.2')).statusCode).toBe(401);
+  });
+
+  it('rito RT01 S-02 / RT02 S-08: falhas por conta barram IPs rotativos; o dono segue entrando', async () => {
+    const world = buildWorld({ characters: [] });
+    const app = buildHttpServer({
+      game: world.deps,
+      queries: world.uow.queries(),
+      admin: { admin: world.uow, clock: world.clock },
+      moveTimeMs: 3000,
+      biomes: BIOMES,
+      accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
+      template: TEMPLATE,
+      authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
+      loginFailures: loginFailureGuard({ perAccountAndIp: 2, perAccount: 3, windowMs: 60_000, clock: world.clock }),
+      secureCookies: true,
+      trustedProxies: ['127.0.0.1', '::1', '::ffff:127.0.0.1'],
+    });
+    apps.push(app);
+    const attempt = (ip: string, email: string, password = 'senha errada bem longa') =>
+      request(app, { method: 'POST', url: '/v1/sessions', headers: { 'x-forwarded-for': ip }, payload: { email, password } });
+    expect((await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'dono@y.co', password: PASSWORD } })).statusCode).toBe(201);
+    // Atacante num IP só: 2 falhas bloqueiam só ele; o dono, de outro IP, entra.
+    expect((await attempt('203.0.113.66', 'dono@y.co')).statusCode).toBe(401);
+    expect((await attempt('203.0.113.66', 'DONO@y.co ')).statusCode).toBe(401);
+    expect((await attempt('203.0.113.66', 'dono@y.co')).statusCode).toBe(429);
+    expect((await attempt('198.51.100.7', 'dono@y.co', PASSWORD)).statusCode).toBe(200);
+    // O sucesso zera a contagem; com IPs rotativos, o teto por conta (3 falhas) barra a força bruta.
+    for (const ip of ['203.0.113.1', '203.0.113.2', '203.0.113.3']) expect((await attempt(ip, 'dono@y.co')).statusCode).toBe(401);
+    expect((await attempt('203.0.113.4', 'dono@y.co')).statusCode).toBe(429);
+    expect((await attempt('203.0.113.5', 'outra@y.co')).statusCode).toBe(401);
+  });
+
+  it('rito RT03 S-09: o teto por conta vale também para tentativas concorrentes (contadas antes do scrypt)', async () => {
+    const world = buildWorld({ characters: [] });
+    const app = buildHttpServer({
+      game: world.deps,
+      queries: world.uow.queries(),
+      admin: { admin: world.uow, clock: world.clock },
+      moveTimeMs: 3000,
+      biomes: BIOMES,
+      accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
+      template: TEMPLATE,
+      authRateLimiter: fixedWindowRateLimiter({ limit: 1000, windowMs: 60_000, clock: world.clock }),
+      loginFailures: loginFailureGuard({ perAccountAndIp: 2, perAccount: 5, windowMs: 60_000, clock: world.clock }),
+      secureCookies: true,
+      trustedProxies: ['127.0.0.1', '::1', '::ffff:127.0.0.1'],
+    });
+    apps.push(app);
+    expect((await request(app, { method: 'POST', url: '/v1/accounts', payload: { email: 'alvo@y.co', password: PASSWORD } })).statusCode).toBe(201);
+    const rajada = await Promise.all(
+      Array.from({ length: 30 }, (_, i) =>
+        request(app, { method: 'POST', url: '/v1/sessions', headers: { 'x-forwarded-for': `203.0.113.${i + 1}` }, payload: { email: 'alvo@y.co', password: 'senha errada bem longa' } }),
+      ),
+    );
+    const codes = rajada.map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 401)).toHaveLength(5);
+    expect(codes.filter((c) => c === 429)).toHaveLength(25);
   });
 
   it('sem proxy confiável, X-Forwarded-For é ignorado (não dá para burlar o limite)', async () => {
@@ -259,7 +355,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(again.json()).toEqual({ error: 'BUSY' });
   });
 
-  it('não deixa um jogador agir com o personagem de outro (403)', async () => {
+  it('não deixa um jogador agir com o personagem de outro: responde como inexistente (404, rito RT01 S-06)', async () => {
     const { app } = server();
     const owner = await signedIn(app, 'dono@b.co');
     const intruder = await signedIn(app, 'intruso@b.co');
@@ -270,7 +366,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
       headers: { authorization: intruder.bearer },
       payload: { resourceId: 'wood', target: { q: 0, r: 0 } },
     });
-    expect(res.statusCode).toBe(403);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
   });
 
   it('trava de skill (204) e erros mapeados (404/422)', async () => {
@@ -306,7 +403,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: owner.bearer } });
     expect(view.json()).toMatchObject({ id: characterId, inventory: { 'primitive-axe': 1 }, activeJob: null });
     expect(view.json().playerId).toBeUndefined();
-    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: other.bearer } })).statusCode).toBe(403);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: other.bearer } })).statusCode).toBe(404);
 
     const vp = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=1`, headers: { authorization: owner.bearer } });
     expect(vp.statusCode).toBe(200);

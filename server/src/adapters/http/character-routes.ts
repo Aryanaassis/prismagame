@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
 import type { CatalogBiome, GameQueries } from '../../application/ports';
@@ -12,6 +12,15 @@ import type { Axial } from '../../domain/hex';
 import { statusForReason } from './errors';
 import { characterParams, createCharacterBody, gatherBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
+
+/**
+ * Personagem de outro jogador responde como inexistente (404), não 403: o 403 confirmaria que o id existe
+ * (rito tático RT01, achado S-06).
+ */
+function denied(reply: FastifyReply, reason: string): FastifyReply {
+  const error = reason === 'FORBIDDEN' ? 'CHARACTER_NOT_FOUND' : reason;
+  return reply.code(statusForReason(error)).send({ error });
+}
 
 export interface CharacterRouteDeps {
   readonly game: StartGatherDeps & ResolveJobDeps;
@@ -41,7 +50,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
     const result = await viewCharacter(deps.queries, session.playerId, request.params.characterId);
-    if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+    if (!result.ok) return denied(reply, result.reason);
     const { playerId: _owner, ...character } = result.character;
     return reply.send(character);
   });
@@ -54,7 +63,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       if (!session) return reply;
       const input = { playerId: session.playerId, characterId: request.params.characterId };
       const result = await viewport(deps.queries, request.query.radius === undefined ? input : { ...input, radius: Number(request.query.radius) });
-      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      if (!result.ok) return denied(reply, result.reason);
       const { ok: _ok, ...body } = result;
       return reply.send(body);
     },
@@ -64,7 +73,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
     const result = await createCharacter({ uow: deps.game.uow, ids: deps.game.ids, template: deps.template, ...(deps.isPlayerOnline ? { isPlayerOnline: deps.isPlayerOnline } : {}) }, { playerId: session.playerId, name: request.body.name });
-    if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+    if (!result.ok) return denied(reply, result.reason);
     return reply.code(201).send({ characterId: result.characterId });
   });
 
@@ -75,7 +84,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const result = await startGather(deps.game, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
-      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
@@ -87,7 +96,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const result = await startMove({ ...deps.game, moveTimeMs: deps.moveTimeMs, biomes: rules }, { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
-      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
@@ -100,7 +109,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       if (!session) return reply;
       const { characterId, skillId } = request.params;
       const result = await toggleSkillLock({ uow: deps.game.uow }, { playerId: session.playerId, characterId, skillId, isLocked: request.body.isLocked });
-      if (!result.ok) return reply.code(statusForReason(result.reason)).send({ error: result.reason });
+      if (!result.ok) return denied(reply, result.reason);
       return reply.code(204).send();
     },
   );

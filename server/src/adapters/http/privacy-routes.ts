@@ -27,6 +27,7 @@ export function registerPrivacyRoutes(app: FastifyInstance, deps: PrivacyRouteDe
     const result = await eraseAccount(privacy, session.playerId, request.body.password);
     // 403, não 401: a sessão é válida, só a reconfirmação falhou (o cliente não deve sair da conta por isso).
     if (!result.ok) return reply.code(403).send({ error: result.reason });
+    deps.onAccountErased?.(session.playerId);
     reply.header('set-cookie', clearedSessionCookie(deps.secureCookies));
     return reply.code(204).send();
   });

@@ -5,7 +5,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { FastifyInstance } from 'fastify';
-import { fixedWindowRateLimiter } from '../adapters/http/rate-limiter';
+import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
 import { attachEventGateway } from '../adapters/ws/event-gateway';
 import { authenticate, type AccountDeps } from '../application/accounts';
@@ -61,6 +61,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
+  let disconnectSession: (sessionId: string) => void = () => undefined;
+  let disconnectPlayer: (playerId: string) => void = () => undefined;
   const app = buildHttpServer({
     game,
     queries: deps.queries,
@@ -71,9 +73,12 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
     authRateLimiter: fixedWindowRateLimiter({ limit: 10, windowMs: 60_000, clock }),
+    loginFailures: loginFailureGuard({ perAccountAndIp: 10, perAccount: 100, windowMs: 15 * 60_000, clock }),
     // Uso legítimo do cliente fica muito abaixo de 20 req/s por IP (ações são serializadas pelo BUSY).
     requestRateLimiter: fixedWindowRateLimiter({ limit: 20, windowMs: 1_000, clock }),
     secureCookies: deps.secureCookies,
+    onSessionRevoked: (sessionId) => disconnectSession(sessionId),
+    onAccountErased: (playerId) => disconnectPlayer(playerId),
     trustedProxies: deps.trustedProxies,
     logger: deps.logger,
   });
@@ -84,9 +89,16 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     allowedOrigins: deps.allowedOrigins,
     authenticate: (token) => authenticate(deps.accounts, token),
     onPresence: (playerId, isOnline) => setPresence({ uow }, playerId, isOnline),
-    onError: (error) => log.error({ err: error }, 'falha ao gravar presença'),
+    // RT03 S-13: erro de protocolo do cliente é esperado sob ataque (aviso); os demais são falha do servidor.
+    onError: (error, source) => {
+      if (source === 'connection') log.warn({ err: error }, 'gateway de eventos: conexão encerrada por erro de protocolo do cliente');
+      else if (source === 'presence') log.error({ err: error }, 'gateway de eventos: falha ao gravar presença');
+      else log.error({ err: error, source }, 'gateway de eventos: falha interna');
+    },
   });
   isConnected = gateway.isConnected;
+  disconnectSession = gateway.disconnectSession;
+  disconnectPlayer = gateway.disconnectPlayer;
 
   const stopReconciler = startPeriodic(
     async () => {

@@ -66,10 +66,13 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
 }
 
 /** Fluxo de eventos enquanto se joga: eventos do personagem e reconexões disparam reconsulta. */
-function useEventFeed(active: boolean, deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void> }) {
+function useEventFeed(
+  active: boolean,
+  deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void>; onSessionEnded: () => void },
+) {
   const [connected, setConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<GameEvent | null>(null);
-  const { openEvents, selected, refreshWorld } = deps;
+  const { openEvents, selected, refreshWorld, onSessionEnded } = deps;
 
   useEffect(() => {
     if (!active) return undefined;
@@ -84,8 +87,9 @@ function useEventFeed(active: boolean, deps: { openEvents: GameDeps['openEvents'
         void refreshWorld();
       },
       onDisconnected: () => setConnected(false),
+      onSessionEnded,
     });
-  }, [active, openEvents, refreshWorld, selected]);
+  }, [active, openEvents, refreshWorld, selected, onSessionEnded]);
 
   return { connected, lastEvent };
 }
@@ -94,7 +98,9 @@ export function useGame({ api, openEvents, viewportRadius = 6 }: GameDeps) {
   const fb = useFeedback();
   const { selected, check, setPhase, setError } = fb;
   const world = useWorld(api, viewportRadius, selected, check);
-  const feed = useEventFeed(fb.phase === 'playing', { openEvents, selected, refreshWorld: world.refreshWorld });
+  // Logout em outra aba, conta eliminada ou sessão expirada: o servidor fecha o fluxo (4001) e a tela volta ao login.
+  const sessionEnded = useCallback(() => setPhase('signedOut'), [setPhase]);
+  const feed = useEventFeed(fb.phase === 'playing', { openEvents, selected, refreshWorld: world.refreshWorld, onSessionEnded: sessionEnded });
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
 
   const refreshCharacters = useCallback(async () => {

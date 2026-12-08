@@ -1,4 +1,4 @@
-import { isSafeSpriteId, isAllowedPixellabEndpoint, PIXELLAB_ALLOWED_ENDPOINTS } from '@/lib/api-guards';
+import { isSafeSpriteId, isAllowedPixellabEndpoint, isPixellabProxyEnabled, PIXELLAB_ALLOWED_ENDPOINTS } from '@/lib/api-guards';
 
 describe('isSafeSpriteId', () => {
   it.each(['swamp-tile', 'enemy-giant-spider', 'overlay_rock', 'a', 'tile9'])('aceita id do catálogo: %s', (id) => {
@@ -41,4 +41,13 @@ describe('isAllowedPixellabEndpoint', () => {
       expect(isAllowedPixellabEndpoint(endpoint)).toBe(false);
     },
   );
+});
+
+describe('isPixellabProxyEnabled (rito RT01 S-03)', () => {
+  it('desligado em produção, ligado no desenvolvimento e nos testes', () => {
+    expect(isPixellabProxyEnabled('production')).toBe(false);
+    expect(isPixellabProxyEnabled('development')).toBe(true);
+    expect(isPixellabProxyEnabled('test')).toBe(true);
+    expect(isPixellabProxyEnabled(undefined)).toBe(true);
+  });
 });

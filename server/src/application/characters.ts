@@ -2,7 +2,7 @@
  * Casos de uso de personagem: criação (Cap. II 1.2) e trava de skill (Cap. II 1.3).
  */
 import type { CharacterTemplate } from '../domain/content';
-import { validateCharacterName } from '../domain/identity';
+import { MAX_CHARACTERS_PER_PLAYER, characterNameKey, normalizeCharacterName, validateCharacterName } from '../domain/identity';
 import { setSkillLock } from '../domain/skills';
 import type { IdGenerator, UnitOfWork } from './ports';
 
@@ -14,25 +14,27 @@ export interface CreateCharacterDeps {
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
-export type CreateCharacterResult = { ok: true; characterId: string } | { ok: false; reason: 'INVALID_NAME' | 'NAME_TAKEN' };
+export type CreateCharacterResult = { ok: true; characterId: string } | { ok: false; reason: 'INVALID_NAME' | 'NAME_TAKEN' | 'CHARACTER_LIMIT' };
 
 export async function createCharacter(deps: CreateCharacterDeps, input: { playerId: string; name: string }): Promise<CreateCharacterResult> {
-  if (!validateCharacterName(input.name)) return { ok: false, reason: 'INVALID_NAME' };
+  const name = normalizeCharacterName(input.name);
+  if (!validateCharacterName(name)) return { ok: false, reason: 'INVALID_NAME' };
   const { template } = deps;
   const id = deps.ids.newId();
   const outcome = await deps.uow.run((store) =>
     store.insertCharacter({
       id,
       playerId: input.playerId,
-      name: input.name,
+      name,
+      nameKey: characterNameKey(name),
       position: template.spawn,
       skills: template.skills,
       startingItems: template.startingItems,
       inventoryWeightMax: template.inventoryWeightMax,
       isOnline: deps.isPlayerOnline?.(input.playerId) ?? false,
-    }),
+    }, MAX_CHARACTERS_PER_PLAYER),
   );
-  return outcome === 'OK' ? { ok: true, characterId: id } : { ok: false, reason: 'NAME_TAKEN' };
+  return outcome === 'OK' ? { ok: true, characterId: id } : { ok: false, reason: outcome };
 }
 
 export interface ToggleSkillLockInput {

@@ -6,6 +6,8 @@ import type { GameEvent } from './protocol';
 
 export const RECONNECT_BASE_MS = 500;
 export const RECONNECT_MAX_MS = 15_000;
+/** Fechamento pelo servidor porque a sessão acabou (logout, conta eliminada, expiração): não adianta reconectar. */
+export const CLOSE_SESSION_ENDED = 4001;
 
 /** Atraso da tentativa `attempt` (0, 1, 2…): exponencial limitado, com jitter "full" em [50%, 100%]. */
 export function reconnectDelay(attempt: number, random: () => number = Math.random): number {
@@ -44,7 +46,7 @@ export function parseEvent(raw: unknown): GameEvent | null {
 export interface SocketLike {
   onopen: (() => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event?: { code?: number }) => void) | null;
   close(): void;
 }
 
@@ -53,6 +55,8 @@ export interface EventStreamHandlers {
   /** Conectou (ou reconectou): hora de reconsultar o estado autoritativo. */
   onConnected(): void;
   onDisconnected(): void;
+  /** O servidor encerrou a conexão porque a sessão acabou; o fluxo não reconecta. */
+  onSessionEnded?(): void;
 }
 
 export interface EventStreamOptions {
@@ -82,9 +86,14 @@ export function connectEventStream(options: EventStreamOptions, handlers: EventS
       const event = parseEvent(data);
       if (event && isNew(event.eventId)) handlers.onEvent(event);
     };
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       handlers.onDisconnected();
       if (stopped) return;
+      if (event?.code === CLOSE_SESSION_ENDED) {
+        stopped = true;
+        handlers.onSessionEnded?.();
+        return;
+      }
       timer = schedule(open, reconnectDelay(attempt++, options.random));
     };
   };

@@ -3,6 +3,8 @@ import {
   validateEmail,
   validatePassword,
   validateCharacterName,
+  characterNameKey,
+  normalizeCharacterName,
   PASSWORD_MIN_LENGTH,
   PASSWORD_MAX_LENGTH,
 } from '../../src/domain/identity';
@@ -44,6 +46,27 @@ describe('nome de personagem (Cap. II 1.2: VARCHAR(50) único)', () => {
   });
   it.each(['ab', 'x'.repeat(51), '1nicia com número', 'tem<script>', '  espaços  ', 'duplo  espaço'])('rejeita %j', (name) => {
     expect(validateCharacterName(name)).toBe(false);
+  });
+
+  describe('rito RT03 S-12: homóglifos, caixa e normalização', () => {
+    it.each(['Владимир', 'Ἀλέξανδρος', 'さくら姫', '김민준'])('aceita nome num alfabeto só: %s', (name) => {
+      expect(validateCharacterName(normalizeCharacterName(name))).toBe(true);
+    });
+    it.each(['Nome Disputad\u043e', 'P\u0430ulo', 'Ana Ωmega'])('rejeita mistura de alfabetos: %j', (name) => {
+      expect(validateCharacterName(normalizeCharacterName(name))).toBe(false);
+    });
+    it('NFD vira NFC antes de validar: "José" decomposto é aceito e igual ao composto', () => {
+      const nfd = 'Jose\u0301';
+      expect(validateCharacterName(nfd)).toBe(false);
+      expect(normalizeCharacterName(nfd)).toBe('José');
+      expect(validateCharacterName(normalizeCharacterName(nfd))).toBe(true);
+    });
+    it('a chave de unicidade ignora caixa e largura', () => {
+      expect(characterNameKey('Nome Disputado')).toBe(characterNameKey('NOME DISPUTADO'));
+      expect(characterNameKey('nome')).toBe(characterNameKey('\uff4e\uff4f\uff4d\uff45'));
+      expect(characterNameKey('Strauß')).toBe(characterNameKey('STRAUSS'));
+      expect(characterNameKey('Ana')).not.toBe(characterNameKey('Ama'));
+    });
   });
 });
 
