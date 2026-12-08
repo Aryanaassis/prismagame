@@ -26,15 +26,15 @@ export class PgGameQueries implements GameQueries {
 
   catalog(): Promise<Catalog> {
     return this.db.transaction(async (tx) => {
-      const items = await tx.query<{ item_key: string; item_name: string; weight: number; tool_tag: string | null }>(
-        `SELECT item_key, item_name, weight, effects->>'tool_tag' AS tool_tag FROM items ORDER BY item_key`,
+      const items = await tx.query<{ item_key: string; item_name: string; item_type: string; weight: number; tool_tag: string | null }>(
+        `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag FROM items ORDER BY item_key`,
       );
       const resources = await tx.query<{ id: string; item_key: string; skill_name: string; required_tool_tag: string | null }>(
         `SELECT rd.id, i.item_key, s.skill_name, rd.required_tool_tag
            FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id ORDER BY rd.id`,
       );
       return {
-        items: items.rows.map((r) => ({ id: r.item_key, name: r.item_name, weightGrams: r.weight, toolTag: r.tool_tag })),
+        items: items.rows.map((r) => ({ id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag })),
         resources: resources.rows.map((r) => ({ id: r.id, itemId: r.item_key, requiredSkillId: r.skill_name, requiredToolTag: r.required_tool_tag })),
       };
     });

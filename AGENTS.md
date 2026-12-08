@@ -96,6 +96,7 @@ Os valores do protótipo (`SELLING_CONFIG`, veneno, prontidão, tabelas de caça
 > ⚠️ **Limitações conhecidas do `gauntlet.mjs` universal** (reportar ao repositório do Gaunlet):
 > 1. só verifica imports relativos, e o cliente usa majoritariamente o alias `@/` (≈416 de ≈508 imports);
 > 2. casa anéis **por prefixo** (`"application".startsWith("app")`), por isso as chaves do servidor vêm antes em `rings`. Sonda negativa (import `domain → adapters`) comprovou que o A1 bloqueia no servidor.
+> 3. em JSX, um `/` depois de `}` (ex.: `onSave={f} />`) é lido como início de regex se houver outro `/` na mesma linha (ex.: `</Tag>`): a `}` some e o S1 mede a função até o fim do arquivo. Contorno: quebrar a linha (achado em 2026-12-08, `EditorScreen.tsx`).
 
 ---
 
@@ -133,9 +134,9 @@ Lista universal: [`.gaunlet/06-steering-por-projeto/definition-of-done.md`](.gau
 
 | Item | Situação |
 |---|---|
-| Segurança | ✅ path traversal em `user-sprites` corrigido · ✅ proxy restrito (lista de endpoints, sem CORS aberto) · ✅ `.kilocode/mcp.json` fora do git. **Pendente do PO:** trocar as chaves Pixellab e Brave expostas em disco; renomear `NEXT_PUBLIC_PIXELLAB_API_KEY` → `PIXELLAB_API_KEY` em `.env.local`. `/admin` sem autenticação (resolvido pelo servidor na Fase I) |
-| Testes do cliente | 226/226 verdes (38 suítes) |
-| Tipagem do cliente | 66 erros (`tsc --noEmit`), sob catraca; `next.config.ts` ignora erros de build |
+| Segurança | ✅ path traversal em `user-sprites` corrigido · ✅ proxy restrito (lista de endpoints, sem CORS aberto) · ✅ `.kilocode/mcp.json` fora do git. **Pendente do PO:** trocar as chaves Pixellab e Brave expostas em disco; renomear `NEXT_PUBLIC_PIXELLAB_API_KEY` → `PIXELLAB_API_KEY` em `.env.local`. `/admin` do protótipo sem autenticação: substituído pelo `/editor` sobre a API de admin do servidor (T-406) |
+| Testes do cliente | 310/310 verdes (51 suítes), 2026-12-08 |
+| Tipagem do cliente | 64 erros (`tsc --noEmit`, 2026-12-08), sob catraca; `next.config.ts` ignora erros de build |
 | Gauntlet | 73 itens no baseline (S1, S2, S3, S4, S5), 0 regressões |
 | Dependências | `genkit` importado e não declarado (código morto); `firebase` declarado e não usado |
 | Fonte de verdade do cliente | conteúdo duplicado entre `lib/data.ts` e `lib/game-catalog.ts` |

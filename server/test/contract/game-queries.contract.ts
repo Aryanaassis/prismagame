@@ -39,6 +39,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         ['wood', 1000, null],
       ]);
       expect(catalog.items.every((i) => i.name.length > 0)).toBe(true);
+      expect(Object.fromEntries(catalog.items.map((i) => [i.id, i.type]))).toMatchObject({ 'primitive-axe': 'TOOL', wood: 'RESOURCE' });
       expect(catalog.resources).toEqual([{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }]);
     });
 

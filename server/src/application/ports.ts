@@ -154,6 +154,8 @@ export interface TileView {
 export interface CatalogItem {
   readonly id: string;
   readonly name: string;
+  /** Tipo do item (Cap. V, Editor de Itens): TOOL, RESOURCE, CONSUMABLE ou EQUIPMENT. */
+  readonly type: string;
   readonly weightGrams: number;
   readonly toolTag: string | null;
 }

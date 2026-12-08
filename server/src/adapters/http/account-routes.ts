@@ -3,7 +3,7 @@ import { authenticate, login, logout, registerAccount, type AccountDeps, type Cr
 import { statusForReason } from './errors';
 import type { LoginFailureGuard, RateLimiter } from './rate-limiter';
 import { credentialsBody } from './schemas';
-import { clearedSessionCookie, readSessionToken, sessionCookie } from './session';
+import { clearedSessionCookie, readSessionToken, requireSession, sessionCookie } from './session';
 
 export interface AccountRouteDeps {
   readonly accounts: AccountDeps;
@@ -39,6 +39,13 @@ export function registerAccountRoutes(app: FastifyInstance, deps: AccountRouteDe
     deps.loginFailures?.succeeded(account, request.ip);
     reply.header('set-cookie', sessionCookie(result.token, result.expiresAt, deps.secureCookies));
     return reply.code(200).send({ expiresAt: result.expiresAt });
+  });
+
+  // Quem sou eu: o cliente mostra o editor só para admin (a autorização real é a das rotas /v1/admin).
+  app.get('/v1/me', async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    return reply.send({ playerId: session.playerId, role: session.role });
   });
 
   app.delete('/v1/sessions', async (request, reply) => {

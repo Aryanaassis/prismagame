@@ -1,0 +1,63 @@
+import { buildItemEdit, buildTileEdit, describeAudit, itemDraft, regionCells, tileDraft } from '../editor';
+import type { Tile } from '../protocol';
+
+const FOREST: Tile = { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 5 } };
+
+describe('regionCells', () => {
+  it('cobre o hexágono de raio N (1 + 3N(N+1) casas), marcando as vazias', () => {
+    const cells = regionCells({ q: 0, r: 0 }, 1, [FOREST]);
+    expect(cells).toHaveLength(7);
+    expect(cells.filter((c) => c.tile !== null)).toEqual([{ coord: { q: 0, r: 0 }, tile: FOREST }]);
+    expect(regionCells({ q: 5, r: -2 }, 2, [])).toHaveLength(19);
+    expect(regionCells({ q: 5, r: -2 }, 0, [])).toEqual([{ coord: { q: 5, r: -2 }, tile: null }]);
+  });
+});
+
+describe('rascunho e corpo do hexágono', () => {
+  it('parte do estado do servidor, ou do terreno padrão para um hex novo', () => {
+    expect(tileDraft(FOREST, ['wood', 'stone'], 'PLAINS')).toEqual({ terrain: 'FOREST', stocks: { wood: '5', stone: '0' } });
+    expect(tileDraft(null, ['wood'], 'PLAINS')).toEqual({ terrain: 'PLAINS', stocks: { wood: '0' } });
+  });
+
+  it('omite estoque vazio ou zero e recusa texto que não é inteiro', () => {
+    expect(buildTileEdit({ terrain: 'FOREST', stocks: { wood: ' 12 ', stone: '0', fruit: '' } })).toEqual({ ok: true, value: { terrain: 'FOREST', resources: { wood: 12 } } });
+    expect(buildTileEdit({ terrain: 'FOREST', stocks: { wood: '-1', stone: '1.5' } })).toEqual({
+      ok: false,
+      errors: ['Estoque de wood deve ser um inteiro não negativo.', 'Estoque de stone deve ser um inteiro não negativo.'],
+    });
+    expect(buildTileEdit({ terrain: '', stocks: {} })).toEqual({ ok: false, errors: ['Escolha um terreno.'] });
+  });
+});
+
+describe('rascunho e corpo do item', () => {
+  it('novo item e item existente', () => {
+    expect(itemDraft(null)).toEqual({ id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '' });
+    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' })).toEqual({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: '2000', toolTag: 'axe' });
+    expect(itemDraft({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null }).toolTag).toBe('');
+  });
+
+  it('monta o corpo, sem etiqueta quando vazia', () => {
+    expect(buildItemEdit({ id: ' iron-axe ', name: ' Machado de Ferro ', type: 'TOOL', weightGrams: '2500', toolTag: 'axe' })).toEqual({
+      ok: true,
+      value: { id: 'iron-axe', edit: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' } },
+    });
+    expect(buildItemEdit({ id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: '0', toolTag: '' })).toEqual({
+      ok: true,
+      value: { id: 'stone', edit: { name: 'Pedra', type: 'RESOURCE', weightGrams: 0 } },
+    });
+  });
+
+  it('acusa cada campo inválido', () => {
+    const built = buildItemEdit({ id: 'Ferro!', name: '', type: 'MAGIA', weightGrams: '2000000', toolTag: 'Axe' });
+    expect(built.ok).toBe(false);
+    expect(built.ok ? [] : built.errors).toHaveLength(5);
+  });
+});
+
+describe('describeAudit', () => {
+  it('rotula a ação e cai no código bruto quando desconhecida', () => {
+    const entry = { id: 3, actorPlayerId: 'a', action: 'TILE_UPSERT', target: '1,0', before: null, after: {}, occurredAt: 0, hash: 'h' };
+    expect(describeAudit(entry)).toMatch(/^#3 · .+ · hexágono gravado · 1,0$/);
+    expect(describeAudit({ ...entry, action: 'OUTRA' })).toMatch(/ · OUTRA · /);
+  });
+});

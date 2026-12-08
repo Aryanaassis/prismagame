@@ -1,15 +1,18 @@
 /** Rotas dos editores (FR-013). Autorização por papel no caso de uso; aqui só fronteira e mapeamento. */
 import type { FastifyInstance } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
+import type { GameQueries } from '../../application/ports';
+import { adminRegion } from '../../application/queries';
 import { type AdminDeps, editItem, editTile, readAudit, removeTile, verifyAudit } from '../../application/admin';
 import type { ItemEdit, TileEdit } from '../../domain/admin-edits';
 import { statusForReason } from './errors';
-import { auditQuery, itemEditBody, itemParams, tileEditBody, tileParams } from './schemas';
+import { adminRegionQuery, auditQuery, itemEditBody, itemParams, tileEditBody, tileParams } from './schemas';
 import { requireSession } from './session';
 
 export interface AdminRouteDeps {
   readonly accounts: AccountDeps;
   readonly admin: AdminDeps;
+  readonly queries: GameQueries;
 }
 
 type TileParams = { q: string; r: string };
@@ -20,6 +23,20 @@ function fail(reply: import('fastify').FastifyReply, result: { reason: string; d
 
 export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps): void {
   const coord = (p: TileParams) => ({ q: Number(p.q), r: Number(p.r) });
+
+  app.get<{ Querystring: { q: string; r: string; radius?: string } }>(
+    '/v1/admin/tiles',
+    { schema: { querystring: adminRegionQuery } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const { q, r, radius } = request.query;
+      const result = await adminRegion(deps.queries, session, { q: Number(q), r: Number(r) }, Number(radius ?? 10));
+      if (!result.ok) return fail(reply, result);
+      const { ok: _ok, ...body } = result;
+      return reply.send(body);
+    },
+  );
 
   app.put<{ Params: TileParams; Body: TileEdit }>('/v1/admin/tiles/:q/:r', { schema: { params: tileParams, body: tileEditBody } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);

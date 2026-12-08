@@ -1,4 +1,4 @@
-import { ACCOUNT_EXPORT_URL, createGameApi, type FetchLike } from '../api';
+import { ACCOUNT_EXPORT_URL, createEditorApi, createGameApi, type FetchLike } from '../api';
 
 function fakeFetch(status: number, body: unknown, capture: Array<{ url: string; init?: RequestInit }> = []): FetchLike {
   return async (url, init) => {
@@ -73,5 +73,42 @@ describe('createGameApi', () => {
       'GET /v1/characters/c/viewport?radius=5',
     ]);
     expect(calls[3]?.init?.body).toBeUndefined();
+  });
+});
+
+describe('createEditorApi (Manifesto Cap. V)', () => {
+  it('monta cada rota de admin com método e corpo certos', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const api = createEditorApi(fakeFetch(200, {}, calls));
+    await api.me();
+    await api.login('a@b.co', 'x');
+    await api.logout();
+    await api.catalog();
+    await api.region({ q: -3, r: 2 }, 5);
+    await api.saveTile({ q: 1, r: -1 }, { terrain: 'FOREST', resources: { wood: 3 } });
+    await api.deleteTile({ q: 1, r: -1 });
+    await api.saveItem('iron axe', { name: 'Machado', type: 'TOOL', weightGrams: 1 });
+    await api.audit(20);
+    await api.verifyAudit();
+    expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
+      'GET /v1/me',
+      'POST /v1/sessions',
+      'DELETE /v1/sessions',
+      'GET /v1/catalog',
+      'GET /v1/admin/tiles?q=-3&r=2&radius=5',
+      'PUT /v1/admin/tiles/1/-1',
+      'DELETE /v1/admin/tiles/1/-1',
+      'PUT /v1/admin/items/iron%20axe',
+      'GET /v1/admin/audit?limit=20',
+      'GET /v1/admin/audit/verify',
+    ]);
+    expect(JSON.parse(String(calls[5]?.init?.body))).toEqual({ terrain: 'FOREST', resources: { wood: 3 } });
+  });
+
+  it('usa fetch global por padrão', async () => {
+    const original = global.fetch;
+    global.fetch = jest.fn(async () => ({ ok: true, status: 200, text: async () => '{"role":"admin","playerId":"p"}' }) as unknown as Response);
+    expect(await createEditorApi().me()).toEqual({ ok: true, data: { role: 'admin', playerId: 'p' } });
+    global.fetch = original;
   });
 });

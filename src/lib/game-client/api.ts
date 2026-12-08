@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, ItemEdit, Me, TileEdit, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -66,5 +66,36 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
     move: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, { target }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
+  };
+}
+
+/** Editores do Manifesto Cap. V (Cartográfico e de Itens) e trilha de auditoria: só admin no servidor. */
+export interface EditorApi {
+  me(): Promise<ApiResult<Me>>;
+  login(email: string, password: string): Promise<ApiResult<{ expiresAt: number }>>;
+  logout(): Promise<ApiResult<undefined>>;
+  catalog(): Promise<ApiResult<Catalog>>;
+  region(center: Axial, radius: number): Promise<ApiResult<AdminRegion>>;
+  saveTile(coord: Axial, edit: TileEdit): Promise<ApiResult<undefined>>;
+  deleteTile(coord: Axial): Promise<ApiResult<undefined>>;
+  saveItem(itemId: string, edit: ItemEdit): Promise<ApiResult<undefined>>;
+  audit(limit: number): Promise<ApiResult<{ entries: AuditRecord[] }>>;
+  verifyAudit(): Promise<ApiResult<{ intact: boolean; firstBrokenId: number | null }>>;
+}
+
+export function createEditorApi(fetchImpl: FetchLike = (input, init) => fetch(input, init)): EditorApi {
+  const c = encodeURIComponent;
+  const at = ({ q, r }: Axial) => `${q}/${r}`;
+  return {
+    me: () => call(fetchImpl, 'GET', '/v1/me'),
+    login: (email, password) => call(fetchImpl, 'POST', '/v1/sessions', { email, password }),
+    logout: () => call(fetchImpl, 'DELETE', '/v1/sessions'),
+    catalog: () => call(fetchImpl, 'GET', '/v1/catalog'),
+    region: ({ q, r }, radius) => call(fetchImpl, 'GET', `/v1/admin/tiles?q=${q}&r=${r}&radius=${radius}`),
+    saveTile: (coord, edit) => call(fetchImpl, 'PUT', `/v1/admin/tiles/${at(coord)}`, edit),
+    deleteTile: (coord) => call(fetchImpl, 'DELETE', `/v1/admin/tiles/${at(coord)}`),
+    saveItem: (itemId, edit) => call(fetchImpl, 'PUT', `/v1/admin/items/${c(itemId)}`, edit),
+    audit: (limit) => call(fetchImpl, 'GET', `/v1/admin/audit?limit=${limit}`),
+    verifyAudit: () => call(fetchImpl, 'GET', '/v1/admin/audit/verify'),
   };
 }

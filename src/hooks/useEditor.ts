@@ -1,0 +1,169 @@
+'use client';
+/**
+ * Estado dos editores do mundo (Manifesto Cap. V; spec 001 T-406). Só admin usa; o servidor autoriza cada chamada.
+ * Depois de toda gravação, relê do servidor: a tela nunca mostra o que ela mesma supõe ter gravado.
+ * Composto por hooks pequenos: retorno (fase e mensagens), dados (catálogo, região, auditoria) e gravações.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { EditorApi } from '@/lib/game-client/api';
+import { buildItemEdit, buildTileEdit, type Built, type ItemDraft, type TileDraft } from '@/lib/game-client/editor';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog } from '@/lib/game-client/protocol';
+import { errorMessage } from '@/lib/game-client/view-model';
+
+export type EditorPhase = 'loading' | 'signedOut' | 'forbidden' | 'ready';
+
+export interface AuditState {
+  readonly entries: readonly AuditRecord[];
+  readonly intact: boolean | null;
+  readonly firstBrokenId: number | null;
+}
+
+type Check = <T>(result: ApiResult<T>) => result is { ok: true; data: T };
+
+/** Texto do erro com os detalhes que o servidor mandou (ex.: motivo da recusa de uma edição). */
+function describeFailure(result: { error: string; details?: readonly string[] }): string {
+  const details = result.details && result.details.length > 0 ? `: ${result.details.join('; ')}` : '';
+  return `${errorMessage(result.error)}${details}`;
+}
+
+/** Fase e mensagens; `check` trata a falha: 401 volta à entrada, 403 bloqueia a tela. */
+function useFeedback() {
+  const [phase, setPhase] = useState<EditorPhase>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const check = useCallback(<T,>(result: ApiResult<T>): result is { ok: true; data: T } => {
+    if (result.ok) return true;
+    if (result.status === 401) setPhase('signedOut');
+    if (result.status === 403) setPhase('forbidden');
+    setError(describeFailure(result));
+    return false;
+  }, []) as Check;
+  const done = useCallback((message: string) => {
+    setError(null);
+    setNotice(message);
+  }, []);
+  const dismiss = useCallback(() => {
+    setError(null);
+    setNotice(null);
+  }, []);
+  return { phase, setPhase, error, setError, notice, done, dismiss, check };
+}
+
+/** Leituras autoritativas: catálogo, região visível e trilha de auditoria. */
+function useEditorData(api: EditorApi, check: Check, initialRadius: number) {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [view, setView] = useState<{ center: Axial; radius: number }>({ center: { q: 0, r: 0 }, radius: initialRadius });
+  const [region, setRegion] = useState<AdminRegion | null>(null);
+  const [audit, setAudit] = useState<AuditState>({ entries: [], intact: null, firstBrokenId: null });
+
+  const loadRegion = useCallback(
+    async (center: Axial, radius: number) => {
+      setView({ center, radius });
+      const result = await api.region(center, radius);
+      if (check(result)) setRegion(result.data);
+    },
+    [api, check],
+  );
+  const loadCatalog = useCallback(async () => {
+    const result = await api.catalog();
+    if (check(result)) setCatalog(result.data);
+  }, [api, check]);
+  const loadAudit = useCallback(async () => {
+    const [list, verify] = await Promise.all([api.audit(20), api.verifyAudit()]);
+    if (check(list) && check(verify)) setAudit({ entries: list.data.entries, intact: verify.data.intact, firstBrokenId: verify.data.firstBrokenId });
+  }, [api, check]);
+  const reloadRegion = useCallback(() => loadRegion(view.center, view.radius), [loadRegion, view.center, view.radius]);
+
+  return { catalog, view, region, audit, loadRegion, reloadRegion, loadCatalog, loadAudit };
+}
+
+/** Entrada, saída e o "quem sou eu": só admin chega à fase `ready`. */
+function useEditorSession(api: EditorApi, fb: ReturnType<typeof useFeedback>, data: ReturnType<typeof useEditorData>) {
+  const { check, setPhase, setError } = fb;
+  const { loadCatalog, reloadRegion } = data;
+  const enter = useCallback(async () => {
+    const me = await api.me();
+    if (!me.ok) {
+      if (me.status === 401) setPhase('signedOut');
+      else check(me);
+      return;
+    }
+    if (me.data.role !== 'admin') return setPhase('forbidden');
+    setPhase('ready');
+    await Promise.all([loadCatalog(), reloadRegion()]);
+  }, [api, check, loadCatalog, reloadRegion, setPhase]);
+
+  useEffect(() => {
+    void enter();
+    // Só no primeiro carregamento; depois, cada ação recarrega o que mudou.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      setError(null);
+      if (check(await api.login(email, password))) await enter();
+    },
+    [api, check, enter, setError],
+  );
+  const signOut = useCallback(async () => {
+    await api.logout();
+    setPhase('signedOut');
+  }, [api, setPhase]);
+  return { signIn, signOut };
+}
+
+/** Gravações: valida o rascunho, envia, avisa e relê o que mudou. */
+function useEditorWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, data: ReturnType<typeof useEditorData>) {
+  const { check, done, setError } = fb;
+  const { reloadRegion, loadCatalog } = data;
+  const accept = useCallback(
+    <T,>(built: Built<T>): built is { ok: true; value: T } => {
+      if (!built.ok) setError(built.errors.join(' '));
+      return built.ok;
+    },
+    [setError],
+  );
+  const saveTile = useCallback(
+    async (coord: Axial, draft: TileDraft): Promise<boolean> => {
+      const built = buildTileEdit(draft);
+      if (!accept(built) || !check(await api.saveTile(coord, built.value))) return false;
+      done(`Hexágono (${coord.q}, ${coord.r}) gravado.`);
+      await reloadRegion();
+      return true;
+    },
+    [accept, api, check, done, reloadRegion],
+  );
+  const deleteTile = useCallback(
+    async (coord: Axial): Promise<boolean> => {
+      if (!check(await api.deleteTile(coord))) return false;
+      done(`Hexágono (${coord.q}, ${coord.r}) apagado.`);
+      await reloadRegion();
+      return true;
+    },
+    [api, check, done, reloadRegion],
+  );
+  const saveItem = useCallback(
+    async (draft: ItemDraft): Promise<boolean> => {
+      const built = buildItemEdit(draft);
+      if (!accept(built) || !check(await api.saveItem(built.value.id, built.value.edit))) return false;
+      done(`Item "${built.value.edit.name}" gravado.`);
+      await loadCatalog();
+      return true;
+    },
+    [accept, api, check, done, loadCatalog],
+  );
+  return { saveTile, deleteTile, saveItem };
+}
+
+export function useEditor(api: EditorApi, initialRadius = 6) {
+  const fb = useFeedback();
+  const data = useEditorData(api, fb.check, initialRadius);
+  const session = useEditorSession(api, fb, data);
+  const writes = useEditorWrites(api, fb, data);
+  const { phase, error, notice, dismiss } = fb;
+  const { catalog, view, region, audit, loadRegion, loadAudit } = data;
+  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes };
+}
+
+export type EditorSession = ReturnType<typeof useEditor>;

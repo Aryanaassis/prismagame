@@ -1,0 +1,107 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ITEM_TYPES, itemDraft, type ItemDraft } from '@/lib/game-client/editor';
+import type { Catalog, CatalogItem } from '@/lib/game-client/protocol';
+import { formatKg } from '@/lib/game-client/view-model';
+
+export interface ItemsPanelProps {
+  catalog: Catalog;
+  onSave(draft: ItemDraft): Promise<boolean>;
+}
+
+function ItemsTable({ items, onEdit }: { items: readonly CatalogItem[]; onEdit(id: string): void }) {
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="text-left text-muted-foreground">
+          <th className="py-1">Id</th>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th>Peso</th>
+          <th>Ferramenta</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr key={item.id} className="border-t">
+            <td className="py-1 font-mono">{item.id}</td>
+            <td>{item.name}</td>
+            <td>{item.type}</td>
+            <td>{formatKg(item.weightGrams)}</td>
+            <td>{item.toolTag ?? '—'}</td>
+            <td>
+              <Button size="sm" variant="ghost" onClick={() => onEdit(item.id)}>
+                Editar
+              </Button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function TextField({ name, label, draft, set, ...rest }: { name: keyof ItemDraft; label: string; draft: ItemDraft; set(d: ItemDraft): void; readOnly?: boolean; placeholder?: string }) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={`item-${name}`}>{label}</Label>
+      <Input id={`item-${name}`} value={draft[name]} onChange={(e) => set({ ...draft, [name]: e.target.value })} {...rest} />
+    </div>
+  );
+}
+
+function ItemForm({ current, catalog, onSave, onNew }: { current: CatalogItem | null; catalog: Catalog; onSave(d: ItemDraft): Promise<boolean>; onNew(): void }) {
+  const [draft, setDraft] = useState<ItemDraft>(itemDraft(current));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setDraft(itemDraft(current)), [current, catalog]);
+  const submit = (e: { preventDefault(): void }) => {
+    e.preventDefault();
+    setBusy(true);
+    void onSave(draft).finally(() => setBusy(false));
+  };
+  return (
+    <form className="space-y-3" aria-label="Editar item" onSubmit={submit}>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">{current ? `Editar ${current.name}` : 'Novo item'}</h2>
+        {current ? (
+          <Button type="button" size="sm" variant="link" onClick={onNew}>
+            Novo item
+          </Button>
+        ) : null}
+      </div>
+      <TextField name="id" label="Id" draft={draft} set={setDraft} readOnly={current !== null} placeholder="ex.: iron-axe" />
+      <TextField name="name" label="Nome" draft={draft} set={setDraft} />
+      <div className="space-y-1">
+        <Label htmlFor="item-type">Tipo</Label>
+        <select id="item-type" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
+          {ITEM_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      <TextField name="weightGrams" label="Peso (gramas)" draft={draft} set={setDraft} />
+      <TextField name="toolTag" label="Etiqueta de ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: axe" />
+      <Button type="submit" disabled={busy}>
+        Salvar item
+      </Button>
+    </form>
+  );
+}
+
+/** Editor de Itens (Cap. V): lista do catálogo vigente e formulário de edição ou criação. */
+export function ItemsPanel({ catalog, onSave }: ItemsPanelProps) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const current = editing ? (catalog.items.find((i) => i.id === editing) ?? null) : null;
+  return (
+    <div className="grid gap-4 md:grid-cols-[1fr_320px]">
+      <ItemsTable items={catalog.items} onEdit={setEditing} />
+      <ItemForm current={current} catalog={catalog} onSave={onSave} onNew={() => setEditing(null)} />
+    </div>
+  );
+}

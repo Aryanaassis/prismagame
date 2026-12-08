@@ -503,4 +503,23 @@ describe('API HTTP — editores (admin)', () => {
     expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/abc/0', headers: admin, payload: { terrain: 'X', resources: {} } })).statusCode).toBe(400);
     expect((await request(app, { method: 'GET', url: '/v1/admin/audit?limit=-1', headers: admin })).statusCode).toBe(400);
   });
+
+  it('Editor Cartográfico lê qualquer região com o estoque exato; só admin; raio limitado', async () => {
+    const { app, admin, player } = await asAdmin();
+    const res = await request(app, { method: 'GET', url: '/v1/admin/tiles?q=0&r=0&radius=1', headers: admin });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ center: { q: 0, r: 0 }, radius: 1 });
+    expect(res.json().tiles.find((t: { coord: { q: number; r: number } }) => t.coord.q === 0 && t.coord.r === 0)).toMatchObject({ resources: { wood: 1_000_000 } });
+    expect((await request(app, { method: 'GET', url: '/v1/admin/tiles?q=0&r=0', headers: admin })).json().radius).toBe(10);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/tiles?q=0&r=0&radius=21', headers: admin })).statusCode).toBe(400);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/tiles?q=0&r=0', headers: player })).statusCode).toBe(403);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/tiles?q=0&r=0' })).statusCode).toBe(401);
+  });
+
+  it('GET /v1/me devolve o papel da sessão', async () => {
+    const { app, admin, player } = await asAdmin();
+    expect((await request(app, { method: 'GET', url: '/v1/me', headers: admin })).json()).toMatchObject({ role: 'admin' });
+    expect((await request(app, { method: 'GET', url: '/v1/me', headers: player })).json()).toMatchObject({ role: 'player' });
+    expect((await request(app, { method: 'GET', url: '/v1/me' })).statusCode).toBe(401);
+  });
 });

@@ -77,6 +77,13 @@ export const tileParams = {
   properties: { q: COORD_TEXT, r: COORD_TEXT },
 } as const;
 
+export const adminRegionQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['q', 'r'],
+  properties: { q: COORD_TEXT, r: COORD_TEXT, radius: { type: 'string', pattern: '^(?:[0-9]|1[0-9]|20)$' } },
+} as const;
+
 export const tileEditBody = {
   type: 'object',
   additionalProperties: false,

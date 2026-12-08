@@ -3,9 +3,9 @@ import type { Catalog, CharacterState, Tile } from '../protocol';
 
 const CATALOG: Catalog = {
   items: [
-    { id: 'primitive-axe', name: 'Machado Primitivo', weightGrams: 2000, toolTag: 'axe' },
-    { id: 'wood', name: 'Madeira', weightGrams: 1000, toolTag: null },
-    { id: 'fruit', name: 'Frutas', weightGrams: 200, toolTag: null },
+    { id: 'primitive-axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' },
+    { id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null },
+    { id: 'fruit', name: 'Frutas', type: 'RESOURCE', weightGrams: 200, toolTag: null },
   ],
   resources: [
     { id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' },

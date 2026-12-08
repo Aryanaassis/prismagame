@@ -53,6 +53,8 @@ export interface Viewport {
 export interface CatalogItem {
   readonly id: string;
   readonly name: string;
+  /** TOOL, RESOURCE, CONSUMABLE ou EQUIPMENT (Editor de Itens). */
+  readonly type: string;
   readonly weightGrams: number;
   readonly toolTag: string | null;
 }
@@ -92,3 +94,38 @@ export interface GameEvent {
 }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; details?: readonly string[] };
+
+/** Quem está logado (o cliente mostra os editores só para admin; quem autoriza é o servidor). */
+export interface Me {
+  readonly playerId: string;
+  readonly role: 'player' | 'admin';
+}
+
+/** Região lida pelo Editor Cartográfico: estoque exato, sem depender de personagem. */
+export type AdminRegion = Viewport;
+
+/** Edição de hexágono (PUT /v1/admin/tiles/:q/:r). */
+export interface TileEdit {
+  readonly terrain: string;
+  readonly resources: Readonly<Record<string, number>>;
+}
+
+/** Edição ou criação de item (PUT /v1/admin/items/:itemId). */
+export interface ItemEdit {
+  readonly name: string;
+  readonly type: string;
+  readonly weightGrams: number;
+  readonly toolTag?: string;
+}
+
+/** Registro da trilha de auditoria (append-only, encadeada por SHA-256). */
+export interface AuditRecord {
+  readonly id: number;
+  readonly actorPlayerId: string;
+  readonly action: string;
+  readonly target: string;
+  readonly before: unknown;
+  readonly after: unknown;
+  readonly occurredAt: number;
+  readonly hash: string;
+}
