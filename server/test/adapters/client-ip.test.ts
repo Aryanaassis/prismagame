@@ -15,4 +15,11 @@ describe('clientIp do upgrade WebSocket (rito RT04 S-18)', () => {
     expect(clientIp(req('127.0.0.1'), ['127.0.0.1'])).toBe('127.0.0.1');
     expect(clientIp(req('127.0.0.1', '127.0.0.1'), ['127.0.0.1'])).toBe('127.0.0.1');
   });
+  it('aceita faixa CIDR em TRUST_PROXY, como o trustProxy do Fastify no HTTP (CI de carga: 172.16.0.0/12)', () => {
+    expect(clientIp(req('172.18.0.1', '10.9.8.7'), ['172.16.0.0/12'])).toBe('10.9.8.7');
+    expect(clientIp(req('::ffff:172.31.255.254', '10.9.8.7, 172.20.0.5'), ['172.16.0.0/12'])).toBe('10.9.8.7');
+    expect(clientIp(req('172.32.0.1', '10.9.8.7'), ['172.16.0.0/12'])).toBe('172.32.0.1');
+    expect(clientIp(req('2001:db8::5', '10.9.8.7'), ['2001:db8::/32'])).toBe('10.9.8.7');
+    expect(clientIp(req('203.0.113.9', '10.9.8.7'), ['lixo', ' '])).toBe('203.0.113.9');
+  });
 });

@@ -65,7 +65,7 @@ async function enroll(index) {
 }
 
 function openEvents(player) {
-  const ws = new WebSocket(base.replace(/^http/, 'ws') + '/v1/events', { headers: { cookie: player.cookie, origin } });
+  const ws = new WebSocket(base.replace(/^http/, 'ws') + '/v1/events', { headers: { cookie: player.cookie, origin, 'x-forwarded-for': player.ip } });
   player.ws = ws;
   ws.on('message', (data) => {
     const event = JSON.parse(String(data));

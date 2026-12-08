@@ -3,6 +3,7 @@
  * Produção (index.ts) e desenvolvimento (dev.ts) só diferem nos adaptadores injetados.
  */
 import { readFileSync } from 'fs';
+import { BlockList, isIP } from 'net';
 import { join } from 'path';
 import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
@@ -154,13 +155,26 @@ export function onShutdown(log: FastifyInstance['log'], close: () => Promise<voi
  * proxy confiável; aí conta o endereço mais à direita que não seja de proxy. Limitação: compara endereços exatos
  * (sem faixas CIDR); com TRUST_PROXY em CIDR, o IP do proxy é usado (limite mais estrito, nunca mais frouxo).
  */
+/** Proxies confiáveis como em TRUST_PROXY: IP exato ou faixa CIDR (mesma semântica do `trustProxy` do Fastify). */
+function trustedSet(trustedProxies: readonly string[]): (ip: string) => boolean {
+  const list = new BlockList();
+  for (const entry of trustedProxies) {
+    const [address = '', prefix] = entry.trim().split('/');
+    const family = isIP(address) === 6 ? 'ipv6' : 'ipv4';
+    if (isIP(address) === 0) continue;
+    if (prefix === undefined) list.addAddress(address, family);
+    else list.addSubnet(address, Number(prefix), family);
+  }
+  return (ip) => isIP(ip) !== 0 && list.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
+}
+
 export function clientIp(request: IncomingMessage, trustedProxies: readonly string[]): string {
   const strip = (ip: string) => ip.trim().replace(/^::ffff:/, '');
-  const trusted = new Set(trustedProxies.map(strip));
+  const trusted = trustedSet(trustedProxies);
   const remote = strip(request.socket.remoteAddress ?? '');
-  if (!trusted.has(remote)) return remote;
+  if (!trusted(remote)) return remote;
   const header = request.headers['x-forwarded-for'];
   const chain = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map(strip).filter(Boolean);
-  for (let i = chain.length - 1; i >= 0; i--) if (!trusted.has(chain[i] as string)) return chain[i] as string;
+  for (let i = chain.length - 1; i >= 0; i--) if (!trusted(chain[i] as string)) return chain[i] as string;
   return remote;
 }
