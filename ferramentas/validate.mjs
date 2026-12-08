@@ -7,7 +7,7 @@
  */
 
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
-import { join, dirname, normalize } from 'path';
+import { join, dirname, normalize, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = process.cwd();
@@ -47,6 +47,10 @@ function localLinkTarget(rawTarget) {
   return target.replace(/:\d+$/, '');
 }
 
+const GAUNLET_DIR = normalize(join(ROOT, '.gaunlet'));
+const GAUNLET_PRESENT = existsSync(GAUNLET_DIR);
+const isInside = (path, dir) => path === dir || path.startsWith(dir + sep);
+
 function checkLinks() {
   const mdFiles = listMdFiles();
   const issues = [];
@@ -63,6 +67,8 @@ function checkLinks() {
         continue;
       }
       const resolved = normalize(join(dirname(file), target));
+      // `.gaunlet` é junção local fora do git (AGENTS.md): sem ela (ex.: CI), seus links não são verificáveis.
+      if (!GAUNLET_PRESENT && isInside(resolved, GAUNLET_DIR)) continue;
       if (!existsSync(resolved)) issues.push(`${relativePath(file)} -> ${rawTarget} (não existe)`);
     }
   }
