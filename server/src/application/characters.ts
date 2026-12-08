@@ -2,7 +2,7 @@
  * Casos de uso de personagem: criação (Cap. II 1.2) e trava de skill (Cap. II 1.3).
  */
 import type { CharacterTemplate } from '../domain/content';
-import { MAX_CHARACTERS_PER_PLAYER, characterNameKey, normalizeCharacterName, validateCharacterName } from '../domain/identity';
+import { MAX_CHARACTERS_PER_PLAYER, characterNameKey, characterNameSkeleton, normalizeCharacterName, validateCharacterName } from '../domain/identity';
 import { setSkillLock } from '../domain/skills';
 import type { IdGenerator, UnitOfWork } from './ports';
 
@@ -14,7 +14,7 @@ export interface CreateCharacterDeps {
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
-export type CreateCharacterResult = { ok: true; characterId: string } | { ok: false; reason: 'INVALID_NAME' | 'NAME_TAKEN' | 'CHARACTER_LIMIT' };
+export type CreateCharacterResult = { ok: true; characterId: string } | { ok: false; reason: 'INVALID_NAME' | 'NAME_TAKEN' | 'CHARACTER_LIMIT' | 'ACCOUNT_CLOSED' };
 
 export async function createCharacter(deps: CreateCharacterDeps, input: { playerId: string; name: string }): Promise<CreateCharacterResult> {
   const name = normalizeCharacterName(input.name);
@@ -27,6 +27,7 @@ export async function createCharacter(deps: CreateCharacterDeps, input: { player
       playerId: input.playerId,
       name,
       nameKey: characterNameKey(name),
+      nameSkeleton: characterNameSkeleton(name),
       position: template.spawn,
       skills: template.skills,
       startingItems: template.startingItems,

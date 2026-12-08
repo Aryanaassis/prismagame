@@ -47,6 +47,8 @@ export interface MemoryState {
   jobs: Record<string, ActionJob>;
   events: OutboxRow[];
   audit: Array<AuditRecord & { previousHash: string }>;
+  /** Jogadores com o rol de personagens fechado pela eliminação da conta (RT04 S-20). */
+  closedPlayers: Record<string, true>;
 }
 
 export interface CharacterSeed {
@@ -75,7 +77,7 @@ export function inventoryWeight(inventory: Readonly<Record<string, number>>, ite
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, jobs: {}, events: [], audit: [] };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, jobs: {}, events: [], audit: [], closedPlayers: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

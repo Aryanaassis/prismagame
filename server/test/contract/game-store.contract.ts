@@ -5,7 +5,11 @@
 import type { ActionJob } from '../../src/domain/action-job';
 import type { GameStore, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
+import { characterNameKey, characterNameSkeleton } from '../../src/domain/identity';
 import { characterSeed, WOOD } from '../support/world';
+
+/** Nome com chave e esqueleto calculados como a aplicação calcula. */
+const named = (name: string) => ({ name, nameKey: characterNameKey(name), nameSkeleton: characterNameSkeleton(name) });
 
 export type StoreFactory = (seed: MemoryWorldSeed) => Promise<UnitOfWork>;
 
@@ -66,8 +70,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       const novo = {
         id: uuid(500),
         playerId: P1,
-        name: 'Aethelred',
-        nameKey: 'aethelred',
+        ...named('Aethelred'),
         position: { q: 0, r: 0 },
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         startingItems: { 'primitive-axe': 1, wood: 2 },
@@ -80,7 +83,9 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       });
       expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(501) }, 3))).toBe('NAME_TAKEN');
       // RT03 S-12: a unicidade é pela chave, não pelo texto exato.
-      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(502), playerId: uuid(902), name: 'AETHELRED' }, 3))).toBe('NAME_TAKEN');
+      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(502), playerId: uuid(902), ...named('AETHELRED') }, 3))).toBe('NAME_TAKEN');
+      // RT04 S-16: o esqueleto também é único ("Аеthelred" com А e е cirílicos imita "Aethelred").
+      expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(503), playerId: uuid(902), ...named('Аеthelred') }, 3))).toBe('NAME_TAKEN');
     });
 
     it('rito RT02 S-04: insertCharacter recusa além do limite por jogador, também em criações concorrentes', async () => {
@@ -94,11 +99,11 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       };
       // P1 já tem C1: com limite 3, cabem mais dois.
       const nomes = ['Alfa', 'Bravo', 'Charlie', 'Delta', 'Eco'];
-      const outcomes = await Promise.all(nomes.map((name, i) => tx((s) => s.insertCharacter({ ...base, id: uuid(600 + i), name, nameKey: name.toLowerCase() }, 3))));
+      const outcomes = await Promise.all(nomes.map((name, i) => tx((s) => s.insertCharacter({ ...base, id: uuid(600 + i), ...named(name) }, 3))));
       expect(outcomes.filter((o) => o === 'OK')).toHaveLength(2);
       expect(outcomes.filter((o) => o === 'CHARACTER_LIMIT')).toHaveLength(3);
       // Outro jogador não é afetado.
-      expect(await tx((s) => s.insertCharacter({ ...base, playerId: uuid(902), id: uuid(700), name: 'Foxtrot', nameKey: 'foxtrot' }, 3))).toBe('OK');
+      expect(await tx((s) => s.insertCharacter({ ...base, playerId: uuid(902), id: uuid(700), ...named('Foxtrot') }, 3))).toBe('OK');
     });
 
     it('presença: setPlayerOnline marca os personagens do jogador; markAllOffline zera todos', async () => {
@@ -216,6 +221,22 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect((await tx((s) => s.fetchUnpublishedEvents(10))).map((e) => e.characterId)).toEqual([C2]);
       expect(await tx((s) => s.lockCharacter(C2))).not.toBeNull();
       expect(await tx((s) => s.deleteCharactersOf(P1))).toBe(0);
+    });
+
+    it('rito RT04 S-20: depois de deleteCharactersOf, o jogador não cria mais personagens (ACCOUNT_CLOSED)', async () => {
+      const novo = {
+        id: uuid(800),
+        playerId: P1,
+        ...named('Retardatario'),
+        position: { q: 0, r: 0 },
+        skills: [],
+        startingItems: {},
+        inventoryWeightMax: 30_000,
+        isOnline: false,
+      };
+      await tx((s) => s.deleteCharactersOf(P1));
+      expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('ACCOUNT_CLOSED');
+      expect(await tx((s) => s.insertCharacter({ ...novo, playerId: uuid(902) }, 3))).toBe('OK');
     });
 
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {

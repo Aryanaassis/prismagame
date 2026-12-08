@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
@@ -61,6 +62,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
+  // O mesmo orçamento por IP vale para a API e para o upgrade do WebSocket (RT04 S-18).
+  const requestRateLimiter = fixedWindowRateLimiter({ limit: 20, windowMs: 1_000, clock });
   let disconnectSession: (sessionId: string) => void = () => undefined;
   let disconnectPlayer: (playerId: string) => void = () => undefined;
   const app = buildHttpServer({
@@ -75,7 +78,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     authRateLimiter: fixedWindowRateLimiter({ limit: 10, windowMs: 60_000, clock }),
     loginFailures: loginFailureGuard({ perAccountAndIp: 10, perAccount: 100, windowMs: 15 * 60_000, clock }),
     // Uso legítimo do cliente fica muito abaixo de 20 req/s por IP (ações são serializadas pelo BUSY).
-    requestRateLimiter: fixedWindowRateLimiter({ limit: 20, windowMs: 1_000, clock }),
+    requestRateLimiter,
     secureCookies: deps.secureCookies,
     onSessionRevoked: (sessionId) => disconnectSession(sessionId),
     onAccountErased: (playerId) => disconnectPlayer(playerId),
@@ -88,6 +91,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     path: '/v1/events',
     allowedOrigins: deps.allowedOrigins,
     authenticate: (token) => authenticate(deps.accounts, token),
+    allowUpgrade: (ip) => requestRateLimiter.allow(ip),
+    clientIp: (request) => clientIp(request, deps.trustedProxies),
     onPresence: (playerId, isOnline) => setPresence({ uow }, playerId, isOnline),
     // RT03 S-13: erro de protocolo do cliente é esperado sob ataque (aviso); os demais são falha do servidor.
     onError: (error, source) => {
@@ -142,4 +147,20 @@ export function onShutdown(log: FastifyInstance['log'], close: () => Promise<voi
   };
   process.on('SIGTERM', () => handler('SIGTERM'));
   process.on('SIGINT', () => handler('SIGINT'));
+}
+
+/**
+ * IP do cliente no upgrade do WebSocket, com a mesma regra da API: o X-Forwarded-For só vale se o socket vem de um
+ * proxy confiável; aí conta o endereço mais à direita que não seja de proxy. Limitação: compara endereços exatos
+ * (sem faixas CIDR); com TRUST_PROXY em CIDR, o IP do proxy é usado (limite mais estrito, nunca mais frouxo).
+ */
+export function clientIp(request: IncomingMessage, trustedProxies: readonly string[]): string {
+  const strip = (ip: string) => ip.trim().replace(/^::ffff:/, '');
+  const trusted = new Set(trustedProxies.map(strip));
+  const remote = strip(request.socket.remoteAddress ?? '');
+  if (!trusted.has(remote)) return remote;
+  const header = request.headers['x-forwarded-for'];
+  const chain = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map(strip).filter(Boolean);
+  for (let i = chain.length - 1; i >= 0; i--) if (!trusted.has(chain[i] as string)) return chain[i] as string;
+  return remote;
 }

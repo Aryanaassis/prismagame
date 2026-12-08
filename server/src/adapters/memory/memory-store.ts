@@ -1,7 +1,7 @@
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { ResourceDefinition } from '../../domain/content';
 import type { TileState } from '../../domain/gather';
-import { characterNameKey } from '../../domain/identity';
+import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
 import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type MemoryState, inventoryWeight, tileKey } from './memory-state';
@@ -15,9 +15,11 @@ export class MemoryGameStore implements GameStore {
 
   async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
     this.beforeCall('insertCharacter');
+    if (this.state.closedPlayers[c.playerId]) return 'ACCOUNT_CLOSED';
     const owned = Object.values(this.state.characters).filter((row) => row.playerId === c.playerId).length;
     if (owned >= maxPerPlayer) return 'CHARACTER_LIMIT';
-    if (Object.values(this.state.characters).some((row) => characterNameKey(row.name) === c.nameKey)) return 'NAME_TAKEN';
+    const taken = (row: { name: string }) => characterNameKey(row.name) === c.nameKey || characterNameSkeleton(row.name) === c.nameSkeleton;
+    if (Object.values(this.state.characters).some(taken)) return 'NAME_TAKEN';
     this.state.inventories[c.id] = { ...c.startingItems };
     this.state.characters[c.id] = {
       id: c.id,
@@ -46,6 +48,7 @@ export class MemoryGameStore implements GameStore {
 
   async deleteCharactersOf(playerId: string): Promise<number> {
     this.beforeCall('deleteCharactersOf');
+    this.state.closedPlayers[playerId] = true;
     const ids = Object.values(this.state.characters).filter((c) => c.playerId === playerId).map((c) => c.id);
     for (const id of ids) delete this.state.characters[id];
     for (const [jobId, job] of Object.entries(this.state.jobs)) if (ids.includes(job.characterId)) delete this.state.jobs[jobId];

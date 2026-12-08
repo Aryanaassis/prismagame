@@ -70,14 +70,36 @@ Achados novos, todos MENORES, para o backlog:
 
 | ID | Classe | Achado | Correção sugerida | Estado |
 |----|--------|--------|-------------------|--------|
-| S-14 | MENOR | A chave do nome não dobra ẞ maiúsculo nem İ ("Großmann" ≠ "GROẞMANN") | dobra completa de caixa (NFKC_Casefold) | aberto |
-| S-15 | MENOR | Preenchedores Hangul (U+115F, U+1160, U+3164, U+FFA0) são letras invisíveis: nomes invisíveis ou imitações | recusar `\p{Default_Ignorable_Code_Point}` | aberto |
-| S-16 | MENOR | Homóglifos dentro do alfabeto (ᴏ, ɑ, ɡ, ɪ, ʰ) e alfabetos inteiros confundíveis ("Сосо Рара", "ΑΒΕ ΚΑΤΟ") | esqueleto UTS #39 na chave, ou latim restrito a letras comuns | aberto (resíduo previsto na DEC-45) |
-| S-17 | MENOR (funcional) | Nomes japoneses com ー (U+30FC, Script=Common) são recusados | usar `Script_Extensions` | aberto |
-| S-18 | MENOR | O upgrade WS não passa pelo limitador por IP; sem teto de conexões por IP nem global (1560 upgrades/s de um IP, cada um consultando a sessão) | limitador por IP no `upgrade` antes do `authenticate`; tetos por IP e global | aberto |
-| S-19 | MENOR (só PostgreSQL, pelo código) | Corrida revogação × upgrade: a sessão lida válida antes do commit do logout aceita o socket depois do `closeWhere`; o heartbeat só confere `expiresAt` | lápides de sessão/jogador revogados no gateway, ou revalidar a sessão no heartbeat | aberto |
-| S-20 | MENOR (só PostgreSQL, pelo código) | Corrida eliminação × criação de personagem: `insertCharacter` não confere o `status` do jogador e pode deixar personagem órfão de conta eliminada (LGPD) | conferir `status = 'active'` sob o `FOR UPDATE` do jogador | aberto |
+| S-14 | MENOR | A chave do nome não dobra ẞ maiúsculo nem İ ("Großmann" ≠ "GROẞMANN") | dobra completa de caixa (NFKC_Casefold) · **feito:** dobra de caixa completa (minúscula → maiúscula → minúscula, sem o ponto de İ): ẞ/ß/SS e İ/I colidem | corrigido |
+| S-15 | MENOR | Preenchedores Hangul (U+115F, U+1160, U+3164, U+FFA0) são letras invisíveis: nomes invisíveis ou imitações | recusar `\p{Default_Ignorable_Code_Point}` · **feito:** letras `Default_Ignorable` recusadas no nome | corrigido |
+| S-16 | MENOR | Homóglifos dentro do alfabeto (ᴏ, ɑ, ɡ, ɪ, ʰ) e alfabetos inteiros confundíveis ("Сосо Рара", "ΑΒΕ ΚΑΤΟ") | esqueleto UTS #39 na chave, ou latim restrito a letras comuns · **feito:** recusados latim fonético/técnico (IPA, extensões fonéticas, latim estendido D/E) e letras modificadoras (exceto marcas de kana); esqueleto visual (cirílico e grego confundíveis → latim, subconjunto da UTS #39) único no mundo ao lado da chave (migração 009) | corrigido |
+| S-17 | MENOR (funcional) | Nomes japoneses com ー (U+30FC, Script=Common) são recusados | usar `Script_Extensions` · **feito:** grupos de alfabeto por `Script_Extensions`: ー, ゝ, ヽ aceitos | corrigido |
+| S-18 | MENOR | O upgrade WS não passa pelo limitador por IP; sem teto de conexões por IP nem global (1560 upgrades/s de um IP, cada um consultando a sessão) | limitador por IP no `upgrade` antes do `authenticate`; tetos por IP e global · **feito:** o upgrade consome o mesmo limite de 20 req/s por IP da API antes de consultar a sessão; tetos de 20 conexões por IP e 10.000 no processo; IP do cliente com a regra de proxy confiável da API (endereços exatos, sem CIDR) | corrigido |
+| S-19 | MENOR (só PostgreSQL, pelo código) | Corrida revogação × upgrade: a sessão lida válida antes do commit do logout aceita o socket depois do `closeWhere`; o heartbeat só confere `expiresAt` | lápides de sessão/jogador revogados no gateway, ou revalidar a sessão no heartbeat · **feito:** lápides de sessão (logout) e de jogador (eliminação) por 10 min, conferidas antes e depois do aceite | corrigido |
+| S-20 | MENOR (só PostgreSQL, pelo código) | Corrida eliminação × criação de personagem: `insertCharacter` não confere o `status` do jogador e pode deixar personagem órfão de conta eliminada (LGPD) | conferir `status = 'active'` sob o `FOR UPDATE` do jogador · **feito:** `deleteCharactersOf` fecha o rol do jogador (`players.characters_closed`, migração 009) sob a trava da linha; `insertCharacter` recusa com `ACCOUNT_CLOSED` jogador inativo ou de rol fechado | corrigido |
 
 Riscos residuais registrados: 100 falhas por conta bloqueiam o dono por 15 min (trade-off de S-02/S-08); `MemoryIdentityUnitOfWork` (só dev) clona o estado a cada operação e não poda sessões.
 
 **Veredito da 4ª rodada:** incremento aprovado.
+
+### Correções pós-4ª rodada (2026-12-08)
+
+S-14 a S-20 corrigidos (tabela acima; DEC-46). Resíduos declarados: o esqueleto cobre só o cirílico e o grego mais
+confundíveis com o latim (não a tabela inteira da UTS #39); o IP do upgrade atrás de proxy compara endereços exatos.
+Validação independente: 5ª rodada.
+
+## 5ª rodada (2026-12-08)
+
+O auditor confirmou ao vivo S-01, S-02, S-04, S-06 a S-20 (S-05 e o caminho PostgreSQL de S-19/S-20 pelo código; S-03 fora do alvo). Destaques: S-18 com 20 upgrades/s e 20 conexões por IP, vaga liberada sem vazamento mesmo com handshakes abortados; S-19 com 0 sobreviventes em 400 corridas de logout/eliminação × upgrade; S-20 sem personagem órfão em 40 eliminações × 120 criações. O processo não caiu e o log não teve nenhum registro de nível error.
+
+| ID | Classe | Achado | Correção | Estado |
+|----|--------|--------|----------|--------|
+| S-21 | MENOR (regressão da correção de S-16) | Nomes reais passaram a ser recusados: 々 (佐々木, 野々村), meia largura (ﾔﾏﾀﾞ), letras IPA de ortografias vivas (Həsən, Kwabɛna Ɔwusu, Ɗanɓaba) | nome gravado em NFKC (meia largura e largura total viram a forma comum; "ʰ" vira "h"); 々 e 〻 entre as marcas de kana; ə ɛ ɔ ɗ ɓ ɣ ɖ ʋ ɲ liberadas. Testes unitários; sem nova rodada do auditor (a mudança só afrouxa a recusa) | corrigido |
+| S-22 | MENOR | O esqueleto tem contornos além do resíduo declarado: troca sobre a forma composta (não a NFD da UTS #39), entradas faltando (ϲ κ γ η Һ, U+01C0, U+0196), armênio, kana × kanji de glifo idêntico (へ/ヘ, 力/カ, 夕/タ) | esqueleto UTS #39 completo (NFD + confusables.txt), ou no mínimo trocar sobre NFD e ampliar a tabela | aberto |
+| S-23 | MENOR | As migrações 008/009 não recalculam chave e esqueleto das linhas antigas (usam `lower(char_name)`) | recálculo no aplicativo antes dos índices únicos; premissa atual: ainda não há dados de produção | aberto |
+| S-24 | MENOR (pelo código) | Tetos e limites por IP usam o endereço exato: um /64 IPv6 anula os 20 req/s e as 20 conexões e permite encher o teto global; o gateway tira `::ffff:` e a API não (orçamentos separados para IPv4 mapeado) | agrupar IPv6 por /64; normalizar a chave de IP igual na API e no gateway; reserva ou teto por conta no global | aberto |
+
+Resíduo sem número: lápides e `closeWhere` são locais ao processo; com mais de uma instância, o logout numa não fecha os sockets da outra (hoje a implantação é de uma instância).
+
+**Veredito da 5ª rodada:** incremento aprovado.
+

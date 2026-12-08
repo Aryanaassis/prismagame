@@ -323,6 +323,13 @@
       "title": "Nome de personagem unico sem distincao de caixa e num alfabeto so",
       "choice": "O nome e gravado em NFC; todas as letras vem de um unico alfabeto (latino, grego, cirilico, armenio, georgiano, arabe, hebraico, japones kanji+kana, coreano hangul+hanja); a unicidade no mundo e pela chave NFKC + caixa dobrada (Nome = NOME), em coluna char_name_key com indice unico (migracao 008). O nome exibido fica como o jogador digitou.",
       "rationale": "PO aprovou a correcao do achado S-12 do rito tatico RT03 (homoglifos e variacoes de caixa imitando outro jogador)."
+    },
+    {
+      "id": "DEC-46",
+      "date": "2026-12-08",
+      "title": "Regras de nome endurecidas e rol fechado na eliminacao",
+      "choice": "Complementa a DEC-45: dobra de caixa completa (ss = SS, I = dotted I); nomes recusam letras invisiveis (Default_Ignorable), latim fonetico/tecnico e letras modificadoras (exceto marcas de kana); alfabeto pelo Script_Extensions; alem da chave, o esqueleto visual (cirilico e grego confundiveis com latim) e unico no mundo (migracao 009). A eliminacao da conta fecha o rol de personagens antes de apaga-los. Conta admin de desenvolvimento via DEV_ADMIN_EMAIL na composicao dev.",
+      "rationale": "PO mandou corrigir S-14 a S-20 do rito tatico RT04 (2026-12-08) e pediu uma conta admin para testar."
     }
   ]
 }

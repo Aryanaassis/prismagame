@@ -5,6 +5,8 @@
  * - Servidor → cliente apenas; mensagens do cliente são ignoradas (comandos vão pela API HTTP).
  * - A conexão vive só enquanto a sessão vive: logout, eliminação da conta e expiração a encerram (RT03 S-10).
  * - Heartbeat ping/pong e keepalive TCP: conexão semiaberta não ocupa vaga nem prende a presença (RT03 S-11).
+ * - Antes de consultar a sessão, o upgrade passa pelo limite de taxa por IP; há tetos de conexões por IP e global
+ *   (RT04 S-18). Sessões e jogadores encerrados ficam numa lista de lápides consultada no aceite (RT04 S-19).
  */
 import type { IncomingMessage, Server } from 'http';
 import type { Duplex } from 'stream';
@@ -25,8 +27,18 @@ export interface EventGatewayOptions {
   readonly onError?: (error: unknown, source: GatewayErrorSource) => void;
   /** Intervalo do heartbeat; quem não responder ao ping até o próximo é encerrado. Padrão 30 s. */
   readonly heartbeatMs?: number;
-  /** Relógio para a expiração da sessão (padrão Date.now). */
+  /** Relógio para a expiração da sessão e das lápides (padrão Date.now). */
   readonly now?: () => number;
+  /** Limite de taxa por IP, consultado ANTES da sessão (cada consulta custa uma ida ao banco). Ausente = sem limite. */
+  readonly allowUpgrade?: (ip: string) => boolean;
+  /** IP do cliente (padrão: endereço do socket). Atrás de proxy confiável, o runtime lê o X-Forwarded-For. */
+  readonly clientIp?: (request: IncomingMessage) => string;
+  /** Teto de conexões simultâneas por IP. Padrão 20. */
+  readonly maxConnectionsPerIp?: number;
+  /** Teto global de conexões do processo. Padrão 10.000. */
+  readonly maxConnections?: number;
+  /** Quanto tempo uma sessão ou jogador encerrado fica barrado no aceite. Padrão 10 min (a corrida dura milissegundos). */
+  readonly tombstoneMs?: number;
   /** Teto de conexões simultâneas por jogador (anti-abuso: cada socket custa memória e fan-out). Padrão 5. */
   readonly maxConnectionsPerPlayer?: number;
 }
@@ -53,6 +65,19 @@ export function attachEventGateway(server: Server, options: EventGatewayOptions)
   const sessionOf = new WeakMap<WebSocket, SessionRecord>();
   const alive = new WeakSet<WebSocket>();
   const now = options.now ?? Date.now;
+  const byIp = new Map<string, number>();
+  let total = 0;
+  // Lápides: chave `s:<sessionId>` ou `p:<playerId>` → instante em que expira. Fecham a corrida em que a sessão foi
+  // lida válida, o logout/eliminação terminou e só então o socket foi aceito (RT04 S-19).
+  const tombstones = new Map<string, number>();
+  const buried = (session: SessionRecord) => {
+    const t = now();
+    return (tombstones.get(`s:${session.sessionId}`) ?? 0) > t || (tombstones.get(`p:${session.playerId}`) ?? 0) > t;
+  };
+  const bury = (key: string) => tombstones.set(key, now() + (options.tombstoneMs ?? 10 * 60_000));
+  const ipOf = options.clientIp ?? ((request: IncomingMessage) => request.socket.remoteAddress ?? '');
+  const maxPerIp = options.maxConnectionsPerIp ?? 20;
+  const maxTotal = options.maxConnections ?? 10_000;
   wss.on('error', (error) => options.onError?.(error, 'server'));
 
   const heartbeat = setInterval(() => {
@@ -70,6 +95,8 @@ export function attachEventGateway(server: Server, options: EventGatewayOptions)
         ws.ping();
       }
     }
+    const t = now();
+    for (const [key, until] of tombstones) if (until <= t) tombstones.delete(key);
   }, options.heartbeatMs ?? 30_000);
   heartbeat.unref();
 
@@ -83,18 +110,33 @@ export function attachEventGateway(server: Server, options: EventGatewayOptions)
   };
 
   const max = options.maxConnectionsPerPlayer ?? 5;
+  const overCapacity = (ip: string) => total >= maxTotal || (byIp.get(ip) ?? 0) >= maxPerIp;
   server.on('upgrade', (request, socket, head) => {
+    const ip = ipOf(request);
+    // Antes de qualquer consulta: limite de taxa e tetos por IP e global (RT04 S-18).
+    if ((options.allowUpgrade && !options.allowUpgrade(ip)) || overCapacity(ip)) return void reject(socket, 429);
     handleUpgrade({ request, socket, head, wss, options })
       .then((session) => {
         if (!session) return;
         // Conferido após a autenticação, imediatamente antes da aceitação.
-        if ((byPlayer.get(session.playerId)?.size ?? 0) >= max) return void reject(socket, 429);
+        if (buried(session)) return void reject(socket, 401);
+        if ((byPlayer.get(session.playerId)?.size ?? 0) >= max || overCapacity(ip)) return void reject(socket, 429);
         if ('setKeepAlive' in socket && typeof socket.setKeepAlive === 'function') socket.setKeepAlive(true, options.heartbeatMs ?? 30_000);
         wss.handleUpgrade(request, socket, head, (ws) => {
           sessionOf.set(ws, session);
           alive.add(ws);
+          total++;
+          byIp.set(ip, (byIp.get(ip) ?? 0) + 1);
           ws.on('pong', () => alive.add(ws));
+          ws.on('close', () => {
+            total--;
+            const left = (byIp.get(ip) ?? 1) - 1;
+            if (left > 0) byIp.set(ip, left);
+            else byIp.delete(ip);
+          });
           track(byPlayer, session.playerId, ws, options);
+          // A revogação pode ter chegado durante o próprio handshake.
+          if (buried(session)) ws.close(CLOSE_SESSION_ENDED, 'session ended');
         });
       })
       // Nenhuma exceção do upgrade pode virar rejeição não tratada: no Node 22 isso encerra o processo
@@ -107,8 +149,14 @@ export function attachEventGateway(server: Server, options: EventGatewayOptions)
 
   return {
     publisher: { publish: async (event) => deliver(byPlayer, event) },
-    disconnectSession: (sessionId) => closeWhere((s) => s.sessionId === sessionId),
-    disconnectPlayer: (playerId) => closeWhere((s) => s.playerId === playerId),
+    disconnectSession: (sessionId) => {
+      bury(`s:${sessionId}`);
+      closeWhere((s) => s.sessionId === sessionId);
+    },
+    disconnectPlayer: (playerId) => {
+      bury(`p:${playerId}`);
+      closeWhere((s) => s.playerId === playerId);
+    },
     isConnected: (playerId) => byPlayer.has(playerId),
     connectionCount: () => [...byPlayer.values()].reduce((n, set) => n + set.size, 0),
     close: () =>

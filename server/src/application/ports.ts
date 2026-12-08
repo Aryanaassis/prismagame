@@ -39,6 +39,8 @@ export interface NewCharacter {
   readonly name: string;
   /** Chave de unicidade do nome (`characterNameKey`): o nome é único no mundo por esta chave, não pelo texto exato. */
   readonly nameKey: string;
+  /** Esqueleto visual (`characterNameSkeleton`), também único: barra nomes que só imitam outro (RT04 S-16). */
+  readonly nameSkeleton: string;
   readonly position: Axial;
   readonly skills: readonly CharacterSkill[];
   readonly startingItems: Readonly<Record<string, number>>;
@@ -68,7 +70,7 @@ export interface EventPublisher {
   publish(event: OutboxEvent): Promise<void>;
 }
 
-export type InsertCharacterOutcome = 'OK' | 'NAME_TAKEN' | 'CHARACTER_LIMIT';
+export type InsertCharacterOutcome = 'OK' | 'NAME_TAKEN' | 'CHARACTER_LIMIT' | 'ACCOUNT_CLOSED';
 
 /** Operações dentro de UMA transação. Leituras com "lock" bloqueiam a linha até o commit. */
 export interface GameStore {
@@ -87,6 +89,8 @@ export interface GameStore {
   /**
    * Direito de eliminação (LGPD art. 18): apaga os personagens do jogador com inventário, skills, jobs
    * e eventos do outbox (evento órfão travaria o relay). Devolve quantos personagens foram apagados.
+   * Também FECHA o rol do jogador: depois disso `insertCharacter` dele dá ACCOUNT_CLOSED. Sem isso, uma criação
+   * autenticada antes da eliminação e gravada depois deixava personagem órfão de conta eliminada (RT04 S-20).
    */
   deleteCharactersOf(playerId: string): Promise<number>;
   lockCharacter(characterId: string): Promise<CharacterRecord | null>;

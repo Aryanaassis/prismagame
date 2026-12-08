@@ -22,14 +22,19 @@ export class PgGameStore implements GameStore {
   async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
     // A trava na linha do jogador serializa criações concorrentes da mesma conta: sem ela, duas transações contariam
     // o mesmo total e ambas inseririam além do limite.
-    await this.tx.query('SELECT id FROM players WHERE id = $1 FOR UPDATE', [c.playerId]);
+    const player = await this.tx.query<{ status: string; characters_closed: boolean }>(
+      'SELECT status, characters_closed FROM players WHERE id = $1 FOR UPDATE',
+      [c.playerId],
+    );
+    const p = player.rows[0];
+    if (p && (p.status !== 'active' || p.characters_closed)) return 'ACCOUNT_CLOSED';
     const owned = await this.tx.query('SELECT COUNT(*)::int AS n FROM characters WHERE player_id = $1', [c.playerId]);
     if ((owned.rows[0] as { n: number }).n >= maxPerPlayer) return 'CHARACTER_LIMIT';
     const { rows } = await this.tx.query(
       // Sem alvo no ON CONFLICT: vale tanto o nome exato quanto a chave de unicidade (migração 008, RT03 S-12).
-      `INSERT INTO characters (id, player_id, char_name, char_name_key, q_coord, r_coord, inventory_weight_max, is_online)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
-      [c.id, c.playerId, c.name, c.nameKey, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
+      `INSERT INTO characters (id, player_id, char_name, char_name_key, char_name_skeleton, q_coord, r_coord, inventory_weight_max, is_online)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING id`,
+      [c.id, c.playerId, c.name, c.nameKey, c.nameSkeleton, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
     );
     if (rows.length === 0) return 'NAME_TAKEN';
     for (const skill of c.skills) {
@@ -67,6 +72,9 @@ export class PgGameStore implements GameStore {
   }
 
   async deleteCharactersOf(playerId: string): Promise<number> {
+    // Fecha o rol antes de apagar (RT04 S-20). O UPDATE trava a linha do jogador: uma criação em curso (que a trava
+    // com FOR UPDATE) termina antes e é apagada aqui; uma posterior vê o rol fechado.
+    await this.tx.query('UPDATE players SET characters_closed = TRUE WHERE id = $1', [playerId]);
     // Solta o busy_job antes: a FK characters → action_jobs não tem cascata (jobs caem em cascata ao apagar o personagem).
     await this.tx.query('UPDATE characters SET busy_job_id = NULL WHERE player_id = $1', [playerId]);
     await this.tx.query('DELETE FROM event_outbox WHERE character_id IN (SELECT id FROM characters WHERE player_id = $1)', [playerId]);

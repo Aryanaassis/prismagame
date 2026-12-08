@@ -260,3 +260,93 @@ describe('gateway WebSocket de eventos', () => {
     await eventually(() => gateway.connectionCount() === 0);
   });
 });
+
+describe('rito RT04: limites do upgrade e lápides', () => {
+  async function gatewayWith(extra: Partial<Parameters<typeof attachEventGateway>[1]>) {
+    const srv = createServer();
+    let calls = 0;
+    const gw = attachEventGateway(srv, {
+      path: '/v1/events',
+      allowedOrigins: [ORIGIN],
+      authenticate: async (token) => {
+        calls++;
+        return SESSIONS[token] ?? null;
+      },
+      ...extra,
+    });
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const wsUrl = `ws://127.0.0.1:${(srv.address() as AddressInfo).port}/v1/events`;
+    const open = (token: string) =>
+      new Promise<WebSocket>((resolve, reject) => {
+        const socket = new WebSocket(wsUrl, { headers: { origin: ORIGIN, cookie: `prismma_session=${token}` } });
+        socket.once('open', () => resolve(socket));
+        socket.once('unexpected-response', (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
+        socket.once('error', reject);
+      });
+    const stop = async () => {
+      await gw.close();
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    };
+    return { gw, open, stop, calls: () => calls };
+  }
+
+  it('S-18: o limite de taxa por IP barra o upgrade ANTES de consultar a sessão', async () => {
+    let budget = 1;
+    const t = await gatewayWith({ allowUpgrade: () => budget-- > 0 });
+    const ana = await t.open('token-ana');
+    await expect(t.open('token-bob')).rejects.toThrow('HTTP 429');
+    expect(t.calls()).toBe(1);
+    ana.close();
+    await t.stop();
+  });
+
+  it('S-18: tetos de conexões por IP e global; vaga liberada ao fechar', async () => {
+    const porIp = await gatewayWith({ maxConnectionsPerIp: 2, maxConnectionsPerPlayer: 10 });
+    const a = await porIp.open('token-ana');
+    const b = await porIp.open('token-bob');
+    await expect(porIp.open('token-ana2')).rejects.toThrow('HTTP 429');
+    a.close();
+    await eventually(() => porIp.gw.connectionCount() === 1);
+    const c = await porIp.open('token-ana2');
+    b.close();
+    c.close();
+    await porIp.stop();
+
+    const global = await gatewayWith({ maxConnections: 1 });
+    const d = await global.open('token-ana');
+    await expect(global.open('token-bob')).rejects.toThrow('HTTP 429');
+    d.close();
+    await global.stop();
+  });
+
+  it('S-19: sessão revogada enquanto o upgrade consultava a sessão não é aceita', async () => {
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    const t = await gatewayWith({
+      authenticate: async (token) => {
+        await pending;
+        return SESSIONS[token] ?? null;
+      },
+    });
+    const attempt = t.open('token-ana');
+    await tick();
+    t.gw.disconnectSession('s1');
+    release();
+    await expect(attempt).rejects.toThrow('HTTP 401');
+    expect(t.gw.connectionCount()).toBe(0);
+    await t.stop();
+  });
+
+  it('S-19: jogador eliminado fica barrado; a lápide vence', async () => {
+    let clock = 0;
+    const t = await gatewayWith({ now: () => clock, tombstoneMs: 1_000 });
+    t.gw.disconnectPlayer('ana');
+    await expect(t.open('token-ana')).rejects.toThrow('HTTP 401');
+    const bob = await t.open('token-bob');
+    clock = 1_000;
+    const ana = await t.open('token-ana');
+    ana.close();
+    bob.close();
+    await t.stop();
+  });
+});

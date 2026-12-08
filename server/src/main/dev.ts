@@ -2,7 +2,7 @@
  * Raiz de composição de DESENVOLVIMENTO: tudo em memória, sem PostgreSQL nem Redis.
  * Mesmo runtime de produção; estado some ao reiniciar. NUNCA usar em produção (recusa NODE_ENV=production).
  */
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { cryptoRng } from '../adapters/crypto/crypto-rng';
 import { PRODUCTION_SCRYPT, scryptHasher } from '../adapters/crypto/scrypt-hasher';
 import { sessionTokens } from '../adapters/crypto/session-tokens';
@@ -10,6 +10,7 @@ import { MemoryIdentityUnitOfWork } from '../adapters/memory/memory-identity';
 import { MemoryUnitOfWork } from '../adapters/memory/memory-unit-of-work';
 import { memorySeedFromContent } from '../adapters/memory/seed-from-content';
 import { timerScheduler, type TimerScheduler } from '../adapters/queue/timer-scheduler';
+import { grantRole, registerAccount, type AccountDeps } from '../application/accounts';
 import type { Clock, IdGenerator } from '../application/ports';
 import { validateContent } from '../domain/game-content';
 import { onShutdown, readContent, startRuntime } from './runtime';
@@ -28,11 +29,13 @@ async function main(): Promise<void> {
 
   let scheduler: TimerScheduler | undefined;
   const uow = new MemoryUnitOfWork(memorySeedFromContent(content));
+  const accounts: AccountDeps = { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids };
+  await seedDevAdmin(accounts);
   const runtime = await startRuntime({
     uow,
     queries: uow.queries(),
     admin: uow,
-    accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
+    accounts,
     clock,
     ids,
     rng: cryptoRng,
@@ -55,6 +58,21 @@ async function main(): Promise<void> {
     scheduler?.cancelAll();
     await runtime.stop();
   });
+}
+
+/**
+ * Conta admin de desenvolvimento: a identidade em memória nasce vazia a cada boot e o CLI `grant-role` só fala com
+ * PostgreSQL. Com DEV_ADMIN_EMAIL, cria a conta e a promove a admin; sem DEV_ADMIN_PASSWORD, gera uma senha
+ * aleatória e a imprime no console (só aqui: esta composição recusa NODE_ENV=production).
+ */
+async function seedDevAdmin(accounts: AccountDeps): Promise<void> {
+  const email = process.env.DEV_ADMIN_EMAIL;
+  if (!email) return;
+  const password = process.env.DEV_ADMIN_PASSWORD ?? randomBytes(12).toString('base64url');
+  const created = await registerAccount(accounts, { email, password });
+  if (!created.ok) throw new Error(`DEV_ADMIN_EMAIL recusado: ${created.reason}`);
+  await grantRole(accounts, email, 'admin');
+  console.log(`[dev] conta admin: ${email}${process.env.DEV_ADMIN_PASSWORD ? '' : ` · senha: ${password}`}`);
 }
 
 main().catch((error: unknown) => {
