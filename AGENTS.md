@@ -115,11 +115,16 @@ npm run validate:docs        # links .md + .mom + specs
 npm run typecheck:ratchet    # tsc do cliente: erros só podem cair
 npm run ci                   # gauntlet + validate + jest
 
+# Prova em celular (DEC-55), com cliente e servidor de jogo no ar
+node ferramentas/celular.mjs [--largura 390] [--altura 844]   # Chrome próprio + emulação CDP; GET /medir, POST /clicar, /tamanho, /foto, /fim
+
 # Servidor (em server/)
 npm test                     # domínio, aplicação, contratos (memória + PostgreSQL/PGlite)
 npm run test:coverage        # com limiares de cobertura
 TEST_DATABASE_URL=postgres://… npm test   # + PostgreSQL real e concorrência multi-conexão
 ```
+
+> Por que emular, e não redimensionar a janela: nesta máquina a janela do Chrome não aceita redimensionar, a altura útil da tela (672 px) não comporta um celular de 844, e o Chrome impõe largura mínima (inclusive no headless, que dá 512 px). A emulação dá o tamanho exato. Para tamanhos reais até uns 640 px de altura, uma janela em modo app (`chrome --app=URL --window-size=404,<altura>`) também serve.
 
 Node.js: nesta máquina há um Node 22 LTS **portátil** em `%LOCALAPPDATA%\Programs\node-portable` (fora do PATH do sistema).
 
