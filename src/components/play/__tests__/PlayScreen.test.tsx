@@ -128,7 +128,7 @@ describe('PlayScreen', () => {
     expect(screen.getByText('×2')).toBeInTheDocument();
     expect(screen.getByText(/4,0 kg/)).toBeInTheDocument();
     expect(screen.getByText('10.5')).toBeInTheDocument();
-    expect(screen.getByText('Clique num hexágono para ver as ações.')).toBeInTheDocument();
+    expect(screen.getByText('Selecione um hexágono para ver as ações.')).toBeInTheDocument();
 
     expect(screen.queryByTestId('selection')).toBeNull();
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
@@ -215,6 +215,37 @@ describe('PlayScreen', () => {
     expect(journal).toHaveTextContent('Começou: coletar Madeira');
   });
 
+  it('barra de status: nome, local e conexão (Cap. III 2.1)', () => {
+    render(<PlayScreen session={session()} />);
+    const bar = screen.getByRole('banner');
+    expect(bar).toHaveTextContent('Ana');
+    expect(bar).toHaveTextContent('Floresta · Q 0, R 0');
+    expect(bar).toHaveTextContent('online');
+  });
+
+  it('barra inferior: Mapa, Inventário e Skills trocam a tela; Clã e Social "em breve"', () => {
+    render(<PlayScreen session={session()} />);
+    const nav = screen.getByRole('navigation', { name: 'Telas do jogo' });
+    const map = screen.getByRole('button', { name: 'Mapa' });
+    expect(map).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('region', { name: 'Mundo' })).not.toHaveClass('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Inventário' }));
+    expect(screen.getByRole('button', { name: 'Inventário' })).toHaveAttribute('aria-current', 'page');
+    expect(map).not.toHaveAttribute('aria-current');
+    // no celular só a tela atual aparece; no desktop (lg) tudo continua lado a lado
+    expect(screen.getByRole('region', { name: 'Mundo' })).toHaveClass('hidden', 'lg:flex');
+    expect(screen.getByTestId('pane-inventory')).not.toHaveClass('hidden');
+    expect(screen.getByTestId('pane-skills')).toHaveClass('hidden', 'lg:block');
+    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
+    expect(screen.getByTestId('pane-skills')).not.toHaveClass('hidden');
+    for (const name of ['Clã (em breve)', 'Social (em breve)']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(nav).toHaveClass('lg:hidden');
+    // Conta (sair e LGPD) fica na barra de status, fora dos 5 ícones do Cap. III
+    fireEvent.click(screen.getByRole('button', { name: 'Conta' }));
+    expect(screen.getByTestId('pane-account')).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: 'Conta' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('sem ação em andamento mostra que está livre', () => {
     render(<PlayScreen session={session()} />);
     expect(screen.getByText('Livre para agir.')).toBeInTheDocument();
@@ -227,6 +258,6 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Você não tem a ferramenta necessária.')).toBeInTheDocument();
     expect(screen.getByText('Coletar Madeira')).toBeDisabled();
     rerender(<PlayScreen session={{ ...s, viewport: { ...VIEW, tiles: VIEW.tiles.slice(1) } }} />);
-    expect(screen.getByText('Clique num hexágono para ver as ações.')).toBeInTheDocument();
+    expect(screen.getByText('Selecione um hexágono para ver as ações.')).toBeInTheDocument();
   });
 });

@@ -3,11 +3,8 @@ import { hexPolygon, type Point } from '@/lib/game-client/hex-layout';
 import type { Axial } from '@/lib/game-client/protocol';
 import { SELECTION_RING } from '@/lib/game-client/theme';
 
-/** "Q 3, R −2" (Cap. III 2.1: local na barra de status e no tooltip). */
-export function formatCoord({ q, r }: Axial): string {
-  const n = (v: number) => (v < 0 ? `−${-v}` : String(v));
-  return `Q ${n(q)}, R ${n(r)}`;
-}
+// O formato de coordenada mora no view-model (puro); reexportado aqui para os mapas.
+export { formatCoord } from '@/lib/game-client/view-model';
 
 /** Contorno duplo (escuro sob âmbar): ao menos uma camada passa de 3:1 contra qualquer terreno (WCAG 1.4.11). */
 export function SelectionRing({ center, size }: { center: Point; size: number }) {

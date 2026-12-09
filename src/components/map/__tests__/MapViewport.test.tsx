@@ -185,6 +185,13 @@ describe('MapViewport (câmera dos mapas)', () => {
       expect(transform()).toBe('translate(500 200) scale(1)');
       act(() => notify()); // mesmo tamanho: nada muda
       expect(transform()).toBe('translate(500 200) scale(1)');
+      // mapa escondido (display: none, outra tela no celular) mede 0: ignora, para a câmera não pular
+      width = 0;
+      act(() => notify());
+      expect(transform()).toBe('translate(500 200) scale(1)');
+      width = 1000;
+      act(() => notify());
+      expect(transform()).toBe('translate(500 200) scale(1)');
     } finally {
       spyW.mockRestore();
       spyH.mockRestore();

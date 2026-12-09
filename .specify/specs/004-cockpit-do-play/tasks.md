@@ -48,8 +48,11 @@
 
 ## Incremento 5 — Anatomia mobile first
 
-- [ ] T-501: barra de status
-- [ ] T-502: barra inferior (Mapa, Inventário, Skills; Clã e Social "em breve") e layout desktop
+- [x] T-501: barra de status
+  - Evidência (2026-12-08): `Cockpit.tsx` (`StatusBar`): nome, local "Montanha · Q 0, R 0" (`locationText` e `formatCoord`, puros, no `view-model`; o `journal` e os mapas usam o mesmo formato) e conexão. Testes vermelhos antes (6 falhas), verdes depois. Vitais ficam fora (FR-012)
+- [x] T-502: barra inferior (Mapa, Inventário, Skills; Clã e Social "em breve") e layout desktop
+  - Evidência (2026-12-08): `BottomNav` com `aria-current`; Sair e LGPD num botão "Conta" da barra de status (o Cap. III fixa os 5 ícones). As telas só mudam a visibilidade no celular; no desktop (lg) tudo fica lado a lado, sem funções exclusivas. O cockpit tem altura fixa (`100dvh`): o mapa não rola a página. Ao vivo no desktop (1280 × 529): sem rolagem, botões de zoom visíveis, painel lateral rolando sozinho, barra inferior escondida. No celular, numa janela *popup* de 398 × 544 medida por JavaScript (o `iframe` é barrado pelo próprio `X-Frame-Options: DENY`, que fica; não há captura de tela nessa largura): sem rolagem; barra inferior no rodapé; Mapa, Inventário, Skills e Conta aparecem uma por vez; Clã e Social desabilitados; ao voltar ao Mapa, o marcador está no centro exato
+  - Bug evitado com teste antes do código: o mapa escondido mede 0 e a câmera pularia para o tamanho padrão; `useMapCamera` ignora medidas 0. Também resolve a rolagem horizontal do incremento 4 (o mapa não é mais `aspect-square`)
 
 ## Incremento 6 — Inventário, Skills e Jornada Inaugural
 

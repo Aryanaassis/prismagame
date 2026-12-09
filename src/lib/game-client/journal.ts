@@ -3,7 +3,7 @@
  * WebSocket + catálogo → texto. O estado continua vindo do servidor; o diário só narra o que aconteceu.
  */
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
-import { skillLabel } from './view-model';
+import { formatCoord, skillLabel } from './view-model';
 
 /** Entradas guardadas na sessão. PROVISÓRIO (spec 004 Q3). */
 export const JOURNAL_MAX = 50;
@@ -26,8 +26,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   OFFLINE: 'o personagem saiu do jogo',
 };
 
-const minus = (v: number) => (v < 0 ? `−${-v}` : String(v));
-const coordText = ({ q, r }: Axial) => `Q ${minus(q)}, R ${minus(r)}`;
+const coordText = formatCoord;
 const isAxial = (v: unknown): v is Axial => typeof v === 'object' && v !== null && typeof (v as Axial).q === 'number' && typeof (v as Axial).r === 'number';
 
 function itemName(itemId: string, catalog: Catalog | null): string {

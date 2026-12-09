@@ -1,4 +1,4 @@
-import { actionProgress, errorMessage, formatKg, formatSkill, skillLabel, tileActions } from '../view-model';
+import { actionProgress, errorMessage, formatCoord, formatKg, formatSkill, locationText, skillLabel, tileActions } from '../view-model';
 import type { Catalog, CharacterState, Tile } from '../protocol';
 
 const CATALOG: Catalog = {
@@ -103,5 +103,19 @@ describe('skillLabel', () => {
     expect(skillLabel('mining')).toBe('Mineração');
     expect(skillLabel('foraging')).toBe('Coleta');
     expect(skillLabel('alquimia')).toBe('alquimia');
+  });
+});
+
+describe('local na barra de status (Cap. III 2.1: "Montanha · Q 3, R −2")', () => {
+  const tiles = [{ coord: { q: 3, r: -2 }, terrain: 'MOUNTAIN', resources: {} }];
+  it('formatCoord usa o sinal de menos tipográfico', () => {
+    expect(formatCoord({ q: 3, r: -2 })).toBe('Q 3, R −2');
+    expect(formatCoord({ q: -1, r: 0 })).toBe('Q −1, R 0');
+  });
+  it('bioma do hex onde o personagem está, mais as coordenadas', () => {
+    expect(locationText({ q: 3, r: -2 }, tiles, (t) => (t === 'MOUNTAIN' ? 'Montanha' : t))).toBe('Montanha · Q 3, R −2');
+  });
+  it('fora do viewport carregado, só as coordenadas', () => {
+    expect(locationText({ q: 0, r: 0 }, tiles, (t) => t)).toBe('Q 0, R 0');
   });
 });

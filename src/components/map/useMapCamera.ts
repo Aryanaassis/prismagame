@@ -73,7 +73,9 @@ function useViewSize(wrapRef: RefObject<HTMLDivElement | null>, setCam: SetCam) 
     const el = wrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const next = { width: el.clientWidth || DEFAULT_VIEW.width, height: el.clientHeight || DEFAULT_VIEW.height };
+      // Escondido (display: none, outra tela no celular) mede 0: mantém a última medida, sem pular a câmera.
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      const next = { width: el.clientWidth, height: el.clientHeight };
       const prev = viewRef.current;
       if (next.width === prev.width && next.height === prev.height) return;
       viewRef.current = next;

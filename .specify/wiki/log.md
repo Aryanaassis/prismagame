@@ -189,3 +189,11 @@
 - Achados: (1) o wrapper `ui/progress.tsx` engolia `value`, e nenhuma barra do site informava o valor ao leitor de tela. Corrigido. (2) Erro meu: o diário mostrava "woodcutting +1", porque supus que o id da skill era o nome e esqueci os décimos. Corrigido com teste; o mapa de nomes virou `skillLabel`. (3) O painel mais alto esticava o mapa quadrado e criava rolagem horizontal. Contido até o incremento 5.
 - Prova ao vivo depois de reiniciar o servidor de dev: barra a 25%, notificação "+1 Madeira · Lenhador +0,1", diário com 6 entradas, sem rolagem horizontal.
 - Evidência: `npm run ci` PASS (57 suítes e 359 testes); catraca 64.
+
+## 2026-12-08 — Spec 004, incremento 5 (anatomia mobile first) concluído
+
+- Cockpit de altura fixa: barra de status (nome, local "Montanha · Q 0, R 0", conexão, botão Conta no celular), mapa e painéis, barra inferior com Mapa, Inventário, Skills, Clã e Social (os dois últimos "em breve"). No celular uma tela por vez; no desktop tudo lado a lado. As telas só mudam a visibilidade.
+- `formatCoord` e `locationText` foram para o `view-model` (puro); o diário e os mapas usam o mesmo formato.
+- Prova ao vivo: desktop sem rolagem de página, com os botões de zoom visíveis. Celular numa janela *popup* de 398 × 544, medida por JavaScript: o `iframe` usado na arqueologia não serve aqui porque o próprio site manda `X-Frame-Options: DENY` (fica assim). Não há captura nessa largura.
+- Bug evitado antes de acontecer: com o mapa escondido, o `ResizeObserver` mede 0 e a câmera pularia; agora a medida 0 é ignorada (teste primeiro).
+- Evidência: `npm run ci` PASS; catraca 64 (a tipagem dos ícones subiu para 69 no primeiro corte e foi corrigida com `LucideIcon`).

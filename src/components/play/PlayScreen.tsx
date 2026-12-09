@@ -6,9 +6,11 @@ import type { GameSession } from '@/hooks/useGame';
 import type { Tile } from '@/lib/game-client/protocol';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
-import { HexMap } from './HexMap';
 import { InventoryPanel, SkillsPanel, TileMenu } from './SidePanels';
 import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
+import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
+import { HexMap, terrainLabel } from './HexMap';
+import { locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 
 /** Relógio de parede para a contagem regressiva (só exibição; o servidor decide o fim da ação). */
@@ -33,43 +35,53 @@ function ErrorBanner({ message, onDismiss }: { message: string | null; onDismiss
   );
 }
 
-function StatusHeader({ name, connected }: { name: string; connected: boolean }) {
-  return (
-    <div className="flex items-center justify-between">
-      <h1 className="text-lg font-semibold">{name}</h1>
-      <span className={connected ? 'text-xs text-emerald-500' : 'text-xs text-amber-500'}>{connected ? 'online' : 'reconectando…'}</span>
-    </div>
-  );
-}
-
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
+  const [screen, setScreen] = useState<Screen>('map');
   const now = useNow();
   const { character, viewport, catalog, events } = session;
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
-  if (!character || !viewport) return <p className="text-center text-muted-foreground">Carregando o mundo…</p>;
+  if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const current = viewport.tiles.find((t) => selected !== null && t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
+  const pane = (own: Screen) => `${paneClass(screen, own)} space-y-3`;
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
-      <section className="aspect-square min-w-0 rounded-lg border bg-background p-2" aria-label="Mundo">
-        <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
-      </section>
-      <aside className="space-y-4">
-        <StatusHeader name={character.name} connected={session.connected} />
-        <ActiveActions character={character} catalog={catalog} now={now} />
-        {current && catalog ? (
-          <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
-        ) : (
-          <p className="text-sm text-muted-foreground">Clique num hexágono para ver as ações.</p>
-        )}
-        <JournalPanel entries={journal} />
-        <InventoryPanel character={character} catalog={catalog} />
-        <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
-        <Button variant="ghost" className="w-full" onClick={() => void session.signOut()}>
-          Sair
-        </Button>
-        <AccountPanel onDelete={session.deleteAccount} />
-      </aside>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <StatusBar
+        name={character.name}
+        location={locationText(character.position, viewport.tiles, terrainLabel)}
+        connected={session.connected}
+        screen={screen}
+        onAccount={() => setScreen(screen === 'account' ? 'map' : 'account')}
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:p-4">
+        <section aria-label="Mundo" className={`${paneClass(screen, 'map', 'lg:flex')} min-h-0 flex-1 rounded-lg border bg-background p-1 ${screen === 'map' ? 'flex' : ''}`}>
+          <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
+        </section>
+        <aside className={`min-h-0 space-y-3 overflow-y-auto lg:max-h-none ${screen === 'map' ? 'max-h-[45%]' : 'flex-1'}`}>
+          <div data-testid="pane-map" className={pane('map')}>
+            <ActiveActions character={character} catalog={catalog} now={now} />
+            {current && catalog ? (
+              <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Selecione um hexágono para ver as ações.</p>
+            )}
+            <JournalPanel entries={journal} />
+          </div>
+          <div data-testid="pane-inventory" className={pane('inventory')}>
+            <InventoryPanel character={character} catalog={catalog} />
+          </div>
+          <div data-testid="pane-skills" className={pane('skills')}>
+            <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
+          </div>
+          <div data-testid="pane-account" className={pane('account')}>
+            <Button variant="ghost" className="w-full" onClick={() => void session.signOut()}>
+              Sair
+            </Button>
+            <AccountPanel onDelete={session.deleteAccount} />
+          </div>
+        </aside>
+      </div>
+      <BottomNav screen={screen} onChange={setScreen} />
       <Notifications entries={journal} />
     </div>
   );
@@ -94,8 +106,10 @@ function PhaseBody({ session }: { session: GameSession }) {
 }
 
 export function PlayScreen({ session }: { session: GameSession }) {
+  // Jogando, a tela é o cockpit de altura fixa (mapa sem rolar a página); nas outras fases, página comum.
+  const playing = session.phase === 'playing';
   return (
-    <main className="min-h-screen bg-background p-4">
+    <main className={playing ? 'flex h-[100dvh] flex-col bg-background' : 'min-h-screen bg-background p-4'}>
       <ErrorBanner message={session.error} onDismiss={session.dismissError} />
       <PhaseBody session={session} />
     </main>

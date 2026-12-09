@@ -2,7 +2,7 @@
  * Lógica de apresentação pura (testável sem DOM). Dicas ao jogador — o servidor continua decidindo.
  */
 import { hexDistance } from './hex-layout';
-import type { Catalog, CharacterState, Tile } from './protocol';
+import type { Axial, Catalog, CharacterState, Tile } from './protocol';
 
 export type TileAction =
   | { kind: 'gather'; resourceId: string; label: string; enabled: boolean; hint?: string }
@@ -18,6 +18,19 @@ const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador',
 /** Nome da skill para o jogador; id desconhecido aparece cru (nunca some). */
 export function skillLabel(skillId: string): string {
   return SKILL_LABEL[skillId] ?? skillId;
+}
+
+const minus = (v: number) => (v < 0 ? `−${-v}` : String(v));
+
+/** "Q 3, R −2", com o sinal de menos tipográfico (Cap. III 2.1). */
+export function formatCoord({ q, r }: Axial): string {
+  return `Q ${minus(q)}, R ${minus(r)}`;
+}
+
+/** Local da barra de status: "Montanha · Q 3, R −2"; fora do viewport carregado, só as coordenadas. */
+export function locationText(position: Axial, tiles: readonly Tile[], terrainName: (terrain: string) => string): string {
+  const tile = tiles.find((t) => t.coord.q === position.q && t.coord.r === position.r);
+  return tile ? `${terrainName(tile.terrain)} · ${formatCoord(position)}` : formatCoord(position);
 }
 
 export function formatKg(grams: number): string {
