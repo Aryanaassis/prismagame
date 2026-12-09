@@ -115,6 +115,34 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     expect(api.region).toHaveBeenCalledTimes(2);
   });
 
+  it('tela única (DEC-55) no celular: o formulário do hexágono toma o lugar do mapa e "Voltar ao mapa" desfaz', async () => {
+    render(<Harness api={fakeApi()} />);
+    fireEvent.click(await screen.findByRole('gridcell', { name: 'Floresta (0, 0)' }));
+    // no celular o mapa sai de cena; no desktop (lg) continua ao lado do formulário
+    expect(screen.getByTestId('editor-map-column')).toHaveClass('hidden', 'lg:flex');
+    expect(screen.getByTestId('editor-form-column')).not.toHaveClass('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mapa' }));
+    expect(screen.queryByRole('form', { name: 'Editar hexágono' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('editor-map-column')).not.toHaveClass('hidden');
+    expect(screen.getByTestId('editor-form-column')).toHaveClass('hidden', 'lg:block');
+  });
+
+  it('tela única (DEC-55) no celular: lista de itens ou formulário, um de cada vez', async () => {
+    render(<Harness api={fakeApi()} />);
+    await screen.findByRole('gridcell', { name: 'Floresta (0, 0)' });
+    openTab('Editor de Itens');
+    expect(screen.getByTestId('items-list')).not.toHaveClass('hidden');
+    expect(screen.getByTestId('items-form')).toHaveClass('hidden', 'md:block');
+    fireEvent.click(within(screen.getByRole('row', { name: /Machado Primitivo/ })).getByRole('button', { name: 'Editar' }));
+    expect(screen.getByTestId('items-list')).toHaveClass('hidden', 'md:block');
+    expect(screen.getByTestId('items-form')).not.toHaveClass('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar à lista' }));
+    expect(screen.getByTestId('items-list')).not.toHaveClass('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar item' }));
+    expect(screen.getByTestId('items-form')).not.toHaveClass('hidden');
+    expect(within(screen.getByRole('form', { name: 'Editar item' })).getByLabelText('Id')).toHaveValue('');
+  });
+
   it('Editor de Itens: cria e edita; Auditoria: cadeia e registros', async () => {
     const api = fakeApi();
     render(<Harness api={api} />);

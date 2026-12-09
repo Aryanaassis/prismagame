@@ -17,10 +17,12 @@ export function ActiveActions({ character, catalog, now }: { character: Characte
   // Sem startedAt (servidor antigo), não há como desenhar a barra: só o tempo restante.
   const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, job.completesAt, now) * 100);
   return (
-    <section aria-label="Ações Ativas" className="space-y-2 rounded-lg border bg-card p-4">
-      <p className="text-sm font-medium">{label}</p>
-      {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-2" /> : null}
-      <p className="text-xs text-muted-foreground">{remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</p>
+    <section aria-label="Ações Ativas" className="space-y-1.5 rounded-lg border bg-card px-3 py-2">
+      <p className="flex justify-between gap-2 text-sm">
+        <span className="truncate font-medium">{label}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</span>
+      </p>
+      {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-1.5" /> : null}
     </section>
   );
 }
@@ -65,16 +67,19 @@ export function Notifications({ entries }: { entries: readonly JournalEntry[] })
 
 const clock = (at: number) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Diário da sessão: o que aconteceu, mais novo primeiro (só desta sessão: spec 004 Q4). */
+/**
+ * Diário da sessão: o que aconteceu, mais novo primeiro (só desta sessão: spec 004 Q4). A lista é de tamanho não
+ * limitado, então é uma das rolagens permitidas pela DEC-55, dentro da área fixa da tela.
+ */
 export function JournalPanel({ entries }: { entries: readonly JournalEntry[] }) {
   const title = `Diário da sessão (${entries.length})`;
   return (
-    <details role="group" aria-label={title} className="rounded-lg border bg-card p-4 text-sm">
-      <summary className="cursor-pointer font-medium">{title}</summary>
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col rounded-lg border bg-card p-3 text-sm">
+      <h2 className="font-medium">{title}</h2>
       {entries.length === 0 ? (
         <p className="mt-2 text-muted-foreground">Nada aconteceu ainda.</p>
       ) : (
-        <ol className="mt-2 space-y-1">
+        <ol className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
           {entries.map((e) => (
             <li key={e.id} className="flex gap-2">
               <time className="shrink-0 text-muted-foreground" dateTime={new Date(e.at).toISOString()}>
@@ -85,6 +90,6 @@ export function JournalPanel({ entries }: { entries: readonly JournalEntry[] }) 
           ))}
         </ol>
       )}
-    </details>
+    </section>
   );
 }

@@ -210,7 +210,7 @@ describe('PlayScreen', () => {
       jest.advanceTimersByTime(4_000);
     });
     expect(toasts).toBeEmptyDOMElement();
-    const journal = screen.getByRole('group', { name: 'Diário da sessão (2)' });
+    const journal = screen.getByRole('region', { name: 'Diário da sessão (2)' });
     expect(journal).toHaveTextContent('+3 Madeira');
     expect(journal).toHaveTextContent('Começou: coletar Madeira');
   });
@@ -223,28 +223,36 @@ describe('PlayScreen', () => {
     expect(bar).toHaveTextContent('online');
   });
 
-  it('barra inferior: Mapa, Inventário e Skills trocam a tela; Clã e Social "em breve"', () => {
+  it('tela única (DEC-55): a barra de 5 ícones troca o painel; o mapa fica sempre à vista no desktop', () => {
     render(<PlayScreen session={session()} />);
     const nav = screen.getByRole('navigation', { name: 'Telas do jogo' });
+    // a mesma barra no celular e no desktop: o painel mostra uma tela por vez em qualquer largura
+    expect(nav).not.toHaveClass('lg:hidden');
     const map = screen.getByRole('button', { name: 'Mapa' });
     expect(map).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Mundo' })).not.toHaveClass('hidden');
     fireEvent.click(screen.getByRole('button', { name: 'Inventário' }));
     expect(screen.getByRole('button', { name: 'Inventário' })).toHaveAttribute('aria-current', 'page');
     expect(map).not.toHaveAttribute('aria-current');
-    // no celular só a tela atual aparece; no desktop (lg) tudo continua lado a lado
+    // no celular o mapa dá lugar à tela; no desktop ele continua ao lado
     expect(screen.getByRole('region', { name: 'Mundo' })).toHaveClass('hidden', 'lg:flex');
     expect(screen.getByTestId('pane-inventory')).not.toHaveClass('hidden');
-    expect(screen.getByTestId('pane-skills')).toHaveClass('hidden', 'lg:block');
+    expect(screen.getByTestId('pane-map')).toHaveClass('hidden');
+    expect(screen.getByTestId('pane-map')).not.toHaveClass('lg:flex');
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     expect(screen.getByTestId('pane-skills')).not.toHaveClass('hidden');
+    expect(screen.getByTestId('pane-inventory')).toHaveClass('hidden');
     for (const name of ['Clã (em breve)', 'Social (em breve)']) expect(screen.getByRole('button', { name })).toBeDisabled();
-    expect(nav).toHaveClass('lg:hidden');
-    // Conta (sair e LGPD) fica na barra de status, fora dos 5 ícones do Cap. III
-    fireEvent.click(screen.getByRole('button', { name: 'Conta' }));
-    expect(screen.getByTestId('pane-account')).not.toHaveClass('hidden');
-    expect(screen.getByRole('button', { name: 'Conta' })).toHaveAttribute('aria-pressed', 'true');
+    // Diário e Conta ficam na barra de status (o Cap. III fixa os 5 ícones da barra inferior)
+    for (const [button, pane] of [['Diário', 'pane-journal'], ['Conta', 'pane-account']] as const) {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(screen.getByTestId(pane)).not.toHaveClass('hidden');
+      expect(screen.getByRole('button', { name: button })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(screen.getByTestId('pane-map')).not.toHaveClass('hidden');
+    }
   });
+
 
   it('sem ação em andamento mostra que está livre', () => {
     render(<PlayScreen session={session()} />);

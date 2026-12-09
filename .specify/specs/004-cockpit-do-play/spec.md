@@ -88,6 +88,7 @@ Scenario: Celular
 | FR-015 | Tela de Skills: cabeçalho "Total / Limite" (ex.: 12,3 / 700,0), barra por skill e cadeado (aberto ou fechado) no lugar do *switch* | P2 |
 | FR-016 | Jornada Inaugural: no primeiro acesso de um personagem, brilho no próprio marcador e num vizinho com recurso; na 1ª coleta, o ícone do Inventário pisca uma vez; na 1ª subida de skill, o de Skills. O estado "já visto" fica no cliente, por personagem | P2 |
 | FR-017 | O Editor Cartográfico usa a mesma geometria e a mesma câmera (FR-001, FR-004, FR-005) | P2 |
+| FR-018 | **Tela única** (DEC-55, diretriz do PO em 2026-12-08): `/play` e `/editor` cabem inteiros no viewport, no celular e no desktop; a página nunca rola. No desktop, o painel ao lado do mapa mostra uma tela por vez, com a mesma barra de 5 ícones; Diário e Conta ficam na barra de status. Rolagem só nas listas de tamanho não limitado (itens do inventário, diário, tabelas do editor), dentro de uma área fixa | P1 |
 
 ## Success Criteria
 
@@ -96,6 +97,7 @@ Scenario: Celular
 - [ ] SC-003: servidor com `startedAt` nos dois adaptadores (contrato) e cobertura ≥ 95% linhas / ≥ 90% ramos
 - [ ] SC-004: contraste ≥ 4,5:1 do texto e ≥ 3:1 do destaque sobre o fundo e o painel, medidos em teste
 - [ ] SC-005: prova ao vivo, desktop e 390 px: arrastar, zoom, centrar em mim, coletar com barra e notificação "+N item", navegar pela barra inferior; Editor Cartográfico com a nova geometria
+- [ ] SC-007: medição ao vivo (desktop e ~390 px): `scrollHeight` = altura da janela em toda fase e tela; os únicos elementos com rolagem interna são as listas permitidas no FR-018
 - [ ] SC-006: `npm run ci` PASS, Gauntlet sem regressão, catraca de tipagem sem regressão, `next build` verde
 
 ## Key Entities (arquivos tocados)

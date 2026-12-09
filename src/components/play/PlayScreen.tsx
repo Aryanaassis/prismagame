@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
-import type { Tile } from '@/lib/game-client/protocol';
+import type { CharacterState, Tile } from '@/lib/game-client/protocol';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { InventoryPanel, SkillsPanel, TileMenu } from './SidePanels';
@@ -35,6 +35,52 @@ function ErrorBanner({ message, onDismiss }: { message: string | null; onDismiss
   );
 }
 
+interface SidePanesProps {
+  screen: Screen;
+  session: GameSession;
+  character: CharacterState;
+  current: Tile | null;
+  journal: readonly JournalEntry[];
+  now: number;
+}
+
+/**
+ * Painel ao lado do mapa: uma tela por vez (DEC-55). `overflow-y-auto` é só rede de segurança: com a página fixa,
+ * um painel mais alto que a janela ficaria inalcançável; nas medições ao vivo ele nunca chega a rolar.
+ */
+function SidePanes(props: SidePanesProps) {
+  const { screen, session, character, current, journal, now } = props;
+  const { catalog } = session;
+  const onMap = screen === 'map';
+  return (
+    <aside className={`flex min-h-0 flex-col overflow-y-auto ${onMap ? 'shrink-0' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
+      <div data-testid="pane-map" className={paneClass(screen, 'map')}>
+        <ActiveActions character={character} catalog={catalog} now={now} />
+        {current && catalog ? (
+          <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Selecione um hexágono para ver as ações.</p>
+        )}
+      </div>
+      <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
+        <InventoryPanel character={character} catalog={catalog} />
+      </div>
+      <div data-testid="pane-skills" className={paneClass(screen, 'skills')}>
+        <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
+      </div>
+      <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
+        <JournalPanel entries={journal} />
+      </div>
+      <div data-testid="pane-account" className={paneClass(screen, 'account')}>
+        <AccountPanel onDelete={session.deleteAccount} />
+        <Button variant="ghost" className="w-full" onClick={() => void session.signOut()}>
+          Sair
+        </Button>
+      </div>
+    </aside>
+  );
+}
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const [screen, setScreen] = useState<Screen>('map');
@@ -43,43 +89,26 @@ function GameView({ session }: { session: GameSession }) {
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const current = viewport.tiles.find((t) => selected !== null && t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
-  const pane = (own: Screen) => `${paneClass(screen, own)} space-y-3`;
+  const onMap = screen === 'map';
+  // Tela única (DEC-55): celular = coluna (status, conteúdo, barra); desktop = grade com o mapa à esquerda e o painel
+  // de uma tela por vez à direita. `lg:contents` faz do mapa e do painel células da grade no desktop.
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_360px]">
       <StatusBar
         name={character.name}
         location={locationText(character.position, viewport.tiles, terrainLabel)}
         connected={session.connected}
         screen={screen}
-        onAccount={() => setScreen(screen === 'account' ? 'map' : 'account')}
+        onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)] lg:gap-4 lg:p-4">
-        <section aria-label="Mundo" className={`${paneClass(screen, 'map', 'lg:flex')} min-h-0 flex-1 rounded-lg border bg-background p-1 ${screen === 'map' ? 'flex' : ''}`}>
+      <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
+        <section
+          aria-label="Mundo"
+          className={`${onMap ? 'flex' : 'hidden'} min-h-0 flex-1 rounded-lg border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
+        >
           <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
         </section>
-        <aside className={`min-h-0 space-y-3 overflow-y-auto lg:max-h-none ${screen === 'map' ? 'max-h-[45%]' : 'flex-1'}`}>
-          <div data-testid="pane-map" className={pane('map')}>
-            <ActiveActions character={character} catalog={catalog} now={now} />
-            {current && catalog ? (
-              <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
-            ) : (
-              <p className="text-sm text-muted-foreground">Selecione um hexágono para ver as ações.</p>
-            )}
-            <JournalPanel entries={journal} />
-          </div>
-          <div data-testid="pane-inventory" className={pane('inventory')}>
-            <InventoryPanel character={character} catalog={catalog} />
-          </div>
-          <div data-testid="pane-skills" className={pane('skills')}>
-            <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
-          </div>
-          <div data-testid="pane-account" className={pane('account')}>
-            <Button variant="ghost" className="w-full" onClick={() => void session.signOut()}>
-              Sair
-            </Button>
-            <AccountPanel onDelete={session.deleteAccount} />
-          </div>
-        </aside>
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} />
       </div>
       <BottomNav screen={screen} onChange={setScreen} />
       <Notifications entries={journal} />
@@ -106,10 +135,11 @@ function PhaseBody({ session }: { session: GameSession }) {
 }
 
 export function PlayScreen({ session }: { session: GameSession }) {
-  // Jogando, a tela é o cockpit de altura fixa (mapa sem rolar a página); nas outras fases, página comum.
+  // Jogando, o cockpit é fixo na janela (DEC-55): não entra na altura do documento, então nada empurra a página
+  // (nem o arredondamento do 100dvh, nem os elementos invisíveis do Next). Nas outras fases, página comum.
   const playing = session.phase === 'playing';
   return (
-    <main className={playing ? 'flex h-[100dvh] flex-col bg-background' : 'min-h-screen bg-background p-4'}>
+    <main className={playing ? 'fixed inset-0 flex flex-col bg-background' : 'min-h-screen bg-background p-4'}>
       <ErrorBanner message={session.error} onDismiss={session.dismissError} />
       <PhaseBody session={session} />
     </main>

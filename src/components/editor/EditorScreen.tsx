@@ -85,14 +85,20 @@ function MapTab({ editor }: { editor: EditorSession }) {
   const cells = regionCells(region.center, region.radius, region.tiles);
   const current: RegionCell | null = selected ? (cells.find((c) => c.coord.q === selected.q && c.coord.r === selected.r) ?? null) : null;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-2">
+    // Tela única (DEC-55): no desktop, mapa e formulário lado a lado; no celular, o formulário toma o lugar do mapa.
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div data-testid="editor-map-column" className={`${current ? 'hidden' : 'flex'} min-h-0 flex-col gap-2 lg:flex`}>
         <RegionControls view={editor.view} onGo={(center, radius) => void editor.loadRegion(center, radius)} />
-        <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mapa da região">
+        <section className="min-h-0 flex-1 rounded-lg border bg-background p-1" aria-label="Mapa da região">
           <RegionMap cells={cells} center={region.center} selected={selected} onSelect={(cell) => setSelected(cell.coord)} />
         </section>
       </div>
-      <aside>
+      <aside data-testid="editor-form-column" className={`${current ? '' : 'hidden '}min-h-0 space-y-2 overflow-y-auto lg:block`}>
+        {current ? (
+          <Button type="button" variant="link" className="h-auto p-0 lg:hidden" onClick={() => setSelected(null)}>
+            Voltar ao mapa
+          </Button>
+        ) : null}
         {current ? (
           <TileForm
             cell={current}
@@ -113,7 +119,7 @@ function Messages({ editor }: { editor: EditorSession }) {
   return (
     <div
       role={editor.error ? 'alert' : 'status'}
-      className={`mb-4 flex items-center justify-between rounded-md border px-4 py-2 text-sm ${editor.error ? 'border-destructive bg-destructive/10' : 'border-emerald-600 bg-emerald-600/10'}`}
+      className={`mb-2 flex shrink-0 items-center justify-between rounded-md border px-4 py-2 text-sm ${editor.error ? 'border-destructive bg-destructive/10' : 'border-emerald-600 bg-emerald-600/10'}`}
     >
       <span>{editor.error ?? editor.notice}</span>
       <Button variant="ghost" size="sm" onClick={editor.dismiss}>
@@ -125,19 +131,19 @@ function Messages({ editor }: { editor: EditorSession }) {
 
 function EditorTabs({ editor }: { editor: EditorSession }) {
   return (
-    <Tabs defaultValue="mapa">
+    <Tabs defaultValue="mapa" className="flex min-h-0 flex-1 flex-col">
       <TabsList>
         <TabsTrigger value="mapa">Editor Cartográfico</TabsTrigger>
         <TabsTrigger value="itens">Editor de Itens</TabsTrigger>
         <TabsTrigger value="auditoria">Auditoria</TabsTrigger>
       </TabsList>
-      <TabsContent value="mapa">
+      <TabsContent value="mapa" className="min-h-0 flex-1">
         <MapTab editor={editor} />
       </TabsContent>
-      <TabsContent value="itens">
+      <TabsContent value="itens" className="min-h-0 flex-1">
         {editor.catalog ? <ItemsPanel catalog={editor.catalog} onSave={editor.saveItem} /> : null}
       </TabsContent>
-      <TabsContent value="auditoria">
+      <TabsContent value="auditoria" className="min-h-0 flex-1">
         <AuditPanel audit={editor.audit} onRefresh={editor.loadAudit} />
       </TabsContent>
     </Tabs>
@@ -166,8 +172,9 @@ function PhaseBody({ editor }: { editor: EditorSession }) {
 
 export function EditorScreen({ editor }: { editor: EditorSession }) {
   return (
-    <main className="min-h-screen bg-background p-4">
-      <header className="mb-4 flex items-center justify-between">
+    // Tela única (DEC-55): a página tem a altura da janela e nunca rola; só as listas rolam, cada uma na sua área.
+    <main className="fixed inset-0 flex flex-col bg-background p-3">
+      <header className="mb-2 flex shrink-0 items-center justify-between">
         <h1 className="text-lg font-semibold">Prismma Eternal — Editor do mundo</h1>
         <div className="flex gap-2">
           <Button asChild variant="link">

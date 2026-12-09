@@ -54,6 +54,15 @@
   - Evidência (2026-12-08): `BottomNav` com `aria-current`; Sair e LGPD num botão "Conta" da barra de status (o Cap. III fixa os 5 ícones). As telas só mudam a visibilidade no celular; no desktop (lg) tudo fica lado a lado, sem funções exclusivas. O cockpit tem altura fixa (`100dvh`): o mapa não rola a página. Ao vivo no desktop (1280 × 529): sem rolagem, botões de zoom visíveis, painel lateral rolando sozinho, barra inferior escondida. No celular, numa janela *popup* de 398 × 544 medida por JavaScript (o `iframe` é barrado pelo próprio `X-Frame-Options: DENY`, que fica; não há captura de tela nessa largura): sem rolagem; barra inferior no rodapé; Mapa, Inventário, Skills e Conta aparecem uma por vez; Clã e Social desabilitados; ao voltar ao Mapa, o marcador está no centro exato
   - Bug evitado com teste antes do código: o mapa escondido mede 0 e a câmera pularia para o tamanho padrão; `useMapCamera` ignora medidas 0. Também resolve a rolagem horizontal do incremento 4 (o mapa não é mais `aspect-square`)
 
+## Incremento 5b — Tela única (DEC-55)
+
+- [x] T-511: `/play` sem rolagem de página: painel do desktop com uma tela por vez e a barra de 5 ícones; Diário e Conta na barra de status; painéis compactos
+  - Evidência (2026-12-08): testes de navegação reescritos antes do código (vermelho com 2 falhas, depois verde). Cockpit `fixed inset-0`: o `main` media 585,33 px numa janela de 585 e os elementos invisíveis do Next somavam 2 px de rolagem; fixo na janela, ele não entra na altura do documento. Painéis compactos: miniatura do bioma, Ações Ativas numa linha, cartões sem o espaçamento do shadcn. `overflow-y-auto` no painel só como rede de segurança (nunca rola nas medições)
+- [x] T-512: `/editor` sem rolagem de página (mapa ocupa o espaço livre; formulário e tabelas em área fixa)
+  - Evidência (2026-12-08): testes do editor vermelhos antes (2 falhas). No celular, o formulário do hexágono toma o lugar do mapa ("Voltar ao mapa"), e o Editor de Itens mostra a lista ou o formulário ("Criar item", "Voltar à lista"); formulários em duas colunas. Primeira medição: mapa de 75 px e dois formulários rolando no celular, e o de itens rolando no desktop. Depois da correção: zero
+- [x] T-513: medição ao vivo (SC-007) em desktop e ~390 px
+  - Evidência (2026-12-08): script que percorre cada tela e mede rolagem da página (V e H), elementos com rolagem interna ativa e elementos cortados. `/play` (escolha de personagem, Mapa com hexágono selecionado, Inventário, Skills, Diário, Conta) e `/editor` (Cartográfico com e sem formulário, Itens com e sem formulário, Auditoria), em 1266 × 544 e 398 × 544 (janela *popup*): **0 em tudo**. No celular com hexágono selecionado, o mapa fica com 227 px numa janela de 544. `npm run ci` PASS (57 suítes e 366 testes); catraca 64
+
 ## Incremento 6 — Inventário, Skills e Jornada Inaugural
 
 - [ ] T-601: tela de Inventário (carga, filtro, ordenação, detalhe)

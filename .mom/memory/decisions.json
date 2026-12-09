@@ -386,6 +386,13 @@
       "title": "Spec 004 (Cockpit do /play) antes da Forja",
       "choice": "A spec 004 - Cockpit do /play conforme o Cap. III (tema, camera, Acoes Ativas, notificacoes, barra de status, barra inferior, telas de Inventario e Skills, Jornada Inaugural) e feita antes da Forja (DEC-47), para que as frentes da Fase II nascam sobre a tela nova.",
       "rationale": "Resposta do PO as perguntas do estudo 19 (2026-12-08)."
+    },
+    {
+      "id": "DEC-55",
+      "date": "2026-12-08",
+      "title": "Tela unica: tudo cabe no viewport, sem rolagem",
+      "choice": "Toda tela do produto (/play, /editor e as que vierem) cabe inteira no viewport, no celular e no desktop. Rolagem so quando absolutamente necessaria: listas de tamanho nao limitado (itens do inventario, diario, tabelas do editor), sempre dentro de uma area fixa, nunca a pagina inteira. Quando nao cabe, a tela se divide em telas menores (abas, barra inferior), nao rola.",
+      "rationale": "Diretriz do PO durante a spec 004 (2026-12-08): 'tudo deve caber numa unica tela, evite rolagens, so aceitaremos as absolutamente necessarias'."
     }
   ]
 }

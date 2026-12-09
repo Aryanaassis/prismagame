@@ -31,6 +31,7 @@
    - **alcançabilidade verificada:** um teste prova que toda receita e toda quest são alcançáveis por um personagem novo;
    - **conservação de moeda:** todo saldo muda por lançamento com fonte e destino;
    - **mundo vivo:** surgimento, renascimento e estoque são processos do servidor, nunca sorteio feito só na geração.
+5. **Tela única** (DEC-55): toda tela cabe inteira no viewport, no celular e no desktop. A página nunca rola; quando o conteúdo não cabe, a tela se divide (abas, barra inferior). Rolagem só em listas de tamanho não limitado (itens do inventário, diário, tabelas do editor), dentro de uma área fixa.
 
 ---
 

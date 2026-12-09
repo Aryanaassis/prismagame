@@ -77,9 +77,12 @@ export function TileForm({ cell, catalog, onSave, onDelete }: TileFormProps) {
         {cell.tile ? 'Hexágono' : 'Novo hexágono'} ({cell.coord.q}, {cell.coord.r})
       </h2>
       <TerrainSelect catalog={catalog} value={draft.terrain} onChange={(terrain) => setDraft({ ...draft, terrain })} />
-      {resourceIds.map((id) => (
-        <StockField key={id} id={id} label={resourceLabel(catalog, id)} value={draft.stocks[id] ?? ''} onChange={(v) => setDraft({ ...draft, stocks: { ...draft.stocks, [id]: v } })} />
-      ))}
+      {/* Duas colunas de estoque: o formulário cabe sem rolar (DEC-55). */}
+      <div className="grid grid-cols-2 gap-2">
+        {resourceIds.map((id) => (
+          <StockField key={id} id={id} label={resourceLabel(catalog, id)} value={draft.stocks[id] ?? ''} onChange={(v) => setDraft({ ...draft, stocks: { ...draft.stocks, [id]: v } })} />
+        ))}
+      </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
           {cell.tile ? 'Salvar' : 'Criar'}

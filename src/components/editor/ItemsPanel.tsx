@@ -73,19 +73,22 @@ function ItemForm({ current, catalog, onSave, onNew }: { current: CatalogItem | 
           </Button>
         ) : null}
       </div>
-      <TextField name="id" label="Id" draft={draft} set={setDraft} readOnly={current !== null} placeholder="ex.: iron-axe" />
-      <TextField name="name" label="Nome" draft={draft} set={setDraft} />
-      <div className="space-y-1">
-        <Label htmlFor="item-type">Tipo</Label>
-        <select id="item-type" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
-          {ITEM_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+      {/* Campos em duas colunas: o formulário cabe sem rolar (DEC-55). */}
+      <div className="grid grid-cols-2 gap-2">
+        <TextField name="id" label="Id" draft={draft} set={setDraft} readOnly={current !== null} placeholder="ex.: iron-axe" />
+        <TextField name="name" label="Nome" draft={draft} set={setDraft} />
+        <div className="space-y-1">
+          <Label htmlFor="item-type">Tipo</Label>
+          <select id="item-type" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
+            {ITEM_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <TextField name="weightGrams" label="Peso (gramas)" draft={draft} set={setDraft} />
       </div>
-      <TextField name="weightGrams" label="Peso (gramas)" draft={draft} set={setDraft} />
       <TextField name="toolTag" label="Etiqueta de ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: axe" />
       <Button type="submit" disabled={busy}>
         Salvar item
@@ -97,11 +100,28 @@ function ItemForm({ current, catalog, onSave, onNew }: { current: CatalogItem | 
 /** Editor de Itens (Cap. V): lista do catálogo vigente e formulário de edição ou criação. */
 export function ItemsPanel({ catalog, onSave }: ItemsPanelProps) {
   const [editing, setEditing] = useState<string | null>(null);
+  // No celular, lista ou formulário, um de cada vez (DEC-55); no desktop (md), lado a lado.
+  const [formOpen, setFormOpen] = useState(false);
   const current = editing ? (catalog.items.find((i) => i.id === editing) ?? null) : null;
+  const open = (id: string | null) => {
+    setEditing(id);
+    setFormOpen(true);
+  };
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_320px]">
-      <ItemsTable items={catalog.items} onEdit={setEditing} />
-      <ItemForm current={current} catalog={catalog} onSave={onSave} onNew={() => setEditing(null)} />
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[1fr_320px]">
+      {/* Catálogo de tamanho não limitado: a tabela é a rolagem permitida, na própria área. */}
+      <div data-testid="items-list" className={`${formOpen ? 'hidden ' : ''}min-h-0 space-y-2 overflow-y-auto md:block`}>
+        <Button type="button" size="sm" variant="outline" className="md:hidden" onClick={() => open(null)}>
+          Criar item
+        </Button>
+        <ItemsTable items={catalog.items} onEdit={open} />
+      </div>
+      <div data-testid="items-form" className={`${formOpen ? '' : 'hidden '}min-h-0 space-y-2 overflow-y-auto md:block`}>
+        <Button type="button" variant="link" className="h-auto p-0 md:hidden" onClick={() => setFormOpen(false)}>
+          Voltar à lista
+        </Button>
+        <ItemForm current={current} catalog={catalog} onSave={onSave} onNew={() => setEditing(null)} />
+      </div>
     </div>
   );
 }

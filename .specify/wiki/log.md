@@ -197,3 +197,11 @@
 - Prova ao vivo: desktop sem rolagem de página, com os botões de zoom visíveis. Celular numa janela *popup* de 398 × 544, medida por JavaScript: o `iframe` usado na arqueologia não serve aqui porque o próprio site manda `X-Frame-Options: DENY` (fica assim). Não há captura nessa largura.
 - Bug evitado antes de acontecer: com o mapa escondido, o `ResizeObserver` mede 0 e a câmera pularia; agora a medida 0 é ignorada (teste primeiro).
 - Evidência: `npm run ci` PASS; catraca 64 (a tipagem dos ícones subiu para 69 no primeiro corte e foi corrigida com `LucideIcon`).
+
+## 2026-12-08 — DEC-55 (tela única) e incremento 5b
+
+- Diretriz do PO: "tudo deve caber numa única tela, evite rolagens, só aceitaremos as absolutamente necessárias". Registrada como DEC-55, regra derivada 5 do `AGENTS.md` e FR-018 e SC-007 da spec 004.
+- `/play`: o painel do desktop mostra uma tela por vez, com a mesma barra de 5 ícones do celular; Diário e Conta passaram para a barra de status; painéis compactos. `/editor`: a página tem a altura da janela; no celular, formulário e mapa (ou lista) se alternam.
+- Achados: (1) 2 px de rolagem vinham do arredondamento do `100dvh` somado aos elementos invisíveis do Next; a tela agora é `fixed inset-0`. (2) Com a página fixa, um painel alto demais ficaria inalcançável; os painéis ganharam `overflow-y-auto` como rede de segurança, que não chega a rolar nas medições.
+- Prova: medição por script em todas as telas e fases, a 1266 × 544 e 398 × 544. Página sem rolagem, nada cortado, nenhuma rolagem interna ativa.
+- Rolagens que continuam permitidas, só dentro de uma área fixa e só se o conteúdo crescer: lista de itens do inventário, diário, tabela de itens e lista de auditoria do editor.

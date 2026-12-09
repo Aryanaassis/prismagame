@@ -13,7 +13,7 @@ export function AuditPanel({ audit, onRefresh }: { audit: AuditState; onRefresh(
   const status =
     audit.intact === null ? 'Verificando…' : audit.intact ? 'Cadeia íntegra' : `Cadeia ADULTERADA a partir do registro #${audit.firstBrokenId}`;
   return (
-    <div className="space-y-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex items-center justify-between">
         <p role="status" className={audit.intact === false ? 'font-semibold text-destructive' : 'text-sm'}>
           {status}
@@ -25,7 +25,8 @@ export function AuditPanel({ audit, onRefresh }: { audit: AuditState; onRefresh(
       {audit.entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhuma edição registrada ainda.</p>
       ) : (
-        <ul className="space-y-1 text-sm">
+        // Lista de tamanho não limitado: rola na própria área (DEC-55).
+        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto text-sm">
           {audit.entries.map((e) => (
             <li key={e.id} className="font-mono">
               {describeAudit(e)}

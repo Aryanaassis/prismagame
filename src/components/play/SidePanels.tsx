@@ -19,26 +19,26 @@ export function TileMenu({ tile, character, catalog, onGather, onMove }: {
   const actions = tileActions(tile, character, catalog);
   const biome = biomeStyle(tile.terrain);
   return (
-    <Card>
-      {/* Arte placeholder (DEC-24); biomas sem arte mostram só o texto. */}
-      {biome.image ? <img src={biome.image} alt={`Paisagem: ${biome.name}`} className="h-24 w-full rounded-t-lg object-cover" /> : null}
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">
+    <section aria-label="Hexágono selecionado" className="space-y-2 rounded-lg border bg-card p-3">
+      <div className="flex items-center gap-3">
+        {/* Arte placeholder (DEC-24) em miniatura, para caber na tela (DEC-55); biomas sem arte mostram só o texto. */}
+        {biome.image ? <img src={biome.image} alt={`Paisagem: ${biome.name}`} className="h-10 w-14 shrink-0 rounded object-cover" /> : null}
+        <h2 className="font-headline text-base font-semibold">
           {terrainLabel(tile.terrain)} ({tile.coord.q}, {tile.coord.r})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
+        </h2>
+      </div>
+      <div className="space-y-2">
         {actions.length === 0 ? <p className="text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
         {actions.map((a) => (
           <div key={a.kind === 'gather' ? a.resourceId : 'move'}>
-            <Button className="w-full" disabled={!a.enabled} onClick={() => (a.kind === 'gather' ? onGather(a.resourceId) : onMove(tile))}>
+            <Button className="h-9 w-full" disabled={!a.enabled} onClick={() => (a.kind === 'gather' ? onGather(a.resourceId) : onMove(tile))}>
               {a.label}
             </Button>
-            {a.hint ? <p className="mt-1 text-xs text-muted-foreground">{a.hint}</p> : null}
+            {a.hint ? <p className="mt-0.5 text-xs text-muted-foreground">{a.hint}</p> : null}
           </div>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -46,16 +46,17 @@ export function InventoryPanel({ character, catalog }: { character: CharacterSta
   const entries = Object.entries(character.inventory);
   const name = (id: string) => catalog?.items.find((i) => i.id === id)?.name ?? id;
   return (
-    <Card>
-      <CardHeader className="pb-2">
+    <Card className="flex min-h-0 flex-1 flex-col">
+      <CardHeader className="p-3 pb-2">
         <CardTitle className="text-base">Inventário</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-3 pt-0">
         <Progress value={Math.min(100, (character.inventoryWeightCurrent / character.inventoryWeightMax) * 100)} aria-label="Peso do inventário" />
         <p className="text-xs text-muted-foreground">
           {formatKg(character.inventoryWeightCurrent)} / {formatKg(character.inventoryWeightMax)}
         </p>
-        <ul className="text-sm">
+        {/* Lista de tamanho não limitado: rolagem permitida pela DEC-55, só dentro da área do inventário. */}
+        <ul className="min-h-0 flex-1 overflow-y-auto text-sm">
           {entries.map(([id, qty]) => (
             <li key={id} className="flex justify-between">
               <span>{name(id)}</span>
@@ -71,10 +72,10 @@ export function InventoryPanel({ character, catalog }: { character: CharacterSta
 export function SkillsPanel({ character, onToggleLock }: { character: CharacterState; onToggleLock(skillId: string, isLocked: boolean): void }) {
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader className="p-3 pb-2">
         <CardTitle className="text-base">Habilidades</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-3 pt-0">
         <ul className="space-y-2 text-sm">
           {character.skills.map((s) => (
             <li key={s.skillId} className="flex items-center justify-between gap-2">
