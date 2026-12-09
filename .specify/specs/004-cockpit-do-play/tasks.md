@@ -15,9 +15,12 @@
 
 ## Incremento 2 — Tema e fontes (DEC-52, DEC-53)
 
-- [ ] T-201: tokens do Cap. III; restos `--ui-*` removidos sem quebrar rotas em uso
-- [ ] T-202: Playfair Display e PT Sans por `next/font`
-- [ ] T-203: teste de contraste dos tokens (SC-004)
+- [x] T-201: tokens do Cap. III; restos `--ui-*` removidos sem quebrar rotas em uso
+  - Evidência (2026-12-08): bloco `.dark` com os valores exatos da paleta (`theme.ts`, `MANIFESTO_PALETTE`). O painel era #292929 e o destaque `38 98% 63%` não era #ffae42; o teste pegou os dois. Primário e anel de foco agora em âmbar. `--ui-*` e a regra `body` morta saíram; `.road` ficou (usada pelo `RegionGrid` do protótipo). Mapas: fundo `bg-background`, rejunte e anel de seleção pelas constantes do tema (`HEX_GROUT`, `SELECTION_RING`); o anel âmbar passa 3:1 em todos os terrenos (`biomes.test.ts`)
+- [x] T-202: Playfair Display e PT Sans por `next/font`
+  - Evidência (2026-12-08): `layout.tsx` com `next/font/google` (variáveis `--font-headline` e `--font-sans`); `h1`–`h3` e `CardTitle` em Playfair. Ao vivo: corpo em "PT Sans", título "Seus personagens" em "Playfair Display", as duas fontes carregadas e **0 recursos de outra origem** (`performance.getEntriesByType('resource')`). `lang` passou de `en` para `pt-BR`
+- [x] T-203: teste de contraste dos tokens (SC-004)
+  - Evidência (2026-12-08): `theme.test.ts` 5 verdes (antes vermelho): tokens = paleta, texto e texto secundário ≥ 4,5:1 sobre fundo e painel, texto do botão ≥ 4,5:1 sobre o âmbar, destaque ≥ 3:1. `npm run ci` PASS (52 suítes e 318 testes); catraca 64. Prova ao vivo no `/play` (botão "Mover para cá" âmbar, anel âmbar). O `next build` fica para a T-701 (sobrescreveria o `.next` do dev no ar)
 
 ## Incremento 3 — Câmera
 

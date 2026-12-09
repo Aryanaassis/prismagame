@@ -163,3 +163,11 @@
 - Evidência: `npm run ci` PASS (51 suítes e 313 testes); catraca 64; prova ao vivo nos dois mapas.
 - Achado: o retângulo de foco do navegador em volta do hexágono clicado (já existia) vai para a T-302.
 - Ferramenta: a captura de tela do Chrome travou depois de algumas navegações e voltou depois de um clique na página. A verificação usou o DOM quando a imagem falhou.
+
+## 2026-12-08 — Spec 004, incremento 2 (tema e fontes) concluído
+
+- Tema escuro do Cap. III 1.2 com valores exatos, conferidos por teste contra `MANIFESTO_PALETTE`. O teste achou dois desvios antigos: o painel era #292929 (não #2a2a2a) e o "âmbar" `38 98% 63%` não era #ffae42. O primário deixou de ser o "dusty teal" e virou âmbar (DEC-52).
+- Os restos `--ui-*` e a regra `body` morta saíram (o erro do estudo 19 sobre essa regra já tinha sido corrigido).
+- Mapas: o fundo azul-marinho (`bg-slate-900`), o rejunte e o anel de seleção amarelo vieram do tema antigo; agora usam as constantes do tema, e o anel âmbar passa 3:1 contra todos os terrenos.
+- Fontes (DEC-53): Playfair Display nos títulos e PT Sans no texto, por `next/font`; ao vivo, nenhum recurso de outra origem. `lang="pt-BR"`.
+- Evidência: `npm run ci` PASS (52 suítes e 318 testes); catraca 64. `next build` fica para a verificação final.

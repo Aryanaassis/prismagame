@@ -2,15 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design Tokens Básicos */
 :root {
-  --ui-primary: #0ea5e9; /* sky-500 */
-  --ui-accent: #22c55e; /* emerald-500 */
-  --ui-muted: #94a3b8; /* slate-400 */
-  --ui-bg: #0b1020;     /* fundo escuro custom */
-  --ui-fg: #e5e7eb;     /* texto claro */
-  --ui-border: #334155; /* slate-700 */
-  --road-color: #b91c1c; /* vermelho para estrada */
+  --road-color: #b91c1c; /* vermelho para estrada (RegionGrid do protótipo) */
 }
 
 /* Utilitários para Estradas (RegionGrid) */
@@ -30,9 +23,6 @@
 .t-x-rot-0 { transform: translateX(-50%) rotate(0deg); }
 .t-x-rot-45 { transform: translateX(-50%) rotate(45deg); }
 .t-x-rot--45 { transform: translateX(-50%) rotate(-45deg); }
-
-/* Base de Página Escura Harmonizada */
-body { background: var(--ui-bg); color: var(--ui-fg); }
 
 @layer base {
   :root {
@@ -62,26 +52,28 @@ body { background: var(--ui-bg); color: var(--ui-fg); }
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
   }
+  /* Tema ativo (<html class="dark">): paleta do Manifesto Cap. III 1.2, destaque âmbar (DEC-52).
+     Valores exatos de src/lib/game-client/theme.ts; o teste de tema confere e mede o contraste. */
   .dark {
-    --background: 0 0% 10%; /* #1a1a1a - Carvão muito escuro */
-    --foreground: 0 0% 88%; /* #e0e0e0 - Branco-acinzentado */
-    --card: 0 0% 16%; /* #2a2a2a - Cinza escuro */
-    --card-foreground: 0 0% 88%;
-    --popover: 0 0% 16%;
-    --popover-foreground: 0 0% 88%;
-    --primary: 210 25% 58%; /* Dusty teal */
-    --primary-foreground: 210 25% 15%;
+    --background: 0 0% 10.2%; /* #1a1a1a */
+    --foreground: 0 0% 87.8%; /* #e0e0e0 */
+    --card: 0 0% 16.5%; /* #2a2a2a */
+    --card-foreground: 0 0% 87.8%;
+    --popover: 0 0% 16.5%;
+    --popover-foreground: 0 0% 87.8%;
+    --primary: 34.3 100% 62.9%; /* #ffae42 */
+    --primary-foreground: 0 0% 10.2%;
     --secondary: 0 0% 22%;
-    --secondary-foreground: 0 0% 88%;
+    --secondary-foreground: 0 0% 87.8%;
     --muted: 0 0% 22%;
-    --muted-foreground: 0 0% 63%; /* #a0a0a0 - Cinza-claro */
-    --accent: 38 98% 63%; /* #ffae42 - Âmbar */
-    --accent-foreground: 38 25% 15%;
+    --muted-foreground: 0 0% 62.7%; /* #a0a0a0 */
+    --accent: 34.3 100% 62.9%; /* #ffae42 */
+    --accent-foreground: 0 0% 10.2%;
     --destructive: 0 63% 31%;
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 22%;
     --input: 0 0% 22%;
-    --ring: 38 98% 63%;
+    --ring: 34.3 100% 62.9%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -98,6 +90,10 @@ body { background: var(--ui-bg); color: var(--ui-fg); }
     @apply bg-background text-foreground;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  /* Títulos em Playfair Display (Cap. III 1.2, DEC-53). */
+  h1, h2, h3 {
+    @apply font-headline;
   }
 
   .pixelated {

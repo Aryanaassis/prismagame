@@ -1,5 +1,6 @@
 'use client';
 import { axialToPixel, boundsOf, hexPolygon } from '@/lib/game-client/hex-layout';
+import { HEX_GROUT, SELECTION_RING } from '@/lib/game-client/theme';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
 import type { RegionCell } from '@/lib/game-client/editor';
 import type { Axial } from '@/lib/game-client/protocol';
@@ -40,7 +41,7 @@ export function RegionMap({ cells, selected, onSelect }: RegionMapProps) {
             <polygon
               points={hexPolygon(center, SIZE - 1)}
               fill={biome ? biome.fill : 'transparent'}
-              stroke={biome ? '#1f2937' : '#64748b'}
+              stroke={biome ? HEX_GROUT : '#64748b'}
               strokeDasharray={biome ? undefined : '4 3'}
               strokeWidth={1}
             />
@@ -51,8 +52,8 @@ export function RegionMap({ cells, selected, onSelect }: RegionMapProps) {
             ) : null}
             {isSelected ? (
               <g fill="none" pointerEvents="none" data-testid="selection">
-                <polygon points={hexPolygon(center, SIZE - 3)} stroke="#0f172a" strokeWidth={5} />
-                <polygon points={hexPolygon(center, SIZE - 3)} stroke="#fde047" strokeWidth={2.5} />
+                <polygon points={hexPolygon(center, SIZE - 3)} stroke={SELECTION_RING.dark} strokeWidth={5} />
+                <polygon points={hexPolygon(center, SIZE - 3)} stroke={SELECTION_RING.light} strokeWidth={2.5} />
               </g>
             ) : null}
           </g>

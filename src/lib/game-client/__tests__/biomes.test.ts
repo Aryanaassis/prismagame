@@ -1,3 +1,4 @@
+import { SELECTION_RING } from '../theme';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { BIOMES, biomeStyle, contrastRatio, DARK_INK, inkFor, LIGHT_INK } from '../biomes';
@@ -5,7 +6,8 @@ import { BIOMES, biomeStyle, contrastRatio, DARK_INK, inkFor, LIGHT_INK } from '
 const ROOT = join(__dirname, '..', '..', '..', '..');
 const content = JSON.parse(readFileSync(join(ROOT, 'server', 'content', 'alpha.json'), 'utf8')) as { biomes: { id: string; name: string }[] };
 /** Cores do contorno de seleção do HexMap (escuro sob claro). */
-const RING = ['#0f172a', '#fde047'];
+// Anel de seleção do tema (DEC-52): camada escura do fundo sob camada âmbar.
+const RING = [SELECTION_RING.dark, SELECTION_RING.light];
 
 describe('biomas no cliente (spec 002 FR-011/FR-012)', () => {
   it('espelham ids e nomes do conteúdo do servidor', () => {

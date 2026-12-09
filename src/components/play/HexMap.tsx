@@ -1,5 +1,6 @@
 'use client';
 import { axialToPixel, boundsOf, hexPolygon } from '@/lib/game-client/hex-layout';
+import { HEX_GROUT, SELECTION_RING } from '@/lib/game-client/theme';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
 import type { Axial, Tile } from '@/lib/game-client/protocol';
 
@@ -23,8 +24,8 @@ function SelectionRing({ center }: { center: { x: number; y: number } }) {
   const points = hexPolygon(center, SIZE - 3);
   return (
     <g data-testid="selection" fill="none" pointerEvents="none">
-      <polygon points={points} stroke="#0f172a" strokeWidth={5} />
-      <polygon points={points} stroke="#fde047" strokeWidth={2.5} />
+      <polygon points={points} stroke={SELECTION_RING.dark} strokeWidth={5} />
+      <polygon points={points} stroke={SELECTION_RING.light} strokeWidth={2.5} />
     </g>
   );
 }
@@ -51,13 +52,13 @@ export function HexMap({ tiles, position, selected, onSelect }: HexMapProps) {
               if (e.key === 'Enter' || e.key === ' ') onSelect(tile);
             }}
           >
-            <polygon points={hexPolygon(center, SIZE - 1)} fill={biome.fill} stroke="#1f2937" strokeWidth={1} opacity={stock > 0 ? 1 : 0.75} />
+            <polygon points={hexPolygon(center, SIZE - 1)} fill={biome.fill} stroke={HEX_GROUT} strokeWidth={1} opacity={stock > 0 ? 1 : 0.75} />
             {/* Terreno não depende só de cor (WCAG 1.4.1): sigla única de 2 letras, na tinta de maior contraste. */}
             <text x={center.x} y={center.y + SIZE / 2} textAnchor="middle" fontSize={SIZE / 3} fill={inkFor(biome.fill)} aria-hidden="true">
               {biome.abbr}
             </text>
             {same(selected, tile.coord) ? <SelectionRing center={center} /> : null}
-            {here ? <circle cx={center.x} cy={center.y} r={SIZE / 3} fill="#f8fafc" stroke="#0f172a" strokeWidth={2} /> : null}
+            {here ? <circle cx={center.x} cy={center.y} r={SIZE / 3} fill="#f8fafc" stroke={SELECTION_RING.dark} strokeWidth={2} /> : null}
           </g>
         );
       })}

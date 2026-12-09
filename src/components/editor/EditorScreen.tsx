@@ -88,7 +88,7 @@ function MapTab({ editor }: { editor: EditorSession }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="space-y-2">
         <RegionControls view={editor.view} onGo={(center, radius) => void editor.loadRegion(center, radius)} />
-        <section className="aspect-square rounded-lg border bg-slate-900 p-2" aria-label="Mapa da região">
+        <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mapa da região">
           <RegionMap cells={cells} selected={selected} onSelect={(cell) => setSelected(cell.coord)} />
         </section>
       </div>

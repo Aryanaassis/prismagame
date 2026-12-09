@@ -48,7 +48,7 @@ function GameView({ session }: { session: GameSession }) {
   const current = viewport.tiles.find((t) => selected !== null && t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <section className="aspect-square rounded-lg border bg-slate-900 p-2" aria-label="Mundo">
+      <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mundo">
         <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} />
       </section>
       <aside className="space-y-4">
