@@ -205,3 +205,11 @@
 - Achados: (1) 2 px de rolagem vinham do arredondamento do `100dvh` somado aos elementos invisíveis do Next; a tela agora é `fixed inset-0`. (2) Com a página fixa, um painel alto demais ficaria inalcançável; os painéis ganharam `overflow-y-auto` como rede de segurança, que não chega a rolar nas medições.
 - Prova: medição por script em todas as telas e fases, a 1266 × 544 e 398 × 544. Página sem rolagem, nada cortado, nenhuma rolagem interna ativa.
 - Rolagens que continuam permitidas, só dentro de uma área fixa e só se o conteúdo crescer: lista de itens do inventário, diário, tabela de itens e lista de auditoria do editor.
+
+## 2026-12-08 — Spec 004, incremento 6 (Inventário, Skills e Jornada Inaugural)
+
+- Três módulos puros com testes antes: `inventory-view` (filtro, ordenação, detalhe), `skills-view` (total / 700,0, próximo ponto) e `journey` (primeiro olhar, piscar do Inventário e depois das Skills, estado por personagem).
+- Telas novas cabem no painel de uma tela por vez (DEC-55); a lista de itens e a de skills são as rolagens permitidas, dentro da própria área.
+- Achado nos testes: a jornada é salva no navegador, então um teste vazava estado para o seguinte; a suíte antiga passou a limpar o `localStorage`.
+- Aberta a Q6: ações e descrição do item esperam rotas e dados do servidor.
+- Prova ao vivo com uma coleta de verdade (o ciclo inteiro da Jornada) e medição de tela única refeita: zero rolagem.

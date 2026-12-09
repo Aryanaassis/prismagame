@@ -101,6 +101,33 @@
   .hex-cell:focus-visible .hex-focus {
     display: inline;
   }
+  /* Jornada Inaugural (spec 004 FR-016): brilho suave no mapa e um piscar único no ícone da barra. Quem pede menos
+     movimento vê o brilho parado e o ícone só em âmbar. */
+  .journey-glow {
+    filter: drop-shadow(0 0 4px #ffae42);
+  }
+  .nav-attention svg {
+    filter: drop-shadow(0 0 3px #ffae42);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .journey-glow {
+      animation: journey-glow 1.8s ease-in-out infinite;
+    }
+    .journey-glow-late {
+      animation-delay: 0.9s;
+    }
+    .nav-attention svg {
+      animation: nav-blink 0.6s ease-in-out 2 alternate;
+    }
+  }
+  @keyframes journey-glow {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+  }
+  @keyframes nav-blink {
+    from { transform: scale(1); }
+    to { transform: scale(1.35); }
+  }
   /* Títulos em Playfair Display (Cap. III 1.2, DEC-53). */
   h1, h2, h3 {
     @apply font-headline;

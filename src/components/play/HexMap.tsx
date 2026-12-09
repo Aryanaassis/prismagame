@@ -5,7 +5,7 @@ import { HEX_GROUT, SELECTION_RING } from '@/lib/game-client/theme';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
 import type { Axial, Tile } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
-import { CoordLabel, HexFocusRing, PlayerMarker, SelectionRing, formatCoord } from '@/components/map/hex-parts';
+import { CoordLabel, HexFocusRing, JourneyGlow, PlayerMarker, SelectionRing, formatCoord } from '@/components/map/hex-parts';
 
 const SIZE = 28;
 
@@ -16,6 +16,8 @@ export interface HexMapProps {
   onSelect(tile: Tile): void;
   /** Recentra a câmera quando muda (outro personagem). */
   homeKey?: string;
+  /** Primeiro olhar da Jornada Inaugural (FR-016): brilho no personagem e no vizinho com recurso. */
+  journey?: { target: Axial | null } | null;
 }
 
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
@@ -25,7 +27,8 @@ export function terrainLabel(terrain: string): string {
   return biomeStyle(terrain).name;
 }
 
-export function HexMap({ tiles, position, selected, onSelect, homeKey = 'play' }: HexMapProps) {
+export function HexMap(props: HexMapProps) {
+  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null } = props;
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const describe = useCallback(
     (c: Axial) => {
@@ -46,6 +49,8 @@ export function HexMap({ tiles, position, selected, onSelect, homeKey = 'play' }
           })}
           {/* Camadas por cima de todos os hexes: a seleção e o marcador nunca ficam sob um vizinho. */}
           {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
+          {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
+          {journey ? <JourneyGlow testId="journey-marker" coord={position} center={axialToPixel(position, SIZE)} size={SIZE} /> : null}
           <PlayerMarker center={axialToPixel(position, SIZE)} size={SIZE} k={view.k} />
         </>
       )}

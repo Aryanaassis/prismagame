@@ -34,8 +34,8 @@ const tile = (q: number, r: number, resources: Record<string, number> = {}): Til
 
 describe('formatação', () => {
   it('skill e peso', () => {
-    expect(formatSkill(100)).toBe('10.0');
-    expect(formatSkill(1234)).toBe('123.4');
+    expect(formatSkill(100)).toBe('10,0');
+    expect(formatSkill(1234)).toBe('123,4');
     expect(formatKg(2500)).toMatch(/^2,5 kg$/);
   });
   it('mensagens de erro conhecidas e genérica', () => {

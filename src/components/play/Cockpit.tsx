@@ -62,21 +62,26 @@ const NAV: readonly NavItem[] = [
 
 const isScreen = (id: NavItem['id']): id is Screen => id !== 'clan' && id !== 'social';
 
-export function BottomNav({ screen, onChange }: { screen: Screen; onChange(screen: Screen): void }) {
+/** Ícones que piscam uma vez na Jornada Inaugural (FR-016). */
+type Attention = Partial<Readonly<Record<Screen, boolean>>>;
+
+export function BottomNav({ screen, onChange, attention = {} }: { screen: Screen; onChange(screen: Screen): void; attention?: Attention }) {
   return (
     <nav aria-label="Telas do jogo" className="grid grid-cols-5 border-t bg-card lg:col-start-2 lg:row-start-3 lg:border-l">
       {NAV.map(({ id, label, icon: Icon }) => {
         const enabled = isScreen(id);
         const current = enabled && screen === id;
+        const news = enabled && attention[id] === true;
         return (
           <button
             key={id}
             type="button"
             disabled={!enabled}
             aria-current={current ? 'page' : undefined}
-            aria-label={enabled ? label : `${label} (em breve)`}
+            aria-label={enabled ? `${label}${news ? ' (novidade)' : ''}` : `${label} (em breve)`}
+            data-attention={news ? 'true' : undefined}
             onClick={() => enabled && onChange(id)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs disabled:opacity-50 ${current ? 'text-accent' : 'text-muted-foreground'}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs disabled:opacity-50 ${current || news ? 'text-accent' : 'text-muted-foreground'} ${news ? 'nav-attention' : ''}`}
           >
             <Icon className="h-5 w-5" aria-hidden />
             <span aria-hidden="true">{label}</span>

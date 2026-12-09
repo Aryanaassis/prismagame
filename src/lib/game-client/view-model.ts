@@ -10,7 +10,7 @@ export type TileAction =
 
 /** 100 (armazenado) → "10.0" (exibição). */
 export function formatSkill(value: number): string {
-  return (value / 10).toFixed(1);
+  return (value / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
 const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta' };

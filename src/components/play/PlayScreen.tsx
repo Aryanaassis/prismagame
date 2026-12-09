@@ -3,10 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
-import type { CharacterState, Tile } from '@/lib/game-client/protocol';
+import type { Axial, CharacterState, Tile } from '@/lib/game-client/protocol';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
-import { InventoryPanel, SkillsPanel, TileMenu } from './SidePanels';
+import { TileMenu } from './SidePanels';
+import { InventoryScreen } from './InventoryScreen';
+import { SkillsScreen } from './SkillsScreen';
+import { useJourney } from '@/hooks/useJourney';
+import { introTarget } from '@/lib/game-client/journey';
 import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
 import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
 import { HexMap, terrainLabel } from './HexMap';
@@ -63,10 +67,10 @@ function SidePanes(props: SidePanesProps) {
         )}
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
-        <InventoryPanel character={character} catalog={catalog} />
+        <InventoryScreen character={character} catalog={catalog} />
       </div>
       <div data-testid="pane-skills" className={paneClass(screen, 'skills')}>
-        <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
+        <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />
@@ -81,15 +85,51 @@ function SidePanes(props: SidePanesProps) {
   );
 }
 
+interface WorldProps {
+  onMap: boolean;
+  character: CharacterState;
+  tiles: readonly Tile[];
+  selected: Axial | null;
+  onSelect(tile: Tile): void;
+  /** Primeiro olhar da Jornada Inaugural (FR-016). */
+  intro: boolean;
+}
+
+/** O mapa: no celular só na tela Mapa; no desktop sempre à vista, à esquerda (DEC-55). */
+function World(props: WorldProps) {
+  const { onMap, character, tiles, selected, onSelect, intro } = props;
+  return (
+    <section
+      aria-label="Mundo"
+      className={`${onMap ? 'flex' : 'hidden'} min-h-0 flex-1 rounded-lg border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
+    >
+      <HexMap
+        tiles={tiles}
+        position={character.position}
+        selected={selected}
+        onSelect={onSelect}
+        homeKey={character.id}
+        journey={intro ? { target: introTarget(tiles, character.position) } : null}
+      />
+    </section>
+  );
+}
+
+/** O hexágono selecionado como está agora no viewport; null se saiu dele (depois de mover). */
+function selectedTile(tiles: readonly Tile[], selected: Tile | null): Tile | null {
+  if (!selected) return null;
+  return tiles.find((t) => t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
+}
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const [screen, setScreen] = useState<Screen>('map');
   const now = useNow();
   const { character, viewport, catalog, events } = session;
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
+  const journey = useJourney(character?.id ?? null, events, screen);
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
-  const current = viewport.tiles.find((t) => selected !== null && t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
-  const onMap = screen === 'map';
+  const current = selectedTile(viewport.tiles, selected);
   // Tela única (DEC-55): celular = coluna (status, conteúdo, barra); desktop = grade com o mapa à esquerda e o painel
   // de uma tela por vez à direita. `lg:contents` faz do mapa e do painel células da grade no desktop.
   return (
@@ -102,15 +142,10 @@ function GameView({ session }: { session: GameSession }) {
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
       <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
-        <section
-          aria-label="Mundo"
-          className={`${onMap ? 'flex' : 'hidden'} min-h-0 flex-1 rounded-lg border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
-        >
-          <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
-        </section>
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} />
       </div>
-      <BottomNav screen={screen} onChange={setScreen} />
+      <BottomNav screen={screen} onChange={setScreen} attention={journey} />
       <Notifications entries={journal} />
     </div>
   );

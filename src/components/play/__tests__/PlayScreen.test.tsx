@@ -1,67 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
-import type { GameSession } from '@/hooks/useGame';
-import type { Catalog, CharacterState, Viewport } from '@/lib/game-client/protocol';
-
-const ORIGIN = { q: 0, r: 0 };
-const EAST = { q: 1, r: 0 };
-const CATALOG: Catalog = {
-  items: [
-    { id: 'primitive-axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' },
-    { id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null },
-  ],
-  resources: [{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
-  biomes: [{ id: 'PLAINS', name: 'Planície', traversal: 'LAND', moveCost: 1 }],
-  moveTimeMs: 3000,
-};
-const HERO: CharacterState = {
-  id: 'c1',
-  name: 'Ana',
-  position: { q: 0, r: 0 },
-  isOnline: true,
-  skills: [{ skillId: 'woodcutting', value: 105, isLocked: false }],
-  inventory: { 'primitive-axe': 1, wood: 2 },
-  inventoryWeightCurrent: 4000,
-  inventoryWeightMax: 30000,
-  activeJob: null,
-};
-const VIEW: Viewport = {
-  center: { q: 0, r: 0 },
-  radius: 1,
-  tiles: [
-    { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 5 } },
-    { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} },
-    { coord: { q: 3, r: 0 }, terrain: 'DESCONHECIDO', resources: {} },
-  ],
-};
-
-function session(overrides: Partial<GameSession> = {}): GameSession {
-  return {
-    phase: 'playing',
-    characters: [],
-    catalog: CATALOG,
-    character: HERO,
-    viewport: VIEW,
-    error: null,
-    connected: true,
-    lastEvent: null,
-    events: [],
-    signIn: jest.fn(async () => undefined),
-    signOut: jest.fn(async () => undefined),
-    select: jest.fn(async () => undefined),
-    createCharacter: jest.fn(async () => undefined),
-    gather: jest.fn(async () => undefined),
-    move: jest.fn(async () => undefined),
-    toggleLock: jest.fn(async () => undefined),
-    deleteAccount: jest.fn(async () => undefined),
-    dismissError: jest.fn(),
-    ...overrides,
-  };
-}
+import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
 
 describe('PlayScreen', () => {
   afterEach(() => {
     jest.useRealTimers();
+    // a Jornada Inaugural guarda o "já visto" no navegador; cada teste começa do zero
+    localStorage.clear();
   });
 
   it('LGPD: painel da conta oferece download dos dados e exclusão só com senha e confirmação', async () => {
@@ -127,7 +72,7 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Machado Primitivo')).toBeInTheDocument();
     expect(screen.getByText('×2')).toBeInTheDocument();
     expect(screen.getByText(/4,0 kg/)).toBeInTheDocument();
-    expect(screen.getByText('10.5')).toBeInTheDocument();
+    expect(screen.getByText('10,5')).toBeInTheDocument();
     expect(screen.getByText('Selecione um hexágono para ver as ações.')).toBeInTheDocument();
 
     expect(screen.queryByTestId('selection')).toBeNull();

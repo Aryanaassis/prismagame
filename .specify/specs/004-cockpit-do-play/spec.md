@@ -130,6 +130,7 @@ Scenario: Celular
 | Q3 | Tamanho do diário e duração da notificação | 50 entradas na sessão; notificação some em 4 s |
 | Q4 | O diário deve persistir entre sessões (rota de histórico de eventos no servidor)? | Não nesta spec: só a sessão. Uma rota `GET /v1/characters/:id/events` fica para quando o PO pedir |
 | Q5 | Ícones de bioma desenhados no mapa (o FR-006 original pedia no zoom médio) | Não há arte de ícone para o mapa; por ora o zoom de perto mostra as coordenadas. Entra quando houver a arte |
+| Q6 | Ações do item (usar, equipar, examinar, destruir, linkar no chat; Cap. III 2.2) e descrição/efeitos do item | O servidor não tem essas rotas nem o catálogo traz descrição: o detalhe mostra só tipo, quantidade, peso e etiqueta de ferramenta, sem botões (FR-014: "só mostra ações que o servidor aceita"). A etiqueta aparece crua (ex.: `axe`) até haver nome para ela |
 
 ## Referências (// Ref:)
 

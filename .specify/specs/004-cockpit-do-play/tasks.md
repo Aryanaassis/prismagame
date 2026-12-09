@@ -65,9 +65,12 @@
 
 ## Incremento 6 — Inventário, Skills e Jornada Inaugural
 
-- [ ] T-601: tela de Inventário (carga, filtro, ordenação, detalhe)
-- [ ] T-602: tela de Skills (total / limite, barra, cadeado)
-- [ ] T-603: Jornada Inaugural
+- [x] T-601: tela de Inventário (carga, filtro, ordenação, detalhe)
+  - Evidência (2026-12-08): `inventory-view.ts` puro (linhas, rótulos de tipo, ordenação nome/peso/tipo, filtro, tipos presentes) e `InventoryScreen`, com testes antes (vermelho). Detalhe com tipo, quantidade, peso unitário e total e etiqueta de ferramenta; sem botões, porque o servidor não aceita usar, equipar nem destruir (Q6). Ao vivo: "6,5 kg / 30,0 kg", filtros Todos/Ferramenta/Recurso, ordenação por peso Madeira → Machado → Pedra, detalhe do Machado Primitivo
+- [x] T-602: tela de Skills (total / limite, barra, cadeado)
+  - Evidência (2026-12-08): `skills-view.ts` (limite 7000 do Cap. II 1.2, total, só valor > 0, % até o próximo ponto) e `SkillsScreen` com cadeado (`aria-pressed`) no lugar do *switch*. `formatSkill` passou a usar vírgula ("10,5"), como o FR-015 e o resto da interface. Ao vivo: "30,3 / 700,0"; Coleta 10,0 (barra 0%), Lenhador 10,2 (20%), Mineração 10,1 (10%)
+- [x] T-603: Jornada Inaugural
+  - Evidência (2026-12-08): `journey.ts` puro (estado por personagem, alvo vizinho em ordem fixa, eventos, telas abertas) e `useJourney` (aplica cada evento uma vez e guarda no `localStorage`). Brilho no mapa pulsa; ícone da barra pisca uma vez; com `prefers-reduced-motion`, sem movimento. Skills só pisca depois de o Inventário ser visto (Art. 3). Ao vivo com o Aldric: brilho no personagem e em (1, 0); "Coletar Pedra" apagou o brilho; na conclusão, "Inventário (novidade)" piscou; aberto, passou para "Skills (novidade)"; aberto, gravado `{introDone, inventory: done, skills: done}`. Medição DEC-55 refeita com as telas novas (Inventário com detalhe, Skills) a 1280 × 585 e 398 × 544: zero rolagem. `npm run ci` PASS (61 suítes, 385 testes); catraca 64
 
 ## Verificação
 

@@ -36,3 +36,22 @@ export function CoordLabel({ center, size, coord, ink }: { center: Point; size: 
     </text>
   );
 }
+
+/**
+ * Brilho suave da Jornada Inaugural (Manifesto Cap. III Art. 3): contorno âmbar que pulsa devagar; sem movimento
+ * para quem pede menos animação (o contorno fica parado). O alvo vizinho começa depois do personagem.
+ */
+export function JourneyGlow({ center, size, coord, testId }: { center: Point; size: number; coord: Axial; testId: string }) {
+  return (
+    <polygon
+      data-testid={testId}
+      data-coord={`${coord.q},${coord.r}`}
+      className={testId === 'journey-target' ? 'journey-glow journey-glow-late' : 'journey-glow'}
+      points={hexPolygon(center, size - 2)}
+      fill="none"
+      stroke={SELECTION_RING.light}
+      strokeWidth={4}
+      pointerEvents="none"
+    />
+  );
+}
