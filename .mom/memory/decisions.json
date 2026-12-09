@@ -442,6 +442,13 @@
       "title": "Duas camadas: chao + objeto, superficie + caverna",
       "choice": "Em vez de estratos de escavacao, o hexagono de 1 m (DEC-61) tem duas camadas: um chao (bioma natural ou piso construido) e no maximo um objeto por cima (arvore, pedra, minerio, parede, bancada). E o mundo tem dois niveis do mesmo tamanho, superficie e caverna, cada um com chao + objeto, ligados por passagens. Mecanica de genero inspirada no Necesse, a pedido do PO; nada de nomes, arte ou conteudo desse jogo.",
       "rationale": "PO (2026-12-09): \"penso em usarmos o sistema de apenas 2 camadas como no jogo Necesse\"; perguntado se chao + objeto ou superficie + caverna: \"As duas (A e B)\". Substitui as camadas em profundidade de 10 cm propostas no estudo 21."
+    },
+    {
+      "id": "DEC-63",
+      "date": "2026-12-09",
+      "title": "Estudo 21 aprovado com as propostas de Q1 a Q9",
+      "choice": "Mundo hexagonal (raio ~620, borda de mar); os 30 biomas em manchas de dezenas a centenas de metros; desce-se a caverna por entradas naturais e passagens cavadas com ferramenta; caverna de rocha solida com galerias e veios, chao acompanhando o bioma de cima; objetos da Alfa: arvore, arbusto, pedra, veio, parede, bancada, passagem; arvore, pedra, veio e parede bloqueiam o passo, arbusto e bancada nao; andando ate o destino o personagem ocupa os hexagonos do caminho e pode ser interrompido; dois personagens podem dividir um hexagono; construcoes sao conjuntos de objetos, um por hexagono. Sequencia de specs 008 a 013.",
+      "rationale": "Resposta do PO: \"aprovado\" (2026-12-09)."
     }
   ]
 }
