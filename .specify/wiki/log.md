@@ -285,3 +285,4 @@
 
 - O PO fixou a escala: cada hexágono mede 1 m, como a quadrícula de uma escavação; mundo de 1 × 1 km (~1,15 milhão de hexágonos), contínuo, com nível de detalhe pelo zoom; passo humano; camadas escaváveis; mundo persistente e alterável pelos jogadores.
 - [Estudo 21](../../docs/study/21-mundo-de-1-metro.md): a superfície ainda cabe gravada inteira no PostgreSQL; as camadas nascem da semente e só o que muda é gravado. Nove perguntas ao PO e cinco specs propostas (008 a 012).
+- Revisão no mesmo dia (DEC-62): em vez de estratos de 10 cm, duas camadas como mecânica de gênero inspirada no Necesse: chão + um objeto por hexágono, e dois níveis do mundo, superfície e caverna. O estudo 21 foi reescrito: os dois níveis cabem gravados inteiros (~2,3 milhões de hexágonos), e as specs propostas passam a ser 008 a 013.

@@ -1,6 +1,6 @@
-# Estudo 21 — Mundo de 1 metro, com camadas
+# Estudo 21 — Mundo de 1 metro, com chão, objeto e caverna
 
-> **Data:** 2026-12-09 · **Decisão de origem:** DEC-61 · **Status:** proposta ao PO
+> **Data:** 2026-12-09 · **Decisões de origem:** DEC-61 (escala), DEC-62 (duas camadas) · **Status:** proposta ao PO
 > **Fontes:** Manifesto Cap. II Art. 3 (coordenadas axiais, viewport, camadas de zoom); DEC-57 (o hexágono é a menor unidade); specs 002, 003, 005, 006; [estudo 17](17-ecologia-autossustentavel.md) (ecologia).
 
 ## 1. O que o PO decidiu
@@ -8,7 +8,9 @@
 - Cada HexTile mede **1 m**: a distância entre os centros de dois vizinhos. É a quadrícula de 1 m de uma escavação arqueológica.
 - O mundo da Alfa mede **1 × 1 km**. É um mundo só, contínuo e sem emenda. O zoom muda só o **nível de detalhe**, como o Cap. II Art. 3 já prevê (Cidade, Região e Continente, agregados no servidor). Não há mapa dentro do hexágono (DEC-57).
 - Andar segue o **passo humano**, ~1,4 m/s, com o custo do bioma.
-- Cada hexágono tem **camadas** em profundidade, que podem ser escavadas.
+- **Duas camadas** (DEC-62), mecânica de gênero inspirada no Necesse, sem nada do conteúdo dele:
+  - em cada hexágono, um **chão** e, por cima, **no máximo um objeto**;
+  - no mundo, **dois níveis** do mesmo tamanho, **superfície** e **caverna**, cada um com chão e objeto, ligados por passagens.
 - O mundo é **persistente e plenamente alterável** pelos jogadores.
 
 ## 2. As contas
@@ -16,7 +18,7 @@
 | Grandeza | Valor |
 |---|---|
 | Área de um hexágono de 1 m entre centros | √3/2 ≈ **0,866 m²** |
-| Hexágonos em 1 km² | ≈ **1,15 milhão** |
+| Hexágonos em 1 km² | ≈ **1,15 milhão** por nível; **~2,3 milhões** nos dois |
 | Mundo hexagonal com a mesma área | raio **≈ 620** hexágonos (3R(R+1)+1 ≈ 1,15 milhão) |
 | Mundo de hoje | raio 42, ~5.400 hexágonos: dariam só ~70 × 70 m |
 | Viewport do Cap. II Art. 3 (raio 20) | **20 m** ao redor; 1.261 hexágonos |
@@ -25,54 +27,66 @@
 
 ## 3. Arquitetura proposta
 
-### 3.1 Superfície: gerada de uma vez, gravada inteira
+### 3.1 O hexágono: nível, chão e objeto
+
+| Campo | O que guarda | Exemplos |
+|---|---|---|
+| `level` | 0 = superfície, −1 = caverna | — |
+| `floor` | o chão: o bioma natural ou um piso construído | Floresta, Deserto, Rocha de caverna, Piso de madeira, Água |
+| `object` | no máximo um objeto, ou nada | Árvore, Arbusto, Pedra, Veio de minério, Parede, Bancada, Passagem |
+| `object_state` | o estado do objeto | estoque de madeira da árvore, durabilidade da parede, dono |
+
+- Hoje `hex_tiles` tem `terrain_type`, `resources` e `improvement_id`. O bioma vira o chão natural, `resources` vira o estado do objeto, e `improvement_id` dá lugar ao objeto. A chave passa a ser `(level, q, r)`.
+- **Objetos sólidos bloqueiam o passo**: árvore, pedra, veio, parede. Arbusto e bancada, não (proposta, Q6). O caminho (3.4) desvia deles.
+- Cortar a árvore tira o objeto e deixa o chão. Construir uma parede põe um objeto. Assentar um piso troca o chão. Tudo é escrita transacional no hexágono (IMM-002).
+
+### 3.2 Os dois níveis
+
+- **Superfície:** biomas, árvores, arbustos, pedras e água, como o gerador da spec 002 já faz, reescalado.
+- **Caverna:** o mesmo mapa embaixo. Quase toda de **rocha sólida** (objeto que se minera), com galerias naturais abertas e **veios de minério**. O chão da caverna acompanha o bioma de cima (caverna gelada sob a geleira, por exemplo).
+- **Passagens:** entradas naturais geradas no mundo, e passagens cavadas pelo jogador (um objeto "Passagem" ligando o mesmo `(q, r)` nos dois níveis).
+- Minerar a rocha da caverna abre o caminho e rende pedra e minério. É onde a "escala geológica" da pedra e do minério (DEC-31) ganha casa.
+
+### 3.3 Gerado de uma vez, gravado inteiro
 
 - O gerador da spec 002 é uma função pura, `(parâmetros, semente) → hexágonos`. Mas ele **normaliza os campos por ranking sobre o mundo inteiro** (`rankNormalize`), então só funciona gerando tudo de uma vez.
-- Em 1,15 milhão de hexágonos isso ainda é viável: alguns milhões de avaliações de ruído e uma ordenação. Leva segundos, uma vez só, no carregamento do conteúdo.
-- A tabela `hex_tiles` com 1,15 milhão de linhas fica na casa de ~150 MB com o índice. A leitura do viewport (1.261 linhas por chave primária) continua barata.
-- **Proposta:** manter a superfície materializada no PostgreSQL, como hoje. É a fonte única da verdade, e toda alteração de jogador é uma escrita transacional nela.
+- Em ~2,3 milhões de hexágonos (dois níveis) isso ainda é viável: alguns milhões de avaliações de ruído e uma ordenação, uma vez só, no carregamento do conteúdo.
+- **Proposta:** gravar os dois níveis inteiros no PostgreSQL. É a fonte única da verdade, e o mundo é todo alterável: não há "parte que ninguém toca" que valha a complexidade de gerar sob demanda. Estimativa a medir na spec: algumas centenas de MB com os índices.
+- A leitura do viewport (1.261 linhas por chave primária, num nível) continua barata.
 - As frequências do ruído foram calibradas para o raio 42. Em 620, elas caem na mesma proporção (÷ ~15), para cada bioma formar manchas de dezenas a centenas de metros.
-
-### 3.2 Camadas: nascem da semente, só se grava o que muda
-
-- 1,15 milhão de hexágonos × várias camadas não cabe materializado sem necessidade.
-- **Proposta:** o perfil de camadas de cada hexágono é uma **função pura** de `(semente, q, r, bioma)`: material, espessura e conteúdo de cada camada (solo, argila, cascalho, rocha; minério; achados).
-- Só quando um jogador escava, aterra ou enterra algo, a camada alterada é gravada (`hex_strata`, chave `(q, r, nível)`). Ler uma camada é: o que está gravado, senão o que a semente diz.
-- O mundo continua inteiro persistente e alterável. A diferença é só não gravar o que ninguém tocou.
-
-### 3.3 Nível de detalhe (LoD) agregado no servidor
-
-| Nível (Cap. II Art. 3) | Célula | O que o cliente recebe |
-|---|---|---|
-| Cidade (zoom máximo) | 1 hexágono = 1 m | Cada hexágono, com recursos, personagens e, depois, construções |
-| Região | super-hexágono de raio 5 (91 hexágonos, ~10 m) | O bioma predominante, a contagem de recursos, ícones de pontos de interesse |
-| Continente | super-hexágono de raio 50 (~7.650 hexágonos, ~100 m) | Bioma predominante, fronteiras de clã, capitais |
-
-- O Cap. II Art. 3 usa como exemplo "100 tiles de floresta" virando um hexágono maior. Isso bate com a célula de Região de raio 5.
-- Os agregados ficam numa tabela própria e são mantidos a cada alteração, contando quantos hexágonos de cada bioma há na célula, para nunca recalcular o mundo.
-- As texturas do mapa já estão em coordenadas do mundo (spec 007). Elas escalam com o zoom sem emenda.
 
 ### 3.4 Andar até um destino
 
-- Com 0,71 s por hexágono, mover um vizinho por ação vira clique demais. O movimento passa a ser **até um destino**: o servidor calcula o caminho (A* sobre o custo do bioma, com a água intransponível como hoje).
+- Com 0,71 s por hexágono, mover um vizinho por ação vira clique demais. O movimento passa a ser **até um destino**: o servidor calcula o caminho (A* sobre o custo do bioma, desviando de água e objetos sólidos).
 - Isso continua dentro do Fluxo de Ação (IMM-002): um job só, com o caminho e a hora de chegada.
 
-### 3.5 Recursos e caças em 1 m
+### 3.5 Nível de detalhe (LoD) agregado no servidor
 
-- Num hexágono de 1 m cabe uma árvore, um arbusto ou uma pedra. A coleta passa a ser **do que está no hexágono**.
-- A densidade vem do bioma (uma floresta tem árvore em boa parte dos hexágonos; uma planície, raramente). A regeneração segue o estudo 17.
-- Criaturas não cabem "por hexágono". A caça passa a olhar para uma **área** (a célula de Região), com as mesmas fórmulas da spec 006.
+| Nível (Cap. II Art. 3) | Célula | O que o cliente recebe |
+|---|---|---|
+| Cidade (zoom máximo) | 1 hexágono = 1 m | Chão e objeto de cada hexágono, e os personagens |
+| Região | super-hexágono de raio 5 (91 hexágonos, ~10 m) | O chão predominante, quantos objetos de cada tipo, ícones de pontos de interesse |
+| Continente | super-hexágono de raio 50 (~7.650 hexágonos, ~100 m) | Bioma predominante, fronteiras de clã, capitais |
+
+- O Cap. II Art. 3 usa como exemplo "100 tiles de floresta" virando um hexágono maior. Isso bate com a célula de Região de raio 5.
+- Os agregados são por nível, ficam numa tabela própria e são mantidos a cada alteração, para nunca recalcular o mundo.
+- As texturas do mapa já estão em coordenadas do mundo (spec 007). Elas servem ao chão em qualquer zoom; os objetos ganham desenho próprio por cima.
+
+### 3.6 Coleta e caça
+
+- **Coleta:** passa a ser **do objeto do hexágono** (cortar a árvore, colher o arbusto, quebrar a pedra, minerar o veio). A densidade de objetos vem do bioma, e a regeneração segue o estudo 17.
+- **Caça:** criaturas não cabem "por hexágono". A caça passa a olhar para uma **área** (a célula de Região), com as mesmas fórmulas da spec 006. A caverna pode ter criaturas próprias.
 
 ## 4. O que muda nas specs existentes
 
 | Spec | Muda |
 |---|---|
-| 002 (mundo) | raio 42 → ~620; frequências reescaladas; agregados de LoD |
-| 003 (movimento) | 3 s por vizinho → caminho até o destino a ~1,4 m/s |
-| 005 (forja) | nada nas regras; o insumo passa a vir de árvores e pedras por hexágono |
+| 002 (mundo) | raio 42 → ~620; frequências reescaladas; dois níveis; chão e objeto |
+| 003 (movimento) | 3 s por vizinho → caminho até o destino a ~1,4 m/s, desviando de objetos sólidos |
+| 005 (forja) | nada nas regras; o insumo passa a vir dos objetos (árvore, pedra, veio) |
 | 006 (caça) | as opções de caça passam do hexágono para a área |
-| 007 (cockpit) | zoom com os três níveis; o menu mostra o conteúdo do hexágono de 1 m |
-| Banco | `hex_strata` (nova entidade: amplia o Códice, IMM-001, por esta decisão do PO) e tabela de agregados |
+| 007 (cockpit) | zoom com os três níveis; o menu mostra o chão e o objeto do hexágono; troca de nível |
+| Banco | `hex_tiles` ganha `level`, `floor`, `object` e `object_state` (amplia o Códice, IMM-001, pela DEC-62) e a tabela de agregados |
 
 O mundo da Alfa é regenerado: os personagens existentes são recolocados num ponto inicial seguro.
 
@@ -82,20 +96,21 @@ O mundo da Alfa é regenerado: os personagens existentes são recolocados num po
 |---|---|---|
 | Q1 | Forma do mundo: hexagonal (raio ~620) ou quadrada (1 × 1 km exatos)? | Hexagonal: o gerador já faz assim, e a borda é mar. |
 | Q2 | Os 30 biomas cabem em 1 km²? Glaciar a 300 m de um deserto? | Sim, por ora (é fantasia); cada bioma forma manchas de dezenas a centenas de metros. |
-| Q3 | Unidade da escavação: camadas naturais ou níveis artificiais de 10 cm, como na arqueologia? | Camadas naturais por bioma (espessura em cm), escavadas em níveis de 10 cm. |
-| Q4 | Até onde se cava? | Até a rocha, ~3 m na Alfa; a rocha exige ferramenta própria. |
-| Q5 | O que as camadas guardam? | Material (vira item: terra, argila, cascalho, pedra), minério e achados. Jogadores também podem enterrar itens. |
-| Q6 | Um buraco muda o hexágono para quem anda? | Sim: buraco de mais de 50 cm é intransponível até ser aterrado. |
+| Q3 | Como se desce à caverna? | Por entradas naturais geradas e por passagens que o jogador cava (exige ferramenta). |
+| Q4 | O que há na caverna? | Rocha sólida, galerias abertas, veios de minério; chão que acompanha o bioma de cima. |
+| Q5 | Quais objetos existem na Alfa? | Árvore, arbusto, pedra e veio (naturais); parede, bancada e passagem (construídos). |
+| Q6 | Quais objetos bloqueiam o passo? | Árvore, pedra, veio e parede bloqueiam; arbusto e bancada não. |
 | Q7 | Andando até o destino, o personagem "está" nos hexágonos do caminho? | Sim: a posição avança a cada hexágono, então ele pode ser interrompido no caminho. |
 | Q8 | Dois personagens no mesmo hexágono de 1 m? | Permitido; colisão fica para depois. |
-| Q9 | Construções ocupam vários hexágonos? | Sim, quando houver construção (fora da Alfa). |
+| Q9 | Construções ocupam vários hexágonos? | Sim: uma construção é um conjunto de paredes, pisos e objetos, um por hexágono. |
 
 ## 6. Sequência de specs proposta
 
-1. **008 — Mundo de 1 m:** raio ~620, frequências reescaladas, recursos por hexágono, carga e viewport medidos.
-2. **009 — Andar até um destino:** caminho no servidor, job único, posição avançando.
-3. **010 — Camadas e escavação:** perfil pela semente, `hex_strata`, ações de cavar e aterrar.
-4. **011 — Zoom com nível de detalhe:** agregados de Região e Continente no servidor, mantidos a cada alteração.
-5. **012 — Caça por área:** as opções da spec 006 passam a vir da célula de Região.
+1. **008 — Mundo de 1 m:** raio ~620, dois níveis, chão e objeto, frequências reescaladas, carga e viewport medidos.
+2. **009 — Andar até um destino:** caminho no servidor desviando de objetos sólidos, job único, posição avançando, troca de nível pelas passagens.
+3. **010 — Coleta por objeto:** cortar, colher, quebrar e minerar; regeneração.
+4. **011 — Construir:** pisos, paredes, bancadas e passagens cavadas.
+5. **012 — Zoom com nível de detalhe:** agregados de Região e Continente no servidor, mantidos a cada alteração.
+6. **013 — Caça por área:** as opções da spec 006 passam a vir da célula de Região.
 
 Cada spec mede antes de afirmar: o tempo de geração, o tamanho do banco e o tempo de resposta do viewport.

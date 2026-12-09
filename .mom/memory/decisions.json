@@ -435,6 +435,13 @@
       "title": "Escala do mundo: hexagono de 1 m, mundo de 1 x 1 km, com camadas",
       "choice": "Cada HexTile mede 1 m (distancia entre centros de vizinhos), como a quadricula de uma escavacao arqueologica. O mundo da Alfa tem 1 x 1 km (~1,15 milhao de hexagonos), unico e continuo; o zoom so muda o nivel de detalhe (Cap. II Art. 3: Cidade, Regiao, Continente agregados no servidor), sem mapa dentro do hexagono (DEC-57). Andar segue o passo humano, ~1,4 m/s, com o custo do bioma. Cada hexagono tem camadas em profundidade, escavaveis. O mundo e persistente e plenamente alteravel pelos jogadores. Detalhes e impactos: docs/study/21-mundo-de-1-metro.md; specs a seguir.",
       "rationale": "Respostas do PO (2026-12-09): \"eu queria que cada hexatile tivesse 1m [...] semelhanca com o sistema arqueologico [...] um mundo aberto unico e seamless, so que com LoD conforme o zoom\"; tamanho \"1x1 km\"; 1 m entre centros \"sim\"; passo humano \"sim\"; profundidade \"com camadas\"; \"o mundo sera persistente, permitindo sua plena alteracao pelos players\". Substitui a escala implicita das specs 002 e 003 (5400 hexagonos, 3 s por hexagono)."
+    },
+    {
+      "id": "DEC-62",
+      "date": "2026-12-09",
+      "title": "Duas camadas: chao + objeto, superficie + caverna",
+      "choice": "Em vez de estratos de escavacao, o hexagono de 1 m (DEC-61) tem duas camadas: um chao (bioma natural ou piso construido) e no maximo um objeto por cima (arvore, pedra, minerio, parede, bancada). E o mundo tem dois niveis do mesmo tamanho, superficie e caverna, cada um com chao + objeto, ligados por passagens. Mecanica de genero inspirada no Necesse, a pedido do PO; nada de nomes, arte ou conteudo desse jogo.",
+      "rationale": "PO (2026-12-09): \"penso em usarmos o sistema de apenas 2 camadas como no jogo Necesse\"; perguntado se chao + objeto ou superficie + caverna: \"As duas (A e B)\". Substitui as camadas em profundidade de 10 cm propostas no estudo 21."
     }
   ]
 }
