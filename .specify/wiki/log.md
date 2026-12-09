@@ -246,3 +246,10 @@
 - Prova ao vivo em 390 × 544: falha de criação consome insumos; Martelo Excelente; qualidade na lista e no detalhe.
 - Q11, decidida pelo PO seguindo a recomendação: velocidade de coleta por item (`toolSpeed`, conteúdo editável) × fator de qualidade. Machado e Picareta de Pedra ×1,15 (provisório). Ao vivo: madeira 5455 ms com o Primitivo, 4743 ms com o Machado de Pedra Comum, mesma skill.
 - Achado anterior à spec: o teste do gateway WebSocket (RT01, UTF-8 inválido) falhou 2 vezes sob carga; não reproduziu em 18 tentativas depois. O teste passou a exigir o código de fechamento, para dizer o motivo se voltar.
+
+## 2026-12-09 — Spec 006 (Lei da Espada), rascunho
+
+- Próxima frente pela DEC-47 e pelo Cap. VI (Fase II: caçadas PvE por *timer*). Escolhida pelo agente, a pedido do PO ("sigo suas recomendações").
+- Caçar é uma ação por *timer* no hexágono; o servidor simula os *ticks* com as fórmulas do Cap. IV 1.1 (acerto, dano, mitigação) e entrega material, skill e a vida que sobrou. Laço novo: criar arma → caçar → material → criar armadura.
+- Achado: atributos e vida existem no esquema desde a migração 001, mas nenhuma regra os usa.
+- Treze questões ao PO (Q1–Q13), com valores provisórios conferidos por conta (com 20 *ticks* a caçada inicial quase sempre terminaria em fuga; proposto 30). Implementação só depois da aprovação.
