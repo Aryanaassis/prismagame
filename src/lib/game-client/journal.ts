@@ -4,6 +4,7 @@
  */
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
 import { qualityLabel } from './craft-view';
+import { creatureName, huntCompletedText } from './hunt-view';
 import { formatCoord, skillLabel } from './view-model';
 
 /** Entradas guardadas na sessão. PROVISÓRIO (spec 004 Q3). */
@@ -58,6 +59,7 @@ function craftedText(payload: GameEvent['payload'], catalog: Catalog | null): Pi
 
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
+  if (typeof payload.creatureId === 'string') return huntCompletedText(payload, catalog);
   if (typeof payload.itemId !== 'string' || typeof payload.quantity !== 'number') return null;
   if (typeof payload.recipeId === 'string') return craftedText(payload, catalog);
   const name = itemName(payload.itemId, catalog);
@@ -67,6 +69,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
+  if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
   return `Começou: coletar ${resourceInfo(payload.resourceId, catalog).item ?? payload.resourceId}`;
@@ -96,6 +99,7 @@ export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameE
 /** Rótulo da ação ativa no painel de Ações Ativas. */
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.target)}`;
+  if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();
   const { item } = resourceInfo(job.resourceId, catalog);
   return item ? `Coletando ${item}` : 'Coletando';

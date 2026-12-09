@@ -6,6 +6,10 @@ import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/sess
 const activeOnMapPane = () => within(screen.getByTestId('pane-map'));
 const activeOnMap = () => within(screen.getByTestId('pane-map')).getByRole('region', { name: 'Ações Ativas' });
 
+/** Caçando o Javali (spec 006): vida parada, job HUNT com a criatura. */
+const HUNTING = { ...HERO, health: { current: 76, max: 100, fullAt: null }, activeJob: { jobId: 'j', type: 'HUNT', resourceId: null, creatureId: 'wild-boar', target: ORIGIN, startedAt: 0, completesAt: 20_000 } };
+const WITH_BOAR = { ...CATALOG, creatures: [{ id: 'wild-boar', name: 'Javali' }] };
+
 describe('PlayScreen', () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -202,6 +206,40 @@ describe('PlayScreen', () => {
     }
   });
 
+
+  it('caça (spec 006 FR-013): vida na barra de status, Caçar no menu do hexágono com risco e motivo, Ações Ativas', () => {
+    jest.useFakeTimers({ now: 0 });
+    const hunts = {
+      biome: 'FOREST',
+      creatures: [
+        { creatureId: 'wild-boar', name: 'Javali', risk: 'MEDIUM' as const, durationMs: 20_000, available: true, reason: null },
+        { creatureId: 'wolf-pup', name: 'Filhote de Lobo', risk: 'HIGH' as const, durationMs: 30_000, available: false, reason: 'OVERWEIGHT' as const },
+      ],
+    };
+    const s = session({ character: { ...HERO, health: { current: 76, max: 100, fullAt: 144_000 } }, hunts });
+    const { rerender } = render(<PlayScreen session={s} />);
+    const vida = within(screen.getByRole('banner')).getByText('Vida 76/100');
+    expect(vida).toHaveAttribute('title', 'Vida 76/100 · cheia em 2 min 24 s');
+    fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('button', { name: /Caçar Javali · 20,0 s/ }));
+    expect(s.hunt).toHaveBeenCalledWith('wild-boar');
+    expect(within(menu).getByText('Risco médio')).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: /Caçar Filhote de Lobo/ })).toBeDisabled();
+    expect(within(menu).getByText('Risco alto · Seu inventário está pesado demais.')).toBeInTheDocument();
+    // vizinho não oferece caça: só no hexágono onde o personagem está
+    fireEvent.click(screen.getByLabelText(/Planície \(1, 0\)/));
+    expect(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).queryByRole('button', { name: /Caçar/ })).toBeNull();
+    // caçando: Ações Ativas nomeia a criatura e a vida fica parada
+    rerender(<PlayScreen session={{ ...s, character: HUNTING, catalog: WITH_BOAR }} />);
+    expect(activeOnMap()).toHaveTextContent('Caçando Javali');
+    expect(within(screen.getByRole('banner')).getByText('Vida 76/100')).toHaveAttribute('title', 'Vida 76/100 · sem regenerar durante a caçada');
+  });
+
+  it('servidor sem vida no personagem (anterior à spec 006) não mostra a vida', () => {
+    render(<PlayScreen session={session()} />);
+    expect(within(screen.getByRole('banner')).queryByText(/Vida/)).toBeNull();
+  });
 
   it('sem ação em andamento mostra que está livre', () => {
     render(<PlayScreen session={session()} />);

@@ -46,7 +46,12 @@
 
 ## Incremento 5 — `/play`
 
-- [ ] T-501: Caçar no menu, vida, Ações Ativas, diário; tela única medida
+- [x] T-501: Caçar no menu, vida, Ações Ativas, diário; tela única medida
+  - Evidência (2026-12-09): testes antes (`hunt-view.test.ts` vermelho por módulo inexistente; API, `useGame` e `PlayScreen` com 4 falhas), depois verdes. Novo `hunt-view.ts` (puro): vida curta na barra de status e, no título, o tempo até encher (arredondado para cima) ou "sem regenerar durante a caçada"; botões "Caçar <criatura> · <duração>" com a faixa de risco e o motivo quando não dá; relato no diário e na notificação (vitória com loot, vida perdida e ganhos; derrota com a vida que sobrou; fuga). `jobLabel` "Caçando <criatura>". As opções de caça vêm do servidor junto com o personagem e o viewport; servidor sem a rota (anterior à spec 006) não mostra caça nem erro, e sem vida no personagem a barra não mostra vida
+  - Prova ao vivo (Chrome, servidor dev em memória com conteúdo de teste nascendo na Floresta (1, −9), fora do repositório; `alpha.json` intocado): o menu mostrou Coletar Madeira, Coletar Frutas, "Caçar Javali Selvagem · 12,0 s" e "Caçar Filhote de Lobo · 15,0 s", ambos Risco alto; ao caçar, Ações Ativas "Caçando Javali Selvagem" com barra, e todas as ações bloqueadas com o motivo; ao fim, vida 100 → 58 com "cheia em 4 min 2 s" no título, e o diário com "Começou: caçar Javali Selvagem" e "Javali Selvagem escapou · −42 vida". Tela única: 0 px de rolagem na página e no painel em 501×587 e 1266×587
+  - Achado para o PO (Q15, nova): com os números provisórios, de punhos o caçador nunca vence o Javali (0 vitórias em 200 sementes: o Javali sempre escapa no limite de 30 ticks); com a Lança de Pedra (Madeira + Pedra) vence 181 de 200 e o risco cai para Baixo. O Filhote de Lobo fica em Risco alto mesmo com Lança e Gibão (66 vitórias em 200). A faixa "Risco alto" não distingue "vitória impossível" de "difícil". Nada foi mudado
+  - Achado de interface: no celular, com quatro ações e motivos no menu, o mapa encolhe (cerca de 70 px de altura durante a caçada); continua sem rolagem, mas fica pequeno. Fica para a verificação final (T-701)
+  - CI do cliente 424 testes (eram 417), Gauntlet 0 regressões (duas violações apontadas no caminho e corrigidas: 6 parâmetros no `StatusBar` e aninhamento 6 no teste), validador PASS
 
 ## Incremento 6 — Editor
 

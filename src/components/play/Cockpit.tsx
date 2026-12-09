@@ -18,6 +18,8 @@ interface StatusBarProps {
   name: string;
   location: string;
   connected: boolean;
+  /** Vida (spec 006 FR-013): curta na barra, com o tempo até encher no título; null em servidor sem vida. */
+  health?: { short: string; long: string } | null;
   screen: Screen;
   /** Alterna a tela (Diário, Conta) e volta ao mapa no segundo toque. */
   onToggle(screen: Screen): void;
@@ -28,13 +30,19 @@ const STATUS_BUTTONS: ReadonlyArray<{ id: Screen; label: string; icon: LucideIco
   { id: 'account', label: 'Conta', icon: UserRound },
 ];
 
-export function StatusBar({ name, location, connected, screen, onToggle }: StatusBarProps) {
+export function StatusBar(props: StatusBarProps) {
+  const { name, location, connected, health = null, screen, onToggle } = props;
   return (
     <header className="flex items-center gap-2 border-b bg-card px-3 py-1.5 lg:col-span-2">
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-lg font-semibold leading-tight">{name}</h1>
         <p className="truncate text-sm text-muted-foreground">{location}</p>
       </div>
+      {health ? (
+        <span className="shrink-0 text-xs tabular-nums" title={health.long} aria-label={health.long}>
+          {health.short}
+        </span>
+      ) : null}
       <span className={connected ? 'text-xs text-emerald-400' : 'text-xs text-accent'}>{connected ? 'online' : 'reconectando…'}</span>
       {STATUS_BUTTONS.map(({ id, label, icon: Icon }) => (
         <Button key={id} type="button" variant="ghost" size="icon" aria-label={label} title={label} aria-pressed={screen === id} className={screen === id ? 'text-accent' : ''} onClick={() => onToggle(id)}>

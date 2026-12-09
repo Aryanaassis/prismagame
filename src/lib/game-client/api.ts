@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, ItemEdit, Me, RecipeEdit, TileEdit, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, HuntOptions, ItemEdit, Me, RecipeEdit, TileEdit, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -50,6 +50,10 @@ export interface GameApi {
   /** Criação (spec 005): o servidor valida e retira os insumos. */
   craft(id: string, recipeId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   move(id: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Caçada (spec 006): o servidor valida bioma, vida, peso e ocupação. */
+  hunt(id: string, creatureId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Criaturas do hexágono onde o personagem está, com a faixa de risco (spec 006 FR-013). */
+  hunts(id: string): Promise<ApiResult<HuntOptions>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -68,6 +72,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, { target }),
+    hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),
+    hunts: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/hunts`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

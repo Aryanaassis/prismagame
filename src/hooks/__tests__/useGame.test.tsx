@@ -33,6 +33,8 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     craft: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     setSkillLock: jest.fn(() => ok(undefined)),
+    hunt: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    hunts: jest.fn(() => ok({ biome: 'FOREST', creatures: [] })),
     ...overrides,
   };
 }
@@ -117,6 +119,8 @@ describe('useGame', () => {
     expect(api.craft).toHaveBeenCalledWith('c1', 'stone-axe');
     await act(() => result.current.toggleLock('woodcutting', true));
     expect(api.setSkillLock).toHaveBeenCalledWith('c1', 'woodcutting', true);
+    await act(() => result.current.hunt('wild-boar'));
+    expect(api.hunt).toHaveBeenCalledWith('c1', 'wild-boar');
     await act(() => result.current.move({ q: 5, r: 0 }));
     expect(result.current.error).toBe('Só é possível mover para um hexágono vizinho.');
     act(() => result.current.dismissError());
@@ -226,5 +230,22 @@ describe('useGame', () => {
     await act(() => result.current.createCharacter('Ana'));
     expect(result.current.error).toBe('Este nome já está em uso.');
     expect(result.current.phase).toBe('choosing');
+  });
+
+  it('caça (spec 006 FR-013): as opções do hexágono vêm junto com o mundo; servidor sem caça não vira erro', async () => {
+    const options = { biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali', risk: 'LOW' as const, durationMs: 20_000, available: true, reason: null }] };
+    const api = fakeApi({ hunts: jest.fn(() => ok(options)) });
+    const { result } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    expect(api.hunts).toHaveBeenCalledWith('c1');
+    expect(result.current.hunts).toEqual(options);
+
+    const old = fakeApi({ hunts: jest.fn(() => fail(404, 'HTTP_404')) });
+    const second = setup(old);
+    await waitFor(() => expect(second.result.current.phase).toBe('choosing'));
+    await act(() => second.result.current.select('c1'));
+    expect(second.result.current.hunts).toBeNull();
+    expect(second.result.current.error).toBeNull();
   });
 });

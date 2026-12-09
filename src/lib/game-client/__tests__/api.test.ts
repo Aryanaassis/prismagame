@@ -18,6 +18,11 @@ describe('createGameApi', () => {
     await api.craft('c/1', 'stone-axe');
     expect(calls[1]).toMatchObject({ url: '/v1/characters/c%2F1/actions/craft' });
     expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ recipeId: 'stone-axe' });
+    await api.hunt('c/1', 'wild-boar');
+    expect(calls[2]).toMatchObject({ url: '/v1/characters/c%2F1/actions/hunt', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[2]?.init?.body))).toEqual({ creatureId: 'wild-boar' });
+    await api.hunts('c/1');
+    expect(calls[3]).toMatchObject({ url: '/v1/characters/c%2F1/hunts', init: { method: 'GET' } });
     expect(calls[0]?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ resourceId: 'wood', target: { q: 0, r: 0 } });
   });

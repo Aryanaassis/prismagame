@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -43,13 +43,16 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [character, setCharacter] = useState<CharacterState | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [hunts, setHunts] = useState<HuntOptions | null>(null);
 
   const refreshWorld = useCallback(async () => {
     const id = selected.current;
     if (!id) return;
-    const [c, v] = await Promise.all([api.character(id), api.viewport(id, radius)]);
+    const [c, v, h] = await Promise.all([api.character(id), api.viewport(id, radius), api.hunts(id)]);
     if (check(c)) setCharacter(c.data);
     if (check(v)) setViewport(v.data);
+    // servidor anterior à Lei da Espada não tem a rota: sem caça, sem mensagem de erro (o personagem já trata o 401)
+    setHunts(h.ok ? h.data : null);
   }, [api, check, radius, selected]);
 
   const ensureCatalog = useCallback(async () => {
@@ -61,9 +64,10 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const clear = useCallback(() => {
     setCharacter(null);
     setViewport(null);
+    setHunts(null);
   }, []);
 
-  return { catalog, character, viewport, refreshWorld, ensureCatalog, clear };
+  return { catalog, character, viewport, hunts, refreshWorld, ensureCatalog, clear };
 }
 
 /**
@@ -143,6 +147,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
     catalog: world.catalog,
     character: world.character,
     viewport: world.viewport,
+    hunts: world.hunts,
     error: fb.error,
     connected: feed.connected,
     lastEvent: feed.lastEvent,
@@ -161,6 +166,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     gather: (resourceId: string) => command((id) => api.gather(id, resourceId, position)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial) => command((id) => api.move(id, target)),
+    hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

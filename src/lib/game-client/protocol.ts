@@ -27,6 +27,8 @@ export interface ActiveJob {
   readonly resourceId: string | null;
   /** Receita em criação (CRAFT, spec 005). Opcional: servidores anteriores à Forja não mandam. */
   readonly recipeId?: string | null;
+  /** Criatura caçada (HUNT, spec 006). Opcional: servidores anteriores à Lei da Espada não mandam. */
+  readonly creatureId?: string | null;
   readonly target: Axial;
   /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
   readonly startedAt?: number;
@@ -51,6 +53,38 @@ export interface CharacterState extends CharacterSummary {
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
   readonly activeJob: ActiveJob | null;
+  /** Vida já regenerada até agora (spec 006 FR-006). Opcional: servidores anteriores à Lei da Espada não mandam. */
+  readonly health?: Health;
+}
+
+/** `fullAt`: quando enche; null se cheia ou se a regeneração está parada (caçando). */
+export interface Health {
+  readonly current: number;
+  readonly max: number;
+  readonly fullAt: number | null;
+}
+
+export type RiskBand = 'LOW' | 'MEDIUM' | 'HIGH';
+
+/** Criatura caçável no hexágono do personagem, como o servidor a avalia (spec 006 FR-013, Q11: só a faixa de risco). */
+export interface HuntOption {
+  readonly creatureId: string;
+  readonly name: string;
+  readonly risk: RiskBand;
+  readonly durationMs: number;
+  readonly available: boolean;
+  readonly reason: string | null;
+}
+
+export interface HuntOptions {
+  readonly biome: string;
+  readonly creatures: readonly HuntOption[];
+}
+
+/** O cliente só precisa do nome; o resto da criatura é do servidor e do editor. */
+export interface CatalogCreature {
+  readonly id: string;
+  readonly name: string;
 }
 
 export interface Tile {
@@ -124,6 +158,8 @@ export interface Catalog {
   /** Receitas e regras de criação (spec 005). Opcionais: servidores anteriores à Forja não mandam. */
   readonly recipes?: readonly CatalogRecipe[];
   readonly craftRules?: CraftRules;
+  /** Criaturas (spec 006). Opcional: servidores anteriores à Lei da Espada não mandam. */
+  readonly creatures?: readonly CatalogCreature[];
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

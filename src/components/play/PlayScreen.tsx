@@ -16,6 +16,7 @@ import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
 import { HexMap, terrainLabel } from './HexMap';
 import { locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
+import { healthText } from '@/lib/game-client/hunt-view';
 
 /** Relógio de parede para a contagem regressiva (só exibição; o servidor decide o fim da ação). */
 function useNow(intervalMs = 250): number {
@@ -61,7 +62,15 @@ function SidePanes(props: SidePanesProps) {
       <div data-testid="pane-map" className={paneClass(screen, 'map')}>
         <ActiveActions character={character} catalog={catalog} now={now} />
         {current && catalog ? (
-          <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
+          <TileMenu
+            tile={current}
+            character={character}
+            catalog={catalog}
+            hunts={session.hunts}
+            onGather={(id) => void session.gather(id)}
+            onMove={(t) => void session.move(t.coord)}
+            onHunt={(id) => void session.hunt(id)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">Selecione um hexágono para ver as ações.</p>
         )}
@@ -138,6 +147,7 @@ function GameView({ session }: { session: GameSession }) {
         name={character.name}
         location={locationText(character.position, viewport.tiles, terrainLabel)}
         connected={session.connected}
+        health={character.health ? healthText(character.health, now) : null}
         screen={screen}
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
