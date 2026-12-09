@@ -142,3 +142,14 @@
   Propostas P1–P13 contra o Manifesto Cap. III, sugestão de spec 004 ("Cockpit do `/play`") e 4 perguntas ao PO, entre elas a orientação dos hexes (*flat-top*, cânone antigo, × *pointy-top*, no `/play`).
 - Precaução: o `.env` da cópia (chave Gemini) foi desligado antes da visita, porque cada ação do jogo antigo chama o Gemini duas vezes.
 - Correção minha antes de publicar: eu tinha escrito que a regra `body { background: #0b1020 }` sobrepunha o tema do `/play`. É falso: a classe `bg-background` do `<body>` vence pela especificidade, e a regra é só resto morto.
+
+## 2026-12-08 — Estudo 20: jogabilidade, funções e conteúdo da arqueologia
+
+- A pedido do PO, aprofundamento do estudo 19: leitura integral do motor (`events.ts`), da ação de servidor, do gerador, do loot, dos diálogos e do admin; análise por script de todo o conteúdo e do mapa salvo; cada ação jogada ao vivo na cópia `_vivo`, com o resultado conferido no JSON. O personagem foi posicionado pelo JSON da cópia, restaurado ao fim.
+- Achados principais:
+  - das 8 ações, só viajar e criar item funcionam como prometem; caçar e explorar não fazem nada; coletar não sobe skill;
+  - o mapa tem 0 criaturas, então a única quest é impossível;
+  - 2 de 3 receitas são inalcançáveis, porque a skill exigida só sobe com a própria receita;
+  - vender ao NPC cria moeda (medido: +10 na massa monetária);
+  - o servidor não valida nada.
+- Propostas: três regras de engenharia para as specs da Fase II (alcançabilidade verificada, conservação de moeda, mundo vivo); matriz de aproveitamento de formatos (criatura, loot, POI, quest, receita, mercador, inspeção); 4 perguntas ao PO, com a recomendação de começar a Fase II pela Forja.
