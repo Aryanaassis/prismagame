@@ -64,4 +64,17 @@
 
 ## Verificação
 
-- [ ] T-701: suítes, cobertura, `npm run ci`, catraca, `next build`; prova ao vivo em desktop e 390 px (SC-005, SC-006)
+- [x] T-701: suítes, cobertura, `npm run ci`, catraca, `next build`; prova ao vivo em desktop e 390 px (SC-005, SC-006)
+  - Evidência (2026-12-09), por critério:
+    - SC-001: `test/domain/craft.test.ts` (propriedade: Δ maior nunca piora sucesso nem qualidade; mesma semente, mesmo resultado)
+    - SC-002: contratos `game-store`, `game-queries` e `admin-store` em memória e PGlite (receitas, pilhas por qualidade, job CRAFT, devolução, resolução idempotente, editor). Servidor 527 testes, **99,04–99,09% linhas / 93,77% ramos** (meta 95/90)
+    - SC-003: `test/domain/game-content.test.ts`: verde sobre o `alpha.json`, vermelho sobre receita inalcançável; o validador e o Editor de Receitas recusam
+    - SC-004: `craft-flow.test.ts`, "SC-004 — conservação de itens" (resolução repetida e concorrente)
+    - SC-006: `npm run ci` PASS (417 testes, Gauntlet 0 regressões, docs); catraca 64 (baseline 66); `next build` verde (`/play` 15,7 kB, `/editor` 9,39 kB)
+  - SC-005, prova ao vivo em **390 × 544** (popup; o desktop 1280 × 585 foi provado no T-503), com conta e personagem novos e online pelo WebSocket:
+    - coleta de 4 madeiras e 6 pedras na Montanha de partida; na aba Criar, só o Martelo habilitado
+    - Martelo pela tela: a primeira tentativa **falhou** e consumiu os insumos (Q4), com o diário "A criação de Martelo de Pedra falhou"; depois **Martelo de Pedra Excelente** e Machado de Pedra Comum; Artesania 0,0 → 0,4
+    - qualidade na tela: lista "Martelo de Pedra Excelente ×1" e detalhe "Qualidade: Excelente"
+    - com a ação em andamento, "Criando Martelo de Pedra" aparece no próprio Inventário; nenhuma tela com rolagem de página ou corte
+    - **não atendido:** coletar madeira com o Machado de Pedra Comum levou 5430 ms, contra 5455 ms com o Primitivo; a diferença é só a skill (6000 / 1,105 contra 6000 / 1,100). Fator de ferramenta 1 nos dois: é a Q11, aberta para o PO
+  - **Achado fora da spec, anterior a ela:** `server/test/adapters/ws-gateway.test.ts`, caso "RT01 S-01: quadro de texto com UTF-8 inválido", falhou em 2 de 4 rodadas da suíte completa sob carga (cobertura + navegador + Next ao lado): a espera pelo erro `WS_ERR_*` estoura os 3 s do `eventually`. Passa isolado e nas outras rodadas. A spec 005 não tocou no gateway nem no teste; fica para correção própria

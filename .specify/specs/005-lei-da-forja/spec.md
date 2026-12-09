@@ -95,12 +95,13 @@ Cenário: recusas
 
 ## Success Criteria
 
-- [ ] SC-001: funções puras (Δ, sucesso, qualidade, bônus de ferramenta, duração, fator de coleta) testadas, incluindo propriedade: mesma semente → mesmo resultado; Δ maior nunca piora a distribuição de qualidade
-- [ ] SC-002: contrato de repositório (memória e PostgreSQL) para receitas, pilhas por qualidade, job CRAFT, devolução no cancelamento e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
-- [ ] SC-003: teste de alcançabilidade (FR-016) verde sobre o `alpha.json`, e vermelho sobre um conteúdo de exemplo com receita inalcançável
-- [ ] SC-004: teste de conservação de itens: numa criação, insumos saem e o produto entra uma vez só, mesmo com resolução repetida ou concorrente
+- [x] SC-001: funções puras (Δ, sucesso, qualidade, bônus de ferramenta, duração, fator de coleta) testadas, incluindo propriedade: mesma semente → mesmo resultado; Δ maior nunca piora a distribuição de qualidade
+- [x] SC-002: contrato de repositório (memória e PostgreSQL) para receitas, pilhas por qualidade, job CRAFT, devolução no cancelamento e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
+- [x] SC-003: teste de alcançabilidade (FR-016) verde sobre o `alpha.json`, e vermelho sobre um conteúdo de exemplo com receita inalcançável
+- [x] SC-004: teste de conservação de itens: numa criação, insumos saem e o produto entra uma vez só, mesmo com resolução repetida ou concorrente
 - [ ] SC-005: prova ao vivo, desktop e 390 px: coletar madeira e pedra → criar Martelo e Machado de Pedra → ver a qualidade no inventário → coletar mais rápido com o machado novo; tela única medida (DEC-55)
-- [ ] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
+  - **Parcial (2026-12-09):** tudo provado ao vivo, menos "coletar mais rápido com o machado novo". Com o Machado de Pedra Comum, a coleta de madeira leva o mesmo tempo que com o Primitivo (só a qualidade acelera, Q6). Depende da decisão do PO na Q11; ver T-701
+- [x] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
 
 ## Key Entities (arquivos tocados)
 
