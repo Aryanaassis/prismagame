@@ -232,3 +232,17 @@
 - PO: "aprovado" (valores provisórios de Q1–Q10 valem até calibrar) e "vamos seguir o manifesto" sobre o zoom: o hexágono é a menor unidade; aproximar mostra o conteúdo do hexágono, afastar agrega (DEC-57). O mapa interno do projeto antigo fica fora.
 - Incremento 1: regras puras da Forja (`quality.ts`, `craft.ts`), com testes antes e propriedades de monotonia; 100% de cobertura nos dois.
 - Incremento 2: receitas no conteúdo (`alpha-4`), validador e alcançabilidade (DEC-48 regra 1); conteúdo com receita inalcançável não carrega. Achado: a picareta precisava de uma "ferramenta que acelera" no recurso (FR-008 esclarecido).
+
+## 2026-12-09 — Spec 005, incrementos 3 a 6
+
+- Incremento 3: pilhas do inventário por (item, qualidade); a qualidade vale na coleta (melhor ferramenta da etiqueta).
+- Incremento 4: ação CRAFT no servidor (job guarda a receita do início e os insumos retirados; falha consome; cancelamento devolve; Obra-Prima vai à auditoria). Teste de conservação de itens (SC-004) com resolução repetida e concorrente.
+- Incremento 5: aba Criar no Inventário, qualidade em texto, diário da criação. Achado ao vivo: o andamento sumia da aba Criar (corrigido, teste antes).
+- Incremento 6: Editor de Receitas no `/editor` com auditoria (migração 012), validação do carregador e recusa da edição que deixa receita inalcançável. Fechado o risco do incremento 4: o Editor de Itens recusa peso que impediria entregar ou devolver uma criação em andamento. Achados ao vivo: abas do editor saíam da tela no celular; mensagem "servidor.:".
+
+## 2026-12-09 — Spec 005 concluída (T-701) e Q11
+
+- Portões: servidor 534 testes, 99,05% linhas / 93,95% ramos; `npm run ci` PASS (417); catraca 64; `next build` verde.
+- Prova ao vivo em 390 × 544: falha de criação consome insumos; Martelo Excelente; qualidade na lista e no detalhe.
+- Q11, decidida pelo PO seguindo a recomendação: velocidade de coleta por item (`toolSpeed`, conteúdo editável) × fator de qualidade. Machado e Picareta de Pedra ×1,15 (provisório). Ao vivo: madeira 5455 ms com o Primitivo, 4743 ms com o Machado de Pedra Comum, mesma skill.
+- Achado anterior à spec: o teste do gateway WebSocket (RT01, UTF-8 inválido) falhou 2 vezes sob carga; não reproduziu em 18 tentativas depois. O teste passou a exigir o código de fechamento, para dizer o motivo se voltar.
