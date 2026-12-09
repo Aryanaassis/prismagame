@@ -95,6 +95,8 @@ const ACTIONS: Readonly<Record<string, string>> = {
   TILE_UPSERT: 'hexágono gravado',
   TILE_DELETE: 'hexágono apagado',
   ITEM_UPSERT: 'item gravado',
+  RECIPE_UPSERT: 'receita gravada',
+  CRAFT_MASTERWORK: 'Obra-Prima criada',
 };
 
 /** Uma linha legível por registro de auditoria. */

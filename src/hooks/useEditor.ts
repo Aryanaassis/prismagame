@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { EditorApi } from '@/lib/game-client/api';
 import { buildItemEdit, buildTileEdit, type Built, type ItemDraft, type TileDraft } from '@/lib/game-client/editor';
+import { buildRecipeEdit, type RecipeDraft } from '@/lib/game-client/recipe-draft';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
@@ -23,7 +24,8 @@ type Check = <T>(result: ApiResult<T>) => result is { ok: true; data: T };
 /** Texto do erro com os detalhes que o servidor mandou (ex.: motivo da recusa de uma edição). */
 function describeFailure(result: { error: string; details?: readonly string[] }): string {
   const details = result.details && result.details.length > 0 ? `: ${result.details.join('; ')}` : '';
-  return `${errorMessage(result.error)}${details}`;
+  // "Edição recusada pelo servidor: …": o ponto final da mensagem dá lugar aos dois-pontos dos detalhes.
+  return details ? `${errorMessage(result.error).replace(/\.$/, '')}${details}` : errorMessage(result.error);
 }
 
 /** Fase e mensagens; `check` trata a falha: 401 volta à entrada, 403 bloqueia a tela. */
@@ -113,17 +115,22 @@ function useEditorSession(api: EditorApi, fb: ReturnType<typeof useFeedback>, da
   return { signIn, signOut };
 }
 
-/** Gravações: valida o rascunho, envia, avisa e relê o que mudou. */
-function useEditorWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, data: ReturnType<typeof useEditorData>) {
-  const { check, done, setError } = fb;
-  const { reloadRegion, loadCatalog } = data;
-  const accept = useCallback(
+/** O rascunho só segue se passou na checagem local; senão, o erro aparece perto do formulário. */
+function useAccept(setError: (message: string | null) => void) {
+  return useCallback(
     <T,>(built: Built<T>): built is { ok: true; value: T } => {
       if (!built.ok) setError(built.errors.join(' '));
       return built.ok;
     },
     [setError],
   );
+}
+
+/** Gravações: valida o rascunho, envia, avisa e relê o que mudou. */
+function useEditorWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, data: ReturnType<typeof useEditorData>) {
+  const { check, done, setError } = fb;
+  const { reloadRegion, loadCatalog } = data;
+  const accept = useAccept(setError);
   const saveTile = useCallback(
     async (coord: Axial, draft: TileDraft): Promise<boolean> => {
       const built = buildTileEdit(draft);
@@ -153,7 +160,25 @@ function useEditorWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, dat
     },
     [accept, api, check, done, loadCatalog],
   );
-  return { saveTile, deleteTile, saveItem };
+  const saveRecipe = useCallback(
+    async (draft: RecipeDraft): Promise<boolean> => {
+      const built = buildRecipeEdit(draft);
+      if (!accept(built)) return false;
+      const result = await api.saveRecipe(built.value.id, built.value.edit);
+      if (!check(result)) return false;
+      done(`Receita "${built.value.edit.name}" gravada.${livingWorldNotice(result.data.activeCrafts)}`);
+      await loadCatalog();
+      return true;
+    },
+    [accept, api, check, done, loadCatalog],
+  );
+  return { saveTile, deleteTile, saveItem, saveRecipe };
+}
+
+/** Mundo vivo (DEC-48): quem já está criando termina com a receita do início. */
+function livingWorldNotice(activeCrafts: number): string {
+  if (activeCrafts === 0) return '';
+  return activeCrafts === 1 ? ' 1 criação em andamento termina com a receita anterior.' : ` ${activeCrafts} criações em andamento terminam com a receita anterior.`;
 }
 
 export function useEditor(api: EditorApi, initialRadius = 6) {

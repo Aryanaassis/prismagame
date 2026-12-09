@@ -46,3 +46,13 @@ export function canTransition(from: JobStatus, to: JobStatus): boolean {
 export function isClaimable(job: ActionJob, now: number): boolean {
   return job.status === 'PENDING' && job.completesAt <= now;
 }
+
+/**
+ * Peso que uma criação em andamento ainda pode pôr no inventário, no pior caso: a entrega do produto (sucesso)
+ * ou a devolução dos insumos (cancelamento). O editor de itens conta isto para não tornar a entrega impossível.
+ */
+export function pendingCraftGrams(craft: CraftJobData, weightOf: (itemId: string) => number): number {
+  const output = weightOf(craft.recipe.outputItemId) * craft.recipe.outputQuantity;
+  const refund = craft.consumed.reduce((sum, s) => sum + weightOf(s.itemId) * s.quantity, 0);
+  return Math.max(output, refund);
+}

@@ -41,7 +41,7 @@ describeAdminStoreContract('PostgreSQL (PGlite)', async (seed) => {
   opened.push(close);
   await seedDatabase(db, seed);
   await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ('00000000-0000-4000-8000-0000000000ad', 'admin@test', 'x')`));
-  return new PgAdminUnitOfWork(db);
+  return { admin: new PgAdminUnitOfWork(db), game: new PgUnitOfWork(db) };
 });
 
 it('admin_audit é append-only no próprio banco (trigger)', async () => {

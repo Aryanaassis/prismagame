@@ -58,6 +58,8 @@ describe('describeAudit', () => {
   it('rotula a ação e cai no código bruto quando desconhecida', () => {
     const entry = { id: 3, actorPlayerId: 'a', action: 'TILE_UPSERT', target: '1,0', before: null, after: {}, occurredAt: 0, hash: 'h' };
     expect(describeAudit(entry)).toMatch(/^#3 · .+ · hexágono gravado · 1,0$/);
+    expect(describeAudit({ ...entry, action: 'RECIPE_UPSERT', target: 'stone-axe' })).toMatch(/ · receita gravada · stone-axe$/);
+    expect(describeAudit({ ...entry, action: 'CRAFT_MASTERWORK', target: 'c1' })).toMatch(/ · Obra-Prima criada · c1$/);
     expect(describeAudit({ ...entry, action: 'OUTRA' })).toMatch(/ · OUTRA · /);
   });
 });

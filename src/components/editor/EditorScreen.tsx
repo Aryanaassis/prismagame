@@ -11,6 +11,7 @@ import { EDITOR_MAX_RADIUS, regionCells, type RegionCell } from '@/lib/game-clie
 import type { Axial } from '@/lib/game-client/protocol';
 import { AuditPanel } from './AuditPanel';
 import { ItemsPanel } from './ItemsPanel';
+import { RecipesPanel } from './RecipesPanel';
 import { RegionMap } from './RegionMap';
 import { TileForm } from './TileForm';
 
@@ -132,9 +133,10 @@ function Messages({ editor }: { editor: EditorSession }) {
 function EditorTabs({ editor }: { editor: EditorSession }) {
   return (
     <Tabs defaultValue="mapa" className="flex min-h-0 flex-1 flex-col">
-      <TabsList>
+      <TabsList className="h-auto flex-wrap justify-start">
         <TabsTrigger value="mapa">Editor Cartográfico</TabsTrigger>
         <TabsTrigger value="itens">Editor de Itens</TabsTrigger>
+        <TabsTrigger value="receitas">Editor de Receitas</TabsTrigger>
         <TabsTrigger value="auditoria">Auditoria</TabsTrigger>
       </TabsList>
       <TabsContent value="mapa" className="min-h-0 flex-1">
@@ -142,6 +144,9 @@ function EditorTabs({ editor }: { editor: EditorSession }) {
       </TabsContent>
       <TabsContent value="itens" className="min-h-0 flex-1">
         {editor.catalog ? <ItemsPanel catalog={editor.catalog} onSave={editor.saveItem} /> : null}
+      </TabsContent>
+      <TabsContent value="receitas" className="min-h-0 flex-1">
+        {editor.catalog ? <RecipesPanel catalog={editor.catalog} onSave={editor.saveRecipe} /> : null}
       </TabsContent>
       <TabsContent value="auditoria" className="min-h-0 flex-1">
         <AuditPanel audit={editor.audit} onRefresh={editor.loadAudit} />

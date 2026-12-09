@@ -1,28 +1,84 @@
 /** Suíte de contrato da porta AdminStore: memória e PostgreSQL DEVEM concordar. */
 import type { AdminUnitOfWork } from '../../src/application/admin-ports';
+import type { UnitOfWork } from '../../src/application/ports';
+import { startCraft } from '../../src/application/start-craft';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
-import { characterSeed, WOOD } from '../support/world';
+import { seededRng } from '../../src/domain/random';
+import { characterSeed, ManualClock, RecordingScheduler, ROUGH_AXE, WOOD } from '../support/world';
 
-export type AdminFactory = (seed: MemoryWorldSeed) => Promise<AdminUnitOfWork>;
+/** O jogo vem junto para pôr uma criação em andamento (o editor de itens a considera). */
+export type AdminFactory = (seed: MemoryWorldSeed) => Promise<{ admin: AdminUnitOfWork; game: UnitOfWork }>;
 
 const ADMIN = '00000000-0000-4000-8000-0000000000ad';
 const C1 = '00000000-0000-4000-8000-0000000000c1';
+const C2 = '00000000-0000-4000-8000-0000000000c2';
+const P2 = '00000000-0000-4000-8000-0000000000a2';
 
 const SEED: MemoryWorldSeed = {
-  characters: [characterSeed(C1, { playerId: '00000000-0000-4000-8000-0000000000a1', inventory: { 'primitive-axe': 1, wood: 10 } })],
+  characters: [
+    characterSeed(C1, { playerId: '00000000-0000-4000-8000-0000000000a1', inventory: { 'primitive-axe': 1, wood: 10 } }),
+    // artesão longe dos hexágonos que os testes de mapa contam
+    characterSeed(C2, { playerId: P2, position: { q: 2, r: 0 }, inventory: { 'stone-hammer': 1, wood: 3 }, inventoryWeightMax: 6_000 }),
+  ],
   tiles: [
     { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } },
     { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} },
+    { coord: { q: 2, r: 0 }, terrain: 'PLAINS', resources: {} },
   ],
   resources: [WOOD],
-  items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+  items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, 'stone-hammer': { weightGrams: 1500, toolTag: 'hammer' }, wood: { weightGrams: 1000 } },
+  recipes: [ROUGH_AXE],
 };
+
+let n = 0;
+const ids = { newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
+const craftDeps = (game: UnitOfWork) => ({ uow: game, clock: new ManualClock(), ids, scheduler: new RecordingScheduler(), rng: seededRng(1) });
 
 export function describeAdminStoreContract(name: string, factory: AdminFactory): void {
   describe(`contrato AdminStore — ${name}`, () => {
     let uow: AdminUnitOfWork;
+    let game: UnitOfWork;
     beforeEach(async () => {
-      uow = await factory(SEED);
+      ({ admin: uow, game } = await factory(SEED));
+    });
+
+    it('receitas: lê, cria, altera; grafo do conteúdo; criações em andamento por receita (spec 005 FR-015)', async () => {
+      expect(await uow.runAdmin((s) => s.getRecipe('rough-axe'))).toEqual(ROUGH_AXE);
+      expect(await uow.runAdmin((s) => s.getRecipe('nada'))).toBeNull();
+      await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, id: 'axe-2', name: 'Machado Duplo', inputs: { wood: 4 }, requiredToolTag: null }));
+      await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, baseTimeMs: 4_000 }));
+      expect(await uow.runAdmin((s) => s.getRecipe('axe-2'))).toEqual({ ...ROUGH_AXE, id: 'axe-2', name: 'Machado Duplo', inputs: { wood: 4 }, requiredToolTag: null });
+
+      const graph = await uow.runAdmin((s) => s.contentGraph());
+      expect(graph.skillIds).toEqual(['crafting', 'woodcutting']);
+      expect(graph.items).toEqual([
+        { id: 'primitive-axe', toolTag: 'axe' },
+        { id: 'stone-hammer', toolTag: 'hammer' },
+        { id: 'wood', toolTag: null },
+      ]);
+      expect(graph.resources.map((r) => r.id)).toEqual(['wood']);
+      expect(graph.recipes.map((r) => [r.id, r.baseTimeMs])).toEqual([
+        ['axe-2', 8_000],
+        ['rough-axe', 4_000],
+      ]);
+
+      expect(await uow.runAdmin((s) => s.countActiveCrafts('rough-axe'))).toBe(0);
+      expect(await startCraft(craftDeps(game), { playerId: P2, characterId: C2, recipeId: 'rough-axe' })).toMatchObject({ ok: true });
+      expect(await uow.runAdmin((s) => s.countActiveCrafts('rough-axe'))).toBe(1);
+      expect(await uow.runAdmin((s) => s.countActiveCrafts('axe-2'))).toBe(0);
+    });
+
+    it('item: o peso conta o pior caso da criação em andamento (entrega ou devolução)', async () => {
+      await startCraft(craftDeps(game), { playerId: P2, characterId: C2, recipeId: 'rough-axe' });
+      // C2 (máximo 6000): martelo 1500 + 1 madeira 1000 depois de retirar 2; entregar o machado soma o peso dele.
+      const axe = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'primitive-axe', name: 'Machado', type: 'TOOL', weightGrams, toolTag: 'axe' }));
+      expect(await axe(3_600)).toBe('WEIGHT_OVERFLOW');
+      expect(await axe(3_500)).toBe('OK');
+      // com o machado leve, pesa mais devolver 2 madeiras: 1500 + madeira + 2 × madeira
+      expect(await axe(0)).toBe('OK');
+      const wood = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams, toolTag: null }));
+      expect(await wood(1_600)).toBe('WEIGHT_OVERFLOW');
+      expect(await wood(1_500)).toBe('OK');
     });
 
     it('lê, cria, altera e apaga hexágonos', async () => {

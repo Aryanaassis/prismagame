@@ -3,16 +3,19 @@ import type { FastifyInstance } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import type { GameQueries } from '../../application/ports';
 import { adminRegion } from '../../application/queries';
-import { type AdminDeps, editItem, editTile, readAudit, removeTile, verifyAudit } from '../../application/admin';
+import { type AdminDeps, editItem, editRecipe, editTile, readAudit, type RecipeEdit, removeTile, verifyAudit } from '../../application/admin';
+import type { CharacterTemplate } from '../../domain/content';
 import type { ItemEdit, TileEdit } from '../../domain/admin-edits';
 import { statusForReason } from './errors';
-import { adminRegionQuery, auditQuery, itemEditBody, itemParams, tileEditBody, tileParams } from './schemas';
+import { adminRegionQuery, auditQuery, itemEditBody, itemParams, recipeEditBody, recipeParams, tileEditBody, tileParams } from './schemas';
 import { requireSession } from './session';
 
 export interface AdminRouteDeps {
   readonly accounts: AccountDeps;
   readonly admin: AdminDeps;
   readonly queries: GameQueries;
+  /** Personagem novo: ponto de partida da alcançabilidade das receitas (spec 005 FR-016). */
+  readonly template: CharacterTemplate;
 }
 
 type TileParams = { q: string; r: string };
@@ -58,6 +61,17 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const result = await editItem(deps.admin, session, request.params.itemId, request.body);
     return result.ok ? reply.code(204).send() : fail(reply, result);
   });
+
+  app.put<{ Params: { recipeId: string }; Body: RecipeEdit }>(
+    '/v1/admin/recipes/:recipeId',
+    { schema: { params: recipeParams, body: recipeEditBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await editRecipe(deps.admin, session, deps.template, request.params.recipeId, request.body);
+      return result.ok ? reply.send({ activeCrafts: result.activeCrafts }) : fail(reply, result);
+    },
+  );
 
   app.get('/v1/admin/audit/verify', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);

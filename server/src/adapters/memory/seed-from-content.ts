@@ -14,6 +14,7 @@ export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
     items,
     resources: content.resources.map((r) => ({ ...r, itemWeightGrams: items[r.itemId]?.weightGrams ?? 0 })),
     recipes: content.recipes,
+    skills: content.skills.map((s) => s.id),
     tiles: world.map(({ coord, biome }) => ({ coord, terrain: biome, resources: { ...(biomes.get(biome)?.resources ?? {}) } })),
   };
 }

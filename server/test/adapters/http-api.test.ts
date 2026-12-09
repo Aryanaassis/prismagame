@@ -524,6 +524,26 @@ describe('API HTTP — editores (admin)', () => {
     expect((await request(app, { method: 'PUT', url: '/v1/admin/items/wood', payload: { name: 'x', type: 'RESOURCE', weightGrams: 1 } })).statusCode).toBe(401);
   });
 
+  it('Editor de Receitas: cria, audita, aparece no catálogo e recusa o inválido (spec 005 FR-015)', async () => {
+    const { app, admin, player } = await asAdmin();
+    const recipe = { name: 'Lasca', skillId: 'crafting', difficulty: 0, minSkill: 0, inputs: { wood: 1 }, outputItemId: 'wood', outputQuantity: 1, baseTimeMs: 1000, requiredToolTag: null, gainChance: 0.3, gainAmount: 1 };
+    const put = (headers: Record<string, string>, payload: object) => request(app, { method: 'PUT', url: '/v1/admin/recipes/lasca', headers, payload });
+    const ok = await put(admin, recipe);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ activeCrafts: 0 });
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().recipes.map((r: { id: string }) => r.id)).toContain('lasca');
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit?limit=1', headers: admin })).json().entries[0]).toMatchObject({ action: 'RECIPE_UPSERT', target: 'lasca' });
+
+    // a alcançabilidade (FR-016) é provada no caso de uso; aqui, o mapeamento do INVALID_EDIT com detalhes
+    const invalid = await put(admin, { ...recipe, inputs: { ouro: 1 } });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'INVALID_EDIT', details: ['receita lasca: insumo inexistente ouro'] });
+    expect((await put(admin, { ...recipe, extra: 1 })).statusCode).toBe(400);
+    expect((await put(admin, { ...recipe, inputs: { 'não id': 1 } })).statusCode).toBe(400);
+    expect((await put(player, recipe)).statusCode).toBe(403);
+    expect((await put({}, recipe)).statusCode).toBe(401);
+  });
+
   it('erros mapeados: 400 com detalhes, 404, 409', async () => {
     const { app, admin } = await asAdmin();
     const invalid = await request(app, { method: 'PUT', url: '/v1/admin/tiles/0/0', headers: admin, payload: { terrain: 'FOREST', resources: { ouro: 1 } } });

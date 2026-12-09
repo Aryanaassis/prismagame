@@ -31,6 +31,7 @@ function fakeApi(overrides: Partial<EditorApi> = {}): EditorApi {
     saveTile: jest.fn(() => ok(undefined)),
     deleteTile: jest.fn(() => ok(undefined)),
     saveItem: jest.fn(() => ok(undefined)),
+    saveRecipe: jest.fn(() => ok({ activeCrafts: 0 })),
     audit: jest.fn(() => ok({ entries: [{ id: 1, actorPlayerId: 'adm', action: 'TILE_UPSERT', target: '0,0', before: null, after: {}, occurredAt: 0, hash: 'h' }] })),
     verifyAudit: jest.fn(() => ok({ intact: true, firstBrokenId: null })),
     ...overrides,
@@ -44,6 +45,84 @@ const openTab = (name: string) => fireEvent.mouseDown(screen.getByRole('tab', { 
 function Harness({ api }: { api: EditorApi }) {
   return <EditorScreen editor={useEditor(api, 1)} />;
 }
+
+const AXE = { id: 'stone-axe', name: 'Machado de Pedra', skillId: 'crafting', difficulty: 50, minSkill: 0, inputs: { wood: 2 }, outputItemId: 'primitive-axe', outputQuantity: 1, baseTimeMs: 10_000, requiredToolTag: null, gainChance: 0.3, gainAmount: 1 };
+const FORGE: Catalog = { ...CATALOG, recipes: [AXE] };
+
+/** Abre a aba de receitas já carregada. */
+async function recipesTab(api: EditorApi) {
+  render(<Harness api={api} />);
+  await screen.findByRole('gridcell', { name: 'Floresta (0, 0)' });
+  openTab('Editor de Receitas');
+  return screen.getByRole('form', { name: 'Editar receita' });
+}
+
+describe('Editor de Receitas (spec 005 FR-015)', () => {
+  it('lista as receitas com o resumo; edita e avisa quantas criações em andamento terminam com a receita anterior', async () => {
+    const api = fakeApi({ catalog: jest.fn(() => ok(FORGE)), saveRecipe: jest.fn(() => ok({ activeCrafts: 1 })) });
+    const form = await recipesTab(api);
+    const row = screen.getByRole('row', { name: /Machado de Pedra/ });
+    expect(row).toHaveTextContent('2 Madeira → 1 Machado Primitivo');
+    expect(row).toHaveTextContent('Artesania 5,0');
+    fireEvent.click(within(row).getByRole('button', { name: 'Editar' }));
+    expect(within(form).getByLabelText('Id')).toHaveAttribute('readonly');
+    set(within(form).getByLabelText('Tempo (segundos)'), '5');
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar receita' }));
+    const { id: _id, ...edit } = AXE;
+    await waitFor(() => expect(api.saveRecipe).toHaveBeenCalledWith('stone-axe', { ...edit, baseTimeMs: 5_000 }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Receita "Machado de Pedra" gravada. 1 criação em andamento termina com a receita anterior.');
+    expect(api.catalog).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar receita' })).toBeEnabled());
+  });
+
+  it('cria receita nova com insumos adicionados e removidos, produto e ferramenta', async () => {
+    const api = fakeApi({ catalog: jest.fn(() => ok(FORGE)), saveRecipe: jest.fn(() => ok({ activeCrafts: 2 })) });
+    const form = await recipesTab(api);
+    set(within(form).getByLabelText('Id'), 'lasca');
+    set(within(form).getByLabelText('Nome'), 'Lasca');
+    set(within(form).getByLabelText('Insumo 1'), 'wood');
+    fireEvent.click(within(form).getByRole('button', { name: 'Adicionar insumo' }));
+    set(within(form).getByLabelText('Insumo 2'), 'primitive-axe');
+    set(within(form).getByLabelText('Quantidade 2'), '3');
+    fireEvent.click(within(form).getByRole('button', { name: 'Remover insumo 1' }));
+    set(within(form).getByLabelText('Produto'), 'wood');
+    set(within(form).getByLabelText('Ferramenta exigida'), 'axe');
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar receita' }));
+    await waitFor(() =>
+      expect(api.saveRecipe).toHaveBeenCalledWith('lasca', expect.objectContaining({ name: 'Lasca', inputs: { 'primitive-axe': 3 }, outputItemId: 'wood', requiredToolTag: 'axe' })),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent('2 criações em andamento terminam com a receita anterior.');
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar receita' })).toBeEnabled());
+  });
+
+  it('erro local perto do campo e a recusa do servidor com os detalhes (alcançabilidade)', async () => {
+    const api = fakeApi({ catalog: jest.fn(() => ok(FORGE)), saveRecipe: jest.fn(() => fail(400, 'INVALID_EDIT', ['receita lasca: inalcançável a partir do personagem novo'])) });
+    const form = await recipesTab(api);
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar receita' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Id:');
+    expect(api.saveRecipe).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('row', { name: /Machado de Pedra/ })).getByRole('button', { name: 'Editar' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar receita' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('inalcançável a partir do personagem novo');
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar receita' })).toBeEnabled());
+  });
+
+  it('tela única (DEC-55) no celular: as quatro abas quebram linha em vez de sair da tela', async () => {
+    // achado ao vivo (T-601): com a quarta aba, a barra media 419 px numa janela de 406 e "Auditoria" sumia
+    await recipesTab(fakeApi());
+    expect(screen.getByRole('tablist')).toHaveClass('flex-wrap', 'h-auto');
+  });
+
+  it('tela única (DEC-55) no celular: lista ou formulário; servidor sem receitas mostra a lista vazia', async () => {
+    await recipesTab(fakeApi());
+    expect(screen.getByText('Nenhuma receita no servidor.')).toBeInTheDocument();
+    expect(screen.getByTestId('recipes-form')).toHaveClass('hidden', 'md:block');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar receita' }));
+    expect(screen.getByTestId('recipes-list')).toHaveClass('hidden', 'md:block');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar à lista' }));
+    expect(screen.getByTestId('recipes-list')).not.toHaveClass('hidden');
+  });
+});
 
 describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
   it('admin edita um hexágono existente e a região é relida do servidor', async () => {
@@ -80,7 +159,7 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Há personagens neste hexágono');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Edição recusada pelo servidor.: recurso desconhecido: ouro');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Edição recusada pelo servidor: recurso desconhecido: ouro');
     const stock = screen.getByLabelText('Estoque de Madeira');
     set(stock, 'muito');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));

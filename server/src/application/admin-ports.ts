@@ -1,8 +1,10 @@
 /** Portas da administração de conteúdo (FR-013). Separadas do jogo: só o papel admin chega aqui. */
+import type { RecipeDefinition } from '../domain/content';
+import type { ReachGraph } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
 
 /** CRAFT_MASTERWORK não é edição de admin: é a criação de item de alta qualidade, ação logada (Cap. V 1.2). */
-export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'CRAFT_MASTERWORK';
+export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'RECIPE_UPSERT' | 'CRAFT_MASTERWORK';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;
@@ -33,6 +35,11 @@ export interface AdminItem {
   readonly toolTag: string | null;
 }
 
+/** O conteúdo vigente no banco, para validar uma receita editada (FR-001) e a alcançabilidade (FR-016). */
+export interface ContentGraph extends Omit<ReachGraph, 'characterTemplate'> {
+  readonly skillIds: readonly string[];
+}
+
 /** Operações dentro de UMA transação; leituras de tile/item travam a linha. */
 export interface AdminStore {
   resourceIds(): Promise<string[]>;
@@ -41,8 +48,17 @@ export interface AdminStore {
   deleteTile(coord: Axial): Promise<void>;
   countCharactersAt(coord: Axial): Promise<number>;
   getItem(itemId: string): Promise<AdminItem | null>;
-  /** Grava o item e recalcula o peso dos inventários que o contêm; recusa se alguém estouraria o máximo. */
+  /**
+   * Grava o item e recalcula o peso dos inventários que o contêm; recusa se alguém estouraria o máximo, contando
+   * também o pior caso das criações em andamento (entrega do produto ou devolução dos insumos, spec 005).
+   */
   upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'>;
+  /** Lê e trava a receita (spec 005 FR-015). */
+  getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
+  upsertRecipe(recipe: RecipeDefinition): Promise<void>;
+  contentGraph(): Promise<ContentGraph>;
+  /** Criações em andamento que começaram com a receita: terminam com a receita do início (FR-015). */
+  countActiveCrafts(recipeId: string): Promise<number>;
   appendAudit(entry: AuditEntry): Promise<void>;
   /** Mais recentes primeiro. */
   listAudit(limit: number): Promise<AuditRecord[]>;

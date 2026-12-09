@@ -93,6 +93,8 @@ describe('createEditorApi (Manifesto Cap. V)', () => {
     await api.saveItem('iron axe', { name: 'Machado', type: 'TOOL', weightGrams: 1 });
     await api.audit(20);
     await api.verifyAudit();
+    const recipe = { name: 'Lasca', skillId: 'crafting', difficulty: 0, minSkill: 0, inputs: { wood: 1 }, outputItemId: 'wood', outputQuantity: 1, baseTimeMs: 1000, requiredToolTag: null, gainChance: 0.3, gainAmount: 1 };
+    await api.saveRecipe('lasca/1', recipe);
     expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
       'GET /v1/me',
       'POST /v1/sessions',
@@ -104,8 +106,10 @@ describe('createEditorApi (Manifesto Cap. V)', () => {
       'PUT /v1/admin/items/iron%20axe',
       'GET /v1/admin/audit?limit=20',
       'GET /v1/admin/audit/verify',
+      'PUT /v1/admin/recipes/lasca%2F1',
     ]);
     expect(JSON.parse(String(calls[5]?.init?.body))).toEqual({ terrain: 'FOREST', resources: { wood: 3 } });
+    expect(JSON.parse(String(calls.at(-1)?.init?.body))).toEqual(recipe);
   });
 
   it('usa fetch global por padrão', async () => {

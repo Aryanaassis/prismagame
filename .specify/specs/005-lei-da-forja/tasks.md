@@ -38,7 +38,7 @@
 - [x] T-403: resolução, cancelamento com devolução, eventos, auditoria da Obra-Prima
   - Evidência: `resolve-job.ts` `completeCraft` com a receita do job (FR-015, provado trocando a receita no meio) e sorteio semeado pelo id do job (`craftRng` injetável); falha não devolve insumos e a skill sobe (Q4, Q5); Obra-Prima vai para `admin_audit`; cancelamento por saída devolve cada insumo na qualidade em que saiu (Q3). **Achado:** a regeneração do mundo cancelava jobs direto em SQL e perderia os insumos de uma criação; agora devolve (`pg-world-regeneration.test.ts`, vermelho antes)
 - [x] T-404: teste de conservação de itens (SC-004)
-  - Evidência: `test/application/craft-flow.test.ts` (19 testes): inventário + insumos em jobs ativos constantes no início; resolução tripla concorrente, repetida e pelo reconciliador entrega uma vez só; cancelamento repõe o total; falha injetada no meio desfaz tudo e o reconciliador conclui. Servidor: 515 testes, 99,05% linhas / 94,02% ramos; Gauntlet PASS sem item do `server/`. Risco aberto: se o admin aumentar o peso de um item durante a criação, a entrega pode passar do máximo e o job falha em toda tentativa (mesmo risco já existe na coleta); tratar no Editor de Receitas/Itens (incremento 6)
+  - Evidência: `test/application/craft-flow.test.ts` (19 testes): inventário + insumos em jobs ativos constantes no início; resolução tripla concorrente, repetida e pelo reconciliador entrega uma vez só; cancelamento repõe o total; falha injetada no meio desfaz tudo e o reconciliador conclui. Servidor: 515 testes, 99,05% linhas / 94,02% ramos; Gauntlet PASS sem item do `server/`. Risco (fechado no T-601): se o admin aumentar o peso de um item durante a criação, a entrega podia passar do máximo e o job falharia em toda tentativa. A coleta não tem o risco: ela limita a quantidade pelo peso livre na resolução
 
 ## Incremento 5 — Tela de criação
 
@@ -54,7 +54,13 @@
 
 ## Incremento 6 — Editor de Receitas
 
-- [ ] T-601: rota admin e auditoria; aba no `/editor`
+- [x] T-601: rota admin e auditoria; aba no `/editor`
+  - Evidência (2026-12-09): `PUT /v1/admin/recipes/:recipeId` (só admin) valida com o mesmo `recipeErrors` do carregador (FR-001) e recusa a edição que deixa alguma receita inalcançável a partir do personagem novo (FR-016; conta só as que a edição torna inalcançáveis, não as que já eram). Grava e audita `RECIPE_UPSERT` com antes e depois na mesma transação (migração 012). Responde `activeCrafts`: criações em andamento terminam com a receita do início (FR-015), e o editor avisa quantas são. Porta `AdminStore` (`getRecipe`, `upsertRecipe`, `contentGraph`, `countActiveCrafts`) na suíte de contrato, memória e PGlite. `test/application/recipe-editor.test.ts` (7 testes). Servidor: 527 testes, 99,09% linhas / 93,77% ramos
+  - Risco do incremento 4 fechado: o Editor de Itens recusa (`WEIGHT_OVERFLOW`) o peso que tornaria impossível a entrega de uma criação em andamento, contando o pior caso entre o produto e a devolução dos insumos (`pendingCraftGrams`); provado nos dois adaptadores
+  - Cliente: aba "Editor de Receitas" no `/editor` (`RecipesPanel`) com lista e resumo ("2 Madeira + 3 Pedra → 1 Machado de Pedra"), formulário nas unidades do designer (pontos de skill, segundos, %), insumos por linha; `recipe-draft.ts` com ida e volta exata (6 testes); a auditoria nomeia "receita gravada" e "Obra-Prima criada". `npm run ci` PASS (417 testes); catraca 64 (baseline 66)
+  - Prova ao vivo (dev em memória + conta admin local): Machado de Pedra de 10 s para 7 s pelo formulário → aviso "gravada", catálogo e trilha (`RECIPE_UPSERT stone-axe 10000→7000`); Martelo com skill mínima 5,0 recusado, listando Machado, Picareta e Martelo como inalcançáveis. Medição em 1266 × 544 e 406 × 544: sem rolagem de página e nada fora da largura; o formulário de receita rola na própria área (424 de 877 px no desktop)
+  - Achados ao vivo, corrigidos com teste antes: (1) com a quarta aba, a barra de abas media 419 px em 406 e "Auditoria" saía da tela no celular; as abas agora quebram linha. (2) A recusa mostrava "servidor.: detalhes"; o ponto final dá lugar aos dois-pontos
+  - Não provado ao vivo: o aviso de criação em andamento (exige um jogador criando no mesmo instante); coberto em teste de caso de uso e de tela
 
 ## Verificação
 

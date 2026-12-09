@@ -120,6 +120,33 @@ export const itemEditBody = {
   },
 } as const;
 
+export const recipeParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recipeId'],
+  properties: { recipeId: ID },
+} as const;
+
+/** Receita do Editor (spec 005 FR-015): a forma aqui; as regras (referências, faixas, alcançabilidade) no caso de uso. */
+export const recipeEditBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'skillId', 'difficulty', 'minSkill', 'inputs', 'outputItemId', 'outputQuantity', 'baseTimeMs', 'requiredToolTag', 'gainChance', 'gainAmount'],
+  properties: {
+    name: { type: 'string', maxLength: 100 },
+    skillId: ID,
+    difficulty: { type: 'integer' },
+    minSkill: { type: 'integer' },
+    inputs: { type: 'object', maxProperties: 20, propertyNames: ID, additionalProperties: { type: 'integer' } },
+    outputItemId: ID,
+    outputQuantity: { type: 'integer' },
+    baseTimeMs: { type: 'integer', maximum: 86_400_000 },
+    requiredToolTag: { anyOf: [{ type: 'null' }, { type: 'string', maxLength: 30 }] },
+    gainChance: { type: 'number' },
+    gainAmount: { type: 'integer' },
+  },
+} as const;
+
 export const auditQuery = {
   type: 'object',
   additionalProperties: false,

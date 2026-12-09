@@ -128,8 +128,8 @@ export function validateContent(c: GameContent): string[] {
 
 const inSkillRange = (n: number) => Number.isInteger(n) && n >= 0 && n <= SKILL_TOTAL_CAP;
 
-/** Integridade de uma receita (spec 005 FR-001): referências e números válidos. */
-function recipeErrors(r: RecipeDefinition, skills: Set<string>, items: Set<string>, toolTags: Set<string>): string[] {
+/** Integridade de uma receita (spec 005 FR-001): referências e números válidos. Também usada pelo Editor de Receitas. */
+export function recipeErrors(r: RecipeDefinition, skills: ReadonlySet<string>, items: ReadonlySet<string>, toolTags: ReadonlySet<string>): string[] {
   const inputs = Object.entries(r.inputs);
   const checks: [boolean, string][] = [
     [!r.name?.trim(), 'sem nome'],
@@ -163,7 +163,15 @@ const grinds = (x: { gainChance: number; gainAmount: number }) => x.gainChance >
  * Uma skill que sobe com o uso (coleta ou receita possível com ganho) alcança o teto; ciclo sem entrada não fecha.
  * Devolve as receitas inalcançáveis, na ordem do conteúdo.
  */
-export function unreachableRecipes(c: GameContent): string[] {
+/** O que a alcançabilidade precisa saber do conteúdo (o editor monta isto a partir do banco). */
+export interface ReachGraph {
+  readonly characterTemplate: Pick<CharacterTemplate, 'skills' | 'startingItems'>;
+  readonly items: readonly { readonly id: string; readonly toolTag?: string | null }[];
+  readonly resources: readonly Pick<ResourceContent, 'id' | 'itemId' | 'requiredSkillId' | 'requiredToolTag' | 'gainChance' | 'gainAmount'>[];
+  readonly recipes: readonly RecipeDefinition[];
+}
+
+export function unreachableRecipes(c: ReachGraph): string[] {
   const t = c.characterTemplate;
   const reach: Reach = { owned: new Set(Object.keys(t.startingItems)), level: new Map(t.skills.map((s) => [s.skillId, s.value])), done: new Set() };
   const tagOf = new Map(c.items.map((i) => [i.id, i.toolTag]));
@@ -183,7 +191,7 @@ function raise(reach: Reach, skillId: string, source: { gainChance: number; gain
 }
 
 /** Coleta exige ter a skill (MISSING_SKILL) e a ferramenta. */
-function gatherStep(reach: Reach, r: ResourceContent, hasTag: (tag: string | null) => boolean): boolean {
+function gatherStep(reach: Reach, r: ReachGraph['resources'][number], hasTag: (tag: string | null) => boolean): boolean {
   if (!reach.level.has(r.requiredSkillId) || !hasTag(r.requiredToolTag)) return false;
   const fresh = !reach.owned.has(r.itemId);
   reach.owned.add(r.itemId);

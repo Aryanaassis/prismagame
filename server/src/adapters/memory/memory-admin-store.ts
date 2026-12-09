@@ -1,5 +1,7 @@
 /** AdminStore sobre o estado em memória (cópia de trabalho da transação). */
-import type { AdminItem, AdminStore, AdminTile, AuditEntry, AuditRecord } from '../../application/admin-ports';
+import type { AdminItem, AdminStore, AdminTile, AuditEntry, AuditRecord, ContentGraph } from '../../application/admin-ports';
+import { type ActionJob, pendingCraftGrams } from '../../domain/action-job';
+import type { RecipeDefinition } from '../../domain/content';
 import { firstBrokenLink } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
@@ -38,13 +40,43 @@ export class MemoryAdminStore implements AdminStore {
     const definition: ItemDefinition = { weightGrams: item.weightGrams, name: item.name, type: item.type, ...(item.toolTag ? { toolTag: item.toolTag } : {}) };
     const items = { ...this.state.items, [item.id]: definition };
     const holds = (characterId: string) => inventoryStacks(this.state.inventories[characterId] ?? {}).some((s) => s.itemId === item.id);
-    const affected = Object.values(this.state.characters).filter((c) => holds(c.id));
+    const affected = Object.values(this.state.characters).filter((c) => holds(c.id) || this.crafting(c.id));
     const weights = affected.map((c) => ({ c, weight: inventoryWeight(this.state.inventories[c.id] ?? {}, items) }));
-    if (weights.some(({ c, weight }) => weight > c.inventoryWeightMax)) return 'WEIGHT_OVERFLOW';
+    const pending = (characterId: string) => {
+      const craft = this.crafting(characterId)?.craft;
+      return craft ? pendingCraftGrams(craft, (id) => items[id]?.weightGrams ?? 0) : 0;
+    };
+    if (weights.some(({ c, weight }) => weight + pending(c.id) > c.inventoryWeightMax)) return 'WEIGHT_OVERFLOW';
     this.state.items = items;
     for (const { c, weight } of weights) c.inventoryWeightCurrent = weight;
     for (const r of Object.values(this.state.resources)) if (r.itemId === item.id) this.state.resources[r.id] = { ...r, itemWeightGrams: item.weightGrams };
     return 'OK';
+  }
+
+  private crafting(characterId: string): ActionJob | undefined {
+    return Object.values(this.state.jobs).find((j) => j.characterId === characterId && j.craft && (j.status === 'PENDING' || j.status === 'RESOLVING'));
+  }
+
+  async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
+    return this.state.recipes[recipeId] ?? null;
+  }
+
+  async upsertRecipe(recipe: RecipeDefinition): Promise<void> {
+    this.state.recipes[recipe.id] = structuredClone(recipe);
+  }
+
+  async contentGraph(): Promise<ContentGraph> {
+    const s = this.state;
+    const resources = Object.values(s.resources);
+    const recipes = Object.values(s.recipes).sort((a, b) => a.id.localeCompare(b.id));
+    // A memória não tem tabela de skills: valem as que o conteúdo e os personagens usam.
+    const used = [...resources.map((r) => r.requiredSkillId), ...recipes.map((r) => r.skillId), ...Object.values(s.characters).flatMap((c) => c.skills.map((k) => k.skillId))];
+    const items = Object.entries(s.items).map(([id, i]) => ({ id, toolTag: i.toolTag ?? null }));
+    return { skillIds: [...new Set([...(s.skills ?? []), ...used])].sort(), items, resources, recipes };
+  }
+
+  async countActiveCrafts(recipeId: string): Promise<number> {
+    return Object.values(this.state.jobs).filter((j) => j.craft?.recipe.id === recipeId && (j.status === 'PENDING' || j.status === 'RESOLVING')).length;
   }
 
   async appendAudit(entry: AuditEntry): Promise<void> {

@@ -97,6 +97,9 @@ export interface CatalogRecipe {
   readonly gainAmount: number;
 }
 
+/** Receita como o Editor de Receitas a envia (spec 005 FR-015): o id vai na rota. */
+export type RecipeEdit = Omit<CatalogRecipe, 'id'>;
+
 /** Parâmetros PROVISÓRIOS da chance de sucesso (DEC-56 Q1), publicados pelo servidor: o cliente só estima. */
 export interface CraftRules {
   readonly successChance: { readonly base: number; readonly perPoint: number; readonly min: number; readonly max: number };

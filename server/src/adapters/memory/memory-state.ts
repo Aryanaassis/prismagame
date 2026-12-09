@@ -48,6 +48,8 @@ export interface MemoryState {
   resources: Record<string, ResourceDefinition>;
   items: Record<string, ItemDefinition>;
   recipes: Record<string, RecipeDefinition>;
+  /** Skills do conteúdo (a memória não tem tabela; sem semente, valem as que o conteúdo usa). */
+  skills?: readonly string[];
   jobs: Record<string, ActionJob>;
   events: OutboxRow[];
   audit: Array<AuditRecord & { previousHash: string }>;
@@ -71,6 +73,7 @@ export interface MemoryWorldSeed {
   readonly resources: readonly ResourceDefinition[];
   readonly items: Readonly<Record<string, ItemDefinition>>;
   readonly recipes?: readonly RecipeDefinition[];
+  readonly skills?: readonly string[];
 }
 
 export function tileKey(coord: Axial): string {
@@ -100,6 +103,7 @@ export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
   for (const t of seed.tiles) state.tiles[tileKey(t.coord)] = { ...t, resources: { ...t.resources } };
   for (const r of seed.resources) state.resources[r.id] = r;
   for (const r of seed.recipes ?? []) state.recipes[r.id] = r;
+  if (seed.skills) state.skills = [...seed.skills];
   return state;
 }
 

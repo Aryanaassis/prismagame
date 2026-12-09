@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, ItemEdit, Me, TileEdit, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, ItemEdit, Me, RecipeEdit, TileEdit, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -82,6 +82,8 @@ export interface EditorApi {
   saveTile(coord: Axial, edit: TileEdit): Promise<ApiResult<undefined>>;
   deleteTile(coord: Axial): Promise<ApiResult<undefined>>;
   saveItem(itemId: string, edit: ItemEdit): Promise<ApiResult<undefined>>;
+  /** Editor de Receitas (spec 005 FR-015): devolve quantas criações em andamento terminam com a receita anterior. */
+  saveRecipe(recipeId: string, edit: RecipeEdit): Promise<ApiResult<{ activeCrafts: number }>>;
   audit(limit: number): Promise<ApiResult<{ entries: AuditRecord[] }>>;
   verifyAudit(): Promise<ApiResult<{ intact: boolean; firstBrokenId: number | null }>>;
 }
@@ -98,6 +100,7 @@ export function createEditorApi(fetchImpl: FetchLike = (input, init) => fetch(in
     saveTile: (coord, edit) => call(fetchImpl, 'PUT', `/v1/admin/tiles/${at(coord)}`, edit),
     deleteTile: (coord) => call(fetchImpl, 'DELETE', `/v1/admin/tiles/${at(coord)}`),
     saveItem: (itemId, edit) => call(fetchImpl, 'PUT', `/v1/admin/items/${c(itemId)}`, edit),
+    saveRecipe: (recipeId, edit) => call(fetchImpl, 'PUT', `/v1/admin/recipes/${c(recipeId)}`, edit),
     audit: (limit) => call(fetchImpl, 'GET', `/v1/admin/audit?limit=${limit}`),
     verifyAudit: () => call(fetchImpl, 'GET', '/v1/admin/audit/verify'),
   };
