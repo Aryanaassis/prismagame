@@ -280,3 +280,8 @@
 - Não havia texturas de terreno autorizadas: as 7 da DEC-24 são pinturas de paisagem, e os sprites do protótipo ficam fora da IMM. Fiz texturas vetoriais próprias, uma por bioma, em coordenadas do mundo, para atravessarem os hexágonos sem emenda.
 - Ações do hexágono viraram lista de comandos; o "já está ocupado" aparece uma vez só; Vida em barra fina; uma notificação por vez; inventário em espaços; `WEAPON` agora é "Arma".
 - Em 390×844 o mapa foi de 394 para 421 px com o menu aberto, e de 328 para 352 caçando. Nenhuma página rola nos cinco tamanhos medidos.
+
+## 2026-12-09 — Escala do mundo: 1 m por hexágono (DEC-61)
+
+- O PO fixou a escala: cada hexágono mede 1 m, como a quadrícula de uma escavação; mundo de 1 × 1 km (~1,15 milhão de hexágonos), contínuo, com nível de detalhe pelo zoom; passo humano; camadas escaváveis; mundo persistente e alterável pelos jogadores.
+- [Estudo 21](../../docs/study/21-mundo-de-1-metro.md): a superfície ainda cabe gravada inteira no PostgreSQL; as camadas nascem da semente e só o que muda é gravado. Nove perguntas ao PO e cinco specs propostas (008 a 012).

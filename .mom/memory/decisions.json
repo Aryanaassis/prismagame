@@ -428,6 +428,13 @@
       "title": "Spec 007 (cockpit compacto) aprovada",
       "choice": "Interface do /play mais compacta, minimalista e rpgistica, dentro da paleta do Cap. III 1.2: titulos continuam em Playfair Display (DEC-53 mantida), em capitulares espacadas; mapa sem rotulos de 2 letras e sem rejunte preto, com texturas vetoriais por bioma continuas entre hexagonos (placeholder ate a arte final); acoes do hexagono como lista de comandos agrupada, motivo de bloqueio uma vez so; acao em andamento numa linha so e numa faixa fina sob a barra de status; Vida como barra fina; so a notificacao mais recente; inventario em grade de espacos com filtro compacto.",
       "rationale": "Pedido do PO (2026-12-09): \"a interface tem que ser mais compacta e minimalista e rpgistica\"; sobre a proposta visual: fonte \"Manter Playfair Display\", rotulos \"sim, deixe o mapa sem divisorias pretas e seamless com texturas de sprites\", resto \"prossiga\". Nao ha texturas de terreno autorizadas no repositorio (DEC-24 cobre so 7 pinturas de paisagem; sprites do prototipo fora da IMM), por isso texturas proprias em codigo."
+    },
+    {
+      "id": "DEC-61",
+      "date": "2026-12-09",
+      "title": "Escala do mundo: hexagono de 1 m, mundo de 1 x 1 km, com camadas",
+      "choice": "Cada HexTile mede 1 m (distancia entre centros de vizinhos), como a quadricula de uma escavacao arqueologica. O mundo da Alfa tem 1 x 1 km (~1,15 milhao de hexagonos), unico e continuo; o zoom so muda o nivel de detalhe (Cap. II Art. 3: Cidade, Regiao, Continente agregados no servidor), sem mapa dentro do hexagono (DEC-57). Andar segue o passo humano, ~1,4 m/s, com o custo do bioma. Cada hexagono tem camadas em profundidade, escavaveis. O mundo e persistente e plenamente alteravel pelos jogadores. Detalhes e impactos: docs/study/21-mundo-de-1-metro.md; specs a seguir.",
+      "rationale": "Respostas do PO (2026-12-09): \"eu queria que cada hexatile tivesse 1m [...] semelhanca com o sistema arqueologico [...] um mundo aberto unico e seamless, so que com LoD conforme o zoom\"; tamanho \"1x1 km\"; 1 m entre centros \"sim\"; passo humano \"sim\"; profundidade \"com camadas\"; \"o mundo sera persistente, permitindo sua plena alteracao pelos players\". Substitui a escala implicita das specs 002 e 003 (5400 hexagonos, 3 s por hexagono)."
     }
   ]
 }
