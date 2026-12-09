@@ -400,6 +400,13 @@
       "title": "Spec 005 (Lei da Forja) aprovada com os valores provisorios",
       "choice": "O PO aprovou a spec 005 sem alterar as respostas provisorias das questoes Q1 a Q10: chance de sucesso 50% + 2,5% por ponto de Delta em [5%, 99%]; qualidade Comum, Excelente, Obra-Prima; falha perde os insumos; skill sobe tambem na falha; cancelamento sem PvP devolve os insumos; qualidade da ferramenta divide a duracao da coleta por 1,0 / 1,15 / 1,30; peso nao muda com a qualidade; aba Criar dentro do Inventario; Artesania e tres receitas de madeira e pedra; pedra continua sem exigir picareta.",
       "rationale": "Resposta do PO: 'aprovado'. Os valores continuam parametros de conteudo, calibraveis pelo PO sem mudar codigo."
+    },
+    {
+      "id": "DEC-57",
+      "date": "2026-12-09",
+      "title": "Zoom segue o Manifesto: o hexagono e a menor unidade",
+      "choice": "Nao ha mapa interno dentro do hexagono (RegionView do projeto antigo, estudos 09 e 10). Segue o Cap. II Art. 3 (Camadas de Zoom): o zoom maximo (Nivel Cidade) mostra o conteudo de cada hexagono (recursos, personagens, depois construcoes e POIs); afastar agrega no servidor (Nivel Regiao, Nivel Continente). Candidata a spec depois da Forja.",
+      "rationale": "Resposta do PO: 'vamos seguir o manifesto'. Um mapa interno criaria uma segunda escala de coordenadas, contra IMM-001 e IMM-003."
     }
   ]
 }

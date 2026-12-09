@@ -4,9 +4,12 @@
 
 ## Incremento 1 — Regras puras da Forja
 
-- [ ] T-101: `quality.ts`: escala ordenada, fator de coleta (Q6), bônus do artesão (+5 / +15, Adição 2.1)
-- [ ] T-102: `craft.ts`: Δ, chance de sucesso (Q1), sorteio de qualidade (Q2), validação de início, resolução com ganho de skill (Q5); semente por job
-- [ ] T-103: propriedades: mesma semente → mesmo resultado; Δ maior nunca piora chance nem qualidade; chance sempre em [5%, 99%]
+- [x] T-101: `quality.ts`: escala ordenada, fator de coleta (Q6), bônus do artesão (+5 / +15, Adição 2.1)
+  - Evidência (2026-12-09): `test/domain/quality.test.ts` vermelho antes (módulo ausente), verde depois; 100% de linhas e ramos
+- [x] T-102: `craft.ts`: Δ, chance de sucesso (Q1), sorteio de qualidade (Q2), validação de início, resolução com ganho de skill (Q5); semente por job
+  - Evidência (2026-12-09): `test/domain/craft.test.ts` (16 testes) vermelho antes, verde depois; `craft.ts` com 100% de linhas e ramos. `RecipeDefinition` em `content.ts`; `seedFrom` (FNV-1a) em `random.ts`. Insumos: a pior qualidade sai primeiro. A skill ausente nasce no primeiro ganho (FR-009). Correção do próprio teste: o sorteio 0,11 caía na fronteira 0,01 + 0,1 = 0,110000…01 do ponto flutuante; trocado por 0,12
+- [x] T-103: propriedades: mesma semente → mesmo resultado; Δ maior nunca piora chance nem qualidade; chance sempre em [5%, 99%]
+  - Evidência (2026-12-09): varredura de Δ de −60 a +60 em passos de 0,5 no `craft.test.ts`; semente repetida no `craft.test.ts` e no `random.test.ts`. Servidor: 450 testes, 98,94% linhas / 93,4% ramos
 
 ## Incremento 2 — Conteúdo
 

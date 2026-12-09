@@ -36,3 +36,14 @@ export function fixedRng(values: readonly number[]): Rng {
     },
   };
 }
+
+/** Semente de 32 bits a partir de um texto (FNV-1a): a mesma criação (id do job) sorteia sempre igual (spec 005 FR-004). */
+export function seedFrom(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+

@@ -30,3 +30,12 @@ describe('geradores aleatórios injetáveis', () => {
     expect(() => fixedRng([-0.1])).toThrow(RangeError);
   });
 });
+
+describe('semente por texto (spec 005 FR-004: semente por job)', () => {
+  it('mesmo texto → mesma semente; textos diferentes → sementes diferentes; inteiro de 32 bits', () => {
+    const { seedFrom } = jest.requireActual('../../src/domain/random') as typeof import('../../src/domain/random');
+    expect(seedFrom('job-1')).toBe(seedFrom('job-1'));
+    expect(seedFrom('job-1')).not.toBe(seedFrom('job-2'));
+    expect(Number.isInteger(seedFrom('x')) && seedFrom('x') >= 0 && seedFrom('x') < 2 ** 32).toBe(true);
+  });
+});

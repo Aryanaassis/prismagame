@@ -30,3 +30,26 @@ export interface ResourceDefinition {
   /** Ganho em valor armazenado (inteiro ×10). */
   readonly gainAmount: number;
 }
+
+/**
+ * Receita da Lei da Forja (Manifesto Cap. IV Art. 2; spec 005 FR-001). Skill em valor armazenado (×10, IMM-003).
+ * Dificuldade, insumos, tempos e ganho são conteúdo (DEC-56), nunca constantes de código.
+ */
+export interface RecipeDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly skillId: string;
+  /** Contra ela se mede o Delta de Skill. */
+  readonly difficulty: number;
+  /** Skill mínima para tentar (abaixo dela o servidor recusa). */
+  readonly minSkill: number;
+  readonly inputs: Readonly<Record<string, number>>;
+  readonly outputItemId: string;
+  readonly outputQuantity: number;
+  readonly baseTimeMs: number;
+  /** Ferramenta do artesão (ex.: 'hammer'), ou null. Sua qualidade dá o bônus da Adição 2.1. */
+  readonly requiredToolTag: string | null;
+  readonly gainChance: number;
+  readonly gainAmount: number;
+}
+

@@ -226,3 +226,8 @@
 - Aberta a primeira spec da Fase II (DEC-47): criar ferramentas com madeira e pedra, qualidade pelo Delta de Skill, ferramenta melhor coleta mais rápido.
 - Achado nas fontes: o Cap. IV guarda o princípio (Delta de Skill) e a Adição 2.1 (+5 / +15), mas o texto da equação se perdeu na origem (`docs/conversa_anterior.txt`, linha 549). Sucesso, escala e equação da qualidade ficam como Q1 e Q2, com valores provisórios marcados.
 - Dez questões ao PO (Q1–Q10). Implementação só depois da aprovação.
+
+## 2026-12-09 — Spec 005 aprovada (DEC-56); incremento 1; DEC-57
+
+- PO: "aprovado" (valores provisórios de Q1–Q10 valem até calibrar) e "vamos seguir o manifesto" sobre o zoom: o hexágono é a menor unidade; aproximar mostra o conteúdo do hexágono, afastar agrega (DEC-57). O mapa interno do projeto antigo fica fora.
+- Incremento 1: regras puras da Forja (`quality.ts`, `craft.ts`), com testes antes e propriedades de monotonia; 100% de cobertura nos dois.
