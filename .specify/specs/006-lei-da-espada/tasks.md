@@ -27,7 +27,11 @@
 
 ## Incremento 3 — Vida no servidor
 
-- [ ] T-301: migração, adaptadores e contrato da vida com regeneração
+- [x] T-301: migração, adaptadores e contrato da vida com regeneração
+  - Evidência (2026-12-09): migração 013 (`health_updated_at`; vida e máximo já existiam desde a 001). `CharacterRecord.health` e `CharacterView.health` trazem o retrato gravado (vida, máximo, hora); `GameStore.setHealth` grava vida e hora e lança para personagem inexistente. O personagem novo nasce com a vida máxima do modelo, nos dois adaptadores. A leitura pelo jogador (`viewCharacter`, com a hora do servidor) devolve `{ current, max, fullAt }`: vida regenerada e hora em que enche (`healthFullAt`, puro)
+  - Mudança no incremento 2: a vida máxima saiu do bloco `combat` e foi para `characterTemplate.healthMax`, onde já estão as outras propriedades do personagem novo; assim criar personagem não ganhou parâmetro novo
+  - Testes: `healthFullAt`; contrato do repositório (nasce cheio com o máximo do modelo; `setHealth`; personagem inexistente) e de leitura (retrato) nos dois adaptadores, inclusive PostgreSQL (PGlite) com a migração; caso de uso (40 de vida às 1 s → 50 aos 61 s, enche aos 361 s; cheia → `fullAt` null); criação com máximo 90 vindo do modelo; rota HTTP devolve a vida. Os testes foram escritos antes do código, mas a rodada vermelha não foi registrada neste incremento (a primeira execução já foi com a implementação)
+  - Servidor 592 testes (33 pulados: os 32 de antes e o contrato novo na suíte de PostgreSQL real), 99,12% linhas / 94,42% ramos; ramos descobertos só em linhas anteriores; `tsc` limpo; `npm run ci` PASS (417), Gauntlet 0 regressões
 
 ## Incremento 4 — Ação HUNT no servidor
 

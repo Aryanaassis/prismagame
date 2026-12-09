@@ -35,6 +35,8 @@ export class MemoryGameStore implements GameStore {
       skills: [...c.skills],
       inventoryWeightCurrent: inventoryWeight(c.startingItems, this.state.items),
       inventoryWeightMax: c.inventoryWeightMax,
+      // nasce cheia: a hora da gravação não muda a vida enquanto ela está no máximo
+      health: { current: c.healthMax, max: c.healthMax, updatedAt: 0 },
     };
     return 'OK';
   }
@@ -100,6 +102,12 @@ export class MemoryGameStore implements GameStore {
   async setCharacterBusy(characterId: string, jobId: string | null): Promise<void> {
     this.beforeCall('setCharacterBusy');
     this.requireCharacter(characterId).busyJobId = jobId;
+  }
+
+  async setHealth(characterId: string, current: number, updatedAt: number): Promise<void> {
+    this.beforeCall('setHealth');
+    const row = this.requireCharacter(characterId);
+    row.health = { ...row.health, current, updatedAt };
   }
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {

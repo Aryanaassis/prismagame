@@ -2,6 +2,7 @@
  * Casos de uso de leitura (com autorização): o jogador só vê o estado dos próprios personagens.
  * Viewport: Manifesto Cap. II Art. 3 / spec 001 FR-011 (raio configurável, padrão 20).
  */
+import { healthAt, healthFullAt } from '../domain/combat';
 import type { Axial } from '../domain/hex';
 import type { PlayerRole } from './identity-ports';
 import type { CharacterSummary, CharacterView, GameQueries, TileView } from './ports';
@@ -15,11 +16,27 @@ export function listMyCharacters(queries: GameQueries, playerId: string): Promis
   return queries.listCharacters(playerId);
 }
 
-export async function viewCharacter(queries: GameQueries, playerId: string, characterId: string): Promise<{ ok: true; character: CharacterView } | Denied> {
+/** Vida como o jogador a vê: regenerada até agora e com a hora em que enche (null se cheia). */
+export interface HealthView {
+  readonly current: number;
+  readonly max: number;
+  readonly fullAt: number | null;
+}
+
+export type PlayerCharacterView = Omit<CharacterView, 'health'> & { readonly health: HealthView };
+
+async function ownedCharacter(queries: GameQueries, playerId: string, characterId: string): Promise<{ ok: true; character: CharacterView } | Denied> {
   const character = await queries.getCharacter(characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
   return { ok: true, character };
+}
+
+export async function viewCharacter(queries: GameQueries, playerId: string, characterId: string, now: number): Promise<{ ok: true; character: PlayerCharacterView } | Denied> {
+  const seen = await ownedCharacter(queries, playerId, characterId);
+  if (!seen.ok) return seen;
+  const { health } = seen.character;
+  return { ok: true, character: { ...seen.character, health: { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now) } } };
 }
 
 export async function viewport(
@@ -28,7 +45,7 @@ export async function viewport(
 ): Promise<{ ok: true; center: CharacterView['position']; radius: number; tiles: TileView[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
-  const seen = await viewCharacter(queries, input.playerId, input.characterId);
+  const seen = await ownedCharacter(queries, input.playerId, input.characterId);
   if (!seen.ok) return seen;
   const center = seen.character.position;
   return { ok: true, center, radius, tiles: await queries.tilesInRadius(center, radius) };

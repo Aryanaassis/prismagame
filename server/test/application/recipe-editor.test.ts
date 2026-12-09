@@ -16,7 +16,7 @@ const ITEMS = {
   wood: { weightGrams: 1000 },
 };
 /** O personagem novo nasce com machado e martelo e coleta madeira: a receita de teste é alcançável. */
-const START: ReachStart = { skills: [{ skillId: 'woodcutting', value: 0, isLocked: false }], startingItems: { 'primitive-axe': 1, 'stone-hammer': 1 } };
+const START: ReachStart = { skills: [{ skillId: 'woodcutting', value: 0, isLocked: false }], startingItems: { 'primitive-axe': 1, 'stone-hammer': 1 }, healthMax: 100 };
 const { id: _id, ...ROUGH_EDIT } = ROUGH_AXE;
 const edit = (patch: Partial<RecipeEdit> = {}): RecipeEdit => ({ ...ROUGH_EDIT, ...patch });
 

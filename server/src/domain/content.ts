@@ -13,6 +13,8 @@ export interface CharacterTemplate {
   readonly skills: readonly CharacterSkill[];
   readonly startingItems: Readonly<Record<string, number>>;
   readonly inventoryWeightMax: number;
+  /** Vida máxima do personagem novo (spec 006 FR-006, DEC-59 Q5; a coluna `health_max` existe desde a migração 001). */
+  readonly healthMax: number;
 }
 
 export interface ResourceDefinition {

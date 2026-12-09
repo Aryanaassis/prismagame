@@ -38,7 +38,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   });
 
   it('Lei da Espada (spec 006 Q3, Q9, DEC-59): Combate e Defesa em 0,0, Javali e Filhote de Lobo, Lança e Gibão', () => {
-    expect(ALPHA.combat).toEqual({ attackSkillId: 'combat', defenseSkillId: 'defense', healthMax: 100 });
+    expect(ALPHA.combat).toEqual({ attackSkillId: 'combat', defenseSkillId: 'defense' });
+    expect(ALPHA.characterTemplate.healthMax).toBe(100);
     expect(ALPHA.characterTemplate.skills).toEqual(expect.arrayContaining([
       { skillId: 'combat', value: 0, isLocked: false },
       { skillId: 'defense', value: 0, isLocked: false },
@@ -157,7 +158,7 @@ describe('validateContent detecta violações', () => {
     ['armadura negativa', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'ARMOR', weightGrams: 1, armorValue: -1 }] }, /item x: armorValue deve ser > 0/],
     ['arma e armadura ao mesmo tempo', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'WEAPON', weightGrams: 1, weaponDamage: 5, weaponAttribute: 'strength' as const, armorValue: 5 }] }, /item x: arma e armadura ao mesmo tempo/],
     ['skill de combate inexistente', { combat: { ...ALPHA.combat, defenseSkillId: 'nada' } }, /combate: skill inexistente nada/],
-    ['vida máxima inválida', { combat: { ...ALPHA.combat, healthMax: 0 } }, /combate: healthMax inválido/],
+    ['vida máxima inválida', { characterTemplate: { ...ALPHA.characterTemplate, healthMax: 0 } }, /template: healthMax inválido/],
     ['criatura duplicada', { creatures: [ALPHA.creatures[0]!, ALPHA.creatures[0]!] }, /criatura duplicado: wild-boar/],
     ['criatura sem nome', { creatures: [{ ...ALPHA.creatures[0]!, name: ' ' }] }, /criatura wild-boar: sem nome/],
     ['criatura sem bioma', { creatures: [{ ...ALPHA.creatures[0]!, biomes: [] }] }, /criatura wild-boar: sem bioma/],

@@ -152,6 +152,12 @@ export function healthAt(snapshot: HealthSnapshot, now: number): number {
   return Math.min(snapshot.max, snapshot.current + regained);
 }
 
+/** Quando a vida enche, a partir do retrato gravado; null se já está cheia em `now`. */
+export function healthFullAt(snapshot: HealthSnapshot, now: number): number | null {
+  if (healthAt(snapshot, now) >= snapshot.max) return null;
+  return snapshot.updatedAt + (snapshot.max - snapshot.current) * COMBAT.regenMsPerPoint;
+}
+
 export interface LootEntry {
   readonly itemId: string;
   readonly chance: number;

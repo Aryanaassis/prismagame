@@ -52,7 +52,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   app.get<{ Params: CharacterParams }>('/v1/characters/:characterId', { schema: { params: characterParams } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
-    const result = await viewCharacter(deps.queries, session.playerId, request.params.characterId);
+    const result = await viewCharacter(deps.queries, session.playerId, request.params.characterId, deps.game.clock.now());
     if (!result.ok) return denied(reply, result.reason);
     const { playerId: _owner, ...character } = result.character;
     return reply.send(character);

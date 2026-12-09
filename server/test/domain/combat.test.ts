@@ -6,6 +6,7 @@ import {
   damageMitigation,
   finalDamage,
   healthAt,
+  healthFullAt,
   hitChance,
   huntRisk,
   rawDamage,
@@ -130,6 +131,12 @@ describe('vida e início da caçada (Q5)', () => {
     expect(healthAt({ current: 40, max: 100, updatedAt: 0 }, 36_000_000)).toBe(100);
     expect(healthAt({ current: 150, max: 100, updatedAt: 0 }, 0)).toBe(100);
     expect(healthAt({ current: 40, max: 100, updatedAt: 10_000 }, 0)).toBe(40);
+  });
+
+  it('hora em que a vida enche (a barra de status mostra o tempo até encher); cheia, null', () => {
+    expect(healthFullAt({ current: 40, max: 100, updatedAt: 1000 }, 5000)).toBe(1000 + 60 * 6000);
+    expect(healthFullAt({ current: 40, max: 100, updatedAt: 0 }, 360_000)).toBeNull();
+    expect(healthFullAt({ current: 100, max: 100, updatedAt: 0 }, 0)).toBeNull();
   });
 
   const ctx = (over: Partial<HuntStartContext> = {}): HuntStartContext => ({

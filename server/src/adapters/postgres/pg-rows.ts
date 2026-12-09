@@ -14,6 +14,18 @@ export interface CharacterRow {
   busy_job_id: string | null;
   inventory_weight_current: number;
   inventory_weight_max: number;
+  health_current: number;
+  health_max: number;
+  /** Epoch ms (bigint chega como texto). */
+  health_updated_ms: string | number;
+}
+
+/** Colunas da vida (spec 006 FR-006), com a hora em milissegundos; `p` é o prefixo da tabela (ex.: 'c.'). */
+export const healthColumns = (p = '') =>
+  `${p}health_current, ${p}health_max, ROUND(EXTRACT(EPOCH FROM ${p}health_updated_at) * 1000)::bigint AS health_updated_ms`;
+
+export function toHealth(row: Pick<CharacterRow, 'health_current' | 'health_max' | 'health_updated_ms'>): CharacterRecord['health'] {
+  return { current: row.health_current, max: row.health_max, updatedAt: Number(row.health_updated_ms) };
 }
 
 export interface JobRow {
@@ -99,6 +111,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     tools,
     inventoryWeightCurrent: row.inventory_weight_current,
     inventoryWeightMax: row.inventory_weight_max,
+    health: toHealth(row),
   };
 }
 

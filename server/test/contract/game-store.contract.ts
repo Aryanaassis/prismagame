@@ -76,6 +76,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         startingItems: { 'primitive-axe': 1, wood: 2 },
         inventoryWeightMax: 30_000,
+        healthMax: 100,
         isOnline: true,
       };
       expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('OK');
@@ -89,6 +90,19 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(503), playerId: uuid(902), ...named('Аеthelred') }, 3))).toBe('NAME_TAKEN');
     });
 
+    it('vida (spec 006 FR-006): o personagem novo nasce com a vida máxima do modelo; setHealth grava vida e hora', async () => {
+      const novo = {
+        id: uuid(510), playerId: P1, ...named('Guerreira'), position: { q: 0, r: 0 }, skills: [], startingItems: {},
+        inventoryWeightMax: 30_000, healthMax: 80, isOnline: false,
+      };
+      expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('OK');
+      expect((await tx((s) => s.lockCharacter(uuid(510))))?.health).toMatchObject({ current: 80, max: 80 });
+      expect((await tx((s) => s.lockCharacter(C1)))?.health).toEqual({ current: 100, max: 100, updatedAt: 0 });
+      await tx((s) => s.setHealth(C1, 30, 5000));
+      expect((await tx((s) => s.lockCharacter(C1)))?.health).toEqual({ current: 30, max: 100, updatedAt: 5000 });
+      await expect(tx((s) => s.setHealth(uuid(999), 30, 5000))).rejects.toThrow();
+    });
+
     it('rito RT02 S-04: insertCharacter recusa além do limite por jogador, também em criações concorrentes', async () => {
       const base = {
         playerId: P1,
@@ -96,6 +110,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         startingItems: {},
         inventoryWeightMax: 30_000,
+        healthMax: 100,
         isOnline: false,
       };
       // P1 já tem C1: com limite 3, cabem mais dois.
@@ -252,6 +267,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         skills: [],
         startingItems: {},
         inventoryWeightMax: 30_000,
+        healthMax: 100,
         isOnline: false,
       };
       await tx((s) => s.deleteCharactersOf(P1));

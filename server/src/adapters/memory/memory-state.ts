@@ -2,6 +2,7 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { HealthSnapshot } from '../../domain/combat';
 import type { InventoryStack } from '../../domain/craft';
 import { parseStackKey, qualityRank } from '../../domain/quality';
 import type { ActionJob } from '../../domain/action-job';
@@ -36,6 +37,7 @@ export interface CharacterRow {
   skills: CharacterSkill[];
   inventoryWeightCurrent: number;
   inventoryWeightMax: number;
+  health: HealthSnapshot;
 }
 
 export interface TileSeed extends TileState {
@@ -66,6 +68,7 @@ export interface CharacterSeed {
   readonly skills: readonly CharacterSkill[];
   readonly inventory: Readonly<Record<string, number>>;
   readonly inventoryWeightMax: number;
+  readonly health: HealthSnapshot;
 }
 
 export interface MemoryWorldSeed {

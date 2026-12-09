@@ -35,11 +35,10 @@ export interface CreatureContent extends HuntCreature {
   readonly name: string;
 }
 
-/** Skills que a caçada usa e a vida máxima do personagem novo (spec 006 Q3, Q5). */
+/** Skills que a caçada usa (spec 006 Q3); a vida máxima é do modelo do personagem novo. */
 export interface CombatContent {
   readonly attackSkillId: string;
   readonly defenseSkillId: string;
-  readonly healthMax: number;
 }
 
 export interface ResourceContent {
@@ -170,7 +169,6 @@ function itemErrors(item: ItemContent): string[] {
 /** Bloco de combate e criaturas (spec 006 FR-001): referências e números válidos. */
 function combatErrors(c: GameContent, skills: ReadonlySet<string>, items: ReadonlySet<string>): string[] {
   const errors = [c.combat.attackSkillId, c.combat.defenseSkillId].filter((id) => !skills.has(id)).map((id) => `combate: skill inexistente ${id}`);
-  if (!isPositiveInt(c.combat.healthMax)) errors.push('combate: healthMax inválido');
   const traversal = new Map(c.biomes.map((b) => [b.id, b.traversal]));
   return [...errors, ...c.creatures.flatMap((x) => creatureErrors(x, traversal, items))];
 }
@@ -239,7 +237,7 @@ const grinds = (x: { gainChance: number; gainAmount: number }) => x.gainChance >
 export type ReachItem = Pick<ItemContent, 'id' | 'weaponDamage' | 'weaponAttribute' | 'armorValue'> & { readonly toolTag?: string | null };
 
 export interface ReachGraph {
-  readonly characterTemplate: Pick<CharacterTemplate, 'skills' | 'startingItems'>;
+  readonly characterTemplate: Pick<CharacterTemplate, 'skills' | 'startingItems' | 'healthMax'>;
   readonly items: readonly ReachItem[];
   readonly resources: readonly Pick<ResourceContent, 'id' | 'itemId' | 'requiredSkillId' | 'requiredToolTag' | 'gainChance' | 'gainAmount'>[];
   readonly recipes: readonly RecipeDefinition[];
@@ -263,7 +261,7 @@ function reachability(c: ReachGraph): Reach {
   while (changed) {
     changed = c.resources.map((r) => gatherStep(reach, r, hasTag)).includes(true);
     changed = c.recipes.map((r) => craftStep(reach, r, hasTag)).includes(true) || changed;
-    if (c.combat) changed = (c.creatures ?? []).map((x) => huntStep(reach, x, c.combat!, owned)).includes(true) || changed;
+    if (c.combat) changed = (c.creatures ?? []).map((x) => huntStep(reach, x, { ...c.combat!, healthMax: t.healthMax }, owned)).includes(true) || changed;
     owned.splice(0, owned.length, ...items.filter((i) => reach.owned.has(i.id)));
   }
   return reach;
@@ -279,7 +277,9 @@ export function unreachableCreatures(c: ReachGraph): string[] {
   return (c.creatures ?? []).filter((x) => !reach.hunted.has(x.id)).map((x) => x.id);
 }
 
-function reachHunter(reach: Reach, combat: CombatContent, owned: readonly ReachItem[]): HunterFighter {
+type ReachCombat = CombatContent & { readonly healthMax: number };
+
+function reachHunter(reach: Reach, combat: ReachCombat, owned: readonly ReachItem[]): HunterFighter {
   const weapons = owned.flatMap((i) => (i.weaponDamage && i.weaponAttribute ? [{ damage: i.weaponDamage, attribute: i.weaponAttribute, quality: 'COMMON' as const }] : []));
   const armors = owned.flatMap((i) => (i.armorValue ? [{ armor: i.armorValue, quality: 'COMMON' as const }] : []));
   return {
@@ -292,7 +292,7 @@ function reachHunter(reach: Reach, combat: CombatContent, owned: readonly ReachI
 }
 
 /** Caçar não exige ter as skills de combate: ausentes valem 0 e nascem no primeiro ganho (spec 006 FR-008). */
-function huntStep(reach: Reach, x: HuntCreature, combat: CombatContent, owned: readonly ReachItem[]): boolean {
+function huntStep(reach: Reach, x: HuntCreature, combat: ReachCombat, owned: readonly ReachItem[]): boolean {
   const grow = () => [raise(reach, combat.attackSkillId, x), raise(reach, combat.defenseSkillId, x)].includes(true);
   if (reach.hunted.has(x.id)) return grow();
   if (huntRisk(reachHunter(reach, combat, owned), creatureFighter(x)).winChance === 0) return false;
@@ -333,6 +333,7 @@ function validateTemplate(c: GameContent, skills: Set<string>, items: Set<string
   if (hexDistance(t.spawn, { q: 0, r: 0 }) > c.worldRadius) errors.push('template: spawn fora do mundo');
   for (const s of t.skills) if (!skills.has(s.skillId)) errors.push(`template: skill inexistente ${s.skillId}`);
   if (t.skills.reduce((sum, s) => sum + s.value, 0) > SKILL_TOTAL_CAP) errors.push('template: skills acima do teto total');
+  if (!isPositiveInt(t.healthMax)) errors.push('template: healthMax inválido');
   const weight = Object.entries(t.startingItems).reduce((sum, [id, qty]) => sum + (c.items.find((i) => i.id === id)?.weightGrams ?? 0) * qty, 0);
   for (const id of Object.keys(t.startingItems)) if (!items.has(id)) errors.push(`template: item inexistente ${id}`);
   if (weight > t.inventoryWeightMax) errors.push('template: itens iniciais acima do peso máximo');

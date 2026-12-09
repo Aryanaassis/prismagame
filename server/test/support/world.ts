@@ -65,6 +65,7 @@ export function characterSeed(id: string, overrides: Partial<MemoryWorldSeed['ch
     skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
     inventory: { 'primitive-axe': 1 },
     inventoryWeightMax: 30_000,
+    health: { current: 100, max: 100, updatedAt: 0 },
     ...overrides,
   };
 }

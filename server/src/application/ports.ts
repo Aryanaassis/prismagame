@@ -3,6 +3,7 @@
  * Ref: docs/central-system.md §4–§5.
  */
 import type { ActionJob, JobStatus } from '../domain/action-job';
+import type { HealthSnapshot } from '../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
 import type { Traversal } from '../domain/game-content';
@@ -24,6 +25,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly id: string;
   readonly playerId: string;
   readonly isOnline: boolean;
+  /** Vida gravada (spec 006 FR-006); a atual sai de `healthAt` com a hora. */
+  readonly health: HealthSnapshot;
 }
 
 export interface GatherApplication {
@@ -53,6 +56,8 @@ export interface NewCharacter {
   readonly skills: readonly CharacterSkill[];
   readonly startingItems: Readonly<Record<string, number>>;
   readonly inventoryWeightMax: number;
+  /** Nasce com a vida cheia (spec 006 FR-006). */
+  readonly healthMax: number;
   /** Presença no nascimento: o jogador pode já estar conectado ao criar o personagem. */
   readonly isOnline: boolean;
 }
@@ -106,6 +111,8 @@ export interface GameStore {
   getResource(resourceId: string): Promise<ResourceDefinition | null>;
   insertJob(job: ActionJob): Promise<void>;
   setCharacterBusy(characterId: string, jobId: string | null): Promise<void>;
+  /** Grava a vida e a hora da gravação, base da regeneração (spec 006 FR-006); personagem inexistente lança. */
+  setHealth(characterId: string, current: number, updatedAt: number): Promise<void>;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   finishJob(jobId: string, status: Extract<JobStatus, 'DONE' | 'CANCELLED'>): Promise<void>;
@@ -168,6 +175,8 @@ export interface CharacterView extends CharacterSummary {
   readonly stacks: readonly InventoryStack[];
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
+  /** Retrato gravado da vida; o caso de uso de leitura regenera com a hora (spec 006 FR-006). */
+  readonly health: HealthSnapshot;
   readonly activeJob: ActiveJobView | null;
 }
 

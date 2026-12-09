@@ -13,7 +13,7 @@ import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, toCharacter, toJob, toRecipe, toResource, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, toCharacter, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -37,9 +37,9 @@ export class PgGameStore implements GameStore {
     if ((owned.rows[0] as { n: number }).n >= maxPerPlayer) return 'CHARACTER_LIMIT';
     const { rows } = await this.tx.query(
       // Sem alvo no ON CONFLICT: vale tanto o nome exato quanto a chave de unicidade (migração 008, RT03 S-12).
-      `INSERT INTO characters (id, player_id, char_name, char_name_key, char_name_skeleton, q_coord, r_coord, inventory_weight_max, is_online)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING id`,
-      [c.id, c.playerId, c.name, c.nameKey, c.nameSkeleton, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline],
+      `INSERT INTO characters (id, player_id, char_name, char_name_key, char_name_skeleton, q_coord, r_coord, inventory_weight_max, is_online, health_current, health_max)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) ON CONFLICT DO NOTHING RETURNING id`,
+      [c.id, c.playerId, c.name, c.nameKey, c.nameSkeleton, c.position.q, c.position.r, c.inventoryWeightMax, c.isOnline, c.healthMax],
     );
     if (rows.length === 0) return 'NAME_TAKEN';
     for (const skill of c.skills) {
@@ -97,7 +97,7 @@ export class PgGameStore implements GameStore {
 
   async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
     const { rows } = await this.tx.query<CharacterRow>(
-      `SELECT id, player_id, q_coord, r_coord, is_online, busy_job_id, inventory_weight_current, inventory_weight_max
+      `SELECT id, player_id, q_coord, r_coord, is_online, busy_job_id, inventory_weight_current, inventory_weight_max, ${healthColumns()}
          FROM characters WHERE id = $1 FOR UPDATE`,
       [characterId],
     );
@@ -131,6 +131,11 @@ export class PgGameStore implements GameStore {
     const { rows } = await this.tx.query('UPDATE characters SET busy_job_id = $2 WHERE id = $1 RETURNING id', [characterId, jobId]);
     if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
   }
+  async setHealth(characterId: string, current: number, updatedAt: number): Promise<void> {
+    const { rows } = await this.tx.query(`UPDATE characters SET health_current = $2, health_updated_at = ${ms('$3')} WHERE id = $1 RETURNING id`, [characterId, current, updatedAt]);
+    if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+  }
+
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {
     const { rows } = await this.tx.query<JobRow>(

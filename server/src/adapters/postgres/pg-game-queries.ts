@@ -3,7 +3,7 @@ import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } 
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { SqlDatabase } from './sql';
-import { type RecipeRow, RECIPE_SELECT, toRecipe } from './pg-rows';
+import { healthColumns, type RecipeRow, RECIPE_SELECT, toHealth, toRecipe } from './pg-rows';
 import type { Quality } from '../../domain/quality';
 
 interface CharacterViewRow {
@@ -15,6 +15,9 @@ interface CharacterViewRow {
   is_online: boolean;
   inventory_weight_current: number;
   inventory_weight_max: number;
+  health_current: number;
+  health_max: number;
+  health_updated_ms: string | number;
   job_id: string | null;
   action_type: string | null;
   resource_id: string | null;
@@ -59,7 +62,7 @@ export class PgGameQueries implements GameQueries {
   getCharacter(characterId: string): Promise<CharacterView | null> {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
-        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max,
+        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
                 j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.q_coord AS job_q, j.r_coord AS job_r,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
@@ -121,6 +124,7 @@ function toView(
     stacks: inventory.map((i) => ({ itemId: i.item_key, quality: i.quality, quantity: i.quantity })),
     inventoryWeightCurrent: c.inventory_weight_current,
     inventoryWeightMax: c.inventory_weight_max,
+    health: toHealth(c),
     activeJob,
   };
 }

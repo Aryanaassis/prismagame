@@ -291,8 +291,7 @@
   ],
   "combat": {
     "attackSkillId": "combat",
-    "defenseSkillId": "defense",
-    "healthMax": 100
+    "defenseSkillId": "defense"
   },
   "biomes": [
     {
@@ -972,6 +971,7 @@
     "startingItems": {
       "primitive-axe": 1
     },
-    "inventoryWeightMax": 30000
+    "inventoryWeightMax": 30000,
+    "healthMax": 100
   }
 }

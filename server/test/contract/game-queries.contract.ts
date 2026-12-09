@@ -57,6 +57,12 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       ]);
     });
 
+    it('vida (spec 006 FR-006): o estado traz o retrato gravado (vida, máximo, hora)', async () => {
+      const hurt = { ...SEED, characters: [characterSeed(C1, { playerId: P1, health: { current: 40, max: 100, updatedAt: 1000 } })] };
+      const { queries } = await factory(hurt);
+      expect((await queries.getCharacter(C1))?.health).toEqual({ current: 40, max: 100, updatedAt: 1000 });
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);

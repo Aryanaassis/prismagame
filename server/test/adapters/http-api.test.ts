@@ -22,6 +22,7 @@ const TEMPLATE = {
   skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
   startingItems: { 'primitive-axe': 1 },
   inventoryWeightMax: 30_000,
+  healthMax: 100,
 };
 
 const BIOMES = [
@@ -405,7 +406,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: '/v1/characters', headers: { authorization: other.bearer } })).json()).toEqual({ characters: [] });
 
     const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: owner.bearer } });
-    expect(view.json()).toMatchObject({ id: characterId, inventory: { 'primitive-axe': 1 }, stacks: [{ itemId: 'primitive-axe', quality: 'COMMON', quantity: 1 }], activeJob: null });
+    expect(view.json()).toMatchObject({ id: characterId, inventory: { 'primitive-axe': 1 }, stacks: [{ itemId: 'primitive-axe', quality: 'COMMON', quantity: 1 }], activeJob: null, health: { current: 100, max: 100, fullAt: null } });
     expect(view.json().playerId).toBeUndefined();
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: other.bearer } })).statusCode).toBe(404);
 

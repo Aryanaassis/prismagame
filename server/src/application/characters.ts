@@ -32,6 +32,7 @@ export async function createCharacter(deps: CreateCharacterDeps, input: { player
       skills: template.skills,
       startingItems: template.startingItems,
       inventoryWeightMax: template.inventoryWeightMax,
+      healthMax: template.healthMax,
       isOnline: deps.isPlayerOnline?.(input.playerId) ?? false,
     }, MAX_CHARACTERS_PER_PLAYER),
   );
