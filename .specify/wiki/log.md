@@ -155,3 +155,11 @@
 - Propostas: três regras de engenharia para as specs da Fase II (alcançabilidade verificada, conservação de moeda, mundo vivo); matriz de aproveitamento de formatos (criatura, loot, POI, quest, receita, mercador, inspeção); 4 perguntas ao PO, com a recomendação de começar a Fase II pela Forja.
 - Respostas do PO ao estudo 20: Forja primeiro (DEC-47); três regras de engenharia para conteúdo (DEC-48); quests e POIs na Fase II (DEC-49); conteúdo antigo reaproveitado (DEC-50). Servidores arqueológicos (`:9003` e `:9004`) desligados.
 - Respostas do PO ao estudo 19: hexágono deitado (DEC-51), destaque âmbar (DEC-52), Playfair Display + PT Sans (DEC-53), spec 004 antes da Forja (DEC-54).
+
+## 2026-12-08 — Spec 004 (Cockpit do `/play`): aberta, incremento 1 concluído
+
+- Spec, plano e tarefas em `.specify/specs/004-cockpit-do-play/`: 17 requisitos em 6 incrementos (hexágono deitado; tema e fontes; câmera; Ações Ativas e notificações; anatomia mobile first; Inventário, Skills e Jornada Inaugural). Quatro questões com valor provisório: raio de visão 12, zoom de 0,5× a 2,5×, diário de 50 entradas com notificação de 4 s, diário só da sessão.
+- Incremento 1 (DEC-51): `hex-layout.ts` passa a ser *flat-top*, com `pixelToAxial` (arredondamento cúbico), que a câmera vai usar. Feito em TDD (vermelho com 5 falhas, depois verde). Os mapas do `/play` e do `/editor` mudaram sem tocar nos componentes.
+- Evidência: `npm run ci` PASS (51 suítes e 313 testes); catraca 64; prova ao vivo nos dois mapas.
+- Achado: o retângulo de foco do navegador em volta do hexágono clicado (já existia) vai para a T-302.
+- Ferramenta: a captura de tela do Chrome travou depois de algumas navegações e voltou depois de um clique na página. A verificação usou o DOM quando a imagem falhou.
