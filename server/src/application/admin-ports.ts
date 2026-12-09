@@ -33,6 +33,8 @@ export interface AdminItem {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag: string | null;
+  /** Velocidade de coleta (spec 005 Q11); null vale 1. */
+  readonly toolSpeed: number | null;
 }
 
 /** O conteúdo vigente no banco, para validar uma receita editada (FR-001) e a alcançabilidade (FR-016). */

@@ -21,6 +21,7 @@ export interface OutboxRow extends GameEvent {
 export interface ItemDefinition {
   readonly weightGrams: number;
   readonly toolTag?: string;
+  readonly toolSpeed?: number;
   readonly name?: string;
   readonly type?: string;
 }

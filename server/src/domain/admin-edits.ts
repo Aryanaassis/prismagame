@@ -3,6 +3,8 @@
  * Validação pura: o que não passa aqui nunca chega ao banco nem à trilha de auditoria.
  */
 
+import { isToolSpeed } from './quality';
+
 export const ITEM_TYPES = ['TOOL', 'RESOURCE', 'CONSUMABLE', 'EQUIPMENT'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
@@ -21,6 +23,8 @@ export interface ItemEdit {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag?: string;
+  /** Velocidade de coleta da ferramenta (spec 005 Q11); ausente vale 1. */
+  readonly toolSpeed?: number;
 }
 
 export function validateTileEdit(edit: TileEdit, knownResources: ReadonlySet<string>): string[] {
@@ -40,5 +44,6 @@ export function validateItemEdit(edit: ItemEdit): string[] {
   if (!(ITEM_TYPES as readonly string[]).includes(edit.type)) errors.push(`tipo deve ser um de ${ITEM_TYPES.join(', ')}`);
   if (!Number.isInteger(edit.weightGrams) || edit.weightGrams < 0 || edit.weightGrams > MAX_ITEM_WEIGHT_GRAMS) errors.push('peso deve ser inteiro em gramas (0–1.000.000)');
   if (edit.toolTag !== undefined && !TOOL_TAG.test(edit.toolTag)) errors.push('etiqueta de ferramenta inválida');
+  if (edit.toolSpeed !== undefined && (edit.toolTag === undefined || !isToolSpeed(edit.toolSpeed))) errors.push('velocidade de ferramenta exige etiqueta e fica entre 0,5 e 3');
   return errors;
 }

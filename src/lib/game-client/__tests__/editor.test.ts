@@ -31,26 +31,32 @@ describe('rascunho e corpo do hexágono', () => {
 
 describe('rascunho e corpo do item', () => {
   it('novo item e item existente', () => {
-    expect(itemDraft(null)).toEqual({ id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '' });
-    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' })).toEqual({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: '2000', toolTag: 'axe' });
+    expect(itemDraft(null)).toEqual({ id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' });
+    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' })).toEqual({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: '2000', toolTag: 'axe', toolSpeed: '' });
+    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.15 }).toolSpeed).toBe('1,15');
     expect(itemDraft({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null }).toolTag).toBe('');
   });
 
   it('monta o corpo, sem etiqueta quando vazia', () => {
-    expect(buildItemEdit({ id: ' iron-axe ', name: ' Machado de Ferro ', type: 'TOOL', weightGrams: '2500', toolTag: 'axe' })).toEqual({
+    expect(buildItemEdit({ id: 'iron-axe', name: 'Machado', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: ' 1,3 ' })).toMatchObject({ ok: true, value: { edit: { toolSpeed: 1.3 } } });
+    expect(buildItemEdit({ id: ' iron-axe ', name: ' Machado de Ferro ', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: '' })).toEqual({
       ok: true,
       value: { id: 'iron-axe', edit: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' } },
     });
-    expect(buildItemEdit({ id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: '0', toolTag: '' })).toEqual({
+    expect(buildItemEdit({ id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' })).toEqual({
       ok: true,
       value: { id: 'stone', edit: { name: 'Pedra', type: 'RESOURCE', weightGrams: 0 } },
     });
   });
 
   it('acusa cada campo inválido', () => {
-    const built = buildItemEdit({ id: 'Ferro!', name: '', type: 'MAGIA', weightGrams: '2000000', toolTag: 'Axe' });
+    const built = buildItemEdit({ id: 'Ferro!', name: '', type: 'MAGIA', weightGrams: '2000000', toolTag: 'Axe', toolSpeed: '4' });
     expect(built.ok).toBe(false);
-    expect(built.ok ? [] : built.errors).toHaveLength(5);
+    expect(built.ok ? [] : built.errors).toHaveLength(6);
+    expect(buildItemEdit({ id: 'pedra', name: 'Pedra', type: 'RESOURCE', weightGrams: '1', toolTag: '', toolSpeed: '1,2' })).toEqual({
+      ok: false,
+      errors: ['Velocidade da ferramenta: entre 0,5 e 3, e só com etiqueta.'],
+    });
   });
 });
 

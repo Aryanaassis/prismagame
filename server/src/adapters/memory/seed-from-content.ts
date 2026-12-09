@@ -4,7 +4,9 @@ import type { ItemDefinition, MemoryWorldSeed } from './memory-state';
 
 export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
   const items: Record<string, ItemDefinition> = {};
-  for (const i of content.items) items[i.id] = { weightGrams: i.weightGrams, name: i.name, type: i.type, ...(i.toolTag ? { toolTag: i.toolTag } : {}) };
+  for (const i of content.items) {
+    items[i.id] = { weightGrams: i.weightGrams, name: i.name, type: i.type, ...(i.toolTag ? { toolTag: i.toolTag } : {}), ...(i.toolSpeed !== undefined ? { toolSpeed: i.toolSpeed } : {}) };
+  }
   const world = generateContentWorld(content);
   const violations = validateWorld(content, world);
   if (violations.length > 0) throw new Error(`mundo inválido: ${violations.join('; ')}`);

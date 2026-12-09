@@ -117,6 +117,7 @@ export const itemEditBody = {
     type: { type: 'string', maxLength: 30 },
     weightGrams: { type: 'integer' },
     toolTag: { type: 'string', maxLength: 30 },
+    toolSpeed: { type: 'number' },
   },
 } as const;
 

@@ -69,11 +69,14 @@ export interface ItemDraft {
   readonly type: string;
   readonly weightGrams: string;
   readonly toolTag: string;
+  /** Velocidade de coleta (spec 005 Q11); vazio = não definida (vale 1). */
+  readonly toolSpeed: string;
 }
 
 export function itemDraft(item: CatalogItem | null): ItemDraft {
-  if (!item) return { id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '' };
-  return { id: item.id, name: item.name, type: item.type, weightGrams: String(item.weightGrams), toolTag: item.toolTag ?? '' };
+  if (!item) return { id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' };
+  const toolSpeed = item.toolSpeed === null || item.toolSpeed === undefined ? '' : item.toolSpeed.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return { id: item.id, name: item.name, type: item.type, weightGrams: String(item.weightGrams), toolTag: item.toolTag ?? '', toolSpeed };
 }
 
 export function buildItemEdit(draft: ItemDraft): Built<{ id: string; edit: ItemEdit }> {
@@ -86,9 +89,19 @@ export function buildItemEdit(draft: ItemDraft): Built<{ id: string; edit: ItemE
   if (!(ITEM_TYPES as readonly string[]).includes(draft.type)) errors.push('Tipo inválido.');
   if (!/^\d{1,7}$/.test(draft.weightGrams.trim()) || Number(draft.weightGrams) > 1_000_000) errors.push('Peso: inteiro em gramas, de 0 a 1.000.000.');
   if (toolTag !== '' && !TOOL_TAG.test(toolTag)) errors.push('Etiqueta de ferramenta: minúsculas, dígitos e hífen (ex.: axe).');
+  const toolSpeed = parseToolSpeed(draft.toolSpeed, toolTag, errors);
   if (errors.length > 0) return { ok: false, errors };
-  const edit: ItemEdit = { name, type: draft.type, weightGrams: Number(draft.weightGrams), ...(toolTag ? { toolTag } : {}) };
+  const edit: ItemEdit = { name, type: draft.type, weightGrams: Number(draft.weightGrams), ...(toolTag ? { toolTag } : {}), ...(toolSpeed !== null ? { toolSpeed } : {}) };
   return { ok: true, value: { id, edit } };
+}
+
+/** Vazio = não definida; senão decimal (vírgula ou ponto) entre 0,5 e 3, e só com etiqueta (o servidor confere de novo). */
+function parseToolSpeed(text: string, toolTag: string, errors: string[]): number | null {
+  const t = text.trim().replace(',', '.');
+  if (t === '') return null;
+  const n = /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : Number.NaN;
+  if (!(n >= 0.5 && n <= 3) || toolTag === '') errors.push('Velocidade da ferramenta: entre 0,5 e 3, e só com etiqueta.');
+  return n;
 }
 
 const ACTIONS: Readonly<Record<string, string>> = {

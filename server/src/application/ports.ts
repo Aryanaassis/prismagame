@@ -184,6 +184,8 @@ export interface CatalogItem {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag: string | null;
+  /** Velocidade de coleta da ferramenta (spec 005 Q11); null vale 1. */
+  readonly toolSpeed: number | null;
 }
 
 export interface CatalogResource {

@@ -21,9 +21,18 @@ export const ARTISAN_BONUS: Readonly<Record<Quality, number>> = { COMMON: 0, EXC
 /** A duração da coleta é dividida por este fator (PROVISÓRIO, DEC-56 Q6; Cap. II cita a qualidade da ferramenta). */
 export const GATHER_SPEED: Readonly<Record<Quality, number>> = { COMMON: 1, EXCELLENT: 1.15, MASTERWORK: 1.3 };
 
+/** Faixa da velocidade de coleta de um item (Q11): de metade a o triplo do fator base. */
+export const TOOL_SPEED_RANGE = { min: 0.5, max: 3 } as const;
+
+export function isToolSpeed(n: number): boolean {
+  return Number.isFinite(n) && n >= TOOL_SPEED_RANGE.min && n <= TOOL_SPEED_RANGE.max;
+}
+
 export interface ToolInstance {
   readonly tag: string;
   readonly quality: Quality;
+  /** Velocidade de coleta do próprio item (PROVISÓRIO, spec 005 Q11); ausente vale 1. */
+  readonly speed?: number;
 }
 
 /** A melhor qualidade entre as ferramentas da etiqueta; null se o personagem não tem nenhuma. */

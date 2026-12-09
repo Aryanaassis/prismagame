@@ -81,3 +81,11 @@
     - hipótese do heartbeat de 100 ms derrubando a conexão (1006) antes do ataque: uma sonda com o event loop travado não reproduziu
     - 0 falhas em 15 rodadas do arquivo com 6 processos queimando CPU, e 0 em 3 rodadas da suíte completa com cobertura
     - o teste passou a verificar o código de fechamento (1009 e 1007) e a mostrar os erros registrados: se voltar a falhar, a mensagem diz o motivo real. Em aberto até reaparecer
+
+## Q11 — Velocidade da ferramenta por item (decidida pelo PO em 2026-12-09)
+
+- [x] T-801: `toolSpeed` por item (conteúdo e Editor de Itens) × fator de qualidade na coleta
+  - Evidência (2026-12-09): `toolSpeed` (gather.ts) usa o maior produto velocidade do item × qualidade entre as ferramentas da etiqueta; teste vermelho antes, verde depois. `ToolInstance.speed` vem do item nos dois adaptadores (contrato do jogo; no PostgreSQL, em `items.effects.tool_speed`). O Editor de Itens preserva e edita o campo (contrato admin, rota HTTP, formulário; sem isso, salvar o Machado pelo editor apagaria a velocidade). Validação no conteúdo e na edição: faixa 0,5–3 e só com etiqueta. `alpha.json`: Machado e Picareta de Pedra ×1,15 (PROVISÓRIO). O detalhe do item no `/play` mostra "Velocidade da ferramenta ×1,15"
+  - Servidor 534 testes, 99,05% linhas / 93,95% ramos; `npm run ci` PASS (417), catraca 64
+  - Prova ao vivo (dev em memória, personagem novo, Lenhador 10,0 nas duas medições): madeira com o Primitivo 5455 ms; Martelo e Machado de Pedra criados, os dois Comum; madeira com o Machado de Pedra **4743 ms** (= 6000 / 1,1 / 1,15). Fecha o SC-005
+

@@ -63,11 +63,14 @@ export function validateGatherStart(ctx: GatherContext): StartValidation {
   return { ok: true, durationMs: computeActionDuration(base, skill.value) };
 }
 
-/** Fator da melhor ferramenta que conta para o recurso: a exigida ou, sem exigência, a que acelera (FR-008). */
+/**
+ * Fator da melhor ferramenta que conta para o recurso: a exigida ou, sem exigência, a que acelera (FR-008).
+ * Fator = velocidade do item (Q11) × fator da qualidade (Q6); vale o maior entre as ferramentas da etiqueta.
+ */
 export function toolSpeed(tools: readonly ToolInstance[], resource: ResourceDefinition): number {
   const tag = resource.requiredToolTag ?? resource.speedToolTag ?? null;
-  const quality = tag === null ? null : bestToolQuality(tools, tag);
-  return quality === null ? 1 : GATHER_SPEED[quality];
+  const factors = tools.filter((t) => t.tag === tag).map((t) => (t.speed ?? 1) * GATHER_SPEED[t.quality]);
+  return factors.length === 0 ? 1 : Math.max(...factors);
 }
 
 function findStartRejection({ character, tile, resource, target }: GatherContext): StartRejection | null {

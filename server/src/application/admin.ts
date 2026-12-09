@@ -65,7 +65,7 @@ export async function editItem(
   if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details };
   return deps.admin.runAdmin(async (store) => {
     const before = await store.getItem(itemId);
-    const after = { id: itemId, name: edit.name.trim(), type: edit.type, weightGrams: edit.weightGrams, toolTag: edit.toolTag ?? null };
+    const after = { id: itemId, name: edit.name.trim(), type: edit.type, weightGrams: edit.weightGrams, toolTag: edit.toolTag ?? null, toolSpeed: edit.toolSpeed ?? null };
     if ((await store.upsertItem(after)) === 'WEIGHT_OVERFLOW') return { ok: false, reason: 'WEIGHT_OVERFLOW' } as const;
     await store.appendAudit({ actorPlayerId: actor.playerId, action: 'ITEM_UPSERT', target: itemId, before, after, occurredAt: deps.clock.now() });
     return { ok: true } as const;

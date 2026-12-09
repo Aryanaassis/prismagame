@@ -82,7 +82,7 @@ Cenário: recusas
 | FR-005 | **Qualidade** do item criado numa escala ordenada. Provisório: Comum, Excelente e Obra-Prima, as três que o Manifesto nomeia (Q2). Itens coletados e iniciais são Comum | P1 |
 | FR-006 | **Bônus da ferramenta do artesão** (Adição 2.1): se a receita exige ferramenta, a melhor que o personagem tem dá +5 (Excelente) ou +15 (Obra-Prima) ao Δ **só para a qualidade** | P2 |
 | FR-007 | **Inventário por qualidade:** a pilha passa a ser (item, qualidade); pilhas de qualidades diferentes não se misturam. Peso não muda com a qualidade (Q7). Migração: o que existe vira Comum | P1 |
-| FR-008 | **Qualidade da ferramenta na coleta** (Cap. II, spec 001 Q8): a duração da coleta é dividida por um fator da qualidade da melhor ferramenta exigida que o personagem tem. Fatores PROVISÓRIOS (Q6). *Esclarecido em 2026-12-09:* recurso sem ferramenta exigida pode declarar uma ferramenta que acelera (`speedToolTag`; a picareta na pedra, Q10); sem ela, fator 1 | P1 |
+| FR-008 | **Qualidade da ferramenta na coleta** (Cap. II, spec 001 Q8): a duração da coleta é dividida por um fator da qualidade da melhor ferramenta exigida que o personagem tem. Fatores PROVISÓRIOS (Q6). *Esclarecido em 2026-12-09:* recurso sem ferramenta exigida pode declarar uma ferramenta que acelera (`speedToolTag`; a picareta na pedra, Q10); sem ela, fator 1. *Esclarecido em 2026-12-09 (Q11):* o fator é a velocidade do próprio item (`toolSpeed`, conteúdo editável; ausente vale 1) × o fator da qualidade; vale o maior produto entre as ferramentas da etiqueta | P1 |
 | FR-009 | **Skill de artesão:** sobe ao criar, pelas regras da coleta (chance e quantidade da receita, trava, teto 7000). Skill que o personagem ainda não tem nasce com 0 no primeiro ganho | P1 |
 | FR-010 | **Resolução** idempotente e atômica (IMM-007): entrega do item, ganho de skill e evento no mesmo commit. Cancelamento por saída do jogo devolve os insumos (PROVISÓRIO, Q3); a perda de 50% da Regra 2 é só para interrupção por PvP, que ainda não existe | P1 |
 | FR-011 | **Eventos e diário:** ACTION_STARTED e ACTION_COMPLETED do CRAFT com receita, item, qualidade, sucesso e ganho; o diário e a notificação narram ("+1 Machado de Pedra (Excelente)", "A criação de … falhou") | P1 |
@@ -99,8 +99,8 @@ Cenário: recusas
 - [x] SC-002: contrato de repositório (memória e PostgreSQL) para receitas, pilhas por qualidade, job CRAFT, devolução no cancelamento e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
 - [x] SC-003: teste de alcançabilidade (FR-016) verde sobre o `alpha.json`, e vermelho sobre um conteúdo de exemplo com receita inalcançável
 - [x] SC-004: teste de conservação de itens: numa criação, insumos saem e o produto entra uma vez só, mesmo com resolução repetida ou concorrente
-- [ ] SC-005: prova ao vivo, desktop e 390 px: coletar madeira e pedra → criar Martelo e Machado de Pedra → ver a qualidade no inventário → coletar mais rápido com o machado novo; tela única medida (DEC-55)
-  - **Parcial (2026-12-09):** tudo provado ao vivo, menos "coletar mais rápido com o machado novo". Com o Machado de Pedra Comum, a coleta de madeira leva o mesmo tempo que com o Primitivo (só a qualidade acelera, Q6). Depende da decisão do PO na Q11; ver T-701
+- [x] SC-005: prova ao vivo, desktop e 390 px: coletar madeira e pedra → criar Martelo e Machado de Pedra → ver a qualidade no inventário → coletar mais rápido com o machado novo; tela única medida (DEC-55)
+  - Atendido em 2026-12-09, depois da Q11: o que faltava ("coletar mais rápido com o machado novo") foi provado ao vivo no T-801 (madeira 5455 → 4743 ms com o Machado de Pedra Comum, mesma skill)
 - [x] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
 
 ## Key Entities (arquivos tocados)
@@ -143,7 +143,7 @@ Cenário: recusas
 | Q8 | **Onde fica a tela de criação.** A barra inferior do Cap. III tem 5 ícones fixos (Mapa, Inventário, Skills, Clã, Social), sem Criação | Aba "Criar" dentro do Inventário (é dali que saem os insumos). Alternativa: trocar Clã ("em breve") por Criação até os clãs existirem |
 | Q9 | Conteúdo inicial: nomes, insumos, dificuldades e tempos | Artesania nasce em 0,0 no personagem novo. Martelo de Pedra: 1 Madeira + 2 Pedra, dif. 0,0, 8 s. Machado de Pedra: 2 Madeira + 3 Pedra, dif. 5,0, 10 s. Picareta de Pedra: 2 Madeira + 3 Pedra, dif. 5,0, 10 s. Martelo exigido nas duas últimas |
 | Q10 | A pedra passa a exigir picareta? (Hoje não exige ferramenta) | Não nesta spec: a picareta só acelera (qualidade, FR-008). Exigir mudaria o começo do jogo e a Jornada Inaugural |
-| Q11 | **O Machado de Pedra Comum deve coletar mais rápido que o Primitivo?** (achado ao vivo, T-503) Hoje só a qualidade acelera (Q6), então os dois são iguais, e criar o machado Comum não compensa | Em aberto. Opções: fator de velocidade por item (ex.: Pedra ×1,15 sobre o Primitivo), além do fator de qualidade; ou aceitar que só o artesão melhor produz ferramenta que vale a pena |
+| Q11 | **O Machado de Pedra Comum deve coletar mais rápido que o Primitivo?** (achado ao vivo, T-503) Hoje só a qualidade acelera (Q6), então os dois são iguais, e criar o machado Comum não compensa | **Decidido pelo PO em 2026-12-09** (seguiu a recomendação): fator de velocidade por item, dado do conteúdo (`toolSpeed`, faixa 0,5–3, editável no Editor de Itens), multiplicado pelo fator de qualidade (FR-008). Valores PROVISÓRIOS: Machado e Picareta de Pedra ×1,15; Primitivo e Martelo sem valor (×1) |
 
 ## Referências (// Ref:)
 

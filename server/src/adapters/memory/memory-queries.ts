@@ -19,7 +19,7 @@ export class MemoryGameQueries implements GameQueries {
     const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
     return {
       items: Object.entries(state.items)
-        .map(([id, i]) => ({ id, name: i.name ?? id, type: i.type ?? (i.toolTag ? 'TOOL' : 'RESOURCE'), weightGrams: i.weightGrams, toolTag: i.toolTag ?? null }))
+        .map(([id, i]) => ({ id, name: i.name ?? id, type: i.type ?? (i.toolTag ? 'TOOL' : 'RESOURCE'), weightGrams: i.weightGrams, toolTag: i.toolTag ?? null, toolSpeed: i.toolSpeed ?? null }))
         .sort(byId),
       resources: Object.values(state.resources)
         .map((r) => ({ id: r.id, itemId: r.itemId, requiredSkillId: r.requiredSkillId, requiredToolTag: r.requiredToolTag }))

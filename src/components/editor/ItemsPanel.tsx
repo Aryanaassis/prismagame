@@ -89,7 +89,10 @@ function ItemForm({ current, catalog, onSave, onNew }: { current: CatalogItem | 
         </div>
         <TextField name="weightGrams" label="Peso (gramas)" draft={draft} set={setDraft} />
       </div>
-      <TextField name="toolTag" label="Etiqueta de ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: axe" />
+      <div className="grid grid-cols-2 gap-2">
+        <TextField name="toolTag" label="Etiqueta de ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: axe" />
+        <TextField name="toolSpeed" label="Velocidade da ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: 1,15" />
+      </div>
       <Button type="submit" disabled={busy}>
         Salvar item
       </Button>

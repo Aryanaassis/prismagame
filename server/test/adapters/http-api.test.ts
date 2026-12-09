@@ -499,7 +499,9 @@ describe('API HTTP — editores (admin)', () => {
   it('admin edita hexágono e item; tudo aparece na auditoria', async () => {
     const { app, admin } = await asAdmin();
     expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/1/0', headers: admin, payload: { terrain: 'MOUNTAIN', resources: { wood: 3 } } })).statusCode).toBe(204);
-    expect((await request(app, { method: 'PUT', url: '/v1/admin/items/iron-axe', headers: admin, payload: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' } })).statusCode).toBe(204);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/items/iron-axe', headers: admin, payload: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe', toolSpeed: 1.3 } })).statusCode).toBe(204);
+    // a velocidade da ferramenta (spec 005 Q11) chega ao catálogo
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().items.find((i: { id: string }) => i.id === 'iron-axe')).toMatchObject({ toolSpeed: 1.3 });
     expect((await request(app, { method: 'DELETE', url: '/v1/admin/tiles/1/0', headers: admin })).statusCode).toBe(204);
     const audit = await request(app, { method: 'GET', url: '/v1/admin/audit?limit=2', headers: admin });
     expect(audit.json().entries.map((e: { action: string; target: string }) => [e.action, e.target])).toEqual([

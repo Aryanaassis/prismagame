@@ -14,11 +14,12 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('Lei da Forja (spec 005 Q9, DEC-56): Artesania em 0,0 no personagem novo e três receitas de madeira e pedra', () => {
     expect(ALPHA.characterTemplate.skills).toContainEqual({ skillId: 'crafting', value: 0, isLocked: false });
-    expect(ALPHA.items.filter((i) => i.toolTag).map((i) => [i.id, i.toolTag])).toEqual([
-      ['primitive-axe', 'axe'],
-      ['stone-hammer', 'hammer'],
-      ['stone-axe', 'axe'],
-      ['stone-pickaxe', 'pickaxe'],
+    // Q11 (PROVISÓRIO): ferramentas de pedra coletam 15% mais rápido que o kit inicial, já na qualidade Comum
+    expect(ALPHA.items.filter((i) => i.toolTag).map((i) => [i.id, i.toolTag, i.toolSpeed ?? 1])).toEqual([
+      ['primitive-axe', 'axe', 1],
+      ['stone-hammer', 'hammer', 1],
+      ['stone-axe', 'axe', 1.15],
+      ['stone-pickaxe', 'pickaxe', 1.15],
     ]);
     const summary = ALPHA.recipes.map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
     expect(summary).toEqual([
@@ -85,6 +86,8 @@ describe('validateContent detecta violações', () => {
   it.each<[string, Partial<GameContent>, RegExp]>([
     ['skill duplicada', { skills: [...ALPHA.skills, ALPHA.skills[0]!] }, /skill duplicado/],
     ['peso negativo', { items: ALPHA.items.map((i) => ({ ...i, weightGrams: -1 })) }, /peso inválido/],
+    ['velocidade fora da faixa', { items: ALPHA.items.map((i) => ({ ...i, toolSpeed: 4 })) }, /toolSpeed exige toolTag/],
+    ['velocidade sem ferramenta', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'RESOURCE', weightGrams: 1, toolSpeed: 1.2 }] }, /item x: toolSpeed/],
     ['recurso sem item', { resources: [{ ...ALPHA.resources[0]!, itemId: 'nada' }] }, /item inexistente nada/],
     ['recurso sem skill', { resources: [{ ...ALPHA.resources[0]!, requiredSkillId: 'nada' }] }, /skill inexistente nada/],
     ['ferramenta inexistente', { resources: [{ ...ALPHA.resources[0]!, requiredToolTag: 'serra' }] }, /etiqueta serra/],

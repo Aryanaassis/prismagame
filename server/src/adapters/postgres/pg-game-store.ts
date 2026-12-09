@@ -298,11 +298,13 @@ export class PgGameStore implements GameStore {
 
   /** Ferramentas com a qualidade de cada pilha (spec 005 FR-007). */
   private async toolsOf(characterId: string): Promise<ToolInstance[]> {
-    const { rows } = await this.tx.query<{ tag: string; quality: Quality }>(
-      `SELECT DISTINCT i.effects->>'tool_tag' AS tag, ci.quality FROM character_inventory ci JOIN items i ON i.id = ci.item_id
-        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1, 2`,
+    const { rows } = await this.tx.query<{ tag: string; quality: Quality; speed: number | null }>(
+      `SELECT DISTINCT i.effects->>'tool_tag' AS tag, ci.quality, (i.effects->>'tool_speed')::float8 AS speed
+         FROM character_inventory ci JOIN items i ON i.id = ci.item_id
+        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1, 2, 3`,
       [characterId],
     );
-    return rows.map((r) => ({ tag: r.tag, quality: r.quality }));
+    // Velocidade só quando o item a define (Q11): ausente vale 1.
+    return rows.map((r) => (r.speed === null ? { tag: r.tag, quality: r.quality } : { tag: r.tag, quality: r.quality, speed: r.speed }));
   }
 }

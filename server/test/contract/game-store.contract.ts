@@ -179,6 +179,14 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.lockCharacter(C1))).toMatchObject({ inventoryWeightCurrent: 9000 });
     });
 
+    it('velocidade da ferramenta (spec 005 Q11): vem do item; ausente, a ferramenta não traz o campo (vale 1)', async () => {
+      const items = { ...SEED.items, 'stone-axe': { weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.15 } };
+      uow = await factory({ ...SEED, items, characters: [characterSeed(C1, { playerId: P1, inventory: { 'primitive-axe': 1, 'stone-axe#EXCELLENT': 1 } })] });
+      const c = await tx((s) => s.lockCharacter(C1));
+      expect(c?.tools).toEqual(expect.arrayContaining([{ tag: 'axe', quality: 'COMMON' }, { tag: 'axe', quality: 'EXCELLENT', speed: 1.15 }]));
+      expect(c?.tools).toHaveLength(2);
+    });
+
     it('applyGather com quantidade 0 não cria item', async () => {
       await tx((s) => s.applyGather(gather(0)));
       expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(2000);

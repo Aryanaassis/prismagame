@@ -8,6 +8,12 @@ import type { SqlDatabase, SqlTx } from './sql';
 
 const ms = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
 
+/** `items.effects`: etiqueta e velocidade da ferramenta (spec 005 Q11); null para item que não é ferramenta. */
+export function itemEffects(toolTag: string | null | undefined, toolSpeed: number | null | undefined): string | null {
+  if (!toolTag) return null;
+  return JSON.stringify(toolSpeed === null || toolSpeed === undefined ? { tool_tag: toolTag } : { tool_tag: toolTag, tool_speed: toolSpeed });
+}
+
 /** Mesma escrita para o carregador de conteúdo e para o Editor de Receitas. */
 export async function upsertRecipeRow(tx: SqlTx, r: RecipeDefinition): Promise<void> {
   await tx.query(
@@ -72,12 +78,13 @@ export class PgAdminStore implements AdminStore {
   }
 
   async getItem(itemId: string): Promise<AdminItem | null> {
-    const { rows } = await this.tx.query<{ item_key: string; item_name: string; item_type: string; weight: number; tool_tag: string | null }>(
-      `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag FROM items WHERE item_key = $1 FOR UPDATE`,
+    const { rows } = await this.tx.query<{ item_key: string; item_name: string; item_type: string; weight: number; tool_tag: string | null; tool_speed: number | null }>(
+      `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed
+         FROM items WHERE item_key = $1 FOR UPDATE`,
       [itemId],
     );
     const r = rows[0];
-    return r ? { id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag } : null;
+    return r ? { id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag, toolSpeed: r.tool_speed } : null;
   }
 
   async upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'> {
@@ -87,7 +94,7 @@ export class PgAdminStore implements AdminStore {
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $2, $3, $4, TRUE, $5)
        ON CONFLICT (item_key) DO UPDATE SET item_name = EXCLUDED.item_name, item_type = EXCLUDED.item_type,
          weight = EXCLUDED.weight, effects = EXCLUDED.effects`,
-      [item.id, item.name, item.type, item.weightGrams, item.toolTag ? JSON.stringify({ tool_tag: item.toolTag }) : null],
+      [item.id, item.name, item.type, item.weightGrams, itemEffects(item.toolTag, item.toolSpeed)],
     );
     await this.tx.query(
       `UPDATE characters c SET inventory_weight_current = (

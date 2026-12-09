@@ -24,6 +24,8 @@ export interface InventoryRow {
   readonly unitGrams: number | null;
   readonly totalGrams: number | null;
   readonly toolTag: string | null;
+  /** Velocidade de coleta do item (spec 005 Q11); null quando o item não define (vale 1). */
+  readonly toolSpeed: number | null;
 }
 
 const TYPE_LABEL: Readonly<Record<string, string>> = {
@@ -41,8 +43,8 @@ export function itemTypeLabel(type: string): string {
 function row({ itemId, quality, quantity }: InventoryStack, catalog: Catalog | null): InventoryRow {
   const id = quality === 'COMMON' ? itemId : `${itemId}#${quality}`;
   const item = catalog?.items.find((i) => i.id === itemId);
-  if (!item) return { id, itemId, quality, name: itemId, type: 'UNKNOWN', quantity, unitGrams: null, totalGrams: null, toolTag: null };
-  return { id, itemId, quality, name: item.name, type: item.type, quantity, unitGrams: item.weightGrams, totalGrams: item.weightGrams * quantity, toolTag: item.toolTag };
+  if (!item) return { id, itemId, quality, name: itemId, type: 'UNKNOWN', quantity, unitGrams: null, totalGrams: null, toolTag: null, toolSpeed: null };
+  return { id, itemId, quality, name: item.name, type: item.type, quantity, unitGrams: item.weightGrams, totalGrams: item.weightGrams * quantity, toolTag: item.toolTag, toolSpeed: item.toolSpeed ?? null };
 }
 
 /** Uma linha por pilha (item, qualidade); sem pilhas (servidor anterior à Forja), uma por item, tudo Comum. */

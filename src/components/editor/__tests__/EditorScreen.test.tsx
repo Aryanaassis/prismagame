@@ -6,7 +6,7 @@ import type { ApiResult, Catalog } from '@/lib/game-client/protocol';
 
 const CATALOG: Catalog = {
   items: [
-    { id: 'primitive-axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' },
+    { id: 'primitive-axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.05 },
     { id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null },
   ],
   resources: [{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
@@ -241,7 +241,9 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     expect(within(form).getByLabelText('Id')).toHaveAttribute('readonly');
     set(within(form).getByLabelText('Tipo'), 'EQUIPMENT');
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar item' }));
-    await waitFor(() => expect(api.saveItem).toHaveBeenLastCalledWith('primitive-axe', { name: 'Machado Primitivo', type: 'EQUIPMENT', weightGrams: 2000, toolTag: 'axe' }));
+    // a velocidade da ferramenta (spec 005 Q11) vai junto: editar outro campo não a apaga
+    expect(within(form).getByLabelText('Velocidade da ferramenta (opcional)')).toHaveValue('1,05');
+    await waitFor(() => expect(api.saveItem).toHaveBeenLastCalledWith('primitive-axe', { name: 'Machado Primitivo', type: 'EQUIPMENT', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.05 }));
     fireEvent.click(within(form).getByRole('button', { name: 'Novo item' }));
     expect(within(form).getByLabelText('Id')).toHaveValue('');
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar item' }));

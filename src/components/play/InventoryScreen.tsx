@@ -86,6 +86,7 @@ function ItemDetail({ row }: { row: InventoryRow }) {
     ['Peso', weight],
   ];
   if (row.toolTag) facts.push(['Ferramenta para', row.toolTag]);
+  if (row.toolSpeed !== null) facts.push(['Velocidade da ferramenta', `×${row.toolSpeed.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`]);
   return (
     <section aria-label="Detalhes do item" className="shrink-0 space-y-1 border-t pt-2">
       <h3 className="font-headline text-lg font-semibold">{row.name}</h3>

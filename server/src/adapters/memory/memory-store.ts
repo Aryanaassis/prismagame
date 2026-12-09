@@ -224,8 +224,9 @@ export class MemoryGameStore implements GameStore {
 
   private toolsOf(characterId: string): ToolInstance[] {
     return inventoryStacks(this.state.inventories[characterId] ?? {}).flatMap(({ itemId, quality }) => {
-      const tag = this.state.items[itemId]?.toolTag;
-      return typeof tag === 'string' ? [{ tag, quality }] : [];
+      const item = this.state.items[itemId];
+      if (typeof item?.toolTag !== 'string') return [];
+      return [item.toolSpeed === undefined ? { tag: item.toolTag, quality } : { tag: item.toolTag, quality, speed: item.toolSpeed }];
     });
   }
 }

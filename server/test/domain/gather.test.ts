@@ -102,6 +102,15 @@ describe('qualidade da ferramenta na coleta (spec 005 FR-008; DEC-56 Q6)', () =>
     // ferramenta de outra etiqueta não acelera
     expect(duration(ctx([{ tag: 'axe', quality: 'MASTERWORK' }]))).toBe(base);
   });
+
+  it('velocidade do próprio item (Q11): multiplica o fator da qualidade; vale o melhor produto entre as ferramentas', () => {
+    // Machado de Pedra Comum (×1,15) supera o Primitivo Comum (×1, velocidade ausente vale 1)
+    const stoneAxe = { tag: 'axe', quality: 'COMMON' as const, speed: 1.15 };
+    expect(duration(context({ tools: [{ tag: 'axe', quality: 'COMMON' }, stoneAxe] }))).toBe(Math.round(10_000 / 1.1 / 1.15));
+    // Pedra Excelente: 1,15 × 1,15; vence o Primitivo Obra-Prima (1 × 1,30)
+    const best = context({ tools: [{ tag: 'axe', quality: 'MASTERWORK' }, { ...stoneAxe, quality: 'EXCELLENT' }] });
+    expect(duration(best)).toBe(Math.round(10_000 / 1.1 / (1.15 * 1.15)));
+  });
 });
 
 describe('resolução da coleta', () => {

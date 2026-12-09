@@ -4,6 +4,7 @@
  */
 import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
+import { isToolSpeed } from './quality';
 import { SKILL_TOTAL_CAP } from './skills';
 import { type GeneratedHex, generateWorld, validateRules, type WorldGenParams } from './world-gen';
 
@@ -19,6 +20,8 @@ export interface ItemContent {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag?: string;
+  /** Velocidade de coleta da ferramenta (PROVISÓRIO, spec 005 Q11); ausente vale 1. Só com `toolTag`. */
+  readonly toolSpeed?: number;
 }
 
 export interface ResourceContent {
@@ -93,7 +96,10 @@ export function validateContent(c: GameContent): string[] {
   for (const [kind, ids] of kinds) {
     for (const id of duplicates(ids)) errors.push(`${kind} duplicado: ${id}`);
   }
-  for (const item of c.items) if (!isNonNegativeInt(item.weightGrams)) errors.push(`item ${item.id}: peso inválido`);
+  for (const item of c.items) {
+    if (!isNonNegativeInt(item.weightGrams)) errors.push(`item ${item.id}: peso inválido`);
+    if (item.toolSpeed !== undefined && (!item.toolTag || !isToolSpeed(item.toolSpeed))) errors.push(`item ${item.id}: toolSpeed exige toolTag e fica em [0,5, 3]`);
+  }
   for (const r of c.resources) {
     if (!items.has(r.itemId)) errors.push(`recurso ${r.id}: item inexistente ${r.itemId}`);
     if (!skills.has(r.requiredSkillId)) errors.push(`recurso ${r.id}: skill inexistente ${r.requiredSkillId}`);

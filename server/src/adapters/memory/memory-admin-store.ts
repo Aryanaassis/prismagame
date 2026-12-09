@@ -33,11 +33,17 @@ export class MemoryAdminStore implements AdminStore {
 
   async getItem(itemId: string): Promise<AdminItem | null> {
     const i = this.state.items[itemId];
-    return i ? { id: itemId, name: i.name ?? itemId, type: i.type ?? 'RESOURCE', weightGrams: i.weightGrams, toolTag: i.toolTag ?? null } : null;
+    return i ? { id: itemId, name: i.name ?? itemId, type: i.type ?? 'RESOURCE', weightGrams: i.weightGrams, toolTag: i.toolTag ?? null, toolSpeed: i.toolSpeed ?? null } : null;
   }
 
   async upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'> {
-    const definition: ItemDefinition = { weightGrams: item.weightGrams, name: item.name, type: item.type, ...(item.toolTag ? { toolTag: item.toolTag } : {}) };
+    const definition: ItemDefinition = {
+      weightGrams: item.weightGrams,
+      name: item.name,
+      type: item.type,
+      ...(item.toolTag ? { toolTag: item.toolTag } : {}),
+      ...(item.toolSpeed !== null ? { toolSpeed: item.toolSpeed } : {}),
+    };
     const items = { ...this.state.items, [item.id]: definition };
     const holds = (characterId: string) => inventoryStacks(this.state.inventories[characterId] ?? {}).some((s) => s.itemId === item.id);
     const affected = Object.values(this.state.characters).filter((c) => holds(c.id) || this.crafting(c.id));

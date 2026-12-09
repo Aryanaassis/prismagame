@@ -72,6 +72,8 @@ export interface CatalogItem {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag: string | null;
+  /** Velocidade de coleta da ferramenta (spec 005 Q11); ausente ou null vale 1. */
+  readonly toolSpeed?: number | null;
 }
 
 export interface CatalogResource {
@@ -158,6 +160,7 @@ export interface ItemEdit {
   readonly type: string;
   readonly weightGrams: number;
   readonly toolTag?: string;
+  readonly toolSpeed?: number;
 }
 
 /** Registro da trilha de auditoria (append-only, encadeada por SHA-256). */

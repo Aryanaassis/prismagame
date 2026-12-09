@@ -45,6 +45,7 @@ describe('tela de Inventário (spec 004 FR-014)', () => {
     expect(detail).toHaveTextContent('TipoFerramenta');
     expect(detail).toHaveTextContent('Peso2,0 kg cada · 2,0 kg no total');
     expect(detail).toHaveTextContent('Ferramenta paraaxe');
+    expect(detail).not.toHaveTextContent('Velocidade da ferramenta');
     expect(within(detail).queryByRole('button')).toBeNull();
 
     // item fora do catálogo: sem peso conhecido
@@ -87,7 +88,7 @@ const FORGE: Catalog = {
     ...CATALOG.items,
     { id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: 1500, toolTag: null },
     { id: 'stone-hammer', name: 'Martelo de Pedra', type: 'TOOL', weightGrams: 1500, toolTag: 'hammer' },
-    { id: 'stone-axe', name: 'Machado de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' },
+    { id: 'stone-axe', name: 'Machado de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'axe', toolSpeed: 1.15 },
   ],
   recipes: [HAMMER, AXE],
   craftRules: { successChance: { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } },
@@ -140,7 +141,10 @@ describe('criação e qualidade (spec 005 FR-013, FR-014)', () => {
     const items = within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.textContent);
     expect(items).toEqual(['Machado de Pedra×1', 'Machado de PedraObra-Prima×1']);
     fireEvent.click(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' }));
-    expect(within(inv).getByRole('region', { name: 'Detalhes do item' })).toHaveTextContent('QualidadeObra-Prima');
+    const detail = within(inv).getByRole('region', { name: 'Detalhes do item' });
+    expect(detail).toHaveTextContent('QualidadeObra-Prima');
+    // Q11: a velocidade do próprio item, para o jogador ver por que o machado novo coleta mais rápido
+    expect(detail).toHaveTextContent('Velocidade da ferramenta×1,15');
   });
 
   it('Ações Ativas: "Criando Martelo de Pedra", também no Inventário enquanto cria', () => {

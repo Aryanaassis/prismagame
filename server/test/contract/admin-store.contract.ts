@@ -74,12 +74,12 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
     it('item: o peso conta o pior caso da criação em andamento (entrega ou devolução)', async () => {
       await startCraft(craftDeps(game), { playerId: P2, characterId: C2, recipeId: 'rough-axe' });
       // C2 (máximo 6000): martelo 1500 + 1 madeira 1000 depois de retirar 2; entregar o machado soma o peso dele.
-      const axe = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'primitive-axe', name: 'Machado', type: 'TOOL', weightGrams, toolTag: 'axe' }));
+      const axe = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'primitive-axe', name: 'Machado', type: 'TOOL', weightGrams, toolTag: 'axe', toolSpeed: null }));
       expect(await axe(3_600)).toBe('WEIGHT_OVERFLOW');
       expect(await axe(3_500)).toBe('OK');
       // com o machado leve, pesa mais devolver 2 madeiras: 1500 + madeira + 2 × madeira
       expect(await axe(0)).toBe('OK');
-      const wood = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams, toolTag: null }));
+      const wood = (weightGrams: number) => uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams, toolTag: null, toolSpeed: null }));
       expect(await wood(1_600)).toBe('WEIGHT_OVERFLOW');
       expect(await wood(1_500)).toBe('OK');
     });
@@ -103,13 +103,15 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
     it('itens: cria, lê e altera peso recalculando inventários', async () => {
       expect(await uow.runAdmin((s) => s.getItem('wood'))).toMatchObject({ id: 'wood', weightGrams: 1000, toolTag: null });
       expect(await uow.runAdmin((s) => s.getItem('nada'))).toBeNull();
-      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'iron-axe', name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' }))).toBe('OK');
-      expect(await uow.runAdmin((s) => s.getItem('iron-axe'))).toEqual({ id: 'iron-axe', name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' });
+      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'iron-axe', name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe', toolSpeed: 1.3 }))).toBe('OK');
+      // a velocidade da ferramenta (spec 005 Q11) sobrevive à ida e volta
+      expect(await uow.runAdmin((s) => s.getItem('iron-axe'))).toEqual({ id: 'iron-axe', name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe', toolSpeed: 1.3 });
+      expect((await uow.runAdmin((s) => s.getItem('wood')))?.toolSpeed).toBeNull();
 
       // 10 madeiras: 2000 + 10×1500 = 17000 g (cabe em 30000).
-      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1500, toolTag: null }))).toBe('OK');
+      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1500, toolTag: null, toolSpeed: null }))).toBe('OK');
       // 10 madeiras × 3000 + 2000 = 32000 g > 30000: recusado e nada muda.
-      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 3000, toolTag: null }))).toBe('WEIGHT_OVERFLOW');
+      expect(await uow.runAdmin((s) => s.upsertItem({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 3000, toolTag: null, toolSpeed: null }))).toBe('WEIGHT_OVERFLOW');
       expect((await uow.runAdmin((s) => s.getItem('wood')))?.weightGrams).toBe(1500);
     });
 
