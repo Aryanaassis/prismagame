@@ -1,6 +1,6 @@
 # 005 — Lei da Forja (criação de itens) — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** DRAFT (aguarda o PO: questões Q1–Q10)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** APPROVED (DEC-56: "aprovado", com os tratamentos provisórios de Q1–Q10)
 > **Fontes:** Manifesto Cap. IV Art. 2 (Lei da Forja: sucesso pelo Delta de Skill; Adição 2.1: ferramenta Excelente +5, Obra-Prima +15); Cap. II Art. 2 (ação por *timer*, IMM-002; duração IMM-004; qualidade da ferramenta na duração da coleta); Cap. IV Art. 1 Regra 2 (recursos "comprometidos para iniciar a tarefa"); Cap. V 1.2 (criação de item de alta qualidade é ação logada); Cap. VI Fase II ("criar ferramentas, armas e armaduras básicas").
 > **Decisões:** DEC-47 (a Fase II começa pela Forja), DEC-48 (alcançabilidade verificada, conservação de moeda, mundo vivo), DEC-27 (qualidade e raridade são eixos distintos; qualidade age nos stats base), DEC-50 (conteúdo antigo reaproveitado), DEC-55 (tela única).
 > **Origem:** estudo 20 §4.4 e §8 (receitas do projeto antigo: 2 de 3 inalcançáveis, fixas no cliente); spec 001 Q8 (qualidade da ferramenta adiada para a Forja). Depende das specs 001–004.
@@ -127,6 +127,8 @@ Cenário: recusas
 - Item de qualidade desconhecida vindo de versão nova do servidor: o cliente mostra o código cru, nunca some.
 
 ## Questões abertas ao PO (nenhum valor de jogo foi inventado sem marcação)
+
+> Aprovadas em 2026-12-09 (DEC-56) como estão: os tratamentos provisórios abaixo valem até o PO calibrar. São parâmetros de conteúdo, não código.
 
 | ID | Lacuna | Tratamento provisório |
 |---|---|---|

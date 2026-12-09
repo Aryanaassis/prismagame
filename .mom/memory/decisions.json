@@ -393,6 +393,13 @@
       "title": "Tela unica: tudo cabe no viewport, sem rolagem",
       "choice": "Toda tela do produto (/play, /editor e as que vierem) cabe inteira no viewport, no celular e no desktop. Rolagem so quando absolutamente necessaria: listas de tamanho nao limitado (itens do inventario, diario, tabelas do editor), sempre dentro de uma area fixa, nunca a pagina inteira. Quando nao cabe, a tela se divide em telas menores (abas, barra inferior), nao rola.",
       "rationale": "Diretriz do PO durante a spec 004 (2026-12-08): 'tudo deve caber numa unica tela, evite rolagens, so aceitaremos as absolutamente necessarias'."
+    },
+    {
+      "id": "DEC-56",
+      "date": "2026-12-09",
+      "title": "Spec 005 (Lei da Forja) aprovada com os valores provisorios",
+      "choice": "O PO aprovou a spec 005 sem alterar as respostas provisorias das questoes Q1 a Q10: chance de sucesso 50% + 2,5% por ponto de Delta em [5%, 99%]; qualidade Comum, Excelente, Obra-Prima; falha perde os insumos; skill sobe tambem na falha; cancelamento sem PvP devolve os insumos; qualidade da ferramenta divide a duracao da coleta por 1,0 / 1,15 / 1,30; peso nao muda com a qualidade; aba Criar dentro do Inventario; Artesania e tres receitas de madeira e pedra; pedra continua sem exigir picareta.",
+      "rationale": "Resposta do PO: 'aprovado'. Os valores continuam parametros de conteudo, calibraveis pelo PO sem mudar codigo."
     }
   ]
 }
