@@ -159,3 +159,10 @@ Todos estes já estão **superados** no `server/` onde há sistema equivalente: 
 2. **Regras do §7.** Adotar as três como regra para todas as specs de conteúdo (registrar como DEC)?
 3. **Quests e POIs.** Entram na Fase II (o Cap. VI não as lista) ou ficam para depois?
 4. **Conteúdo antigo.** Aproveitar nomes e descrições (Goblin Scout, Forest Wolf, Echoing Cave, Lâmina Vampírica…) como conteúdo inicial, traduzidos e revistos, ou começar do zero?
+
+### Respostas do PO (2026-12-08)
+
+1. **Ordem:** a Fase II começa pela Forja (DEC-47).
+2. **Regras do §7:** adotadas para toda spec de conteúdo (DEC-48).
+3. **Quests e POIs:** entram na Fase II (DEC-49).
+4. **Conteúdo antigo:** reaproveitado, traduzido e revisto (DEC-50).

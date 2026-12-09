@@ -27,6 +27,10 @@
 1. Código novo nasce limpo: o Gauntlet passa **sem baseline** em `server/`.
 2. Nenhuma fórmula de jogo é inventada: o que o manifesto não define vira **parâmetro de conteúdo** com valor provisório marcado e uma pergunta aberta ao PO (spec 001, seção Q).
 3. Nenhum portão de CI usa `continue-on-error`. Dívida antiga entra no baseline ou na catraca.
+4. Toda spec de conteúdo (DEC-48, lição do [estudo 20](docs/study/20-jogabilidade-arqueologia.md)) cumpre três regras:
+   - **alcançabilidade verificada:** um teste prova que toda receita e toda quest são alcançáveis por um personagem novo;
+   - **conservação de moeda:** todo saldo muda por lançamento com fonte e destino;
+   - **mundo vivo:** surgimento, renascimento e estoque são processos do servidor, nunca sorteio feito só na geração.
 
 ---
 

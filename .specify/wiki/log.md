@@ -153,3 +153,4 @@
   - vender ao NPC cria moeda (medido: +10 na massa monetária);
   - o servidor não valida nada.
 - Propostas: três regras de engenharia para as specs da Fase II (alcançabilidade verificada, conservação de moeda, mundo vivo); matriz de aproveitamento de formatos (criatura, loot, POI, quest, receita, mercador, inspeção); 4 perguntas ao PO, com a recomendação de começar a Fase II pela Forja.
+- Respostas do PO ao estudo 20: Forja primeiro (DEC-47); três regras de engenharia para conteúdo (DEC-48); quests e POIs na Fase II (DEC-49); conteúdo antigo reaproveitado (DEC-50). Servidores arqueológicos (`:9003` e `:9004`) desligados.

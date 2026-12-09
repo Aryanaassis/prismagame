@@ -330,6 +330,34 @@
       "title": "Regras de nome endurecidas e rol fechado na eliminacao",
       "choice": "Complementa a DEC-45: dobra de caixa completa (ss = SS, I = dotted I); nomes recusam letras invisiveis (Default_Ignorable), latim fonetico/tecnico e letras modificadoras (exceto marcas de kana); alfabeto pelo Script_Extensions; alem da chave, o esqueleto visual (cirilico e grego confundiveis com latim) e unico no mundo (migracao 009). A eliminacao da conta fecha o rol de personagens antes de apaga-los. Conta admin de desenvolvimento via DEV_ADMIN_EMAIL na composicao dev.",
       "rationale": "PO mandou corrigir S-14 a S-20 do rito tatico RT04 (2026-12-08) e pediu uma conta admin para testar."
+    },
+    {
+      "id": "DEC-47",
+      "date": "2026-12-08",
+      "title": "Fase II comeca pela Forja",
+      "choice": "A primeira frente da Fase II e o Crafting (Lei da Forja); depois o Combate PvE (Lei da Espada). A Forja estende o laco de coleta que ja funciona.",
+      "rationale": "Resposta do PO as perguntas do estudo 20 (2026-12-08)."
+    },
+    {
+      "id": "DEC-48",
+      "date": "2026-12-08",
+      "title": "Tres regras de engenharia para o conteudo",
+      "choice": "Toda spec de conteudo cumpre: (1) alcancabilidade verificada - um teste prova que toda receita, quest e alvo de quest e alcancavel a partir de um personagem novo; (2) conservacao de moeda - todo saldo muda por lancamento com fonte e destino, e um teste garante que a massa monetaria so muda pelas fontes e sumidouros declarados no Cap. IV; (3) mundo vivo - surgimento, renascimento e estoque sao processos do servidor, e editar uma definicao no admin tem efeito declarado sobre o mundo existente.",
+      "rationale": "Resposta do PO as perguntas do estudo 20 (2026-12-08)."
+    },
+    {
+      "id": "DEC-49",
+      "date": "2026-12-08",
+      "title": "Quests e POIs entram na Fase II",
+      "choice": "Quests (objetivos FETCH, KILL, REACH, TALK do Cap. V 2.3) e exploracao de POIs entram no escopo da Fase II, alem das quatro features do Cap. VI.",
+      "rationale": "Resposta do PO as perguntas do estudo 20 (2026-12-08)."
+    },
+    {
+      "id": "DEC-50",
+      "date": "2026-12-08",
+      "title": "Conteudo da arqueologia reaproveitado",
+      "choice": "Nomes, descricoes e formatos do workspace antigo (criaturas, POIs, quests, itens, tabelas de loot) sao reaproveitados como conteudo inicial, traduzidos para o portugues e revistos contra os Manifestos e as regras da DEC-48.",
+      "rationale": "Resposta do PO as perguntas do estudo 20 (2026-12-08)."
     }
   ]
 }
