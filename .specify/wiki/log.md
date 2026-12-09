@@ -220,3 +220,9 @@
 - Prova ao vivo final em desktop e 398 × 544: arrasto, zoom, centrar, coleta com barra e notificação, barra inferior, Editor *flat-top*, tudo sem rolagem.
 - Ficam com o PO: Q5 (arte de ícone de bioma no mapa) e Q6 (ações e descrição de item), além de T-006 e S-22 a S-24.
 - Casos de borda revistos no fechamento: a notificação com a aba escondida sumia sem ser vista (corrigido, com teste); os demais ganharam teste ou já tinham.
+
+## 2026-12-09 — Spec 005 (Lei da Forja), rascunho
+
+- Aberta a primeira spec da Fase II (DEC-47): criar ferramentas com madeira e pedra, qualidade pelo Delta de Skill, ferramenta melhor coleta mais rápido.
+- Achado nas fontes: o Cap. IV guarda o princípio (Delta de Skill) e a Adição 2.1 (+5 / +15), mas o texto da equação se perdeu na origem (`docs/conversa_anterior.txt`, linha 549). Sucesso, escala e equação da qualidade ficam como Q1 e Q2, com valores provisórios marcados.
+- Dez questões ao PO (Q1–Q10). Implementação só depois da aprovação.
