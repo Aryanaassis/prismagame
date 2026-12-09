@@ -261,3 +261,9 @@
 - Defeito achado ao vivo e corrigido: a vida na barra ficava parada até a próxima leitura (depois de uma derrota, "Vida 1/100" por minutos) e a caça não reabria quando a vida voltava ao mínimo. Agora o servidor manda o ritmo (`msPerPoint`) e a hora em que dá para caçar de novo (`healthReadyAt`); o cliente deriva a vida e lê de novo nessa hora. Provado ao vivo: 31 → 35 em 24 s; caça reabriu sozinha com vida 30.
 - Prova ao vivo no desktop: Martelo, Lança (Risco Alto → Baixo), vitórias, derrota, fuga, Gibão; com o Gibão o golpe do Javali cai de 6 para 5. Tela única: 0 px.
 - Pendente: SC-005 em 390 px (a janela do Chrome nesta máquina não aceita redimensionar). Nova questão Q16 ao PO: o custo do primeiro laço (Lança 38%, Gibão 25% = 12 vitórias, cerca de 31 min de regeneração).
+
+## 2026-12-09 — Spec 006 concluída (T-701): prova em 390 px
+
+- Sem conseguir redimensionar a janela do Chrome, a prova em celular usou um Chrome separado com emulação de dispositivo (390×844 e 390×544) por depuração remota.
+- Em 390×844: fluxo completo (caçar, relato, vida caindo e subindo sozinha, caça reaberta sozinha, Gibão, golpe do Javali de 6 para 5) e tela única medida em todos os estados.
+- Achado com o PO: em 390×544 o mapa cai para 28 px durante a caçada e as notificações se empilham sobre o menu. Q16 reforçada: com a vida no mínimo (30), o Javali vence quase sempre.
