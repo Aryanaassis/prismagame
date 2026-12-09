@@ -16,10 +16,21 @@ export function formatWait(ms: number): string {
   return rest === 0 ? `${Math.floor(seconds / 60)} min` : `${Math.floor(seconds / 60)} min ${rest} s`;
 }
 
+/**
+ * Vida de agora, derivada da hora em que enche e do ritmo do servidor (a mesma conta do servidor, de trás para a
+ * frente): sobe na tela entre leituras. Nunca abaixo da leitura nem acima do máximo.
+ */
+function healthNow(health: Health, now: number): number {
+  if (health.fullAt === null || !health.msPerPoint) return health.current;
+  const missing = Math.ceil((health.fullAt - now) / health.msPerPoint);
+  return Math.min(health.max, Math.max(health.current, health.max - missing));
+}
+
 /** Curto para a barra de status; longo com o tempo até encher (ou a regeneração parada na caçada). */
 export function healthText(health: Health, now: number): { short: string; long: string } {
-  const short = `Vida ${health.current}/${health.max}`;
-  if (health.current >= health.max) return { short, long: short };
+  const current = healthNow(health, now);
+  const short = `Vida ${current}/${health.max}`;
+  if (current >= health.max) return { short, long: short };
   if (health.fullAt === null) return { short, long: `${short} · sem regenerar durante a caçada` };
   const wait = health.fullAt - now;
   return { short, long: `${short} · cheia em ${wait > 0 ? formatWait(wait) : 'instantes'}` };

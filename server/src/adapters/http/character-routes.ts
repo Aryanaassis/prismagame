@@ -126,7 +126,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     if (!session) return reply;
     const result = await huntOptions({ ...deps.game, combat: deps.combat }, { playerId: session.playerId, characterId: request.params.characterId });
     if (!result.ok) return denied(reply, result.reason);
-    return reply.send({ biome: result.biome, creatures: result.creatures });
+    return reply.send({ biome: result.biome, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
   });
 
   app.post<{ Params: CharacterParams; Body: { target: Axial } }>(

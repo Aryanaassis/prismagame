@@ -62,6 +62,8 @@ export interface Health {
   readonly current: number;
   readonly max: number;
   readonly fullAt: number | null;
+  /** Ritmo da regeneração (ms por ponto). Opcional: sem ele, a tela mostra a leitura até a próxima. */
+  readonly msPerPoint?: number;
 }
 
 export type RiskBand = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -79,6 +81,8 @@ export interface HuntOption {
 export interface HuntOptions {
   readonly biome: string;
   readonly creatures: readonly HuntOption[];
+  /** Quando a vida volta ao mínimo para caçar (null ou ausente: nada a esperar). O cliente lê de novo nessa hora. */
+  readonly healthReadyAt?: number | null;
 }
 
 /** Loot da criatura: chance em (0, 1]. */

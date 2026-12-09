@@ -91,12 +91,12 @@ Cenário: recusas
 
 ## Success Criteria
 
-- [ ] SC-001: funções puras (acerto, dano, mitigação, simulação, regeneração) testadas, com propriedades: mesma semente → mesmo relato; skill, arma ou armadura maiores nunca pioram a chance de vitória
-- [ ] SC-002: contrato de repositório (memória e PostgreSQL) para criaturas, job HUNT, vida e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
-- [ ] SC-003: alcançabilidade (FR-010) verde no `alpha.json` e vermelha num conteúdo de exemplo com criatura impossível ou material sem fonte
-- [ ] SC-004: conservação: o loot entra uma vez só, mesmo com resolução repetida ou concorrente
-- [ ] SC-005: prova ao vivo, desktop e 390 px: criar a arma → caçar → ver o relato e a vida cair → ver a vida voltar → criar a armadura com o material → caçar de novo com resultado melhor; tela única medida (DEC-55)
-- [ ] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
+- [x] SC-001: funções puras (acerto, dano, mitigação, simulação, regeneração) testadas, com propriedades: mesma semente → mesmo relato; skill, arma ou armadura maiores nunca pioram a chance de vitória
+- [x] SC-002: contrato de repositório (memória e PostgreSQL) para criaturas, job HUNT, vida e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
+- [x] SC-003: alcançabilidade (FR-010) verde no `alpha.json` e vermelha num conteúdo de exemplo com criatura impossível ou material sem fonte
+- [x] SC-004: conservação: o loot entra uma vez só, mesmo com resolução repetida ou concorrente
+- [ ] SC-005: prova ao vivo, desktop e 390 px: criar a arma → caçar → ver o relato e a vida cair → ver a vida voltar → criar a armadura com o material → caçar de novo com resultado melhor; tela única medida (DEC-55). **Desktop provado (T-701); 390 px pendente** (janela do Chrome sem redimensionamento nesta máquina)
+- [x] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
 
 ## Key Entities (arquivos tocados, previsão)
 
@@ -139,6 +139,7 @@ Cenário: recusas
 | Q12 | **População de criaturas por hexágono.** O estudo 18 manda coleta dependente da densidade para recursos; vale para criaturas? | Não nesta spec: criatura não se esgota. A densidade entra junto com a telemetria (estudo 18 §5) |
 | Q14 | **Distância até a caça** (achado no incremento 4). O personagem nasce numa Montanha; a Floresta mais próxima fica a 9 hexágonos e a Planície a 11 | Em aberto. Opções: aceitar a caminhada (a caçada vira a primeira viagem do jogo); pôr o Javali também na Montanha; mover o nascimento para perto de uma Floresta |
 | Q15 | **Primeira caçada impossível de punhos** (achado no incremento 5). De punhos, 0 vitórias em 200 contra o Javali (sempre escapa); com a Lança de Pedra, 181. A faixa "Risco alto" não avisa que é impossível | Em aberto. Opções: aceitar (a Lança vira o primeiro objetivo, e a caçada de punhos ainda dá Combate); subir o dano de punhos ou baixar a vida do Javali; mostrar "sem chance" quando a simulação nunca vence |
+| Q16 | **Custo do primeiro laço** (achado no T-701, ao vivo). Lança a 38% (2,6 tentativas, 5,3 Madeira e 5,3 Pedra, e a Floresta não tem Pedra); Gibão a 25% (4 tentativas = 12 Peles = 12 vitórias, de 6 a 42 de vida cada, cerca de 31 min de regeneração). O Gibão tira só 1 de dano por golpe do Javali (6 → 5) | Em aberto. Opções: aceitar (o Gibão é meta de médio prazo); subir a chance das receitas de nível 1 ou baixar o custo em Peles; subir a armadura do Gibão ou baixar a constante de mitigação (800) |
 | Q13 | **Carne Crua sem uso** fere a alcançabilidade "útil" | Carne entra como material só de venda futura (mercadores) e fica marcada no conteúdo como "sem uso ainda"; alternativa: tirar do loot até haver culinária |
 
 ## Referências (// Ref:)

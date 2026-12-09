@@ -248,4 +248,61 @@ describe('useGame', () => {
     expect(second.result.current.hunts).toBeNull();
     expect(second.result.current.error).toBeNull();
   });
+
+  it('ferido demais para caçar: lê de novo sozinho quando a vida volta ao mínimo (achado do T-701)', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    try {
+      const hunts = jest
+        .fn()
+        .mockImplementationOnce(() => ok({ biome: 'FOREST', creatures: [], healthReadyAt: 1_005_000 }))
+        .mockImplementation(() => ok({ biome: 'FOREST', creatures: [], healthReadyAt: null }));
+      const api = fakeApi({ hunts });
+      const { result } = setup(api);
+      await waitFor(() => expect(result.current.phase).toBe('choosing'));
+      await act(() => result.current.select('c1'));
+      const before = hunts.mock.calls.length;
+      await act(async () => {
+        jest.advanceTimersByTime(4_000);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before);
+      await act(async () => {
+        jest.advanceTimersByTime(2_000);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before + 1);
+      // pronto: nada mais agendado
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('hora de prontidão já passada (relógios diferentes): espera ao menos 1 s, sem laço apertado', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    try {
+      const hunts = jest.fn(() => ok({ biome: 'FOREST', creatures: [], healthReadyAt: 999_000 }));
+      const api = fakeApi({ hunts });
+      const { result } = setup(api);
+      await waitFor(() => expect(result.current.phase).toBe('choosing'));
+      await act(() => result.current.select('c1'));
+      const before = hunts.mock.calls.length;
+      await act(async () => {
+        jest.advanceTimersByTime(900);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before);
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before + 1);
+      // a mesma hora de novo: reagenda, em vez de parar de ler
+      await act(async () => {
+        jest.advanceTimersByTime(1_300);
+      });
+      expect(hunts).toHaveBeenCalledTimes(before + 2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

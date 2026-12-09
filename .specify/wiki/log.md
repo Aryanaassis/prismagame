@@ -253,3 +253,11 @@
 - Caçar é uma ação por *timer* no hexágono; o servidor simula os *ticks* com as fórmulas do Cap. IV 1.1 (acerto, dano, mitigação) e entrega material, skill e a vida que sobrou. Laço novo: criar arma → caçar → material → criar armadura.
 - Achado: atributos e vida existem no esquema desde a migração 001, mas nenhuma regra os usa.
 - Treze questões ao PO (Q1–Q13), com valores provisórios conferidos por conta (com 20 *ticks* a caçada inicial quase sempre terminaria em fuga; proposto 30). Implementação só depois da aprovação.
+
+## 2026-12-09 — Spec 006, verificação (T-701), quase fechada
+
+- Portões: servidor 643 testes, 99,08% linhas / 94,69% ramos; `npm run ci` PASS (435); Gauntlet 0 regressões; `next build` verde.
+- Regressão da catraca: a contagem real era 64, mas o teto era 66, e duas fixtures de teste da spec 006 ficaram parciais sem ninguém ver. Fixtures completadas e teto baixado para 64.
+- Defeito achado ao vivo e corrigido: a vida na barra ficava parada até a próxima leitura (depois de uma derrota, "Vida 1/100" por minutos) e a caça não reabria quando a vida voltava ao mínimo. Agora o servidor manda o ritmo (`msPerPoint`) e a hora em que dá para caçar de novo (`healthReadyAt`); o cliente deriva a vida e lê de novo nessa hora. Provado ao vivo: 31 → 35 em 24 s; caça reabriu sozinha com vida 30.
+- Prova ao vivo no desktop: Martelo, Lança (Risco Alto → Baixo), vitórias, derrota, fuga, Gibão; com o Gibão o golpe do Javali cai de 6 para 5. Tela única: 0 px.
+- Pendente: SC-005 em 390 px (a janela do Chrome nesta máquina não aceita redimensionar). Nova questão Q16 ao PO: o custo do primeiro laço (Lança 38%, Gibão 25% = 12 vitórias, cerca de 31 min de regeneração).

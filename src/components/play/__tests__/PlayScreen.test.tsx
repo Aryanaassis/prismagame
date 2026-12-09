@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { CatalogCreature } from '@/lib/game-client/protocol';
 import { PlayScreen } from '../PlayScreen';
 import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
 
@@ -8,7 +9,11 @@ const activeOnMap = () => within(screen.getByTestId('pane-map')).getByRole('regi
 
 /** Caçando o Javali (spec 006): vida parada, job HUNT com a criatura. */
 const HUNTING = { ...HERO, health: { current: 76, max: 100, fullAt: null }, activeJob: { jobId: 'j', type: 'HUNT', resourceId: null, creatureId: 'wild-boar', target: ORIGIN, startedAt: 0, completesAt: 20_000 } };
-const WITH_BOAR = { ...CATALOG, creatures: [{ id: 'wild-boar', name: 'Javali' }] };
+const BOAR: CatalogCreature = {
+  id: 'wild-boar', name: 'Javali', biomes: ['FOREST'], skill: 50, health: 40, damage: 6, attribute: 10, armor: 0,
+  huntTimeMs: 12_000, loot: [], gainChance: 0.5, gainAmount: 1,
+};
+const WITH_BOAR = { ...CATALOG, creatures: [BOAR] };
 
 describe('PlayScreen', () => {
   afterEach(() => {

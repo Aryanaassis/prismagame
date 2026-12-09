@@ -470,7 +470,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
 
     const options = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts`, headers: { authorization: bearer } });
     // sem arma, os punhos não derrubam o Javali: risco alto, mas caçar é permitido
-    expect(options.json()).toEqual({ biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'HIGH', durationMs: 12_000, available: true, reason: null }] });
+    expect(options.json()).toEqual({ biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'HIGH', durationMs: 12_000, available: true, reason: null }], healthReadyAt: null });
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts` })).statusCode).toBe(401);
 
     expect((await hunt('wild-boar', {})).statusCode).toBe(401);

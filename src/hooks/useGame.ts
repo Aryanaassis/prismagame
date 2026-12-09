@@ -38,6 +38,25 @@ function useFeedback() {
   return { phase, setPhase, error, setError, selected, check };
 }
 
+/** Folga depois da hora do servidor, e espera mínima quando os relógios discordam (sem laço apertado). */
+const READY_MARGIN_MS = 250;
+const READY_MIN_WAIT_MS = 1000;
+
+/**
+ * Ferido demais para caçar (achado do T-701): nenhum evento avisa quando a vida volta ao mínimo, então o cliente lê
+ * de novo na hora que o servidor informou. Se a leitura ainda disser "ferido", vem outra hora e o ciclo se repete.
+ */
+function useRefreshWhenReady(hunts: HuntOptions | null, refresh: () => Promise<void>) {
+  // depende da leitura, não só do número: a mesma hora devolvida de novo (relógios discordando) reagenda
+  useEffect(() => {
+    const readyAt = hunts?.healthReadyAt ?? null;
+    if (readyAt === null) return;
+    const wait = Math.max(readyAt - Date.now(), READY_MIN_WAIT_MS) + READY_MARGIN_MS;
+    const timer = setTimeout(() => void refresh(), wait);
+    return () => clearTimeout(timer);
+  }, [hunts, refresh]);
+}
+
 /** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
 function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -66,6 +85,8 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
     setViewport(null);
     setHunts(null);
   }, []);
+
+  useRefreshWhenReady(hunts, refreshWorld);
 
   return { catalog, character, viewport, hunts, refreshWorld, ensureCatalog, clear };
 }

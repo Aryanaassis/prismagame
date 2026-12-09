@@ -221,18 +221,28 @@ describe('Opções de caça (FR-013, Q11)', () => {
       ok: true,
       biome: 'FOREST',
       creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'LOW', durationMs: 12_000, available: true, reason: null }],
+      healthReadyAt: null,
     });
+    // ferido: a hora em que a vida volta ao mínimo, para o cliente reabrir a caça sozinho (achado do T-701)
     const hurt = hunt({ health: { current: 10, max: 100, updatedAt: 1_000_000 } });
     expect(await huntOptions(hurt.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toMatchObject({
       creatures: [{ creatureId: 'wild-boar', available: false, reason: 'TOO_WOUNDED' }],
+      healthReadyAt: 1_000_000 + 20 * 6000,
+    });
+    // ocupado: o fim da ação já faz o cliente ler de novo, então não há hora a esperar
+    const busyHurt = hunt({ health: { current: 10, max: 100, updatedAt: 1_000_000 } });
+    await busyHurt.uow.run((store) => store.setCharacterBusy('c1', 'outro-job'));
+    expect(await huntOptions(busyHurt.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toMatchObject({
+      creatures: [{ creatureId: 'wild-boar', available: false, reason: 'BUSY' }],
+      healthReadyAt: null,
     });
     const desert = hunt({ position: { q: 1, r: 0 } });
-    expect(await huntOptions(desert.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: 'DESERT', creatures: [] });
+    expect(await huntOptions(desert.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: 'DESERT', creatures: [], healthReadyAt: null });
     expect(await huntOptions(w.deps, { playerId: 'intruso', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
     expect(await huntOptions(w.deps, { playerId: 'player-of-c1', characterId: 'x' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
     // hexágono que sumiu do mundo (regeneração): nenhum bioma, nenhuma criatura, e caçar é recusado
     const lost = hunt({ position: { q: 5, r: 5 } });
-    expect(await huntOptions(lost.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: '', creatures: [] });
+    expect(await huntOptions(lost.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: '', creatures: [], healthReadyAt: null });
     expect(await startHunt(lost.deps, START)).toEqual({ ok: false, reason: 'CREATURE_NOT_HERE' });
   });
 });

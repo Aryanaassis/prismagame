@@ -14,7 +14,9 @@ import {
   bestWeapon,
   creatureFighter,
   healthAt,
+  healthReadyAt,
   huntRisk,
+  minHuntHealth,
   validateHuntStart,
 } from '../domain/combat';
 import type { CombatContent, CreatureContent } from '../domain/game-content';
@@ -128,7 +130,13 @@ export interface HuntOption {
   readonly reason: HuntRejection | null;
 }
 
-export type HuntOptionsResult = { ok: true; biome: string; creatures: HuntOption[] } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
+/**
+ * `healthReadyAt`: quando a vida volta ao mínimo para caçar (null se já está lá ou se o personagem está ocupado, porque
+ * o fim da ação já faz o cliente ler de novo). Com ele o cliente reabre a caça na hora certa sem conhecer a regra.
+ */
+export type HuntOptionsResult =
+  | { ok: true; biome: string; creatures: HuntOption[]; healthReadyAt: number | null }
+  | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
 
 /** Criaturas do bioma do hexágono onde o personagem está, com risco, duração e o motivo quando não dá (FR-013). */
 export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'>, input: { playerId: string; characterId: string }): Promise<HuntOptionsResult> {
@@ -136,7 +144,8 @@ export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'
     const character = await store.lockCharacter(input.characterId);
     if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const scene = await sceneOf(store, deps, character, deps.clock.now());
+    const now = deps.clock.now();
+    const scene = await sceneOf(store, deps, character, now);
     const here = (await store.listCreatures()).filter((c) => c.biomes.includes(scene.biome));
     const creatures: HuntOption[] = [];
     for (const creature of here) {
@@ -150,6 +159,7 @@ export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'
         reason: validation.ok ? null : validation.reason,
       });
     }
-    return { ok: true, biome: scene.biome, creatures };
+    const readyAt = character.busyJobId === null ? healthReadyAt(character.health, minHuntHealth(character.health.max), now) : null;
+    return { ok: true, biome: scene.biome, creatures, healthReadyAt: readyAt };
   });
 }

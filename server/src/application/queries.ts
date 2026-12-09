@@ -2,7 +2,7 @@
  * Casos de uso de leitura (com autorização): o jogador só vê o estado dos próprios personagens.
  * Viewport: Manifesto Cap. II Art. 3 / spec 001 FR-011 (raio configurável, padrão 20).
  */
-import { healthAt, healthFullAt } from '../domain/combat';
+import { COMBAT, healthAt, healthFullAt } from '../domain/combat';
 import type { Axial } from '../domain/hex';
 import type { PlayerRole } from './identity-ports';
 import type { CharacterSummary, CharacterView, GameQueries, TileView } from './ports';
@@ -21,6 +21,8 @@ export interface HealthView {
   readonly current: number;
   readonly max: number;
   readonly fullAt: number | null;
+  /** Ritmo da regeneração: o cliente deriva a vida entre leituras a partir de `fullAt` (achado do T-701). */
+  readonly msPerPoint: number;
 }
 
 export type PlayerCharacterView = Omit<CharacterView, 'health'> & { readonly health: HealthView };
@@ -37,7 +39,11 @@ export async function viewCharacter(queries: GameQueries, playerId: string, char
   if (!seen.ok) return seen;
   const { health, activeJob } = seen.character;
   // na caçada a vida fica parada (fixada no início, spec 006): fullAt null com vida abaixo do máximo = regeneração pausada
-  const view = activeJob?.type === 'HUNT' ? { current: health.current, max: health.max, fullAt: null } : { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now) };
+  const msPerPoint = COMBAT.regenMsPerPoint;
+  const view: HealthView =
+    activeJob?.type === 'HUNT'
+      ? { current: health.current, max: health.max, fullAt: null, msPerPoint }
+      : { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now), msPerPoint };
   return { ok: true, character: { ...seen.character, health: view } };
 }
 

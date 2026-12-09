@@ -7,8 +7,10 @@ import {
   finalDamage,
   healthAt,
   healthFullAt,
+  healthReadyAt,
   hitChance,
   huntRisk,
+  minHuntHealth,
   rawDamage,
   resolveHunt,
   riskBand,
@@ -137,6 +139,18 @@ describe('vida e início da caçada (Q5)', () => {
     expect(healthFullAt({ current: 40, max: 100, updatedAt: 1000 }, 5000)).toBe(1000 + 60 * 6000);
     expect(healthFullAt({ current: 40, max: 100, updatedAt: 0 }, 360_000)).toBeNull();
     expect(healthFullAt({ current: 100, max: 100, updatedAt: 0 }, 0)).toBeNull();
+  });
+
+  it('vida mínima para caçar e a hora em que ela volta (achado do T-701: o cliente precisa saber quando reabrir a caça)', () => {
+    expect(minHuntHealth(100)).toBe(30);
+    expect(minHuntHealth(95)).toBe(29); // 28,5 → 29: a validação aceita a partir de 29
+    expect(validateHuntStart(ctx({ health: 28, healthMax: 95 }))).toEqual({ ok: false, reason: 'TOO_WOUNDED' });
+    expect(validateHuntStart(ctx({ health: 29, healthMax: 95 })).ok).toBe(true);
+    // 10 de vida às 1 s: faltam 20 pontos de 6 s
+    expect(healthReadyAt({ current: 10, max: 100, updatedAt: 1000 }, 30, 5000)).toBe(1000 + 20 * 6000);
+    expect(healthAt({ current: 10, max: 100, updatedAt: 1000 }, 1000 + 20 * 6000)).toBe(30);
+    expect(healthReadyAt({ current: 10, max: 100, updatedAt: 1000 }, 30, 1000 + 20 * 6000)).toBeNull();
+    expect(healthReadyAt({ current: 30, max: 100, updatedAt: 0 }, 30, 0)).toBeNull();
   });
 
   const ctx = (over: Partial<HuntStartContext> = {}): HuntStartContext => ({

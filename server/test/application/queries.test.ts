@@ -24,6 +24,8 @@ describe('casos de uso de leitura (autorização)', () => {
   it('vida regenerada na hora da leitura, com a hora em que enche (spec 006 FR-006, FR-013)', async () => {
     const hurt = buildWorld({ characters: [characterSeed('c1', { health: { current: 40, max: 100, updatedAt: 1000 } })] }).uow.queries();
     expect(await viewCharacter(hurt, 'player-of-c1', 'c1', 61_000)).toMatchObject({ ok: true, character: { health: { current: 50, max: 100, fullAt: 361_000 } } });
+    // T-701: com o ritmo, o cliente mostra a vida subindo entre leituras (sem ele, a barra ficava parada)
+    expect(await viewCharacter(hurt, 'player-of-c1', 'c1', 61_000)).toMatchObject({ ok: true, character: { health: { msPerPoint: 6000 } } });
     expect(await viewCharacter(hurt, 'player-of-c1', 'c1', 400_000)).toMatchObject({ ok: true, character: { health: { current: 100, max: 100, fullAt: null } } });
   });
 

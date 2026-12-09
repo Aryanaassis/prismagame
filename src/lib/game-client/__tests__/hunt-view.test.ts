@@ -10,7 +10,10 @@ const CATALOG: Catalog = {
   resources: [],
   biomes: [],
   moveTimeMs: 3000,
-  creatures: [{ id: 'wild-boar', name: 'Javali' }],
+  creatures: [{
+    id: 'wild-boar', name: 'Javali', biomes: ['FOREST'], skill: 50, health: 40, damage: 6, attribute: 10, armor: 0,
+    huntTimeMs: 12_000, loot: [], gainChance: 0.5, gainAmount: 1,
+  }],
 };
 const HERO = { activeJob: null } as unknown as CharacterState;
 const OPTIONS: HuntOptions = {
@@ -32,6 +35,21 @@ describe('hunt-view (spec 006 FR-012, FR-013)', () => {
     expect(healthText({ current: 40, max: 100, fullAt: null }, 0).long).toBe('Vida 40/100 · sem regenerar durante a caçada');
     expect(formatWait(600_000)).toBe('10 min');
     expect(formatWait(59_400)).toBe('60 s');
+  });
+
+  it('vida sobe na tela entre leituras, pelo ritmo do servidor (achado do T-701: a barra ficava parada em 1)', () => {
+    // vida 1 lida em 0, cheia em 594 s (99 pontos de 6 s)
+    const hurt = { current: 1, max: 100, fullAt: 594_000, msPerPoint: 6000 };
+    expect(healthText(hurt, 0).short).toBe('Vida 1/100');
+    expect(healthText(hurt, 5_999).short).toBe('Vida 1/100');
+    expect(healthText(hurt, 6_000).short).toBe('Vida 2/100');
+    expect(healthText(hurt, 60_000)).toEqual({ short: 'Vida 11/100', long: 'Vida 11/100 · cheia em 8 min 54 s' });
+    expect(healthText(hurt, 594_000)).toEqual({ short: 'Vida 100/100', long: 'Vida 100/100' });
+    expect(healthText(hurt, 700_000).short).toBe('Vida 100/100');
+    // relógio local atrás do servidor: nunca mostra menos do que a leitura
+    expect(healthText(hurt, -60_000).short).toBe('Vida 1/100');
+    // servidor sem o ritmo (anterior a este achado): mostra a leitura, como antes
+    expect(healthText({ current: 1, max: 100, fullAt: 594_000 }, 60_000).short).toBe('Vida 1/100');
   });
 
   it('ações de caça: risco em faixa, duração, e o motivo quando não dá; ocupado bloqueia tudo', () => {

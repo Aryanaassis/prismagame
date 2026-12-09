@@ -158,6 +158,17 @@ export function healthFullAt(snapshot: HealthSnapshot, now: number): number | nu
   return snapshot.updatedAt + (snapshot.max - snapshot.current) * COMBAT.regenMsPerPoint;
 }
 
+/** Menor vida inteira com que se pode caçar (DEC-59 Q5). Fonte única para a validação e para `healthReadyAt`. */
+export function minHuntHealth(max: number): number {
+  return Math.ceil(max * COMBAT.minHuntHealthRatio);
+}
+
+/** Quando a vida regenerada chega a `target`; null se já chegou em `now`. */
+export function healthReadyAt(snapshot: HealthSnapshot, target: number, now: number): number | null {
+  if (healthAt(snapshot, now) >= target) return null;
+  return snapshot.updatedAt + (target - snapshot.current) * COMBAT.regenMsPerPoint;
+}
+
 export interface LootEntry {
   readonly itemId: string;
   readonly chance: number;
@@ -208,7 +219,7 @@ export function worstLootWeight(loot: readonly LootEntry[], itemWeights: Readonl
 export function validateHuntStart(ctx: HuntStartContext): HuntValidation {
   if (ctx.busyJobId !== null) return { ok: false, reason: 'BUSY' };
   if (!ctx.creature.biomes.includes(ctx.biome)) return { ok: false, reason: 'CREATURE_NOT_HERE' };
-  if (ctx.health < ctx.healthMax * COMBAT.minHuntHealthRatio) return { ok: false, reason: 'TOO_WOUNDED' };
+  if (ctx.health < minHuntHealth(ctx.healthMax)) return { ok: false, reason: 'TOO_WOUNDED' };
   const after = ctx.inventoryWeightCurrent + worstLootWeight(ctx.creature.loot, ctx.itemWeights);
   if (after > ctx.inventoryWeightMax) return { ok: false, reason: 'OVERWEIGHT' };
   return { ok: true, durationMs: computeActionDuration(ctx.creature.huntTimeMs, ctx.attackSkill) };
