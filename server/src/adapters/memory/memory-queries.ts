@@ -40,7 +40,7 @@ export class MemoryGameQueries implements GameQueries {
       inventory: { ...(state.inventories[c.id] ?? {}) },
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, target: job.target, completesAt: job.completesAt } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
     };
   }
 

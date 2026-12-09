@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
+import { appendEvent } from '@/lib/game-client/journal';
 import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
@@ -65,13 +66,17 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   return { catalog, character, viewport, refreshWorld, ensureCatalog, clear };
 }
 
-/** Fluxo de eventos enquanto se joga: eventos do personagem e reconexões disparam reconsulta. */
+/**
+ * Fluxo de eventos enquanto se joga: eventos do personagem e reconexões disparam reconsulta. Os eventos da sessão
+ * ficam em `events` (mais novo primeiro, sem repetir), para o diário e as notificações (spec 004 FR-011).
+ */
 function useEventFeed(
   active: boolean,
   deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void>; onSessionEnded: () => void },
 ) {
   const [connected, setConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<GameEvent | null>(null);
+  const [events, setEvents] = useState<GameEvent[]>([]);
   const { openEvents, selected, refreshWorld, onSessionEnded } = deps;
 
   useEffect(() => {
@@ -80,6 +85,7 @@ function useEventFeed(
       onEvent: (event) => {
         if (event.characterId !== selected.current) return;
         setLastEvent(event);
+        setEvents((list) => appendEvent(list, event));
         void refreshWorld();
       },
       onConnected: () => {
@@ -91,7 +97,7 @@ function useEventFeed(
     });
   }, [active, openEvents, refreshWorld, selected, onSessionEnded]);
 
-  return { connected, lastEvent };
+  return { connected, lastEvent, events };
 }
 
 /** Raio de visão do jogador, em hexes. PROVISÓRIO (spec 004 Q1); o servidor aceita até 20 (VIEWPORT_MAX_RADIUS). */
@@ -140,6 +146,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
     error: fb.error,
     connected: feed.connected,
     lastEvent: feed.lastEvent,
+    events: feed.events,
     ...account,
     gather: (resourceId: string) => command((id) => api.gather(id, resourceId, world.character?.position ?? { q: 0, r: 0 })),
     move: (target: Axial) => command((id) => api.move(id, target)),

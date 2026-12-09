@@ -96,6 +96,9 @@ describe('useGame', () => {
     await act(async () => handlers().onEvent({ eventId: 2, type: 'ACTION_COMPLETED', characterId: 'c1', jobId: 'j', occurredAt: 1, payload: {} }));
     await waitFor(() => expect(calls()).toBe(before + 1));
     expect(result.current.lastEvent?.eventId).toBe(2);
+    // o diário guarda só os eventos do personagem, sem repetir eventId (entrega at-least-once)
+    await act(async () => handlers().onEvent({ eventId: 2, type: 'ACTION_COMPLETED', characterId: 'c1', jobId: 'j', occurredAt: 1, payload: {} }));
+    expect(result.current.events.map((e) => e.eventId)).toEqual([2]);
     await act(async () => handlers().onConnected());
     await waitFor(() => expect(result.current.connected).toBe(true));
     act(() => handlers().onDisconnected());

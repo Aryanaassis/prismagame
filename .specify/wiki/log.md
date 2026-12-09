@@ -181,3 +181,11 @@
 - O Gauntlet barrou o primeiro corte (função de 173 linhas, complexidade 38). Foi dividido em hooks e componentes, sem declarar dívida.
 - FR-006 revisado: não há arte de ícone de bioma para o mapa (Q5); o zoom de perto mostra as coordenadas.
 - Evidência: `npm run ci` PASS; catraca 64; prova ao vivo no `/play` e no `/editor`. A pinça ficou provada só no jsdom.
+
+## 2026-12-08 — Spec 004, incremento 4 (Ações Ativas e notificações) concluído
+
+- Servidor: `activeJob.startedAt` (do `createdAt` do job) na memória e no PostgreSQL, pelo contrato. 431 testes; 98,94% das linhas e 93,67% dos ramos.
+- Cliente: painel de Ações Ativas com barra e tempo restante; `journal.ts` traduz eventos do WebSocket em texto; notificações discretas (4 s, região viva educada) na conclusão e no cancelamento; diário da sessão com até 50 entradas.
+- Achados: (1) o wrapper `ui/progress.tsx` engolia `value`, e nenhuma barra do site informava o valor ao leitor de tela. Corrigido. (2) Erro meu: o diário mostrava "woodcutting +1", porque supus que o id da skill era o nome e esqueci os décimos. Corrigido com teste; o mapa de nomes virou `skillLabel`. (3) O painel mais alto esticava o mapa quadrado e criava rolagem horizontal. Contido até o incremento 5.
+- Prova ao vivo depois de reiniciar o servidor de dev: barra a 25%, notificação "+1 Madeira · Lenhador +0,1", diário com 6 entradas, sem rolagem horizontal.
+- Evidência: `npm run ci` PASS (57 suítes e 359 testes); catraca 64.

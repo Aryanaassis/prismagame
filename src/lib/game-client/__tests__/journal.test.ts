@@ -1,0 +1,85 @@
+import { JOURNAL_MAX, appendEvent, journalEntry, jobLabel } from '../journal';
+import type { Catalog, GameEvent } from '../protocol';
+
+const catalog = {
+  items: [{ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null }],
+  resources: [{ id: 'wood-node', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
+  biomes: [],
+  moveTimeMs: 3000,
+} as unknown as Catalog;
+
+const event = (over: Partial<GameEvent>): GameEvent => ({
+  eventId: 1,
+  type: 'ACTION_COMPLETED',
+  characterId: 'c1',
+  jobId: 'j1',
+  occurredAt: 5_000,
+  payload: {},
+  ...over,
+});
+
+describe('diário e notificações (spec 004 FR-011)', () => {
+  it('coleta concluída: "+3 Madeira" e a subida da skill (em décimos, como formatSkill), com notificação', () => {
+    // achado ao vivo: o diário mostrava "woodcutting +1" (id cru, valor armazenado em décimos)
+    const e = journalEntry(event({ payload: { resourceId: 'wood-node', itemId: 'wood', quantity: 3, skillGain: 1 } }), catalog);
+    expect(e).toEqual({ id: 1, at: 5_000, tone: 'success', text: '+3 Madeira · Lenhador +0,1', notify: true });
+  });
+
+  it('coleta sem ganho de skill não fala da skill; item fora do catálogo usa o id', () => {
+    expect(journalEntry(event({ payload: { resourceId: 'x', itemId: 'ore', quantity: 2, skillGain: 0 } }), catalog)?.text).toBe('+2 ore');
+  });
+
+  it('coleta que não rendeu nada', () => {
+    expect(journalEntry(event({ payload: { resourceId: 'wood-node', itemId: 'wood', quantity: 0, skillGain: 0 } }), catalog)).toMatchObject({
+      tone: 'info',
+      text: 'A coleta de Madeira não rendeu nada',
+      notify: true,
+    });
+  });
+
+  it('viagem concluída', () => {
+    expect(journalEntry(event({ payload: { to: { q: 1, r: -2 } } }), catalog)).toMatchObject({ tone: 'success', text: 'Chegou a Q 1, R −2', notify: true });
+  });
+
+  it('início de ação vai só para o diário, sem notificação', () => {
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { resourceId: 'wood-node', completesAt: 9_000 } }), catalog)).toMatchObject({
+      tone: 'info',
+      text: 'Começou: coletar Madeira',
+      notify: false,
+    });
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { to: { q: 0, r: 3 }, completesAt: 9_000 } }), catalog)?.text).toBe('Começou: viagem para Q 0, R 3');
+  });
+
+  it('cancelamento explica o motivo', () => {
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'TARGET_GONE' } }), catalog)).toMatchObject({
+      tone: 'warning',
+      text: 'Ação cancelada: o alvo não existe mais',
+      notify: true,
+    });
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'OFFLINE' } }), catalog)?.text).toBe('Ação cancelada: o personagem saiu do jogo');
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: {} }), catalog)?.text).toBe('Ação cancelada');
+  });
+
+  it('payload que não se reconhece não vira entrada', () => {
+    expect(journalEntry(event({ payload: { algo: 1 } }), catalog)).toBeNull();
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: {} }), catalog)).toBeNull();
+  });
+
+  it('sem catálogo ainda, usa os ids', () => {
+    expect(journalEntry(event({ payload: { itemId: 'wood', quantity: 1, skillGain: 0 } }), null)?.text).toBe('+1 wood');
+  });
+
+  it('appendEvent: mais novo primeiro, sem repetir eventId, no máximo JOURNAL_MAX (Q3: 50)', () => {
+    let list: GameEvent[] = [];
+    for (let i = 1; i <= JOURNAL_MAX + 5; i += 1) list = appendEvent(list, event({ eventId: i }));
+    expect(list).toHaveLength(JOURNAL_MAX);
+    expect(list[0]?.eventId).toBe(JOURNAL_MAX + 5);
+    expect(appendEvent(list, event({ eventId: JOURNAL_MAX + 5 }))).toBe(list);
+  });
+
+  it('jobLabel: rótulo da ação ativa', () => {
+    expect(jobLabel({ jobId: 'j', type: 'GATHER', resourceId: 'wood-node', target: { q: 0, r: 0 }, completesAt: 1 }, catalog)).toBe('Coletando Madeira');
+    expect(jobLabel({ jobId: 'j', type: 'GATHER', resourceId: null, target: { q: 0, r: 0 }, completesAt: 1 }, null)).toBe('Coletando');
+    expect(jobLabel({ jobId: 'j', type: 'MOVE', resourceId: null, target: { q: -1, r: 2 }, completesAt: 1 }, catalog)).toBe('Viajando para Q −1, R 2');
+  });
+});

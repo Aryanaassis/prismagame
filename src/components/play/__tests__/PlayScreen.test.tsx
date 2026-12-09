@@ -45,6 +45,7 @@ function session(overrides: Partial<GameSession> = {}): GameSession {
     error: null,
     connected: true,
     lastEvent: null,
+    events: [],
     signIn: jest.fn(async () => undefined),
     signOut: jest.fn(async () => undefined),
     select: jest.fn(async () => undefined),
@@ -59,6 +60,10 @@ function session(overrides: Partial<GameSession> = {}): GameSession {
 }
 
 describe('PlayScreen', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('LGPD: painel da conta oferece download dos dados e exclusão só com senha e confirmação', async () => {
     const s = session();
     render(<PlayScreen session={s} />);
@@ -157,20 +162,57 @@ describe('PlayScreen', () => {
     const s = session({ connected: false, catalog: null, error: 'Seu personagem já está ocupado.', character: odd });
     const { rerender } = render(<PlayScreen session={s} />);
     expect(screen.getByText('reconectando…')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Viajando para (1, 0)… 3s');
+    // servidor antigo, sem startedAt: só o tempo restante, sem barra (spec 004, casos de borda)
+    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Viajando para Q 1, R 0faltam 2,5 s');
+    expect(screen.queryByRole('progressbar', { name: /^Progresso de/ })).toBeNull();
     expect(screen.getByText('gema')).toBeInTheDocument();
     expect(screen.getByText('alquimia')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Fechar'));
     expect(s.dismissError).toHaveBeenCalled();
 
-    const gathering = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, completesAt: 999_000 };
+    const gathering = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, startedAt: 990_000, completesAt: 999_000 };
     const late = { ...s.character!, activeJob: gathering };
     rerender(<PlayScreen session={{ ...s, character: late }} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Coletando… concluindo');
+    // sem catálogo, o rótulo cai no genérico; relógio além do fim: barra cheia e "concluindo"
+    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Coletandoconcluindo…');
+    expect(screen.getByRole('progressbar', { name: 'Progresso de Coletando' })).toHaveAttribute('aria-valuenow', '100');
+    // a barra de peso também informa o valor ao leitor de tela (o wrapper do shadcn engolia `value`)
+    expect(screen.getByRole('progressbar', { name: 'Peso do inventário' })).toHaveAttribute('aria-valuenow');
     act(() => {
       jest.advanceTimersByTime(300);
     });
     jest.useRealTimers();
+  });
+
+  it('Ações Ativas: barra (agora − início) / (fim − início) e tempo restante', () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const job = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, startedAt: 999_000, completesAt: 1_003_000 };
+    render(<PlayScreen session={session({ character: { ...HERO, activeJob: job } })} />);
+    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Coletando Madeirafaltam 3,0 s');
+    expect(screen.getByRole('progressbar', { name: 'Progresso de Coletando Madeira' })).toHaveAttribute('aria-valuenow', '25');
+  });
+
+  it('conclusão vira notificação que some em 4 s e fica no diário; início de ação só no diário', () => {
+    jest.useFakeTimers();
+    const started = { eventId: 1, type: 'ACTION_STARTED' as const, characterId: 'c1', jobId: 'j', occurredAt: 1_000, payload: { resourceId: 'wood', completesAt: 7_000 } };
+    const done = { eventId: 2, type: 'ACTION_COMPLETED' as const, characterId: 'c1', jobId: 'j', occurredAt: 7_000, payload: { resourceId: 'wood', itemId: 'wood', quantity: 3, skillGain: 0 } };
+    const s = session();
+    const { rerender } = render(<PlayScreen session={s} />);
+    rerender(<PlayScreen session={{ ...s, events: [started] }} />);
+    const toasts = screen.getByRole('status', { name: 'Notificações' });
+    expect(toasts).toBeEmptyDOMElement();
+    rerender(<PlayScreen session={{ ...s, events: [done, started] }} />);
+    expect(toasts).toHaveTextContent('+3 Madeira');
+    // o mesmo evento de novo (re-render) não repete a notificação
+    rerender(<PlayScreen session={{ ...s, events: [done, started] }} />);
+    expect(toasts.children).toHaveLength(1);
+    act(() => {
+      jest.advanceTimersByTime(4_000);
+    });
+    expect(toasts).toBeEmptyDOMElement();
+    const journal = screen.getByRole('group', { name: 'Diário da sessão (2)' });
+    expect(journal).toHaveTextContent('+3 Madeira');
+    expect(journal).toHaveTextContent('Começou: coletar Madeira');
   });
 
   it('sem ação em andamento mostra que está livre', () => {

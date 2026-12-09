@@ -1,4 +1,4 @@
-import { actionProgress, errorMessage, formatKg, formatSkill, tileActions } from '../view-model';
+import { actionProgress, errorMessage, formatKg, formatSkill, skillLabel, tileActions } from '../view-model';
 import type { Catalog, CharacterState, Tile } from '../protocol';
 
 const CATALOG: Catalog = {
@@ -94,5 +94,14 @@ describe('actionProgress', () => {
     expect(actionProgress(0, 100, -10)).toBe(0);
     expect(actionProgress(0, 100, 500)).toBe(1);
     expect(actionProgress(100, 100, 0)).toBe(1);
+  });
+});
+
+describe('skillLabel', () => {
+  it('traduz os ids das skills e devolve o id quando não conhece', () => {
+    expect(skillLabel('woodcutting')).toBe('Lenhador');
+    expect(skillLabel('mining')).toBe('Mineração');
+    expect(skillLabel('foraging')).toBe('Coleta');
+    expect(skillLabel('alquimia')).toBe('alquimia');
   });
 });

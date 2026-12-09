@@ -5,10 +5,9 @@ import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import type { Catalog, CharacterState, Tile } from '@/lib/game-client/protocol';
 import { biomeStyle } from '@/lib/game-client/biomes';
-import { formatKg, formatSkill, tileActions } from '@/lib/game-client/view-model';
+import { formatKg, formatSkill, skillLabel, tileActions } from '@/lib/game-client/view-model';
 import { terrainLabel } from './HexMap';
 
-const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta' };
 
 export function TileMenu({ tile, character, catalog, onGather, onMove }: {
   tile: Tile;
@@ -52,7 +51,7 @@ export function InventoryPanel({ character, catalog }: { character: CharacterSta
         <CardTitle className="text-base">Inventário</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        <Progress value={(character.inventoryWeightCurrent / character.inventoryWeightMax) * 100} aria-label="Peso do inventário" />
+        <Progress value={Math.min(100, (character.inventoryWeightCurrent / character.inventoryWeightMax) * 100)} aria-label="Peso do inventário" />
         <p className="text-xs text-muted-foreground">
           {formatKg(character.inventoryWeightCurrent)} / {formatKg(character.inventoryWeightMax)}
         </p>
@@ -79,11 +78,11 @@ export function SkillsPanel({ character, onToggleLock }: { character: CharacterS
         <ul className="space-y-2 text-sm">
           {character.skills.map((s) => (
             <li key={s.skillId} className="flex items-center justify-between gap-2">
-              <span>{SKILL_LABEL[s.skillId] ?? s.skillId}</span>
+              <span>{skillLabel(s.skillId)}</span>
               <span className="tabular-nums">{formatSkill(s.value)}</span>
               <Switch
                 checked={s.isLocked}
-                aria-label={`Travar ${SKILL_LABEL[s.skillId] ?? s.skillId}`}
+                aria-label={`Travar ${skillLabel(s.skillId)}`}
                 onCheckedChange={(checked) => onToggleLock(s.skillId, checked)}
               />
             </li>
@@ -94,14 +93,3 @@ export function SkillsPanel({ character, onToggleLock }: { character: CharacterS
   );
 }
 
-export function ActionStatus({ character, now }: { character: CharacterState; now: number }) {
-  const job = character.activeJob;
-  if (!job) return <p className="text-sm text-muted-foreground">Livre para agir.</p>;
-  const seconds = Math.max(0, Math.ceil((job.completesAt - now) / 1000));
-  const label = job.type === 'MOVE' ? `Viajando para (${job.target.q}, ${job.target.r})` : 'Coletando';
-  return (
-    <p className="text-sm" role="status">
-      {label}… {seconds > 0 ? `${seconds}s` : 'concluindo'}
-    </p>
-  );
-}

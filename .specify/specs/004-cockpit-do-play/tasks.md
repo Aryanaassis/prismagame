@@ -36,9 +36,15 @@
 
 ## Incremento 4 — Ações Ativas e notificações
 
-- [ ] T-401: servidor: `activeJob.startedAt` (porta, memória, PostgreSQL, contrato)
-- [ ] T-402: painel de Ações Ativas com barra e tempo restante
-- [ ] T-403: `journal.ts` (evento + catálogo → texto), notificações e diário da sessão
+- [x] T-401: servidor: `activeJob.startedAt` (porta, memória, PostgreSQL, contrato)
+  - Evidência (2026-12-08): contrato `game-queries` exige `startedAt: 1_000` (= `createdAt` do job); vermelho nos dois adaptadores (`queries.test.ts` e `pg-unit-of-work.test.ts`: 2 falhas), depois verde (48). Suíte inteira do servidor: 431 testes, cobertura 98,94% das linhas e 93,67% dos ramos. PostgreSQL lê `created_at` do job; nenhuma migração
+- [x] T-402: painel de Ações Ativas com barra e tempo restante
+  - Evidência (2026-12-08): `ActivityPanels.tsx` (`ActiveActions`), região nomeada "Ações Ativas" (a contagem não é região viva, para o leitor de tela não anunciar a cada 250 ms). Sem `startedAt` (servidor antigo): só o tempo restante. Testes do `PlayScreen` vermelhos antes, verdes depois. Ao vivo: "Coletando Madeira", barra a 25% e "faltam 4,1 s"
+  - Achado de acessibilidade (já existia): o wrapper `ui/progress.tsx` do shadcn não repassava `value` ao Radix, então **nenhuma** barra do site informava `aria-valuenow` (a de peso do inventário aparecia como "indeterminate"). Corrigido, com teste
+- [x] T-403: `journal.ts` (evento + catálogo → texto), notificações e diário da sessão
+  - Evidência (2026-12-08): `journal.test.ts` 10 verdes, `journal.ts` 100% das linhas (os testes foram escritos antes do código, mas não rodados no vermelho antes de implementar). `useGame` guarda os eventos da sessão sem repetir `eventId` (teste). Ao vivo: notificação "+1 Madeira · Lenhador +0,1" no rodapé, sumindo em 4 s; diário com 6 entradas
+  - Erro meu, achado ao vivo e corrigido com teste antes: o diário mostrava "woodcutting +1". Eu tinha suposto que o id da skill era o nome exibido e esquecido que o valor é guardado em décimos. O mapa de nomes saiu do `SidePanels` para `skillLabel` no `view-model`
+  - Achado de layout, corrigido: com o diário, o painel lateral ficou mais alto que o mapa, a linha da grade esticou o mapa `aspect-square` e empurrou o painel para fora da tela (rolagem horizontal). `items-start` e `min-w-0`; o incremento 5 refaz esse layout
 
 ## Incremento 5 — Anatomia mobile first
 

@@ -132,6 +132,8 @@ export interface ActiveJobView {
   readonly type: string;
   readonly resourceId: string | null;
   readonly target: Axial;
+  /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
+  readonly startedAt: number;
   readonly completesAt: number;
 }
 

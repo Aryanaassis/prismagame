@@ -18,6 +18,7 @@ interface CharacterViewRow {
   resource_id: string | null;
   job_q: number | null;
   job_r: number | null;
+  started_ms: string | null;
   completes_ms: string | null;
 }
 
@@ -55,6 +56,7 @@ export class PgGameQueries implements GameQueries {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max,
                 j.id AS job_id, j.action_type, j.resource_id, j.q_coord AS job_q, j.r_coord AS job_r,
+                ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
@@ -98,7 +100,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, completesAt: Number(c.completes_ms) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
   return {
     id: c.id,
     name: c.char_name,

@@ -68,7 +68,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         await s.insertJob({ id: J1, characterId: C1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 1_000, completesAt: 7_000 });
         await s.setCharacterBusy(C1, J1);
       });
-      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 7_000 });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
       expect(await queries.getCharacter('00000000-0000-4000-8000-000000000999')).toBeNull();
     });
 

@@ -1,0 +1,90 @@
+'use client';
+/**
+ * Ações Ativas, notificações e diário da sessão (Manifesto Cap. III 1.4 e 2.1; spec 004 FR-010 e FR-011).
+ * O tempo exibido é só leitura do relógio local; quem decide o fim da ação é o servidor.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Progress } from '@/components/ui/progress';
+import { NOTIFY_MS, jobLabel, type JournalEntry, type JournalTone } from '@/lib/game-client/journal';
+import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
+import { actionProgress, formatSeconds } from '@/lib/game-client/view-model';
+
+export function ActiveActions({ character, catalog, now }: { character: CharacterState; catalog: Catalog | null; now: number }) {
+  const job = character.activeJob;
+  if (!job) return <p className="text-sm text-muted-foreground">Livre para agir.</p>;
+  const label = jobLabel(job, catalog);
+  const remaining = job.completesAt - now;
+  // Sem startedAt (servidor antigo), não há como desenhar a barra: só o tempo restante.
+  const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, job.completesAt, now) * 100);
+  return (
+    <section aria-label="Ações Ativas" className="space-y-2 rounded-lg border bg-card p-4">
+      <p className="text-sm font-medium">{label}</p>
+      {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-2" /> : null}
+      <p className="text-xs text-muted-foreground">{remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</p>
+    </section>
+  );
+}
+
+const TONE_BORDER: Readonly<Record<JournalTone, string>> = {
+  success: 'border-l-accent',
+  info: 'border-l-muted-foreground',
+  warning: 'border-l-destructive',
+};
+
+/** Notificações discretas: região viva educada, sem roubar o foco; cada uma some em NOTIFY_MS. */
+export function Notifications({ entries }: { entries: readonly JournalEntry[] }) {
+  // O que já existia ao montar não vira notificação (só o que chega depois).
+  const seen = useRef<Set<number> | null>(null);
+  if (seen.current === null) seen.current = new Set(entries.map((e) => e.id));
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [toasts, setToasts] = useState<JournalEntry[]>([]);
+
+  useEffect(() => {
+    const known = seen.current as Set<number>;
+    const fresh = entries.filter((e) => e.notify && !known.has(e.id));
+    entries.forEach((e) => known.add(e.id));
+    if (fresh.length === 0) return;
+    setToasts((current) => [...fresh, ...current]);
+    for (const entry of fresh) {
+      timers.current.push(setTimeout(() => setToasts((current) => current.filter((t) => t.id !== entry.id)), NOTIFY_MS));
+    }
+  }, [entries]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  return (
+    <div role="status" aria-label="Notificações" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+      {toasts.map((t) => (
+        <p key={t.id} className={`rounded-md border border-l-4 bg-card px-4 py-2 text-sm text-card-foreground shadow-lg ${TONE_BORDER[t.tone]}`}>
+          {t.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+const clock = (at: number) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** Diário da sessão: o que aconteceu, mais novo primeiro (só desta sessão: spec 004 Q4). */
+export function JournalPanel({ entries }: { entries: readonly JournalEntry[] }) {
+  const title = `Diário da sessão (${entries.length})`;
+  return (
+    <details role="group" aria-label={title} className="rounded-lg border bg-card p-4 text-sm">
+      <summary className="cursor-pointer font-medium">{title}</summary>
+      {entries.length === 0 ? (
+        <p className="mt-2 text-muted-foreground">Nada aconteceu ainda.</p>
+      ) : (
+        <ol className="mt-2 space-y-1">
+          {entries.map((e) => (
+            <li key={e.id} className="flex gap-2">
+              <time className="shrink-0 text-muted-foreground" dateTime={new Date(e.at).toISOString()}>
+                {clock(e.at)}
+              </time>
+              <span>{e.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}

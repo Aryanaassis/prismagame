@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
@@ -7,7 +7,9 @@ import type { Tile } from '@/lib/game-client/protocol';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { HexMap } from './HexMap';
-import { ActionStatus, InventoryPanel, SkillsPanel, TileMenu } from './SidePanels';
+import { InventoryPanel, SkillsPanel, TileMenu } from './SidePanels';
+import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
+import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 
 /** Relógio de parede para a contagem regressiva (só exibição; o servidor decide o fim da ação). */
 function useNow(intervalMs = 250): number {
@@ -43,22 +45,24 @@ function StatusHeader({ name, connected }: { name: string; connected: boolean })
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const now = useNow();
-  const { character, viewport, catalog } = session;
+  const { character, viewport, catalog, events } = session;
+  const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
   if (!character || !viewport) return <p className="text-center text-muted-foreground">Carregando o mundo…</p>;
   const current = viewport.tiles.find((t) => selected !== null && t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-      <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mundo">
+    <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+      <section className="aspect-square min-w-0 rounded-lg border bg-background p-2" aria-label="Mundo">
         <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
       </section>
       <aside className="space-y-4">
         <StatusHeader name={character.name} connected={session.connected} />
-        <ActionStatus character={character} now={now} />
+        <ActiveActions character={character} catalog={catalog} now={now} />
         {current && catalog ? (
           <TileMenu tile={current} character={character} catalog={catalog} onGather={(id) => void session.gather(id)} onMove={(t) => void session.move(t.coord)} />
         ) : (
           <p className="text-sm text-muted-foreground">Clique num hexágono para ver as ações.</p>
         )}
+        <JournalPanel entries={journal} />
         <InventoryPanel character={character} catalog={catalog} />
         <SkillsPanel character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
         <Button variant="ghost" className="w-full" onClick={() => void session.signOut()}>
@@ -66,6 +70,7 @@ function GameView({ session }: { session: GameSession }) {
         </Button>
         <AccountPanel onDelete={session.deleteAccount} />
       </aside>
+      <Notifications entries={journal} />
     </div>
   );
 }

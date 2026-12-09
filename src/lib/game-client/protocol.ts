@@ -26,6 +26,8 @@ export interface ActiveJob {
   readonly type: string;
   readonly resourceId: string | null;
   readonly target: Axial;
+  /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
+  readonly startedAt?: number;
   readonly completesAt: number;
 }
 
