@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ITEM_TYPES, itemDraft, type ItemDraft } from '@/lib/game-client/editor';
+import { ATTRIBUTE_LABEL, ITEM_TYPES, itemDraft, type ItemDraft } from '@/lib/game-client/editor';
 import type { Catalog, CatalogItem } from '@/lib/game-client/protocol';
 import { formatKg } from '@/lib/game-client/view-model';
 
@@ -22,6 +22,7 @@ function ItemsTable({ items, onEdit }: { items: readonly CatalogItem[]; onEdit(i
           <th>Tipo</th>
           <th>Peso</th>
           <th>Ferramenta</th>
+          <th>Combate</th>
           <th />
         </tr>
       </thead>
@@ -33,6 +34,7 @@ function ItemsTable({ items, onEdit }: { items: readonly CatalogItem[]; onEdit(i
             <td>{item.type}</td>
             <td>{formatKg(item.weightGrams)}</td>
             <td>{item.toolTag ?? '—'}</td>
+            <td>{combatText(item)}</td>
             <td>
               <Button size="sm" variant="ghost" onClick={() => onEdit(item.id)}>
                 Editar
@@ -42,6 +44,33 @@ function ItemsTable({ items, onEdit }: { items: readonly CatalogItem[]; onEdit(i
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** "dano 8 (Destreza)" ou "armadura 60" (spec 006 FR-009); "—" para o item sem combate. */
+function combatText(item: CatalogItem): string {
+  if (item.weaponDamage) return `dano ${item.weaponDamage.toLocaleString('pt-BR')} (${ATTRIBUTE_LABEL[item.weaponAttribute ?? ''] ?? item.weaponAttribute})`;
+  return item.armorValue ? `armadura ${item.armorValue.toLocaleString('pt-BR')}` : '—';
+}
+
+/** Arma (dano e atributo) ou armadura: o servidor recusa os dois juntos. */
+function CombatFields({ draft, set }: { draft: ItemDraft; set(d: ItemDraft): void }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <TextField name="weaponDamage" label="Dano da arma (opcional)" draft={draft} set={set} placeholder="ex.: 8" />
+      <div className="space-y-1">
+        <Label htmlFor="item-weaponAttribute">Atributo da arma</Label>
+        <select id="item-weaponAttribute" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={draft.weaponAttribute} onChange={(e) => set({ ...draft, weaponAttribute: e.target.value })}>
+          <option value="">—</option>
+          {Object.entries(ATTRIBUTE_LABEL).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <TextField name="armorValue" label="Armadura (opcional)" draft={draft} set={set} placeholder="ex.: 60" />
+    </div>
   );
 }
 
@@ -93,6 +122,7 @@ function ItemForm({ current, catalog, onSave, onNew }: { current: CatalogItem | 
         <TextField name="toolTag" label="Etiqueta de ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: axe" />
         <TextField name="toolSpeed" label="Velocidade da ferramenta (opcional)" draft={draft} set={setDraft} placeholder="ex.: 1,15" />
       </div>
+      <CombatFields draft={draft} set={setDraft} />
       <Button type="submit" disabled={busy}>
         Salvar item
       </Button>

@@ -6,7 +6,9 @@
 import { hexDistance } from './hex-layout';
 import type { Axial, AuditRecord, CatalogItem, ItemEdit, Tile, TileEdit } from './protocol';
 
-export const ITEM_TYPES = ['TOOL', 'RESOURCE', 'CONSUMABLE', 'EQUIPMENT'] as const;
+export const ITEM_TYPES = ['TOOL', 'RESOURCE', 'CONSUMABLE', 'EQUIPMENT', 'WEAPON', 'ARMOR'] as const;
+/** Atributos do servidor (Cap. IV 1.1); o rótulo é só exibição. */
+export const ATTRIBUTE_LABEL: Readonly<Record<string, string>> = { strength: 'Força', dexterity: 'Destreza', intelligence: 'Inteligência', constitution: 'Constituição' };
 export const EDITOR_MAX_RADIUS = 20;
 const ITEM_ID = /^[a-z][a-z0-9-]{0,49}$/;
 const TOOL_TAG = /^[a-z][a-z0-9-]{0,29}$/;
@@ -71,12 +73,27 @@ export interface ItemDraft {
   readonly toolTag: string;
   /** Velocidade de coleta (spec 005 Q11); vazio = não definida (vale 1). */
   readonly toolSpeed: string;
+  /** Arma e armadura (spec 006 FR-009); vazio = o item não é arma, ou não é armadura. */
+  readonly weaponDamage: string;
+  readonly weaponAttribute: string;
+  readonly armorValue: string;
 }
 
+const decimalText = (n: number | null | undefined) => (n === null || n === undefined ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false }));
+
 export function itemDraft(item: CatalogItem | null): ItemDraft {
-  if (!item) return { id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' };
-  const toolSpeed = item.toolSpeed === null || item.toolSpeed === undefined ? '' : item.toolSpeed.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-  return { id: item.id, name: item.name, type: item.type, weightGrams: String(item.weightGrams), toolTag: item.toolTag ?? '', toolSpeed };
+  if (!item) return { id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '', weaponDamage: '', weaponAttribute: '', armorValue: '' };
+  return {
+    id: item.id,
+    name: item.name,
+    type: item.type,
+    weightGrams: String(item.weightGrams),
+    toolTag: item.toolTag ?? '',
+    toolSpeed: decimalText(item.toolSpeed),
+    weaponDamage: decimalText(item.weaponDamage),
+    weaponAttribute: item.weaponAttribute ?? '',
+    armorValue: decimalText(item.armorValue),
+  };
 }
 
 export function buildItemEdit(draft: ItemDraft): Built<{ id: string; edit: ItemEdit }> {
@@ -90,9 +107,28 @@ export function buildItemEdit(draft: ItemDraft): Built<{ id: string; edit: ItemE
   if (!/^\d{1,7}$/.test(draft.weightGrams.trim()) || Number(draft.weightGrams) > 1_000_000) errors.push('Peso: inteiro em gramas, de 0 a 1.000.000.');
   if (toolTag !== '' && !TOOL_TAG.test(toolTag)) errors.push('Etiqueta de ferramenta: minúsculas, dígitos e hífen (ex.: axe).');
   const toolSpeed = parseToolSpeed(draft.toolSpeed, toolTag, errors);
+  const combat = parseCombat(draft, errors);
   if (errors.length > 0) return { ok: false, errors };
-  const edit: ItemEdit = { name, type: draft.type, weightGrams: Number(draft.weightGrams), ...(toolTag ? { toolTag } : {}), ...(toolSpeed !== null ? { toolSpeed } : {}) };
+  const edit: ItemEdit = { name, type: draft.type, weightGrams: Number(draft.weightGrams), ...(toolTag ? { toolTag } : {}), ...(toolSpeed !== null ? { toolSpeed } : {}), ...combat };
   return { ok: true, value: { id, edit } };
+}
+
+const positiveDecimal = (text: string) => {
+  const t = text.trim().replace(',', '.');
+  return /^\d+(\.\d{1,2})?$/.test(t) && Number(t) > 0 ? Number(t) : null;
+};
+
+/** Arma (dano e atributo juntos) ou armadura, nunca os dois; os limites de verdade são do servidor. */
+function parseCombat(draft: ItemDraft, errors: string[]): Pick<ItemEdit, 'weaponDamage' | 'weaponAttribute' | 'armorValue'> {
+  const damageText = draft.weaponDamage.trim();
+  const weapon = damageText !== '' || draft.weaponAttribute !== '';
+  const damage = positiveDecimal(damageText);
+  if (weapon && (damage === null || !(draft.weaponAttribute in ATTRIBUTE_LABEL))) errors.push('Arma: dano maior que 0 e um atributo.');
+  const armorText = draft.armorValue.trim();
+  const armor = positiveDecimal(armorText);
+  if (armorText !== '' && armor === null) errors.push('Armadura: número maior que 0.');
+  if (weapon && armorText !== '') errors.push('Um item é arma ou armadura, não os dois.');
+  return { ...(weapon && damage !== null ? { weaponDamage: damage, weaponAttribute: draft.weaponAttribute } : {}), ...(armor !== null ? { armorValue: armor } : {}) };
 }
 
 /** Vazio = não definida; senão decimal (vírgula ou ponto) entre 0,5 e 3, e só com etiqueta (o servidor confere de novo). */
@@ -109,6 +145,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   TILE_DELETE: 'hexágono apagado',
   ITEM_UPSERT: 'item gravado',
   RECIPE_UPSERT: 'receita gravada',
+  CREATURE_UPSERT: 'criatura gravada',
   CRAFT_MASTERWORK: 'Obra-Prima criada',
 };
 

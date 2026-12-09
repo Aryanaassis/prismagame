@@ -173,7 +173,8 @@ function combatErrors(c: GameContent, skills: ReadonlySet<string>, items: Readon
   return [...errors, ...c.creatures.flatMap((x) => creatureErrors(x, traversal, items))];
 }
 
-function creatureErrors(x: CreatureContent, traversal: ReadonlyMap<string, Traversal>, items: ReadonlySet<string>): string[] {
+/** Integridade de uma criatura (spec 006 FR-001). Também usada pelo Editor de Criaturas. */
+export function creatureErrors(x: CreatureContent, traversal: ReadonlyMap<string, Traversal>, items: ReadonlySet<string>): string[] {
   const checks: [boolean, string][] = [
     [!x.name?.trim(), 'sem nome'],
     [x.biomes.length === 0, 'sem bioma'],

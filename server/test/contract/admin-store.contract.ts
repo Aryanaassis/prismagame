@@ -2,9 +2,10 @@
 import type { AdminUnitOfWork } from '../../src/application/admin-ports';
 import type { UnitOfWork } from '../../src/application/ports';
 import { startCraft } from '../../src/application/start-craft';
+import { startHunt } from '../../src/application/start-hunt';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { seededRng } from '../../src/domain/random';
-import { characterSeed, ManualClock, RecordingScheduler, ROUGH_AXE, WOOD } from '../support/world';
+import { BOAR, characterSeed, ManualClock, RecordingScheduler, ROUGH_AXE, WOOD } from '../support/world';
 
 /** O jogo vem junto para pôr uma criação em andamento (o editor de itens a considera). */
 export type AdminFactory = (seed: MemoryWorldSeed) => Promise<{ admin: AdminUnitOfWork; game: UnitOfWork }>;
@@ -100,15 +101,57 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       expect(await uow.runAdmin((s) => s.countCharactersAt({ q: 1, r: 0 }))).toBe(0);
     });
 
-    it('editar um item pelo editor preserva os números de combate (spec 006; os campos chegam ao editor no T-601)', async () => {
+    it('item com arma e armadura: grava, lê, troca e limpa (spec 006 FR-009)', async () => {
       const armed: MemoryWorldSeed = {
         ...SEED,
         characters: [characterSeed(C1, { playerId: '00000000-0000-4000-8000-0000000000a1', inventory: { 'stone-spear': 1 } })],
         items: { ...SEED.items, 'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' } },
       };
       const { admin, game: world } = await factory(armed);
-      expect(await admin.runAdmin((s) => s.upsertItem({ id: 'stone-spear', name: 'Lança de Pedra', type: 'WEAPON', weightGrams: 2200, toolTag: null, toolSpeed: null }))).toBe('OK');
-      expect((await world.run((s) => s.gearOf(C1))).weapons).toEqual([{ damage: 8, attribute: 'dexterity', quality: 'COMMON' }]);
+      expect(await admin.runAdmin((s) => s.getItem('stone-spear'))).toMatchObject({ weaponDamage: 8, weaponAttribute: 'dexterity' });
+      const spear = { id: 'stone-spear', name: 'Lança de Pedra', type: 'WEAPON', weightGrams: 2200, toolTag: null, toolSpeed: null };
+      expect(await admin.runAdmin((s) => s.upsertItem({ ...spear, weaponDamage: 9, weaponAttribute: 'strength' }))).toBe('OK');
+      expect(await admin.runAdmin((s) => s.getItem('stone-spear'))).toEqual({ ...spear, weaponDamage: 9, weaponAttribute: 'strength' });
+      expect((await world.run((s) => s.gearOf(C1))).weapons).toEqual([{ damage: 9, attribute: 'strength', quality: 'COMMON' }]);
+      // o editor manda o item inteiro: sem os campos, deixa de ser arma
+      expect(await admin.runAdmin((s) => s.upsertItem({ ...spear, type: 'ARMOR', armorValue: 40 }))).toBe('OK');
+      expect(await admin.runAdmin((s) => s.getItem('stone-spear'))).toEqual({ ...spear, type: 'ARMOR', armorValue: 40 });
+      expect(await world.run((s) => s.gearOf(C1))).toEqual({ weapons: [], armors: [{ armor: 40, quality: 'COMMON' }] });
+      const graph = await admin.runAdmin((s) => s.contentGraph());
+      expect(graph.items.find((i) => i.id === 'stone-spear')).toEqual({ id: 'stone-spear', toolTag: null, armorValue: 40 });
+    });
+
+    it('criaturas: lê, cria, altera; grafo do conteúdo; caçadas em andamento; o peso conta o pior loot (spec 006 FR-014)', async () => {
+      const hunting: MemoryWorldSeed = {
+        ...SEED,
+        // C1 caça o Javali (pior loot: 1 couro + 2 carnes) com máximo 6000: madeira 1000 + 1500 de loot
+        characters: [characterSeed(C1, { playerId: '00000000-0000-4000-8000-0000000000a1', inventory: { wood: 1 }, inventoryWeightMax: 6_000 })],
+        items: { ...SEED.items, 'boar-hide': { weightGrams: 500 }, 'raw-meat': { weightGrams: 500 } },
+        creatures: [BOAR],
+      };
+      const { admin, game: world } = await factory(hunting);
+      expect(await admin.runAdmin((s) => s.getCreature('wild-boar'))).toEqual(BOAR);
+      expect(await admin.runAdmin((s) => s.getCreature('nada'))).toBeNull();
+      await admin.runAdmin((s) => s.upsertCreature({ ...BOAR, id: 'boar-2', name: 'Javali Velho', biomes: ['PLAINS', 'FOREST'] }));
+      await admin.runAdmin((s) => s.upsertCreature({ ...BOAR, health: 30 }));
+      expect(await admin.runAdmin((s) => s.getCreature('boar-2'))).toEqual({ ...BOAR, id: 'boar-2', name: 'Javali Velho', biomes: ['PLAINS', 'FOREST'] });
+      expect((await admin.runAdmin((s) => s.contentGraph())).creatures?.map((c) => [c.id, c.health])).toEqual([
+        ['boar-2', 40],
+        ['wild-boar', 30],
+      ]);
+
+      expect(await admin.runAdmin((s) => s.countActiveHunts('wild-boar'))).toBe(0);
+      const hunt = { uow: world, clock: new ManualClock(), ids, scheduler: new RecordingScheduler(), combat: { attackSkillId: 'combat', defenseSkillId: 'defense' } };
+      expect(await startHunt(hunt, { playerId: '00000000-0000-4000-8000-0000000000a1', characterId: C1, creatureId: 'wild-boar' })).toMatchObject({ ok: true });
+      expect(await admin.runAdmin((s) => s.countActiveHunts('wild-boar'))).toBe(1);
+      expect(await admin.runAdmin((s) => s.countActiveHunts('boar-2'))).toBe(0);
+      // 1000 de madeira + couro + 2 carnes: com a carne a 2000, 1000 + 500 + 4000 = 5500 cabe; a 2300, 6100 não
+      const meat = (weightGrams: number) => admin.runAdmin((s) => s.upsertItem({ id: 'raw-meat', name: 'Carne Crua', type: 'CONSUMABLE', weightGrams, toolTag: null, toolSpeed: null }));
+      expect(await meat(2_300)).toBe('WEIGHT_OVERFLOW');
+      expect(await meat(2_000)).toBe('OK');
+      // a trilha aceita a ação nova (migração 015 no PostgreSQL)
+      await admin.runAdmin((s) => s.appendAudit({ actorPlayerId: ADMIN, action: 'CREATURE_UPSERT', target: 'boar-2', before: null, after: { id: 'boar-2' }, occurredAt: 1 }));
+      expect((await admin.runAdmin((s) => s.listAudit(1)))[0]).toMatchObject({ action: 'CREATURE_UPSERT', target: 'boar-2' });
     });
 
     it('itens: cria, lê e altera peso recalculando inventários', async () => {

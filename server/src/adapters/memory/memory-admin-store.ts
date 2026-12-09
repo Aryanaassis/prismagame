@@ -2,10 +2,19 @@
 import type { AdminItem, AdminStore, AdminTile, AuditEntry, AuditRecord, ContentGraph } from '../../application/admin-ports';
 import { type ActionJob, pendingCraftGrams } from '../../domain/action-job';
 import type { RecipeDefinition } from '../../domain/content';
+import type { CreatureContent } from '../../domain/game-content';
 import { firstBrokenLink } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
 import { type ItemDefinition, type MemoryState, appendAuditRecord, combatFields, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+
+const isActive = (j: ActionJob) => j.status === 'PENDING' || j.status === 'RESOLVING';
+
+/** Pior caso do que o job em andamento ainda entrega: criação (produto ou devolução) ou caçada (todo o loot). */
+function pendingGrams(job: ActionJob | undefined, weightOf: (itemId: string) => number): number {
+  if (job?.craft) return pendingCraftGrams(job.craft, weightOf);
+  return (job?.hunt?.creature.loot ?? []).reduce((sum, l) => sum + weightOf(l.itemId) * l.quantity, 0);
+}
 
 export class MemoryAdminStore implements AdminStore {
   constructor(private readonly state: MemoryState) {}
@@ -33,7 +42,7 @@ export class MemoryAdminStore implements AdminStore {
 
   async getItem(itemId: string): Promise<AdminItem | null> {
     const i = this.state.items[itemId];
-    return i ? { id: itemId, name: i.name ?? itemId, type: i.type ?? 'RESOURCE', weightGrams: i.weightGrams, toolTag: i.toolTag ?? null, toolSpeed: i.toolSpeed ?? null } : null;
+    return i ? { id: itemId, name: i.name ?? itemId, type: i.type ?? 'RESOURCE', weightGrams: i.weightGrams, toolTag: i.toolTag ?? null, toolSpeed: i.toolSpeed ?? null, ...combatFields(i) } : null;
   }
 
   async upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'> {
@@ -43,16 +52,13 @@ export class MemoryAdminStore implements AdminStore {
       type: item.type,
       ...(item.toolTag ? { toolTag: item.toolTag } : {}),
       ...(item.toolSpeed !== null ? { toolSpeed: item.toolSpeed } : {}),
-      ...combatFields(this.state.items[item.id]),
+      ...combatFields(item),
     };
     const items = { ...this.state.items, [item.id]: definition };
     const holds = (characterId: string) => inventoryStacks(this.state.inventories[characterId] ?? {}).some((s) => s.itemId === item.id);
-    const affected = Object.values(this.state.characters).filter((c) => holds(c.id) || this.crafting(c.id));
+    const affected = Object.values(this.state.characters).filter((c) => holds(c.id) || this.active(c.id));
     const weights = affected.map((c) => ({ c, weight: inventoryWeight(this.state.inventories[c.id] ?? {}, items) }));
-    const pending = (characterId: string) => {
-      const craft = this.crafting(characterId)?.craft;
-      return craft ? pendingCraftGrams(craft, (id) => items[id]?.weightGrams ?? 0) : 0;
-    };
+    const pending = (characterId: string) => pendingGrams(this.active(characterId), (id) => items[id]?.weightGrams ?? 0);
     if (weights.some(({ c, weight }) => weight + pending(c.id) > c.inventoryWeightMax)) return 'WEIGHT_OVERFLOW';
     this.state.items = items;
     for (const { c, weight } of weights) c.inventoryWeightCurrent = weight;
@@ -60,8 +66,22 @@ export class MemoryAdminStore implements AdminStore {
     return 'OK';
   }
 
-  private crafting(characterId: string): ActionJob | undefined {
-    return Object.values(this.state.jobs).find((j) => j.characterId === characterId && j.craft && (j.status === 'PENDING' || j.status === 'RESOLVING'));
+  /** Criação ou caçada em andamento: as que entregam itens no fim. */
+  private active(characterId: string): ActionJob | undefined {
+    return Object.values(this.state.jobs).find((j) => j.characterId === characterId && (j.craft || j.hunt) && isActive(j));
+  }
+
+  async getCreature(creatureId: string): Promise<CreatureContent | null> {
+    const c = this.state.creatures[creatureId];
+    return c ? structuredClone(c) : null;
+  }
+
+  async upsertCreature(creature: CreatureContent): Promise<void> {
+    this.state.creatures[creature.id] = structuredClone(creature);
+  }
+
+  async countActiveHunts(creatureId: string): Promise<number> {
+    return Object.values(this.state.jobs).filter((j) => j.hunt?.creature.id === creatureId && isActive(j)).length;
   }
 
   async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
@@ -78,12 +98,13 @@ export class MemoryAdminStore implements AdminStore {
     const recipes = Object.values(s.recipes).sort((a, b) => a.id.localeCompare(b.id));
     // A memória não tem tabela de skills: valem as que o conteúdo e os personagens usam.
     const used = [...resources.map((r) => r.requiredSkillId), ...recipes.map((r) => r.skillId), ...Object.values(s.characters).flatMap((c) => c.skills.map((k) => k.skillId))];
-    const items = Object.entries(s.items).map(([id, i]) => ({ id, toolTag: i.toolTag ?? null }));
-    return { skillIds: [...new Set([...(s.skills ?? []), ...used])].sort(), items, resources, recipes };
+    const items = Object.entries(s.items).map(([id, i]) => ({ id, toolTag: i.toolTag ?? null, ...combatFields(i) }));
+    const creatures = Object.values(s.creatures).sort((a, b) => a.id.localeCompare(b.id));
+    return { skillIds: [...new Set([...(s.skills ?? []), ...used])].sort(), items, resources, recipes, creatures };
   }
 
   async countActiveCrafts(recipeId: string): Promise<number> {
-    return Object.values(this.state.jobs).filter((j) => j.craft?.recipe.id === recipeId && (j.status === 'PENDING' || j.status === 'RESOLVING')).length;
+    return Object.values(this.state.jobs).filter((j) => j.craft?.recipe.id === recipeId && isActive(j)).length;
   }
 
   async appendAudit(entry: AuditEntry): Promise<void> {

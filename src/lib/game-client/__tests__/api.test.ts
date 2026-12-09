@@ -100,6 +100,9 @@ describe('createEditorApi (Manifesto Cap. V)', () => {
     await api.verifyAudit();
     const recipe = { name: 'Lasca', skillId: 'crafting', difficulty: 0, minSkill: 0, inputs: { wood: 1 }, outputItemId: 'wood', outputQuantity: 1, baseTimeMs: 1000, requiredToolTag: null, gainChance: 0.3, gainAmount: 1 };
     await api.saveRecipe('lasca/1', recipe);
+    const creature = { name: 'Javali', biomes: ['FOREST'], skill: 50, health: 40, damage: 6, attribute: 10, armor: 0, huntTimeMs: 12_000, loot: [], gainChance: 0.5, gainAmount: 1 };
+    await api.saveCreature('wild boar', creature);
+    expect(JSON.parse(String(calls.at(-1)?.init?.body))).toEqual(creature);
     expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
       'GET /v1/me',
       'POST /v1/sessions',
@@ -112,9 +115,10 @@ describe('createEditorApi (Manifesto Cap. V)', () => {
       'GET /v1/admin/audit?limit=20',
       'GET /v1/admin/audit/verify',
       'PUT /v1/admin/recipes/lasca%2F1',
+      'PUT /v1/admin/creatures/wild%20boar',
     ]);
     expect(JSON.parse(String(calls[5]?.init?.body))).toEqual({ terrain: 'FOREST', resources: { wood: 3 } });
-    expect(JSON.parse(String(calls.at(-1)?.init?.body))).toEqual(recipe);
+    expect(JSON.parse(String(calls.at(-2)?.init?.body))).toEqual(recipe);
   });
 
   it('usa fetch global por padrão', async () => {

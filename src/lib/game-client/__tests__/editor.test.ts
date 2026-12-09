@@ -31,32 +31,48 @@ describe('rascunho e corpo do hexágono', () => {
 
 describe('rascunho e corpo do item', () => {
   it('novo item e item existente', () => {
-    expect(itemDraft(null)).toEqual({ id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' });
-    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' })).toEqual({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: '2000', toolTag: 'axe', toolSpeed: '' });
+    expect(itemDraft(null)).toEqual({ id: '', name: '', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '', weaponDamage: '', weaponAttribute: '', armorValue: '' });
+    expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' })).toEqual({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: '2000', toolTag: 'axe', toolSpeed: '', weaponDamage: '', weaponAttribute: '', armorValue: '' });
+    // arma e armadura (spec 006 FR-009)
+    expect(itemDraft({ id: 'spear', name: 'Lança', type: 'WEAPON', weightGrams: 2000, toolTag: null, weaponDamage: 8.5, weaponAttribute: 'dexterity', armorValue: null })).toMatchObject({ weaponDamage: '8,5', weaponAttribute: 'dexterity', armorValue: '' });
+    expect(itemDraft({ id: 'jerkin', name: 'Gibão', type: 'ARMOR', weightGrams: 3000, toolTag: null, armorValue: 60 })).toMatchObject({ weaponDamage: '', armorValue: '60' });
     expect(itemDraft({ id: 'axe', name: 'Machado', type: 'TOOL', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.15 }).toolSpeed).toBe('1,15');
     expect(itemDraft({ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null }).toolTag).toBe('');
   });
 
   it('monta o corpo, sem etiqueta quando vazia', () => {
-    expect(buildItemEdit({ id: 'iron-axe', name: 'Machado', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: ' 1,3 ' })).toMatchObject({ ok: true, value: { edit: { toolSpeed: 1.3 } } });
-    expect(buildItemEdit({ id: ' iron-axe ', name: ' Machado de Ferro ', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: '' })).toEqual({
+    const blank = { weaponDamage: '', weaponAttribute: '', armorValue: '' };
+    expect(buildItemEdit({ id: 'spear', name: 'Lança', type: 'WEAPON', weightGrams: '2000', toolTag: '', toolSpeed: '', ...blank, weaponDamage: '8,5', weaponAttribute: 'dexterity' })).toEqual({
+      ok: true,
+      value: { id: 'spear', edit: { name: 'Lança', type: 'WEAPON', weightGrams: 2000, weaponDamage: 8.5, weaponAttribute: 'dexterity' } },
+    });
+    expect(buildItemEdit({ id: 'jerkin', name: 'Gibão', type: 'ARMOR', weightGrams: '3000', toolTag: '', toolSpeed: '', ...blank, armorValue: '60' })).toMatchObject({ ok: true, value: { edit: { armorValue: 60 } } });
+    expect(buildItemEdit({ id: 'iron-axe', name: 'Machado', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: ' 1,3 ', ...blank })).toMatchObject({ ok: true, value: { edit: { toolSpeed: 1.3 } } });
+    expect(buildItemEdit({ id: ' iron-axe ', name: ' Machado de Ferro ', type: 'TOOL', weightGrams: '2500', toolTag: 'axe', toolSpeed: '', ...blank })).toEqual({
       ok: true,
       value: { id: 'iron-axe', edit: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' } },
     });
-    expect(buildItemEdit({ id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '' })).toEqual({
+    expect(buildItemEdit({ id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: '0', toolTag: '', toolSpeed: '', ...blank })).toEqual({
       ok: true,
       value: { id: 'stone', edit: { name: 'Pedra', type: 'RESOURCE', weightGrams: 0 } },
     });
   });
 
   it('acusa cada campo inválido', () => {
-    const built = buildItemEdit({ id: 'Ferro!', name: '', type: 'MAGIA', weightGrams: '2000000', toolTag: 'Axe', toolSpeed: '4' });
+    const blank = { weaponDamage: '', weaponAttribute: '', armorValue: '' };
+    const built = buildItemEdit({ id: 'Ferro!', name: '', type: 'MAGIA', weightGrams: '2000000', toolTag: 'Axe', toolSpeed: '4', ...blank });
     expect(built.ok).toBe(false);
     expect(built.ok ? [] : built.errors).toHaveLength(6);
-    expect(buildItemEdit({ id: 'pedra', name: 'Pedra', type: 'RESOURCE', weightGrams: '1', toolTag: '', toolSpeed: '1,2' })).toEqual({
+    expect(buildItemEdit({ id: 'pedra', name: 'Pedra', type: 'RESOURCE', weightGrams: '1', toolTag: '', toolSpeed: '1,2', ...blank })).toEqual({
       ok: false,
       errors: ['Velocidade da ferramenta: entre 0,5 e 3, e só com etiqueta.'],
     });
+    const base = { id: 'x', name: 'X', type: 'WEAPON', weightGrams: '1', toolTag: '', toolSpeed: '', ...blank };
+    expect(buildItemEdit({ ...base, weaponDamage: '8' })).toEqual({ ok: false, errors: ['Arma: dano maior que 0 e um atributo.'] });
+    expect(buildItemEdit({ ...base, weaponAttribute: 'strength' })).toEqual({ ok: false, errors: ['Arma: dano maior que 0 e um atributo.'] });
+    expect(buildItemEdit({ ...base, weaponDamage: '0', weaponAttribute: 'strength' })).toEqual({ ok: false, errors: ['Arma: dano maior que 0 e um atributo.'] });
+    expect(buildItemEdit({ ...base, armorValue: 'muito' })).toEqual({ ok: false, errors: ['Armadura: número maior que 0.'] });
+    expect(buildItemEdit({ ...base, weaponDamage: '8', weaponAttribute: 'strength', armorValue: '5' })).toEqual({ ok: false, errors: ['Um item é arma ou armadura, não os dois.'] });
   });
 });
 
@@ -65,6 +81,7 @@ describe('describeAudit', () => {
     const entry = { id: 3, actorPlayerId: 'a', action: 'TILE_UPSERT', target: '1,0', before: null, after: {}, occurredAt: 0, hash: 'h' };
     expect(describeAudit(entry)).toMatch(/^#3 · .+ · hexágono gravado · 1,0$/);
     expect(describeAudit({ ...entry, action: 'RECIPE_UPSERT', target: 'stone-axe' })).toMatch(/ · receita gravada · stone-axe$/);
+    expect(describeAudit({ ...entry, action: 'CREATURE_UPSERT', target: 'wild-boar' })).toMatch(/ · criatura gravada · wild-boar$/);
     expect(describeAudit({ ...entry, action: 'CRAFT_MASTERWORK', target: 'c1' })).toMatch(/ · Obra-Prima criada · c1$/);
     expect(describeAudit({ ...entry, action: 'OUTRA' })).toMatch(/ · OUTRA · /);
   });

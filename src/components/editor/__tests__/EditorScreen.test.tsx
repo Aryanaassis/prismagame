@@ -32,6 +32,7 @@ function fakeApi(overrides: Partial<EditorApi> = {}): EditorApi {
     deleteTile: jest.fn(() => ok(undefined)),
     saveItem: jest.fn(() => ok(undefined)),
     saveRecipe: jest.fn(() => ok({ activeCrafts: 0 })),
+    saveCreature: jest.fn(() => ok({ activeHunts: 0 })),
     audit: jest.fn(() => ok({ entries: [{ id: 1, actorPlayerId: 'adm', action: 'TILE_UPSERT', target: '0,0', before: null, after: {}, occurredAt: 0, hash: 'h' }] })),
     verifyAudit: jest.fn(() => ok({ intact: true, firstBrokenId: null })),
     ...overrides,
@@ -107,7 +108,7 @@ describe('Editor de Receitas (spec 005 FR-015)', () => {
     await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar receita' })).toBeEnabled());
   });
 
-  it('tela única (DEC-55) no celular: as quatro abas quebram linha em vez de sair da tela', async () => {
+  it('tela única (DEC-55) no celular: as abas quebram linha em vez de sair da tela', async () => {
     // achado ao vivo (T-601): com a quarta aba, a barra media 419 px numa janela de 406 e "Auditoria" sumia
     await recipesTab(fakeApi());
     expect(screen.getByRole('tablist')).toHaveClass('flex-wrap', 'h-auto');
@@ -121,6 +122,76 @@ describe('Editor de Receitas (spec 005 FR-015)', () => {
     expect(screen.getByTestId('recipes-list')).toHaveClass('hidden', 'md:block');
     fireEvent.click(screen.getByRole('button', { name: 'Voltar à lista' }));
     expect(screen.getByTestId('recipes-list')).not.toHaveClass('hidden');
+  });
+});
+
+const BOAR = {
+  id: 'wild-boar', name: 'Javali Selvagem', biomes: ['FOREST'], skill: 50, health: 40, damage: 6, attribute: 10, armor: 0, huntTimeMs: 12_000,
+  loot: [{ itemId: 'wood', chance: 0.5, quantity: 2 }], gainChance: 0.5, gainAmount: 1,
+};
+const WILD: Catalog = { ...CATALOG, creatures: [BOAR] };
+
+/** Abre a aba de criaturas já carregada. */
+async function creaturesTab(api: EditorApi) {
+  render(<Harness api={api} />);
+  await screen.findByRole('gridcell', { name: 'Floresta (0, 0)' });
+  openTab('Editor de Criaturas');
+  return screen.getByRole('form', { name: 'Editar criatura' });
+}
+
+describe('Editor de Criaturas (spec 006 FR-014)', () => {
+  it('lista as criaturas com o resumo; edita e avisa quantas caçadas em andamento terminam com a criatura anterior', async () => {
+    const api = fakeApi({ catalog: jest.fn(() => ok(WILD)), saveCreature: jest.fn(() => ok({ activeHunts: 1 })) });
+    const form = await creaturesTab(api);
+    const row = screen.getByRole('row', { name: /Javali Selvagem/ });
+    expect(row).toHaveTextContent('Floresta · vida 40 · dano 6 · 2 Madeira (50%)');
+    fireEvent.click(within(row).getByRole('button', { name: 'Editar' }));
+    expect(within(form).getByLabelText('Id')).toHaveAttribute('readonly');
+    set(within(form).getByLabelText('Vida'), '60');
+    fireEvent.click(within(form).getByLabelText('Planície'));
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar criatura' }));
+    const { id: _id, ...edit } = BOAR;
+    await waitFor(() => expect(api.saveCreature).toHaveBeenCalledWith('wild-boar', { ...edit, health: 60, biomes: ['FOREST', 'PLAINS'] }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Criatura "Javali Selvagem" gravada. 1 caçada em andamento termina com a criatura anterior.');
+    expect(api.catalog).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar criatura' })).toBeEnabled());
+  });
+
+  it('cria criatura nova com loot adicionado e removido; a recusa do servidor mostra os detalhes', async () => {
+    const api = fakeApi({
+      catalog: jest.fn(() => ok(WILD)),
+      saveCreature: jest
+        .fn()
+        .mockImplementationOnce(() => fail(400, 'INVALID_EDIT', ['criatura rato: inalcançável a partir do personagem novo']))
+        .mockImplementation(() => ok({ activeHunts: 2 })),
+    });
+    const form = await creaturesTab(api);
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar criatura' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Id:');
+    set(within(form).getByLabelText('Id'), 'rato');
+    set(within(form).getByLabelText('Nome'), 'Rato');
+    fireEvent.click(within(form).getByLabelText('Floresta'));
+    set(within(form).getByLabelText('Loot 1'), 'wood');
+    fireEvent.click(within(form).getByRole('button', { name: 'Adicionar loot' }));
+    set(within(form).getByLabelText('Loot 2'), 'primitive-axe');
+    set(within(form).getByLabelText('Chance 2 (%)'), '5');
+    fireEvent.click(within(form).getByRole('button', { name: 'Remover loot 1' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar criatura' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('inalcançável a partir do personagem novo');
+    expect(api.saveCreature).toHaveBeenCalledWith('rato', expect.objectContaining({ name: 'Rato', biomes: ['FOREST'], loot: [{ itemId: 'primitive-axe', chance: 0.05, quantity: 1 }] }));
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Salvar criatura' })).toBeEnabled());
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar criatura' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('2 caçadas em andamento terminam com a criatura anterior.');
+  });
+
+  it('tela única (DEC-55) no celular: lista ou formulário; servidor sem criaturas mostra a lista vazia', async () => {
+    await creaturesTab(fakeApi());
+    expect(screen.getByText('Nenhuma criatura no servidor.')).toBeInTheDocument();
+    expect(screen.getByTestId('creatures-form')).toHaveClass('hidden', 'md:block');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar criatura' }));
+    expect(screen.getByTestId('creatures-list')).toHaveClass('hidden', 'md:block');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar à lista' }));
+    expect(screen.getByTestId('creatures-list')).not.toHaveClass('hidden');
   });
 });
 
@@ -248,6 +319,15 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     expect(within(form).getByLabelText('Id')).toHaveValue('');
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar item' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Id:');
+
+    // arma (spec 006 FR-009): dano e atributo vão juntos
+    set(within(form).getByLabelText('Id'), 'club');
+    set(within(form).getByLabelText('Nome'), 'Porrete');
+    set(within(form).getByLabelText('Tipo'), 'WEAPON');
+    set(within(form).getByLabelText('Dano da arma (opcional)'), '5,5');
+    set(within(form).getByLabelText('Atributo da arma'), 'strength');
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar item' }));
+    await waitFor(() => expect(api.saveItem).toHaveBeenLastCalledWith('club', { name: 'Porrete', type: 'WEAPON', weightGrams: 0, weaponDamage: 5.5, weaponAttribute: 'strength' }));
 
     openTab('Auditoria');
     expect(await screen.findByText('Cadeia íntegra')).toBeInTheDocument();

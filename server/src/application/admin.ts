@@ -3,16 +3,21 @@
  * transação, um registro de auditoria com o estado anterior e o novo (não-repúdio).
  */
 import type { RecipeDefinition } from '../domain/content';
-import { type ReachGraph, recipeErrors, unreachableRecipes } from '../domain/game-content';
+import { type CreatureContent, creatureErrors, type ReachGraph, recipeErrors } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
-import { type ItemEdit, type TileEdit, validateItemEdit, validateTileEdit } from '../domain/admin-edits';
-import type { AdminUnitOfWork, AuditRecord, ContentGraph } from './admin-ports';
+import { isAttribute, type ItemEdit, type TileEdit, validateItemEdit, validateTileEdit } from '../domain/admin-edits';
+import { type AdminContent, newlyUnreachable, replaceById } from './admin-reach';
+import type { AdminItem, AdminUnitOfWork, AuditRecord, ContentGraph } from './admin-ports';
 import type { PlayerRole } from './identity-ports';
 import type { Clock } from './ports';
+
+export type { AdminContent } from './admin-reach';
 
 export interface AdminDeps {
   readonly admin: AdminUnitOfWork;
   readonly clock: Clock;
+  /** Sem ele, os editores não checam a alcançabilidade com caçada e o de criaturas não conhece biomas. */
+  readonly content?: AdminContent;
 }
 
 export interface Actor {
@@ -63,13 +68,35 @@ export async function editItem(
   if (actor.role !== 'admin') return FORBIDDEN;
   const details = validateItemEdit(edit);
   if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details };
+  const after = itemOf(itemId, edit);
   return deps.admin.runAdmin(async (store) => {
+    const unreachable = deps.content ? await itemReach(await store.contentGraph(), deps.content, after) : [];
+    if (unreachable.length > 0) return { ok: false, reason: 'INVALID_EDIT', details: unreachable } as const;
     const before = await store.getItem(itemId);
-    const after = { id: itemId, name: edit.name.trim(), type: edit.type, weightGrams: edit.weightGrams, toolTag: edit.toolTag ?? null, toolSpeed: edit.toolSpeed ?? null };
     if ((await store.upsertItem(after)) === 'WEIGHT_OVERFLOW') return { ok: false, reason: 'WEIGHT_OVERFLOW' } as const;
     await store.appendAudit({ actorPlayerId: actor.playerId, action: 'ITEM_UPSERT', target: itemId, before, after, occurredAt: deps.clock.now() });
     return { ok: true } as const;
   });
+}
+
+function itemOf(id: string, edit: ItemEdit): AdminItem {
+  return {
+    id,
+    name: edit.name.trim(),
+    type: edit.type,
+    weightGrams: edit.weightGrams,
+    toolTag: edit.toolTag ?? null,
+    toolSpeed: edit.toolSpeed ?? null,
+    ...(edit.weaponDamage !== undefined && isAttribute(edit.weaponAttribute) ? { weaponDamage: edit.weaponDamage, weaponAttribute: edit.weaponAttribute } : {}),
+    ...(edit.armorValue !== undefined ? { armorValue: edit.armorValue } : {}),
+  };
+}
+
+/** Arma mais fraca, ferramenta trocada: a edição do item também pode deixar algo inalcançável (spec 006 FR-010). */
+async function itemReach(graph: ContentGraph, content: AdminContent, item: AdminItem): Promise<string[]> {
+  const { id, toolTag, weaponDamage, weaponAttribute, armorValue } = item;
+  const reachItem = { id, toolTag, ...(weaponDamage !== undefined ? { weaponDamage, weaponAttribute } : {}), ...(armorValue !== undefined ? { armorValue } : {}) };
+  return newlyUnreachable(graph, content.template, content.combat, { items: replaceById(graph.items, reachItem) });
 }
 
 /** Receita como o editor a envia: o id vem da rota. */
@@ -93,7 +120,7 @@ export async function editRecipe(
   const after: RecipeDefinition = { ...edit, id: recipeId, name: edit.name.trim() };
   return deps.admin.runAdmin(async (store) => {
     const graph = await store.contentGraph();
-    const details = recipeEditErrors(graph, start, after);
+    const details = recipeEditErrors(graph, start, after, deps.content?.combat);
     if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details } as const;
     const before = await store.getRecipe(recipeId);
     await store.upsertRecipe(after);
@@ -102,14 +129,46 @@ export async function editRecipe(
   });
 }
 
-function recipeEditErrors(graph: ContentGraph, start: ReachStart, recipe: RecipeDefinition): string[] {
+function recipeEditErrors(graph: ContentGraph, start: ReachStart, recipe: RecipeDefinition, combat: AdminContent['combat'] | undefined): string[] {
   const tags = new Set(graph.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])));
   const errors = recipeErrors(recipe, new Set(graph.skillIds), new Set(graph.items.map((i) => i.id)), tags);
   if (errors.length > 0) return errors;
-  const reach = (recipes: readonly RecipeDefinition[]) => new Set(unreachableRecipes({ ...graph, characterTemplate: start, recipes }));
-  const was = reach(graph.recipes);
-  const now = reach([...graph.recipes.filter((r) => r.id !== recipe.id), recipe]);
-  return [...now].filter((id) => !was.has(id)).map((id) => `receita ${id}: inalcançável a partir do personagem novo`);
+  // material de caça conta como fonte quando há o bloco de combate (spec 006 FR-010)
+  return newlyUnreachable(graph, start, combat, { recipes: [...graph.recipes.filter((r) => r.id !== recipe.id), recipe] });
+}
+
+/** Criatura como o editor a envia: o id vem da rota. */
+export type CreatureEdit = Omit<CreatureContent, 'id'>;
+
+/**
+ * Editor de Criaturas (spec 006 FR-014). Valida como o carregador (FR-001) e recusa a edição que deixa criatura ou
+ * receita inalcançável (FR-010). Mundo vivo: caçadas em andamento terminam com a criatura do início; a resposta diz
+ * quantas são, para o editor avisar.
+ */
+export async function editCreature(
+  deps: AdminDeps,
+  actor: Actor,
+  creatureId: string,
+  edit: CreatureEdit,
+): Promise<{ ok: true; activeHunts: number } | Forbidden | Invalid> {
+  if (actor.role !== 'admin') return FORBIDDEN;
+  const after: CreatureContent = { ...edit, id: creatureId, name: edit.name.trim() };
+  return deps.admin.runAdmin(async (store) => {
+    const graph = await store.contentGraph();
+    const details = creatureEditErrors(graph, deps.content, after);
+    if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details } as const;
+    const before = await store.getCreature(creatureId);
+    await store.upsertCreature(after);
+    await store.appendAudit({ actorPlayerId: actor.playerId, action: 'CREATURE_UPSERT', target: creatureId, before, after, occurredAt: deps.clock.now() });
+    return { ok: true, activeHunts: await store.countActiveHunts(creatureId) } as const;
+  });
+}
+
+function creatureEditErrors(graph: ContentGraph, content: AdminContent | undefined, creature: CreatureContent): string[] {
+  const traversal = new Map((content?.biomes ?? []).map((b) => [b.id, b.traversal]));
+  const errors = creatureErrors(creature, traversal, new Set(graph.items.map((i) => i.id)));
+  if (errors.length > 0 || !content) return errors;
+  return newlyUnreachable(graph, content.template, content.combat, { creatures: replaceById(graph.creatures ?? [], creature) });
 }
 
 /** Verificação de integridade da trilha (cadeia SHA-256) sob demanda. */

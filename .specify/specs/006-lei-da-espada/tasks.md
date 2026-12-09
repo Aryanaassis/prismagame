@@ -55,7 +55,17 @@
 
 ## Incremento 6 — Editor
 
-- [ ] T-601: Editor de Criaturas e campos de combate no Editor de Itens, com auditoria
+- [x] T-601: Editor de Criaturas e campos de combate no Editor de Itens, com auditoria
+  - Evidência (2026-12-09): testes antes, nos dois lados. No servidor, `creature-editor.test.ts` falhou por não existir `editCreature`; as validações novas do domínio e os contratos também falharam. No cliente, `creature-draft.test.ts` falhou por não existir o módulo, com mais 9 falhas no editor, na API e na tela. Depois, tudo verde
+  - Bug latente corrigido: o Editor de Itens só aceitava TOOL, RESOURCE, CONSUMABLE e EQUIPMENT. Salvar a Lança (WEAPON) ou o Gibão (ARMOR) seria recusado. Os tipos WEAPON e ARMOR entraram nos dois lados
+  - Editor de Itens: dano e atributo da arma, ou armadura (os dois juntos são recusados, como no carregador), com limites (dano até 10.000, armadura até 100.000). O item é gravado inteiro, então tirar os campos deixa de ser arma; isso encerra a preservação provisória do incremento 4. A tabela ganhou a coluna Combate ("dano 8 (Destreza)", "armadura 60")
+  - Alcançabilidade nos editores (FR-010, `admin-reach.ts`): os três editores recusam a edição que deixa criatura ou receita inalcançável a partir do personagem novo, contando a caçada. Isso resolve a pendência do T-401: uma receita nova com Pele de Javali agora é aceita. O Editor de Itens também passou a checar (antes não checava nem a troca de ferramenta). Criatura nova que o personagem novo não vence é recusada, como a receita nova inalcançável
+  - Trava de peso do Editor de Itens: conta o pior loot das caçadas em andamento (memória e SQL), resolvendo a outra pendência do T-401
+  - Editor de Criaturas: `PUT /v1/admin/creatures/:id` (200 `{activeHunts}`, 400 com detalhes, 401, 403), validação do carregador (`creatureErrors`, agora exportado), auditoria `CREATURE_UPSERT` (migração 015), mundo vivo avisado antes e depois de gravar ("1 caçada em andamento termina com a criatura anterior"). Aba nova no `/editor`, com biomas de terra em caixas de marcar, loot por linha e números nas unidades do designer
+  - Prova ao vivo (Chrome, servidor dev em memória com `alpha.json` e uma conta admin de teste gerada na hora e apagada depois): a aba lista Javali e Filhote de Lobo com o resumo; editar a vida do Javali de 40 para 45 gravou, auditou (antes 40, depois 45) e o catálogo passou a mostrar 45; vida 100.000 foi recusada com "criatura wild-boar: inalcançável…; receita leather-jerkin: inalcançável…"; salvar a Lança como WEAPON deu 204; a tabela de itens mostrou a coluna Combate. Tela única no desktop (1280×585): página com 0 px de rolagem
+  - Não medido ao vivo: o celular. A janela do Chrome não aceitou o redimensionamento desta vez (continuou 1280×585); o comportamento lista ou formulário está coberto pelos testes de tela
+  - Achado de interface (para o T-701): com os 28 biomas de terra do `alpha.json`, o formulário de criatura passa 323 px da altura da coluna em 1280×585 e rola dentro da própria área (a página não rola). As receitas têm a mesma rede de segurança, mas não chegam a usá-la. Opções: recolher os biomas num seletor, ou mostrar só os escolhidos com um "adicionar bioma"
+  - Servidor 642 testes (36 pulados), 99,08% linhas / 94,68% ramos; `admin-reach.ts` e `admin-edits.ts` 100%; `tsc` limpo. Cliente 432 testes; Gauntlet 0 regressões (uma violação de aninhamento no esquema do loot, apontada e corrigida); validador PASS
 
 ## Incremento 7 — Verificação
 

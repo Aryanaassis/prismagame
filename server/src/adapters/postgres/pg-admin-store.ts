@@ -5,7 +5,7 @@ import type { RecipeDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
 import { chainHash, firstBrokenLink, GENESIS_HASH } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
-import { RECIPE_SELECT, RESOURCE_SELECT, type RecipeRow, type ResourceRow, toRecipe, toResource } from './pg-rows';
+import { CREATURE_SELECT, type CreatureRow, RECIPE_SELECT, RESOURCE_SELECT, type RecipeRow, type ResourceRow, toCreature, toRecipe, toResource } from './pg-rows';
 import type { SqlDatabase, SqlTx } from './sql';
 
 const ms = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
@@ -56,6 +56,28 @@ export async function upsertRecipeRow(tx: SqlTx, r: RecipeDefinition): Promise<v
 }
 
 const ACTIVE_CRAFT = `action_type = 'CRAFT' AND status IN ('PENDING', 'RESOLVING')`;
+const ACTIVE_HUNT = `action_type = 'HUNT' AND status IN ('PENDING', 'RESOLVING')`;
+
+/** Colunas de `items.effects` que o editor e o grafo leem (ferramenta, arma, armadura). */
+const EFFECT_COLUMNS = `effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed,
+  (effects->>'weapon_damage')::float8 AS weapon_damage, effects->>'weapon_attribute' AS weapon_attribute, (effects->>'armor_value')::float8 AS armor_value`;
+
+interface EffectRow {
+  item_key: string;
+  tool_tag: string | null;
+  tool_speed: number | null;
+  weapon_damage: number | null;
+  weapon_attribute: AttributeId | null;
+  armor_value: number | null;
+}
+
+/** Só os campos de combate presentes (o item que não é arma não tem `weaponDamage`). */
+function combatOf(r: EffectRow): Pick<AdminItem, 'weaponDamage' | 'weaponAttribute' | 'armorValue'> {
+  return {
+    ...(r.weapon_damage !== null && r.weapon_attribute !== null ? { weaponDamage: r.weapon_damage, weaponAttribute: r.weapon_attribute } : {}),
+    ...(r.armor_value !== null ? { armorValue: r.armor_value } : {}),
+  };
+}
 
 /**
  * Quantos personagens passariam do máximo com o novo peso ($2) do item ($1): inventário recalculado mais o pior caso
@@ -67,7 +89,11 @@ const OVERFLOW_SQL = `WITH nw AS (SELECT item_key, CASE WHEN item_key = $1 THEN 
   pending AS (SELECT j.character_id, GREATEST(
       COALESCE((SELECT nw.w FROM nw WHERE nw.item_key = j.craft->'recipe'->>'outputItemId'), 0) * (j.craft->'recipe'->>'outputQuantity')::int,
       COALESCE((SELECT SUM(nw.w * (s->>'quantity')::int) FROM jsonb_array_elements(j.craft->'consumed') s JOIN nw ON nw.item_key = s->>'itemId'), 0)
-    ) AS grams FROM action_jobs j WHERE ${ACTIVE_CRAFT})
+    ) AS grams FROM action_jobs j WHERE ${ACTIVE_CRAFT}
+    UNION ALL
+    -- caçada: todo o loot possível (spec 006); o personagem tem no máximo um job ativo
+    SELECT j.character_id, COALESCE((SELECT SUM(nw.w * (l->>'quantity')::int) FROM jsonb_array_elements(j.hunt->'creature'->'loot') l
+      JOIN nw ON nw.item_key = l->>'itemId'), 0) FROM action_jobs j WHERE ${ACTIVE_HUNT})
   SELECT count(*) AS n FROM characters c LEFT JOIN inv ON inv.character_id = c.id LEFT JOIN pending p ON p.character_id = c.id
    WHERE (p.character_id IS NOT NULL OR c.id IN (SELECT ci.character_id FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE i.item_key = $1))
      AND COALESCE(inv.grams, 0) + COALESCE(p.grams, 0) > c.inventory_weight_max`;
@@ -107,13 +133,12 @@ export class PgAdminStore implements AdminStore {
   }
 
   async getItem(itemId: string): Promise<AdminItem | null> {
-    const { rows } = await this.tx.query<{ item_key: string; item_name: string; item_type: string; weight: number; tool_tag: string | null; tool_speed: number | null }>(
-      `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed
-         FROM items WHERE item_key = $1 FOR UPDATE`,
+    const { rows } = await this.tx.query<EffectRow & { item_name: string; item_type: string; weight: number }>(
+      `SELECT item_key, item_name, item_type, weight, ${EFFECT_COLUMNS} FROM items WHERE item_key = $1 FOR UPDATE`,
       [itemId],
     );
     const r = rows[0];
-    return r ? { id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag, toolSpeed: r.tool_speed } : null;
+    return r ? { id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag, toolSpeed: r.tool_speed, ...combatOf(r) } : null;
   }
 
   async upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'> {
@@ -122,8 +147,7 @@ export class PgAdminStore implements AdminStore {
     await this.tx.query(
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $2, $3, $4, TRUE, $5)
        ON CONFLICT (item_key) DO UPDATE SET item_name = EXCLUDED.item_name, item_type = EXCLUDED.item_type, weight = EXCLUDED.weight,
-         -- o editor ainda não edita arma e armadura (spec 006 T-601): troca só a ferramenta e preserva o resto
-         effects = NULLIF((COALESCE(items.effects, '{}'::jsonb) - 'tool_tag' - 'tool_speed') || COALESCE(EXCLUDED.effects, '{}'::jsonb), '{}'::jsonb)`,
+         effects = EXCLUDED.effects`,
       [item.id, item.name, item.type, item.weightGrams, itemEffects(item)],
     );
     await this.tx.query(
@@ -146,15 +170,31 @@ export class PgAdminStore implements AdminStore {
 
   async contentGraph(): Promise<ContentGraph> {
     const skills = await this.tx.query<{ skill_name: string }>('SELECT skill_name FROM skills ORDER BY skill_name');
-    const items = await this.tx.query<{ item_key: string; tool_tag: string | null }>(`SELECT item_key, effects->>'tool_tag' AS tool_tag FROM items ORDER BY item_key`);
+    const items = await this.tx.query<EffectRow>(`SELECT item_key, ${EFFECT_COLUMNS} FROM items ORDER BY item_key`);
     const resources = await this.tx.query<ResourceRow>(`${RESOURCE_SELECT} ORDER BY rd.id`);
     const recipes = await this.tx.query<RecipeRow>(`${RECIPE_SELECT} ORDER BY rd.id`);
+    const creatures = await this.tx.query<CreatureRow>(`${CREATURE_SELECT} ORDER BY id`);
     return {
       skillIds: skills.rows.map((r) => r.skill_name),
-      items: items.rows.map((r) => ({ id: r.item_key, toolTag: r.tool_tag })),
+      items: items.rows.map((r) => ({ id: r.item_key, toolTag: r.tool_tag, ...combatOf(r) })),
       resources: resources.rows.map(toResource),
       recipes: recipes.rows.map(toRecipe),
+      creatures: creatures.rows.map(toCreature),
     };
+  }
+
+  async getCreature(creatureId: string): Promise<CreatureContent | null> {
+    const { rows } = await this.tx.query<CreatureRow>(`${CREATURE_SELECT} WHERE id = $1 FOR UPDATE`, [creatureId]);
+    return rows[0] ? toCreature(rows[0]) : null;
+  }
+
+  upsertCreature(creature: CreatureContent): Promise<void> {
+    return upsertCreatureRow(this.tx, creature);
+  }
+
+  async countActiveHunts(creatureId: string): Promise<number> {
+    const { rows } = await this.tx.query<{ n: string }>(`SELECT count(*) AS n FROM action_jobs WHERE ${ACTIVE_HUNT} AND hunt->'creature'->>'id' = $1`, [creatureId]);
+    return Number(rows[0]?.n ?? 0);
   }
 
   async countActiveCrafts(recipeId: string): Promise<number> {

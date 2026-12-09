@@ -1,10 +1,11 @@
 /** Portas da administração de conteúdo (FR-013). Separadas do jogo: só o papel admin chega aqui. */
+import type { AttributeId } from '../domain/combat';
 import type { RecipeDefinition } from '../domain/content';
-import type { ReachGraph } from '../domain/game-content';
+import type { CreatureContent, ReachGraph } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
 
 /** CRAFT_MASTERWORK não é edição de admin: é a criação de item de alta qualidade, ação logada (Cap. V 1.2). */
-export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'RECIPE_UPSERT' | 'CRAFT_MASTERWORK';
+export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'RECIPE_UPSERT' | 'CREATURE_UPSERT' | 'CRAFT_MASTERWORK';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;
@@ -35,6 +36,10 @@ export interface AdminItem {
   readonly toolTag: string | null;
   /** Velocidade de coleta (spec 005 Q11); null vale 1. */
   readonly toolSpeed: number | null;
+  /** Arma e armadura (spec 006 FR-009): só presentes no item que é arma ou armadura. */
+  readonly weaponDamage?: number;
+  readonly weaponAttribute?: AttributeId;
+  readonly armorValue?: number;
 }
 
 /** O conteúdo vigente no banco, para validar uma receita editada (FR-001) e a alcançabilidade (FR-016). */
@@ -52,12 +57,18 @@ export interface AdminStore {
   getItem(itemId: string): Promise<AdminItem | null>;
   /**
    * Grava o item e recalcula o peso dos inventários que o contêm; recusa se alguém estouraria o máximo, contando
-   * também o pior caso das criações em andamento (entrega do produto ou devolução dos insumos, spec 005).
+   * também o pior caso das criações em andamento (entrega do produto ou devolução dos insumos, spec 005) e das caçadas
+   * em andamento (todo o loot possível, spec 006). Grava o item inteiro: campo de combate ausente deixa de existir.
    */
   upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'>;
   /** Lê e trava a receita (spec 005 FR-015). */
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
   upsertRecipe(recipe: RecipeDefinition): Promise<void>;
+  /** Lê e trava a criatura (spec 006 FR-014). */
+  getCreature(creatureId: string): Promise<CreatureContent | null>;
+  upsertCreature(creature: CreatureContent): Promise<void>;
+  /** Caçadas em andamento contra a criatura: terminam com a criatura do início. */
+  countActiveHunts(creatureId: string): Promise<number>;
   contentGraph(): Promise<ContentGraph>;
   /** Criações em andamento que começaram com a receita: terminam com a receita do início (FR-015). */
   countActiveCrafts(recipeId: string): Promise<number>;

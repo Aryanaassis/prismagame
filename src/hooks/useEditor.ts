@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { EditorApi } from '@/lib/game-client/api';
 import { buildItemEdit, buildTileEdit, type Built, type ItemDraft, type TileDraft } from '@/lib/game-client/editor';
 import { buildRecipeEdit, type RecipeDraft } from '@/lib/game-client/recipe-draft';
+import { buildCreatureEdit, type CreatureDraft } from '@/lib/game-client/creature-draft';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
@@ -175,6 +176,32 @@ function useEditorWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, dat
   return { saveTile, deleteTile, saveItem, saveRecipe };
 }
 
+/** Editor de Criaturas (spec 006 FR-014): grava, avisa as caçadas em andamento e relê o catálogo. */
+function useCreatureWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, data: ReturnType<typeof useEditorData>) {
+  const { check, done, setError } = fb;
+  const { loadCatalog } = data;
+  const accept = useAccept(setError);
+  const saveCreature = useCallback(
+    async (draft: CreatureDraft): Promise<boolean> => {
+      const built = buildCreatureEdit(draft);
+      if (!accept(built)) return false;
+      const result = await api.saveCreature(built.value.id, built.value.edit);
+      if (!check(result)) return false;
+      done(`Criatura "${built.value.edit.name}" gravada.${huntsNotice(result.data.activeHunts)}`);
+      await loadCatalog();
+      return true;
+    },
+    [accept, api, check, done, loadCatalog],
+  );
+  return { saveCreature };
+}
+
+/** Mundo vivo: quem já está caçando termina com a criatura do início. */
+function huntsNotice(activeHunts: number): string {
+  if (activeHunts === 0) return '';
+  return activeHunts === 1 ? ' 1 caçada em andamento termina com a criatura anterior.' : ` ${activeHunts} caçadas em andamento terminam com a criatura anterior.`;
+}
+
 /** Mundo vivo (DEC-48): quem já está criando termina com a receita do início. */
 function livingWorldNotice(activeCrafts: number): string {
   if (activeCrafts === 0) return '';
@@ -186,9 +213,10 @@ export function useEditor(api: EditorApi, initialRadius = 6) {
   const data = useEditorData(api, fb.check, initialRadius);
   const session = useEditorSession(api, fb, data);
   const writes = useEditorWrites(api, fb, data);
+  const creatures = useCreatureWrites(api, fb, data);
   const { phase, error, notice, dismiss } = fb;
   const { catalog, view, region, audit, loadRegion, loadAudit } = data;
-  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes };
+  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures };
 }
 
 export type EditorSession = ReturnType<typeof useEditor>;

@@ -55,7 +55,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
   const app = buildHttpServer({
     game: world.deps,
     queries: world.uow.queries(),
-    admin: { admin: world.uow, clock: world.clock },
+    admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES } },
     moveTimeMs: 3000,
     biomes: BIOMES,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -573,6 +573,38 @@ describe('API HTTP — editores (admin)', () => {
     expect((await put(admin, { ...recipe, inputs: { 'não id': 1 } })).statusCode).toBe(400);
     expect((await put(player, recipe)).statusCode).toBe(403);
     expect((await put({}, recipe)).statusCode).toBe(401);
+  });
+
+  it('Editor de Criaturas: cria, audita, aparece no catálogo e recusa o inválido (spec 006 FR-014)', async () => {
+    const { app, admin, player } = await asAdmin();
+    const { id: _id, ...boar } = BOAR;
+    // o catálogo de teste tem Montanha e Mar; fraca o bastante para o personagem novo vencer de punhos (FR-010)
+    const creature = { ...boar, name: 'Javali Velho', biomes: ['MOUNTAIN'], health: 4, damage: 1, loot: [{ itemId: 'wood', chance: 0.5, quantity: 1 }] };
+    const put = (headers: Record<string, string>, payload: object) => request(app, { method: 'PUT', url: '/v1/admin/creatures/old-boar', headers, payload });
+    const ok = await put(admin, creature);
+    expect(ok.json()).toEqual({ activeHunts: 0 });
+    expect(ok.statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().creatures.map((c: { id: string }) => c.id)).toEqual(['old-boar', 'wild-boar']);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/audit?limit=1', headers: admin })).json().entries[0]).toMatchObject({ action: 'CREATURE_UPSERT', target: 'old-boar' });
+
+    const invalid = await put(admin, { ...creature, biomes: ['WATER'] });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'INVALID_EDIT', details: ['criatura old-boar: bioma WATER não é terra'] });
+    expect((await put(admin, { ...creature, extra: 1 })).statusCode).toBe(400);
+    expect((await put(admin, { ...creature, loot: [{ itemId: 'wood', chance: 1 }] })).statusCode).toBe(400);
+    expect((await put(player, creature)).statusCode).toBe(403);
+    expect((await put({}, creature)).statusCode).toBe(401);
+  });
+
+  it('Editor de Itens: arma e armadura passam pela rota (spec 006 FR-009)', async () => {
+    const { app, admin, world } = await asAdmin();
+    const put = (payload: object) => request(app, { method: 'PUT', url: '/v1/admin/items/club', headers: admin, payload });
+    expect((await put({ name: 'Porrete', type: 'WEAPON', weightGrams: 1500, weaponDamage: 5, weaponAttribute: 'strength' })).statusCode).toBe(204);
+    expect(world.uow.snapshot().items.club).toMatchObject({ type: 'WEAPON', weaponDamage: 5, weaponAttribute: 'strength' });
+    expect((await put({ name: 'Porrete', type: 'WEAPON', weightGrams: 1500, weaponDamage: 5 })).json()).toEqual({
+      error: 'INVALID_EDIT',
+      details: ['arma exige dano > 0 e um atributo (strength, dexterity, intelligence, constitution); dano até 10.000'],
+    });
   });
 
   it('erros mapeados: 400 com detalhes, 404, 409', async () => {

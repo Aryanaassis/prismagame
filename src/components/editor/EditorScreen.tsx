@@ -12,6 +12,7 @@ import type { Axial } from '@/lib/game-client/protocol';
 import { AuditPanel } from './AuditPanel';
 import { ItemsPanel } from './ItemsPanel';
 import { RecipesPanel } from './RecipesPanel';
+import { CreaturesPanel } from './CreaturesPanel';
 import { RegionMap } from './RegionMap';
 import { TileForm } from './TileForm';
 
@@ -137,6 +138,7 @@ function EditorTabs({ editor }: { editor: EditorSession }) {
         <TabsTrigger value="mapa">Editor Cartográfico</TabsTrigger>
         <TabsTrigger value="itens">Editor de Itens</TabsTrigger>
         <TabsTrigger value="receitas">Editor de Receitas</TabsTrigger>
+        <TabsTrigger value="criaturas">Editor de Criaturas</TabsTrigger>
         <TabsTrigger value="auditoria">Auditoria</TabsTrigger>
       </TabsList>
       <TabsContent value="mapa" className="min-h-0 flex-1">
@@ -147,6 +149,9 @@ function EditorTabs({ editor }: { editor: EditorSession }) {
       </TabsContent>
       <TabsContent value="receitas" className="min-h-0 flex-1">
         {editor.catalog ? <RecipesPanel catalog={editor.catalog} onSave={editor.saveRecipe} /> : null}
+      </TabsContent>
+      <TabsContent value="criaturas" className="min-h-0 flex-1">
+        {editor.catalog ? <CreaturesPanel catalog={editor.catalog} onSave={editor.saveCreature} /> : null}
       </TabsContent>
       <TabsContent value="auditoria" className="min-h-0 flex-1">
         <AuditPanel audit={editor.audit} onRefresh={editor.loadAudit} />

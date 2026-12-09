@@ -125,6 +125,42 @@ export const itemEditBody = {
     weightGrams: { type: 'integer' },
     toolTag: { type: 'string', maxLength: 30 },
     toolSpeed: { type: 'number' },
+    weaponDamage: { type: 'number' },
+    weaponAttribute: { type: 'string', maxLength: 30 },
+    armorValue: { type: 'number' },
+  },
+} as const;
+
+export const creatureParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['creatureId'],
+  properties: { creatureId: ID },
+} as const;
+
+const lootEntry = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['itemId', 'chance', 'quantity'],
+  properties: { itemId: ID, chance: { type: 'number' }, quantity: { type: 'integer', maximum: 1_000 } },
+} as const;
+
+export const creatureEditBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'biomes', 'skill', 'health', 'damage', 'attribute', 'armor', 'huntTimeMs', 'loot', 'gainChance', 'gainAmount'],
+  properties: {
+    name: { type: 'string', maxLength: 100 },
+    biomes: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 30 } },
+    skill: { type: 'integer' },
+    health: { type: 'integer', maximum: 1_000_000 },
+    damage: { type: 'number' },
+    attribute: { type: 'number' },
+    armor: { type: 'number' },
+    huntTimeMs: { type: 'integer', maximum: 86_400_000 },
+    loot: { type: 'array', maxItems: 20, items: lootEntry },
+    gainChance: { type: 'number' },
+    gainAmount: { type: 'integer' },
   },
 } as const;
 

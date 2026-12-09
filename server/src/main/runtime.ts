@@ -70,7 +70,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const app = buildHttpServer({
     game,
     queries: deps.queries,
-    admin: { admin: deps.admin, clock },
+    admin: { admin: deps.admin, clock, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
     moveTimeMs: deps.content.moveTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
     isPlayerOnline: (playerId) => isConnected(playerId),

@@ -33,7 +33,7 @@ export interface ItemDefinition {
 }
 
 /** Só os números de combate de um item (o Editor de Itens ainda não os edita: são preservados, spec 006 T-601). */
-export function combatFields(item: ItemDefinition | undefined): Pick<ItemDefinition, 'weaponDamage' | 'weaponAttribute' | 'armorValue'> {
+export function combatFields(item: Pick<ItemDefinition, "weaponDamage" | "weaponAttribute" | "armorValue"> | undefined): Pick<ItemDefinition, 'weaponDamage' | 'weaponAttribute' | 'armorValue'> {
   if (!item) return {};
   return {
     ...(item.weaponDamage !== undefined ? { weaponDamage: item.weaponDamage } : {}),

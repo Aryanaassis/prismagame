@@ -81,10 +81,30 @@ export interface HuntOptions {
   readonly creatures: readonly HuntOption[];
 }
 
-/** O cliente só precisa do nome; o resto da criatura é do servidor e do editor. */
-export interface CatalogCreature {
-  readonly id: string;
+/** Loot da criatura: chance em (0, 1]. */
+export interface LootEntry {
+  readonly itemId: string;
+  readonly chance: number;
+  readonly quantity: number;
+}
+
+/** Criatura como o Editor de Criaturas a envia (spec 006 FR-014): o id vai na rota. Skill e ganho em ×10. */
+export interface CreatureEdit {
   readonly name: string;
+  readonly biomes: readonly string[];
+  readonly skill: number;
+  readonly health: number;
+  readonly damage: number;
+  readonly attribute: number;
+  readonly armor: number;
+  readonly huntTimeMs: number;
+  readonly loot: readonly LootEntry[];
+  readonly gainChance: number;
+  readonly gainAmount: number;
+}
+
+export interface CatalogCreature extends CreatureEdit {
+  readonly id: string;
 }
 
 export interface Tile {
@@ -108,6 +128,10 @@ export interface CatalogItem {
   readonly toolTag: string | null;
   /** Velocidade de coleta da ferramenta (spec 005 Q11); ausente ou null vale 1. */
   readonly toolSpeed?: number | null;
+  /** Arma e armadura (spec 006 FR-009). Opcionais: servidores anteriores à Lei da Espada não mandam. */
+  readonly weaponDamage?: number | null;
+  readonly weaponAttribute?: string | null;
+  readonly armorValue?: number | null;
 }
 
 export interface CatalogResource {
@@ -197,6 +221,9 @@ export interface ItemEdit {
   readonly weightGrams: number;
   readonly toolTag?: string;
   readonly toolSpeed?: number;
+  readonly weaponDamage?: number;
+  readonly weaponAttribute?: string;
+  readonly armorValue?: number;
 }
 
 /** Registro da trilha de auditoria (append-only, encadeada por SHA-256). */
