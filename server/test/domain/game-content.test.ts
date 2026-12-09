@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { generateContentWorld, movementRules, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
+import { generateContentWorld, movementRules, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
 
 const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
 
@@ -9,8 +9,28 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
     expect(ALPHA.biomes).toHaveLength(30);
     expect(ALPHA.resources).toHaveLength(3);
-    expect(ALPHA.items.filter((i) => i.toolTag)).toEqual([expect.objectContaining({ id: 'primitive-axe', toolTag: 'axe' })]);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
+  });
+
+  it('Lei da Forja (spec 005 Q9, DEC-56): Artesania em 0,0 no personagem novo e três receitas de madeira e pedra', () => {
+    expect(ALPHA.characterTemplate.skills).toContainEqual({ skillId: 'crafting', value: 0, isLocked: false });
+    expect(ALPHA.items.filter((i) => i.toolTag).map((i) => [i.id, i.toolTag])).toEqual([
+      ['primitive-axe', 'axe'],
+      ['stone-hammer', 'hammer'],
+      ['stone-axe', 'axe'],
+      ['stone-pickaxe', 'pickaxe'],
+    ]);
+    const summary = ALPHA.recipes.map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
+    expect(summary).toEqual([
+      ['stone-hammer', { wood: 1, stone: 2 }, 0, 0, 8000, null],
+      ['stone-axe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
+      ['stone-pickaxe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
+    ]);
+    expect(ALPHA.recipes.every((r) => r.skillId === 'crafting' && r.outputItemId === r.id && r.outputQuantity === 1)).toBe(true);
+  });
+
+  it('alcançabilidade (DEC-48, FR-016): toda receita do conteúdo é possível a partir do personagem novo', () => {
+    expect(unreachableRecipes(ALPHA)).toEqual([]);
   });
 
   const WORLD = generateContentWorld(ALPHA);
@@ -88,7 +108,57 @@ describe('validateContent detecta violações', () => {
     ['teto de skills', { characterTemplate: { ...ALPHA.characterTemplate, skills: [{ skillId: ALPHA.skills[0]!.id, value: 7001, isLocked: false }] } }, /teto total/],
     ['item do template', { characterTemplate: { ...ALPHA.characterTemplate, startingItems: { nada: 1 } } }, /template: item inexistente/],
     ['peso do template', { characterTemplate: { ...ALPHA.characterTemplate, inventoryWeightMax: 1 } }, /acima do peso/],
+    ['receita duplicada', { recipes: [ALPHA.recipes[0]!, ALPHA.recipes[0]!] }, /receita duplicado: stone-hammer/],
+    ['receita sem skill', { recipes: [{ ...ALPHA.recipes[0]!, skillId: 'nada' }] }, /receita stone-hammer: skill inexistente nada/],
+    ['receita com insumo inexistente', { recipes: [{ ...ALPHA.recipes[0]!, inputs: { nada: 1 } }] }, /receita stone-hammer: insumo inexistente nada/],
+    ['receita com quantidade inválida', { recipes: [{ ...ALPHA.recipes[0]!, inputs: { wood: 0 } }] }, /receita stone-hammer: quantidade inválida de wood/],
+    ['receita sem insumos', { recipes: [{ ...ALPHA.recipes[0]!, inputs: {} }] }, /receita stone-hammer: sem insumos/],
+    ['receita com produto inexistente', { recipes: [{ ...ALPHA.recipes[0]!, outputItemId: 'nada' }] }, /receita stone-hammer: produto inexistente nada/],
+    ['receita com produção zero', { recipes: [{ ...ALPHA.recipes[0]!, outputQuantity: 0 }] }, /receita stone-hammer: outputQuantity inválido/],
+    ['receita com dificuldade acima do teto', { recipes: [{ ...ALPHA.recipes[0]!, difficulty: 7001 }] }, /receita stone-hammer: difficulty fora de \[0, 7000\]/],
+    ['receita com mínimo negativo', { recipes: [{ ...ALPHA.recipes[0]!, minSkill: -1 }] }, /receita stone-hammer: minSkill fora de \[0, 7000\]/],
+    ['receita com tempo zero', { recipes: [{ ...ALPHA.recipes[0]!, baseTimeMs: 0 }] }, /receita stone-hammer: baseTimeMs inválido/],
+    ['receita com ferramenta inexistente', { recipes: [{ ...ALPHA.recipes[0]!, requiredToolTag: 'serra' }] }, /receita stone-hammer: nenhuma ferramenta com etiqueta serra/],
+    ['receita com chance > 1', { recipes: [{ ...ALPHA.recipes[0]!, gainChance: 1.5 }] }, /receita stone-hammer: gainChance/],
+    ['receita com ganho fracionário', { recipes: [{ ...ALPHA.recipes[0]!, gainAmount: 0.5 }] }, /receita stone-hammer: gainAmount/],
+    ['receita sem nome', { recipes: [{ ...ALPHA.recipes[0]!, name: ' ' }] }, /receita stone-hammer: sem nome/],
   ])('%s', (_name, patch, message) => {
     expect(broken(patch).join('\n')).toMatch(message);
   });
 });
+
+describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003)', () => {
+  const recipe = ALPHA.recipes[0]!;
+  const unreachable = (patch: Partial<GameContent>) => unreachableRecipes({ ...ALPHA, ...patch });
+
+  it('receita com skill mínima que nada sobe é inalcançável (o caso do projeto antigo, estudo 20 §4.4)', () => {
+    const iron = { ...recipe, id: 'iron-head', skillId: 'smithing', minSkill: 100, gainAmount: 0 };
+    const skills = [...ALPHA.skills, { id: 'smithing', description: 'Forjar metal.', primaryAttribute: 'strength' }];
+    expect(unreachable({ skills, recipes: [...ALPHA.recipes, iron] })).toEqual(['iron-head']);
+    // a mesma receita vira alcançável se outra receita da mesma skill, possível do zero, a faz subir
+    const starter = { ...recipe, id: 'nail', skillId: 'smithing', minSkill: 0 };
+    expect(unreachable({ skills, recipes: [...ALPHA.recipes, iron, starter] })).toEqual([]);
+  });
+
+  it('cadeias: insumo que só sai de outra receita conta quando aquela é alcançável; ciclo sem entrada falha', () => {
+    const handle = { ...recipe, id: 'handle', inputs: { 'stone-axe': 1 } };
+    expect(unreachable({ recipes: [...ALPHA.recipes, handle] })).toEqual([]);
+    const a = { ...recipe, id: 'a', inputs: { b: 1 }, outputItemId: 'a' };
+    const b = { ...recipe, id: 'b', inputs: { a: 1 }, outputItemId: 'b' };
+    const items = [...ALPHA.items, { id: 'a', name: 'A', type: 'RESOURCE', weightGrams: 1 }, { id: 'b', name: 'B', type: 'RESOURCE', weightGrams: 1 }];
+    expect(unreachable({ items, recipes: [...ALPHA.recipes, a, b] })).toEqual(['a', 'b']);
+  });
+
+  it('ferramenta exigida que só sai de receita inalcançável derruba a receita; recurso cuja skill o personagem não tem não dá insumo', () => {
+    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
+    expect(unreachable({ recipes: noHammer })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe']);
+    const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
+    expect(unreachable({ characterTemplate: noMiners })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe']);
+  });
+
+  it('o validador de conteúdo recusa receita inalcançável (o conteúdo ruim nunca chega ao banco)', () => {
+    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
+    expect(validateContent({ ...ALPHA, recipes: noHammer })).toContain('receita stone-hammer: inalcançável a partir do personagem novo');
+  });
+});
+

@@ -13,9 +13,12 @@
 
 ## Incremento 2 — Conteúdo
 
-- [ ] T-201: receitas no esquema e no validador de conteúdo (FR-001)
-- [ ] T-202: `alpha.json`: Artesania, Martelo, Machado e Picareta de Pedra (Q9)
-- [ ] T-203: teste de alcançabilidade (FR-016, SC-003)
+- [x] T-201: receitas no esquema e no validador de conteúdo (FR-001)
+  - Evidência (2026-12-09): `GameContent.recipes` obrigatório; 14 casos de violação novos no `game-content.test.ts`, vermelhos antes. A validação de receita é uma tabela de verificações (`recipeErrors`), para caber na regra de complexidade
+- [x] T-202: `alpha.json`: Artesania, Martelo, Machado e Picareta de Pedra (Q9)
+  - Evidência (2026-12-09): versão `alpha-4`; skill `crafting` (Artesania) em 0,0 no modelo de personagem; três receitas com os valores da Q9 e ganho 30% / +0,1 (mesmo da coleta). Pesos provisórios dos itens novos: Martelo 1,5 kg, Machado e Picareta 2,5 kg. O arquivo foi reescrito pelo Python só depois de conferir que a ida e volta do JSON era idêntica ao original
+- [x] T-203: teste de alcançabilidade (FR-016, SC-003)
+  - Evidência (2026-12-09): `unreachableRecipes` (ponto fixo sobre skill → recurso/receita → item) verde no `alpha.json` e vermelho nos exemplos: skill mínima que nada sobe (o caso do projeto antigo), ciclo sem entrada, ferramenta só de receita inalcançável, recurso sem a skill. O validador recusa conteúdo com receita inalcançável. Servidor: 472 testes, 99,01% linhas / 94,21% ramos. Achado: a picareta não teria efeito, porque a pedra não exige ferramenta; FR-008 esclarecido com `speedToolTag` (incremento 3)
 
 ## Incremento 3 — Inventário por qualidade
 

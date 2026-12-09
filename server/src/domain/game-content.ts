@@ -2,7 +2,7 @@
  * Pacote de conteúdo do jogo (Manifesto Cap. V; spec 001 FR-014; DEC-09 "parâmetros como conteúdo").
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
-import type { CharacterTemplate } from './content';
+import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
 import { SKILL_TOTAL_CAP } from './skills';
 import { type GeneratedHex, generateWorld, validateRules, type WorldGenParams } from './world-gen';
@@ -60,6 +60,8 @@ export interface GameContent {
   readonly skills: readonly SkillContent[];
   readonly items: readonly ItemContent[];
   readonly resources: readonly ResourceContent[];
+  /** Receitas da Lei da Forja (spec 005 FR-001). */
+  readonly recipes: readonly RecipeDefinition[];
   /** 30 biomas (DEC-21); a geografia sai do gerador procedural (spec 002). */
   readonly biomes: readonly BiomeContent[];
   readonly worldRadius: number;
@@ -85,7 +87,8 @@ export function validateContent(c: GameContent): string[] {
   const resources = new Set(c.resources.map((r) => r.id));
   const toolTags = new Set(c.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])));
 
-  for (const [kind, ids] of [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)]] as const) {
+  const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)]] as const;
+  for (const [kind, ids] of kinds) {
     for (const id of duplicates(ids)) errors.push(`${kind} duplicado: ${id}`);
   }
   for (const item of c.items) if (!isNonNegativeInt(item.weightGrams)) errors.push(`item ${item.id}: peso inválido`);
@@ -115,7 +118,84 @@ export function validateContent(c: GameContent): string[] {
   if (!isPositiveInt(c.worldRadius)) errors.push('worldRadius inválido');
   if (!isPositiveInt(c.moveTimeMs)) errors.push('moveTimeMs inválido');
   errors.push(...validateTemplate(c, skills, items));
+  errors.push(...c.recipes.flatMap((r) => recipeErrors(r, skills, items, toolTags)));
+  errors.push(...unreachableRecipes(c).map((id) => `receita ${id}: inalcançável a partir do personagem novo`));
   return errors;
+}
+
+const inSkillRange = (n: number) => Number.isInteger(n) && n >= 0 && n <= SKILL_TOTAL_CAP;
+
+/** Integridade de uma receita (spec 005 FR-001): referências e números válidos. */
+function recipeErrors(r: RecipeDefinition, skills: Set<string>, items: Set<string>, toolTags: Set<string>): string[] {
+  const inputs = Object.entries(r.inputs);
+  const checks: [boolean, string][] = [
+    [!r.name?.trim(), 'sem nome'],
+    [!skills.has(r.skillId), `skill inexistente ${r.skillId}`],
+    [inputs.length === 0, 'sem insumos'],
+    ...inputs.map(([id]): [boolean, string] => [!items.has(id), `insumo inexistente ${id}`]),
+    ...inputs.map(([id, qty]): [boolean, string] => [!isPositiveInt(qty), `quantidade inválida de ${id}`]),
+    [!items.has(r.outputItemId), `produto inexistente ${r.outputItemId}`],
+    [!isPositiveInt(r.outputQuantity), 'outputQuantity inválido'],
+    [!inSkillRange(r.difficulty), `difficulty fora de [0, ${SKILL_TOTAL_CAP}]`],
+    [!inSkillRange(r.minSkill), `minSkill fora de [0, ${SKILL_TOTAL_CAP}]`],
+    [!isPositiveInt(r.baseTimeMs), 'baseTimeMs inválido'],
+    [r.requiredToolTag !== null && !toolTags.has(r.requiredToolTag), `nenhuma ferramenta com etiqueta ${r.requiredToolTag}`],
+    [!(r.gainChance >= 0 && r.gainChance <= 1), 'gainChance fora de [0,1]'],
+    [!isNonNegativeInt(r.gainAmount), 'gainAmount inválido'],
+  ];
+  return checks.filter(([bad]) => bad).map(([, message]) => `receita ${r.id}: ${message}`);
+}
+
+/** O que um personagem novo consegue alcançar: itens possuídos e o nível que cada skill pode atingir. */
+interface Reach {
+  readonly owned: Set<string>;
+  readonly level: Map<string, number>;
+  readonly done: Set<string>;
+}
+
+const grinds = (x: { gainChance: number; gainAmount: number }) => x.gainChance > 0 && x.gainAmount > 0;
+
+/**
+ * Alcançabilidade (DEC-48 regra 1; spec 005 FR-016): ponto fixo sobre o grafo skill → recurso/receita → item.
+ * Uma skill que sobe com o uso (coleta ou receita possível com ganho) alcança o teto; ciclo sem entrada não fecha.
+ * Devolve as receitas inalcançáveis, na ordem do conteúdo.
+ */
+export function unreachableRecipes(c: GameContent): string[] {
+  const t = c.characterTemplate;
+  const reach: Reach = { owned: new Set(Object.keys(t.startingItems)), level: new Map(t.skills.map((s) => [s.skillId, s.value])), done: new Set() };
+  const tagOf = new Map(c.items.map((i) => [i.id, i.toolTag]));
+  const hasTag = (tag: string | null) => tag === null || [...reach.owned].some((id) => tagOf.get(id) === tag);
+  let changed = true;
+  while (changed) {
+    changed = c.resources.map((r) => gatherStep(reach, r, hasTag)).includes(true);
+    changed = c.recipes.map((r) => craftStep(reach, r, hasTag)).includes(true) || changed;
+  }
+  return c.recipes.filter((r) => !reach.done.has(r.id)).map((r) => r.id);
+}
+
+function raise(reach: Reach, skillId: string, source: { gainChance: number; gainAmount: number }): boolean {
+  if (!grinds(source) || reach.level.get(skillId) === SKILL_TOTAL_CAP) return false;
+  reach.level.set(skillId, SKILL_TOTAL_CAP);
+  return true;
+}
+
+/** Coleta exige ter a skill (MISSING_SKILL) e a ferramenta. */
+function gatherStep(reach: Reach, r: ResourceContent, hasTag: (tag: string | null) => boolean): boolean {
+  if (!reach.level.has(r.requiredSkillId) || !hasTag(r.requiredToolTag)) return false;
+  const fresh = !reach.owned.has(r.itemId);
+  reach.owned.add(r.itemId);
+  return raise(reach, r.requiredSkillId, r) || fresh;
+}
+
+/** Criar não exige ter a skill: ausente vale 0 e nasce no primeiro ganho (FR-009). */
+function craftStep(reach: Reach, r: RecipeDefinition, hasTag: (tag: string | null) => boolean): boolean {
+  if (reach.done.has(r.id)) return raise(reach, r.skillId, r);
+  const level = reach.level.get(r.skillId) ?? 0;
+  if (level < r.minSkill || !hasTag(r.requiredToolTag) || !Object.keys(r.inputs).every((id) => reach.owned.has(id))) return false;
+  reach.done.add(r.id);
+  reach.owned.add(r.outputItemId);
+  raise(reach, r.skillId, r);
+  return true;
 }
 
 function validateTemplate(c: GameContent, skills: Set<string>, items: Set<string>): string[] {

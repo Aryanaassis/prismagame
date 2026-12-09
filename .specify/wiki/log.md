@@ -231,3 +231,4 @@
 
 - PO: "aprovado" (valores provisórios de Q1–Q10 valem até calibrar) e "vamos seguir o manifesto" sobre o zoom: o hexágono é a menor unidade; aproximar mostra o conteúdo do hexágono, afastar agrega (DEC-57). O mapa interno do projeto antigo fica fora.
 - Incremento 1: regras puras da Forja (`quality.ts`, `craft.ts`), com testes antes e propriedades de monotonia; 100% de cobertura nos dois.
+- Incremento 2: receitas no conteúdo (`alpha-4`), validador e alcançabilidade (DEC-48 regra 1); conteúdo com receita inalcançável não carrega. Achado: a picareta precisava de uma "ferramenta que acelera" no recurso (FR-008 esclarecido).

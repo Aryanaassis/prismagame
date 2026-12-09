@@ -1,5 +1,5 @@
 {
-  "version": "alpha-3",
+  "version": "alpha-4",
   "skills": [
     {
       "id": "woodcutting",
@@ -14,6 +14,11 @@
     {
       "id": "foraging",
       "description": "Colher frutas silvestres.",
+      "primaryAttribute": "dexterity"
+    },
+    {
+      "id": "crafting",
+      "description": "Criar ferramentas e objetos a partir de materiais (Lei da Forja).",
       "primaryAttribute": "dexterity"
     }
   ],
@@ -42,6 +47,27 @@
       "name": "Frutas",
       "type": "RESOURCE",
       "weightGrams": 200
+    },
+    {
+      "id": "stone-hammer",
+      "name": "Martelo de Pedra",
+      "type": "TOOL",
+      "weightGrams": 1500,
+      "toolTag": "hammer"
+    },
+    {
+      "id": "stone-axe",
+      "name": "Machado de Pedra",
+      "type": "TOOL",
+      "weightGrams": 2500,
+      "toolTag": "axe"
+    },
+    {
+      "id": "stone-pickaxe",
+      "name": "Picareta de Pedra",
+      "type": "TOOL",
+      "weightGrams": 2500,
+      "toolTag": "pickaxe"
     }
   ],
   "resources": [
@@ -75,6 +101,59 @@
       "baseTimeMs": 4000,
       "yieldBase": 2,
       "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    }
+  ],
+  "recipes": [
+    {
+      "id": "stone-hammer",
+      "name": "Martelo de Pedra",
+      "skillId": "crafting",
+      "difficulty": 0,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 1,
+        "stone": 2
+      },
+      "outputItemId": "stone-hammer",
+      "outputQuantity": 1,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "stone-axe",
+      "name": "Machado de Pedra",
+      "skillId": "crafting",
+      "difficulty": 50,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 2,
+        "stone": 3
+      },
+      "outputItemId": "stone-axe",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "stone-pickaxe",
+      "name": "Picareta de Pedra",
+      "skillId": "crafting",
+      "difficulty": 50,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 2,
+        "stone": 3
+      },
+      "outputItemId": "stone-pickaxe",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": "hammer",
       "gainChance": 0.3,
       "gainAmount": 1
     }
@@ -736,6 +815,11 @@
       {
         "skillId": "foraging",
         "value": 100,
+        "isLocked": false
+      },
+      {
+        "skillId": "crafting",
+        "value": 0,
         "isLocked": false
       }
     ],
