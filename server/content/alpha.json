@@ -1,5 +1,5 @@
 {
-  "version": "alpha-4",
+  "version": "alpha-5",
   "skills": [
     {
       "id": "woodcutting",
@@ -20,6 +20,16 @@
       "id": "crafting",
       "description": "Criar ferramentas e objetos a partir de materiais (Lei da Forja).",
       "primaryAttribute": "dexterity"
+    },
+    {
+      "id": "combat",
+      "description": "Lutar em caçadas: acerto e rapidez da caçada (Lei da Espada).",
+      "primaryAttribute": "strength"
+    },
+    {
+      "id": "defense",
+      "description": "Evitar os golpes das criaturas (Lei da Espada).",
+      "primaryAttribute": "constitution"
     }
   ],
   "items": [
@@ -70,6 +80,39 @@
       "weightGrams": 2500,
       "toolTag": "pickaxe",
       "toolSpeed": 1.15
+    },
+    {
+      "id": "stone-spear",
+      "name": "Lança de Pedra",
+      "type": "WEAPON",
+      "weightGrams": 2000,
+      "weaponDamage": 8,
+      "weaponAttribute": "dexterity"
+    },
+    {
+      "id": "leather-jerkin",
+      "name": "Gibão de Couro",
+      "type": "ARMOR",
+      "weightGrams": 3000,
+      "armorValue": 60
+    },
+    {
+      "id": "boar-hide",
+      "name": "Pele de Javali",
+      "type": "RESOURCE",
+      "weightGrams": 800
+    },
+    {
+      "id": "raw-meat",
+      "name": "Carne Crua",
+      "type": "RESOURCE",
+      "weightGrams": 500
+    },
+    {
+      "id": "wolf-pelt",
+      "name": "Pele de Lobo",
+      "type": "RESOURCE",
+      "weightGrams": 1000
     }
   ],
   "resources": [
@@ -159,8 +202,98 @@
       "requiredToolTag": "hammer",
       "gainChance": 0.3,
       "gainAmount": 1
+    },
+    {
+      "id": "stone-spear",
+      "name": "Lança de Pedra",
+      "skillId": "crafting",
+      "difficulty": 50,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 2,
+        "stone": 2
+      },
+      "outputItemId": "stone-spear",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "leather-jerkin",
+      "name": "Gibão de Couro",
+      "skillId": "crafting",
+      "difficulty": 100,
+      "minSkill": 0,
+      "inputs": {
+        "boar-hide": 3
+      },
+      "outputItemId": "leather-jerkin",
+      "outputQuantity": 1,
+      "baseTimeMs": 12000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1
     }
   ],
+  "creatures": [
+    {
+      "id": "wild-boar",
+      "name": "Javali Selvagem",
+      "biomes": [
+        "FOREST",
+        "PLAINS"
+      ],
+      "skill": 50,
+      "health": 40,
+      "damage": 6,
+      "attribute": 10,
+      "armor": 0,
+      "huntTimeMs": 12000,
+      "loot": [
+        {
+          "itemId": "boar-hide",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "raw-meat",
+          "chance": 0.5,
+          "quantity": 2
+        }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "wolf-pup",
+      "name": "Filhote de Lobo",
+      "biomes": [
+        "FOREST"
+      ],
+      "skill": 150,
+      "health": 60,
+      "damage": 9,
+      "attribute": 10,
+      "armor": 20,
+      "huntTimeMs": 15000,
+      "loot": [
+        {
+          "itemId": "wolf-pelt",
+          "chance": 1,
+          "quantity": 1
+        }
+      ],
+      "gainChance": 0.6,
+      "gainAmount": 1
+    }
+  ],
+  "combat": {
+    "attackSkillId": "combat",
+    "defenseSkillId": "defense",
+    "healthMax": 100
+  },
   "biomes": [
     {
       "id": "WATER",
@@ -822,6 +955,16 @@
       },
       {
         "skillId": "crafting",
+        "value": 0,
+        "isLocked": false
+      },
+      {
+        "skillId": "combat",
+        "value": 0,
+        "isLocked": false
+      },
+      {
+        "skillId": "defense",
         "value": 0,
         "isLocked": false
       }

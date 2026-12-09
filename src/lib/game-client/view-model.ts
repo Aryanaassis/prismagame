@@ -13,7 +13,7 @@ export function formatSkill(value: number): string {
   return (value / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', crafting: 'Artesania' };
+const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', crafting: 'Artesania', combat: 'Combate', defense: 'Defesa' };
 
 /** Nome da skill para o jogador; id desconhecido aparece cru (nunca some). */
 export function skillLabel(skillId: string): string {

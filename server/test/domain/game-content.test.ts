@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { generateContentWorld, movementRules, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
+import { generateContentWorld, movementRules, unreachableCreatures, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
 
 const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
 
@@ -21,7 +21,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-axe', 'axe', 1.15],
       ['stone-pickaxe', 'pickaxe', 1.15],
     ]);
-    const summary = ALPHA.recipes.map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
+    // as três da Forja; a spec 006 acrescenta Lança e Gibão (teste da Lei da Espada)
+    const summary = ALPHA.recipes.slice(0, 3).map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
     expect(summary).toEqual([
       ['stone-hammer', { wood: 1, stone: 2 }, 0, 0, 8000, null],
       ['stone-axe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
@@ -34,6 +35,30 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('alcançabilidade (DEC-48, FR-016): toda receita do conteúdo é possível a partir do personagem novo', () => {
     expect(unreachableRecipes(ALPHA)).toEqual([]);
+  });
+
+  it('Lei da Espada (spec 006 Q3, Q9, DEC-59): Combate e Defesa em 0,0, Javali e Filhote de Lobo, Lança e Gibão', () => {
+    expect(ALPHA.combat).toEqual({ attackSkillId: 'combat', defenseSkillId: 'defense', healthMax: 100 });
+    expect(ALPHA.characterTemplate.skills).toEqual(expect.arrayContaining([
+      { skillId: 'combat', value: 0, isLocked: false },
+      { skillId: 'defense', value: 0, isLocked: false },
+    ]));
+    const gear = ALPHA.items.filter((i) => i.weaponDamage !== undefined || i.armorValue !== undefined);
+    expect(gear.map((i) => [i.id, i.weaponDamage, i.weaponAttribute, i.armorValue])).toEqual([
+      ['stone-spear', 8, 'dexterity', undefined],
+      ['leather-jerkin', undefined, undefined, 60],
+    ]);
+    expect(ALPHA.creatures.map((c) => [c.id, c.biomes, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual([
+      ['wild-boar', ['FOREST', 'PLAINS'], 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
+      ['wolf-pup', ['FOREST'], 150, 60, 9, 20, ['wolf-pelt']],
+    ]);
+    const recipe = (id: string) => ALPHA.recipes.find((r) => r.id === id);
+    expect(recipe('stone-spear')).toMatchObject({ inputs: { wood: 2, stone: 2 }, requiredToolTag: 'hammer' });
+    expect(recipe('leather-jerkin')).toMatchObject({ inputs: { 'boar-hide': 3 }, requiredToolTag: null });
+  });
+
+  it('alcançabilidade da caçada (DEC-48, FR-010): toda criatura é vencível a partir do personagem novo', () => {
+    expect(unreachableCreatures(ALPHA)).toEqual([]);
   });
 
   const WORLD = generateContentWorld(ALPHA);
@@ -127,6 +152,28 @@ describe('validateContent detecta violações', () => {
     ['receita com chance > 1', { recipes: [{ ...ALPHA.recipes[0]!, gainChance: 1.5 }] }, /receita stone-hammer: gainChance/],
     ['receita com ganho fracionário', { recipes: [{ ...ALPHA.recipes[0]!, gainAmount: 0.5 }] }, /receita stone-hammer: gainAmount/],
     ['receita sem nome', { recipes: [{ ...ALPHA.recipes[0]!, name: ' ' }] }, /receita stone-hammer: sem nome/],
+    ['arma sem atributo', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'WEAPON', weightGrams: 1, weaponDamage: 5 }] }, /item x: arma exige weaponDamage > 0 e um atributo/],
+    ['atributo desconhecido', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'WEAPON', weightGrams: 1, weaponDamage: 5, weaponAttribute: 'luck' as never }] }, /item x: arma exige/],
+    ['armadura negativa', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'ARMOR', weightGrams: 1, armorValue: -1 }] }, /item x: armorValue deve ser > 0/],
+    ['arma e armadura ao mesmo tempo', { items: [...ALPHA.items, { id: 'x', name: 'X', type: 'WEAPON', weightGrams: 1, weaponDamage: 5, weaponAttribute: 'strength' as const, armorValue: 5 }] }, /item x: arma e armadura ao mesmo tempo/],
+    ['skill de combate inexistente', { combat: { ...ALPHA.combat, defenseSkillId: 'nada' } }, /combate: skill inexistente nada/],
+    ['vida máxima inválida', { combat: { ...ALPHA.combat, healthMax: 0 } }, /combate: healthMax inválido/],
+    ['criatura duplicada', { creatures: [ALPHA.creatures[0]!, ALPHA.creatures[0]!] }, /criatura duplicado: wild-boar/],
+    ['criatura sem nome', { creatures: [{ ...ALPHA.creatures[0]!, name: ' ' }] }, /criatura wild-boar: sem nome/],
+    ['criatura sem bioma', { creatures: [{ ...ALPHA.creatures[0]!, biomes: [] }] }, /criatura wild-boar: sem bioma/],
+    ['criatura em bioma inexistente', { creatures: [{ ...ALPHA.creatures[0]!, biomes: ['NOPE'] }] }, /criatura wild-boar: bioma inexistente NOPE/],
+    ['criatura na água', { creatures: [{ ...ALPHA.creatures[0]!, biomes: ['WATER'] }] }, /criatura wild-boar: bioma WATER não é terra/],
+    ['criatura com skill fora', { creatures: [{ ...ALPHA.creatures[0]!, skill: 7001 }] }, /criatura wild-boar: skill fora de \[0, 7000\]/],
+    ['criatura sem vida', { creatures: [{ ...ALPHA.creatures[0]!, health: 0 }] }, /criatura wild-boar: health inválido/],
+    ['criatura sem dano', { creatures: [{ ...ALPHA.creatures[0]!, damage: 0 }] }, /criatura wild-boar: damage inválido/],
+    ['criatura com armadura negativa', { creatures: [{ ...ALPHA.creatures[0]!, armor: -1 }] }, /criatura wild-boar: armor inválido/],
+    ['criatura com atributo negativo', { creatures: [{ ...ALPHA.creatures[0]!, attribute: -1 }] }, /criatura wild-boar: attribute inválido/],
+    ['caçada instantânea', { creatures: [{ ...ALPHA.creatures[0]!, huntTimeMs: 0 }] }, /criatura wild-boar: huntTimeMs inválido/],
+    ['loot inexistente', { creatures: [{ ...ALPHA.creatures[0]!, loot: [{ itemId: 'nada', chance: 1, quantity: 1 }] }] }, /criatura wild-boar: loot inexistente nada/],
+    ['loot com chance zero', { creatures: [{ ...ALPHA.creatures[0]!, loot: [{ itemId: 'wood', chance: 0, quantity: 1 }] }] }, /criatura wild-boar: chance de wood fora de \(0, 1\]/],
+    ['loot com quantidade zero', { creatures: [{ ...ALPHA.creatures[0]!, loot: [{ itemId: 'wood', chance: 1, quantity: 0 }] }] }, /criatura wild-boar: quantidade inválida de wood/],
+    ['criatura com chance > 1', { creatures: [{ ...ALPHA.creatures[0]!, gainChance: 2 }] }, /criatura wild-boar: gainChance/],
+    ['criatura com ganho fracionário', { creatures: [{ ...ALPHA.creatures[0]!, gainAmount: 0.5 }] }, /criatura wild-boar: gainAmount/],
     ['ferramenta que acelera inexistente', { resources: [{ ...ALPHA.resources[1]!, speedToolTag: 'serra' }] }, /recurso stone: nenhuma ferramenta com etiqueta serra \(acelera\)/],
   ])('%s', (_name, patch, message) => {
     expect(broken(patch).join('\n')).toMatch(message);
@@ -157,14 +204,47 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
 
   it('ferramenta exigida que só sai de receita inalcançável derruba a receita; recurso cuja skill o personagem não tem não dá insumo', () => {
     const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
-    expect(unreachable({ recipes: noHammer })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe']);
+    expect(unreachable({ recipes: noHammer })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin']);
     const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
-    expect(unreachable({ characterTemplate: noMiners })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe']);
+    expect(unreachable({ characterTemplate: noMiners })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin']);
   });
 
   it('o validador de conteúdo recusa receita inalcançável (o conteúdo ruim nunca chega ao banco)', () => {
     const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
     expect(validateContent({ ...ALPHA, recipes: noHammer })).toContain('receita stone-hammer: inalcançável a partir do personagem novo');
+  });
+});
+
+describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)', () => {
+  const boar = ALPHA.creatures[0]!;
+  const creaturesOut = (patch: Partial<GameContent>) => unreachableCreatures({ ...ALPHA, ...patch });
+
+  it('sem arma, os punhos não derrubam nem o Javali (40 de vida, 2 de dano, 15 golpes); a Lança abre a caçada', () => {
+    const noSpear = ALPHA.recipes.filter((r) => r.id !== 'stone-spear');
+    expect(creaturesOut({ recipes: noSpear })).toEqual(['wild-boar', 'wolf-pup']);
+    expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual(['leather-jerkin']);
+  });
+
+  it('material que só sai da caçada sustenta receita; sem o Javali, o Gibão fica inalcançável', () => {
+    expect(unreachableRecipes({ ...ALPHA, creatures: ALPHA.creatures.filter((c) => c.id !== 'wild-boar') })).toEqual(['leather-jerkin']);
+  });
+
+  it('criatura que só cai com Combate alto exige outra que faça a skill subir (ciclo sem entrada falha)', () => {
+    const troll = { ...boar, id: 'troll', skill: 1000, health: 100, damage: 1, loot: [] };
+    const still = ALPHA.creatures.map((c) => ({ ...c, gainAmount: 0 }));
+    expect(creaturesOut({ creatures: [...ALPHA.creatures, troll] })).toEqual([]);
+    expect(creaturesOut({ creatures: [...still, { ...troll, gainAmount: 0 }] })).toEqual(['troll']);
+  });
+
+  it('grafo sem caçada (o que o Editor de Receitas monta hoje): material de caça não tem fonte', () => {
+    const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(ALPHA).filter(([k]) => k !== key)) as Omit<GameContent, K>;
+    expect(unreachableRecipes(without('combat'))).toEqual(['leather-jerkin']);
+    expect(unreachableCreatures(without('creatures'))).toEqual([]);
+  });
+
+  it('o validador recusa criatura invencível', () => {
+    const titan = { ...boar, id: 'titan', health: 7000 };
+    expect(validateContent({ ...ALPHA, creatures: [...ALPHA.creatures, titan] })).toContain('criatura titan: invencível a partir do personagem novo');
   });
 });
 

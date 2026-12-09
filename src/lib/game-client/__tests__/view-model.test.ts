@@ -102,6 +102,8 @@ describe('skillLabel', () => {
     expect(skillLabel('woodcutting')).toBe('Lenhador');
     expect(skillLabel('mining')).toBe('Mineração');
     expect(skillLabel('foraging')).toBe('Coleta');
+    expect(skillLabel('combat')).toBe('Combate');
+    expect(skillLabel('defense')).toBe('Defesa');
     expect(skillLabel('alquimia')).toBe('alquimia');
   });
 });

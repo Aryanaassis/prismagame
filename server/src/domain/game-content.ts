@@ -2,6 +2,7 @@
  * Pacote de conteúdo do jogo (Manifesto Cap. V; spec 001 FR-014; DEC-09 "parâmetros como conteúdo").
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
+import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
 import { isToolSpeed } from './quality';
@@ -22,6 +23,23 @@ export interface ItemContent {
   readonly toolTag?: string;
   /** Velocidade de coleta da ferramenta (PROVISÓRIO, spec 005 Q11); ausente vale 1. Só com `toolTag`. */
   readonly toolSpeed?: number;
+  /** Arma (spec 006 FR-009): dano base e atributo relevante (Cap. IV 1.1). PROVISÓRIOS (DEC-59 Q9). */
+  readonly weaponDamage?: number;
+  readonly weaponAttribute?: AttributeId;
+  /** Armadura (spec 006 FR-009): valor que entra na mitigação (Cap. IV 1.1). */
+  readonly armorValue?: number;
+}
+
+/** Criatura caçável (spec 006 FR-001): os números são conteúdo PROVISÓRIO (DEC-59 Q9), nunca constantes de código. */
+export interface CreatureContent extends HuntCreature {
+  readonly name: string;
+}
+
+/** Skills que a caçada usa e a vida máxima do personagem novo (spec 006 Q3, Q5). */
+export interface CombatContent {
+  readonly attackSkillId: string;
+  readonly defenseSkillId: string;
+  readonly healthMax: number;
 }
 
 export interface ResourceContent {
@@ -67,6 +85,9 @@ export interface GameContent {
   readonly resources: readonly ResourceContent[];
   /** Receitas da Lei da Forja (spec 005 FR-001). */
   readonly recipes: readonly RecipeDefinition[];
+  /** Criaturas da Lei da Espada (spec 006 FR-001). */
+  readonly creatures: readonly CreatureContent[];
+  readonly combat: CombatContent;
   /** 30 biomas (DEC-21); a geografia sai do gerador procedural (spec 002). */
   readonly biomes: readonly BiomeContent[];
   readonly worldRadius: number;
@@ -92,14 +113,11 @@ export function validateContent(c: GameContent): string[] {
   const resources = new Set(c.resources.map((r) => r.id));
   const toolTags = new Set(c.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])));
 
-  const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)]] as const;
+  const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)], ['criatura', c.creatures.map((x) => x.id)]] as const;
   for (const [kind, ids] of kinds) {
     for (const id of duplicates(ids)) errors.push(`${kind} duplicado: ${id}`);
   }
-  for (const item of c.items) {
-    if (!isNonNegativeInt(item.weightGrams)) errors.push(`item ${item.id}: peso inválido`);
-    if (item.toolSpeed !== undefined && (!item.toolTag || !isToolSpeed(item.toolSpeed))) errors.push(`item ${item.id}: toolSpeed exige toolTag e fica em [0,5, 3]`);
-  }
+  errors.push(...c.items.flatMap(itemErrors));
   for (const r of c.resources) {
     if (!items.has(r.itemId)) errors.push(`recurso ${r.id}: item inexistente ${r.itemId}`);
     if (!skills.has(r.requiredSkillId)) errors.push(`recurso ${r.id}: skill inexistente ${r.requiredSkillId}`);
@@ -128,8 +146,54 @@ export function validateContent(c: GameContent): string[] {
   if (!isPositiveInt(c.moveTimeMs)) errors.push('moveTimeMs inválido');
   errors.push(...validateTemplate(c, skills, items));
   errors.push(...c.recipes.flatMap((r) => recipeErrors(r, skills, items, toolTags)));
-  errors.push(...unreachableRecipes(c).map((id) => `receita ${id}: inalcançável a partir do personagem novo`));
+  errors.push(...combatErrors(c, skills, items));
+  const reach = reachability(c);
+  errors.push(...c.recipes.filter((r) => !reach.done.has(r.id)).map((r) => `receita ${r.id}: inalcançável a partir do personagem novo`));
+  errors.push(...c.creatures.filter((x) => !reach.hunted.has(x.id)).map((x) => `criatura ${x.id}: invencível a partir do personagem novo`));
   return errors;
+}
+
+const isPositive = (n: number | undefined) => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const isNonNegative = (n: number) => Number.isFinite(n) && n >= 0;
+
+function itemErrors(item: ItemContent): string[] {
+  const errors: string[] = [];
+  if (!isNonNegativeInt(item.weightGrams)) errors.push(`item ${item.id}: peso inválido`);
+  if (item.toolSpeed !== undefined && (!item.toolTag || !isToolSpeed(item.toolSpeed))) errors.push(`item ${item.id}: toolSpeed exige toolTag e fica em [0,5, 3]`);
+  const weapon = item.weaponDamage !== undefined || item.weaponAttribute !== undefined;
+  if (weapon && !(isPositive(item.weaponDamage) && ATTRIBUTES.includes(item.weaponAttribute as AttributeId))) errors.push(`item ${item.id}: arma exige weaponDamage > 0 e um atributo (${ATTRIBUTES.join(', ')})`);
+  if (item.armorValue !== undefined && !isPositive(item.armorValue)) errors.push(`item ${item.id}: armorValue deve ser > 0`);
+  if (weapon && item.armorValue !== undefined) errors.push(`item ${item.id}: arma e armadura ao mesmo tempo`);
+  return errors;
+}
+
+/** Bloco de combate e criaturas (spec 006 FR-001): referências e números válidos. */
+function combatErrors(c: GameContent, skills: ReadonlySet<string>, items: ReadonlySet<string>): string[] {
+  const errors = [c.combat.attackSkillId, c.combat.defenseSkillId].filter((id) => !skills.has(id)).map((id) => `combate: skill inexistente ${id}`);
+  if (!isPositiveInt(c.combat.healthMax)) errors.push('combate: healthMax inválido');
+  const traversal = new Map(c.biomes.map((b) => [b.id, b.traversal]));
+  return [...errors, ...c.creatures.flatMap((x) => creatureErrors(x, traversal, items))];
+}
+
+function creatureErrors(x: CreatureContent, traversal: ReadonlyMap<string, Traversal>, items: ReadonlySet<string>): string[] {
+  const checks: [boolean, string][] = [
+    [!x.name?.trim(), 'sem nome'],
+    [x.biomes.length === 0, 'sem bioma'],
+    ...x.biomes.map((b): [boolean, string] => [!traversal.has(b), `bioma inexistente ${b}`]),
+    ...x.biomes.map((b): [boolean, string] => [traversal.has(b) && traversal.get(b) !== 'LAND', `bioma ${b} não é terra`]),
+    [!inSkillRange(x.skill), `skill fora de [0, ${SKILL_TOTAL_CAP}]`],
+    [!isPositiveInt(x.health), 'health inválido'],
+    [!isPositive(x.damage), 'damage inválido'],
+    [!isNonNegative(x.armor), 'armor inválido'],
+    [!isNonNegative(x.attribute), 'attribute inválido'],
+    [!isPositiveInt(x.huntTimeMs), 'huntTimeMs inválido'],
+    ...x.loot.map((l): [boolean, string] => [!items.has(l.itemId), `loot inexistente ${l.itemId}`]),
+    ...x.loot.map((l): [boolean, string] => [!(l.chance > 0 && l.chance <= 1), `chance de ${l.itemId} fora de (0, 1]`]),
+    ...x.loot.map((l): [boolean, string] => [!isPositiveInt(l.quantity), `quantidade inválida de ${l.itemId}`]),
+    [!(x.gainChance >= 0 && x.gainChance <= 1), 'gainChance fora de [0,1]'],
+    [!isNonNegativeInt(x.gainAmount), 'gainAmount inválido'],
+  ];
+  return checks.filter(([bad]) => bad).map(([, message]) => `criatura ${x.id}: ${message}`);
 }
 
 const inSkillRange = (n: number) => Number.isInteger(n) && n >= 0 && n <= SKILL_TOTAL_CAP;
@@ -160,6 +224,7 @@ interface Reach {
   readonly owned: Set<string>;
   readonly level: Map<string, number>;
   readonly done: Set<string>;
+  readonly hunted: Set<string>;
 }
 
 const grinds = (x: { gainChance: number; gainAmount: number }) => x.gainChance > 0 && x.gainAmount > 0;
@@ -170,24 +235,71 @@ const grinds = (x: { gainChance: number; gainAmount: number }) => x.gainChance >
  * Devolve as receitas inalcançáveis, na ordem do conteúdo.
  */
 /** O que a alcançabilidade precisa saber do conteúdo (o editor monta isto a partir do banco). */
+/** Item visto pela alcançabilidade: etiqueta de ferramenta e, se houver, os números de arma e armadura. */
+export type ReachItem = Pick<ItemContent, 'id' | 'weaponDamage' | 'weaponAttribute' | 'armorValue'> & { readonly toolTag?: string | null };
+
 export interface ReachGraph {
   readonly characterTemplate: Pick<CharacterTemplate, 'skills' | 'startingItems'>;
-  readonly items: readonly { readonly id: string; readonly toolTag?: string | null }[];
+  readonly items: readonly ReachItem[];
   readonly resources: readonly Pick<ResourceContent, 'id' | 'itemId' | 'requiredSkillId' | 'requiredToolTag' | 'gainChance' | 'gainAmount'>[];
   readonly recipes: readonly RecipeDefinition[];
+  /** Caçada (spec 006 FR-010): sem ela, material de caça não tem fonte. */
+  readonly creatures?: readonly HuntCreature[];
+  readonly combat?: CombatContent;
 }
 
-export function unreachableRecipes(c: ReachGraph): string[] {
+/**
+ * Ponto fixo: coletar, criar e caçar até nada mudar. Uma criatura conta como caçada quando o melhor equipamento Comum
+ * alcançável, com as skills alcançáveis e a vida cheia, vence em ao menos uma das sementes do risco (spec 006 FR-010).
+ */
+function reachability(c: ReachGraph): Reach {
   const t = c.characterTemplate;
-  const reach: Reach = { owned: new Set(Object.keys(t.startingItems)), level: new Map(t.skills.map((s) => [s.skillId, s.value])), done: new Set() };
-  const tagOf = new Map(c.items.map((i) => [i.id, i.toolTag]));
+  const reach: Reach = { owned: new Set(Object.keys(t.startingItems)), level: new Map(t.skills.map((s) => [s.skillId, s.value])), done: new Set(), hunted: new Set() };
+  const items = c.items;
+  const tagOf = new Map(items.map((i) => [i.id, i.toolTag]));
   const hasTag = (tag: string | null) => tag === null || [...reach.owned].some((id) => tagOf.get(id) === tag);
+  const owned = items.filter((i) => reach.owned.has(i.id));
   let changed = true;
   while (changed) {
     changed = c.resources.map((r) => gatherStep(reach, r, hasTag)).includes(true);
     changed = c.recipes.map((r) => craftStep(reach, r, hasTag)).includes(true) || changed;
+    if (c.combat) changed = (c.creatures ?? []).map((x) => huntStep(reach, x, c.combat!, owned)).includes(true) || changed;
+    owned.splice(0, owned.length, ...items.filter((i) => reach.owned.has(i.id)));
   }
+  return reach;
+}
+
+export function unreachableRecipes(c: ReachGraph): string[] {
+  const reach = reachability(c);
   return c.recipes.filter((r) => !reach.done.has(r.id)).map((r) => r.id);
+}
+
+export function unreachableCreatures(c: ReachGraph): string[] {
+  const reach = reachability(c);
+  return (c.creatures ?? []).filter((x) => !reach.hunted.has(x.id)).map((x) => x.id);
+}
+
+function reachHunter(reach: Reach, combat: CombatContent, owned: readonly ReachItem[]): HunterFighter {
+  const weapons = owned.flatMap((i) => (i.weaponDamage && i.weaponAttribute ? [{ damage: i.weaponDamage, attribute: i.weaponAttribute, quality: 'COMMON' as const }] : []));
+  const armors = owned.flatMap((i) => (i.armorValue ? [{ armor: i.armorValue, quality: 'COMMON' as const }] : []));
+  return {
+    attackSkill: reach.level.get(combat.attackSkillId) ?? 0,
+    defenseSkill: reach.level.get(combat.defenseSkillId) ?? 0,
+    health: combat.healthMax,
+    rawDamage: bestWeapon(weapons, BASE_ATTRIBUTES),
+    armor: bestArmor(armors),
+  };
+}
+
+/** Caçar não exige ter as skills de combate: ausentes valem 0 e nascem no primeiro ganho (spec 006 FR-008). */
+function huntStep(reach: Reach, x: HuntCreature, combat: CombatContent, owned: readonly ReachItem[]): boolean {
+  const grow = () => [raise(reach, combat.attackSkillId, x), raise(reach, combat.defenseSkillId, x)].includes(true);
+  if (reach.hunted.has(x.id)) return grow();
+  if (huntRisk(reachHunter(reach, combat, owned), creatureFighter(x)).winChance === 0) return false;
+  reach.hunted.add(x.id);
+  for (const l of x.loot) reach.owned.add(l.itemId);
+  grow();
+  return true;
 }
 
 function raise(reach: Reach, skillId: string, source: { gainChance: number; gainAmount: number }): boolean {
