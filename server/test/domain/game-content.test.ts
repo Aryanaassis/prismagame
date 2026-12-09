@@ -1,13 +1,12 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-import { generateContentWorld, movementRules, unreachableCreatures, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
-
-const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
+import { generateContentCave, generateContentWorld, movementRules, objectRules, objectStocks, SPAWN_CLEARING, unreachableCreatures, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
+import { hexDistance } from '../../src/domain/hex';
+import { ALPHA, MINI_ALPHA } from '../support/alpha';
 
 describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
-  it('é válido: 30 biomas (DEC-21), 3 recursos, 1 ferramenta inicial (Machado Primitivo)', () => {
+  it('é válido: 30 biomas de superfície (DEC-21) e 4 de caverna (DEC-64), 3 recursos, 1 ferramenta inicial (Machado Primitivo)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
-    expect(ALPHA.biomes).toHaveLength(30);
+    expect(ALPHA.biomes.filter((b) => b.layer !== 'CAVE')).toHaveLength(30);
+    expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
     expect(ALPHA.resources).toHaveLength(3);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
@@ -62,14 +61,65 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(unreachableCreatures(ALPHA)).toEqual([]);
   });
 
-  const WORLD = generateContentWorld(ALPHA);
-  const biomeAt = (q: number, r: number) => ALPHA.biomes.find((b) => b.id === WORLD.find((h) => h.coord.q === q && h.coord.r === r)?.biome)!;
+  it('escala de 1 m (spec 008 FR-001, FR-008; DEC-61): raio 620 e passo humano de 714 ms', () => {
+    expect(ALPHA.worldRadius).toBe(620);
+    expect(ALPHA.moveTimeMs).toBe(714);
+  });
 
-  it('o ponto de nascimento é terra e tem algo para coletar com o kit inicial', () => {
-    const { q, r } = ALPHA.characterTemplate.spawn;
-    expect(validateWorld(ALPHA, WORLD)).toEqual([]);
-    expect(biomeAt(q, r).traversal).toBe('LAND');
-    expect(Object.values(biomeAt(q, r).resources).some((n) => n > 0)).toBe(true);
+  it('objetos da Alfa (spec 008 FR-003; DEC-63 Q5–Q6, DEC-64 Q2)', () => {
+    expect(ALPHA.objects.map((o) => [o.id, o.blocks, o.stock])).toEqual([
+      ['TREE', true, { wood: 5 }],
+      ['BUSH', false, { fruit: 3 }],
+      ['STONE', true, { stone: 5 }],
+      ['ROCK', true, { stone: 3 }],
+      ['VEIN', true, { stone: 2 }],
+    ]);
+    const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
+    expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
+      { TREE: 0.35, BUSH: 0.1 },
+      { TREE: 0.5, BUSH: 0.15 },
+      { STONE: 0.3, TREE: 0.03 },
+      undefined,
+      undefined,
+    ]);
+  });
+
+  // A Alfa em miniatura (raio 42, frequências reescaladas): o mesmo mapa com hexágonos maiores.
+  const WORLD = generateContentWorld(MINI_ALPHA);
+  const at = (q: number, r: number) => WORLD.find((h) => h.coord.q === q && h.coord.r === r)!;
+  const biomeAt = (q: number, r: number) => ALPHA.biomes.find((b) => b.id === at(q, r).biome)!;
+
+  it('o ponto de nascimento é terra, numa clareira, com algo para coletar por perto', () => {
+    const spawn = ALPHA.characterTemplate.spawn;
+    expect(validateWorld(MINI_ALPHA, WORLD)).toEqual([]);
+    expect(biomeAt(spawn.q, spawn.r).traversal).toBe('LAND');
+    expect(WORLD.filter((h) => hexDistance(h.coord, spawn) <= SPAWN_CLEARING).every((h) => h.object === null)).toBe(true);
+    const near = WORLD.filter((h) => hexDistance(h.coord, spawn) <= 10 && h.object !== null).map((h) => h.object);
+    expect(near).toContain('TREE');
+  });
+
+  it('nenhum objeto na água; o estoque inicial vem do objeto', () => {
+    const water = new Set(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
+    expect(WORLD.filter((h) => water.has(h.biome)).every((h) => h.object === null)).toBe(true);
+    const stock = objectStocks(ALPHA);
+    expect(stock('TREE')).toEqual({ wood: 5 });
+    expect(stock(null)).toEqual({});
+  });
+
+  it('caverna sob o mundo: mesmos hexágonos, chão de caverna, quase toda rocha', () => {
+    const cave = generateContentCave(MINI_ALPHA, WORLD);
+    expect(cave).toHaveLength(WORLD.length);
+    const floors = new Set(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id));
+    expect(cave.every((h) => floors.has(h.biome))).toBe(true);
+    const open = cave.filter((h) => h.object === null).length / cave.length;
+    expect(open).toBeGreaterThan(0.1);
+    expect(open).toBeLessThan(0.2);
+    expect(cave.some((h) => h.object === 'VEIN')).toBe(true);
+  });
+
+  it('objectRules: árvore, pedra, rocha e veio bloqueiam; arbusto não', () => {
+    const rules = objectRules(ALPHA.objects);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN']);
   });
 
   it('SC-001: o mundo padrão tem os 30 biomas e 30–45% de água', () => {
@@ -90,17 +140,21 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const rules = movementRules(ALPHA.biomes);
     expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
     expect(rules.get('WATER')?.requiresVessel).toBe(true);
-    expect(rules.size).toBe(30);
+    expect(rules.size).toBe(34);
   });
 
   it('só Mar e Arquipélago exigem embarcação (DEC-22; spec 002 Q2)', () => {
     expect(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id).sort()).toEqual(['ARCHIPELAGO', 'WATER']);
   });
 
-  it('validateWorld acusa nascimento na água e fora do mundo', () => {
+  it('validateWorld acusa nascimento na água, sob objeto sólido e fora do mundo', () => {
     const { q, r } = ALPHA.characterTemplate.spawn;
     const flooded = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, biome: 'WATER' } : h));
     expect(validateWorld(ALPHA, flooded)).toEqual([expect.stringMatching(/nascimento.*WATER/)]);
+    const wooded = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, object: 'TREE' } : h));
+    expect(validateWorld(ALPHA, wooded)).toEqual([expect.stringMatching(/objeto sólido TREE/)]);
+    const bushy = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, object: 'BUSH' } : h));
+    expect(validateWorld(ALPHA, bushy)).toEqual([]);
     expect(validateWorld(ALPHA, [])).toEqual([expect.stringMatching(/nascimento fora/)]);
   });
 });
@@ -121,9 +175,23 @@ describe('validateContent detecta violações', () => {
     ['rendimento negativo', { resources: [{ ...ALPHA.resources[0]!, yieldBase: -1 }] }, /rendimento negativo/],
     ['chance > 1', { resources: [{ ...ALPHA.resources[0]!, gainChance: 2 }] }, /gainChance/],
     ['ganho fracionário', { resources: [{ ...ALPHA.resources[0]!, gainAmount: 0.5 }] }, /gainAmount/],
-    ['bioma sem regra', { biomes: [...ALPHA.biomes, { id: 'LAVA', name: 'Lava', traversal: 'LAND', moveCost: 1, resources: {} }] }, /bioma sem regra: LAVA/],
-    ['bioma com recurso inexistente', { biomes: firstBiome({ resources: { nada: 1 } }) }, /recurso inexistente nada/],
-    ['estoque negativo', { biomes: firstBiome({ resources: { [ALPHA.resources[0]!.id]: -5 } }) }, /estoque inválido/],
+    ['bioma sem regra', { biomes: [...ALPHA.biomes, { id: 'LAVA', name: 'Lava', traversal: 'LAND', moveCost: 1 }] }, /bioma sem regra: LAVA/],
+    ['bioma com objeto inexistente', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { NADA: 0.1 } } : b)) }, /bioma FOREST: objeto inexistente NADA/],
+    ['densidade fora de [0, 1]', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { TREE: 1.5 } } : b)) }, /bioma FOREST: densidade inválida de TREE/],
+    ['densidades somando mais que 1', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { TREE: 0.7, BUSH: 0.4 } } : b)) }, /bioma FOREST: densidades somam mais que 1/],
+    ['objeto na água', { biomes: firstBiome({ objects: { BUSH: 0.1 } }) }, /bioma WATER: água não tem objeto/],
+    ['camada desconhecida', { biomes: firstBiome({ layer: 'SKY' }) }, /camada desconhecida SKY/],
+    ['objeto duplicado', { objects: [...ALPHA.objects, ALPHA.objects[0]!] }, /objeto duplicado: TREE/],
+    ['objeto com recurso inexistente', { objects: [{ ...ALPHA.objects[0]!, stock: { nada: 1 } }] }, /objeto TREE: recurso inexistente nada/],
+    ['objeto com estoque negativo', { objects: [{ ...ALPHA.objects[0]!, stock: { wood: -1 } }] }, /objeto TREE: estoque inválido de wood/],
+    ['objeto sem nome', { objects: [{ ...ALPHA.objects[0]!, name: ' ' }] }, /objeto TREE: sem nome/],
+    ['objeto sem blocks', { objects: [{ ...ALPHA.objects[0]!, blocks: 'sim' as never }] }, /objeto TREE: blocks/],
+    ['caverna com fração fora', { cave: { ...ALPHA.cave, galleryFraction: 1.5 } }, /caverna: galleryFraction fora de \[0, 1\]/],
+    ['caverna com frequência zero', { cave: { ...ALPHA.cave, veinFrequency: 0 } }, /caverna: veinFrequency deve ser > 0/],
+    ['caverna com rocha inexistente', { cave: { ...ALPHA.cave, rockObject: 'NADA' } }, /caverna: objeto inexistente NADA/],
+    ['chão padrão que não é de caverna', { cave: { ...ALPHA.cave, defaultFloor: 'PLAINS' } }, /caverna: chão padrão PLAINS não é bioma de caverna/],
+    ['floorFrom para bioma de superfície', { cave: { ...ALPHA.cave, floorFrom: { GLACIER: 'PLAINS' } } }, /caverna: floorFrom: PLAINS não é bioma de caverna/],
+    ['floorFrom de bioma inexistente', { cave: { ...ALPHA.cave, floorFrom: { NADA: 'CAVE_ICE' } } }, /caverna: floorFrom: bioma de superfície inexistente NADA/],
     ['id de bioma fora do padrão', { biomes: firstBiome({ id: 'water' }) }, /bioma water: id/],
     ['travessia desconhecida', { biomes: firstBiome({ traversal: 'AIR' }) }, /travessia/],
     ['custo de movimento ausente', { biomes: firstBiome({ moveCost: undefined }) }, /custo de movimento/],

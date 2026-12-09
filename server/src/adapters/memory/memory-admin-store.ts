@@ -25,11 +25,11 @@ export class MemoryAdminStore implements AdminStore {
 
   async getTile(coord: Axial): Promise<AdminTile | null> {
     const t = this.state.tiles[tileKey(coord)];
-    return t ? { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', resources: { ...t.resources } } : null;
+    return t ? { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources } } : null;
   }
 
   async upsertTile(tile: AdminTile): Promise<void> {
-    this.state.tiles[tileKey(tile.coord)] = { coord: tile.coord, terrain: tile.terrain, resources: { ...tile.resources } };
+    this.state.tiles[tileKey(tile.coord)] = { coord: tile.coord, terrain: tile.terrain, object: tile.object, resources: { ...tile.resources } };
   }
 
   async deleteTile(coord: Axial): Promise<void> {

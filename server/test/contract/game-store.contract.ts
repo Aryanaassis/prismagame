@@ -147,7 +147,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
     });
 
     it('lê tile e recurso; ausentes viram null', async () => {
-      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } });
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: null, resources: { wood: 10 } });
       expect(await tx((s) => s.lockTile({ q: 5, r: 5 }))).toBeNull();
       expect(await tx((s) => s.getResource('wood'))).toEqual(WOOD);
       expect(await tx((s) => s.getResource('x'))).toBeNull();
@@ -200,6 +200,14 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       const c = await tx((s) => s.lockCharacter(C1));
       expect(c?.tools).toEqual(expect.arrayContaining([{ tag: 'axe', quality: 'COMMON' }, { tag: 'axe', quality: 'EXCELLENT', speed: 1.15 }]));
       expect(c?.tools).toHaveLength(2);
+    });
+
+    it('objeto esgotado sai do hexágono e fica só o chão (spec 008)', async () => {
+      uow = await factory({ ...SEED, tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 10 } }] });
+      await tx((s) => s.applyGather(gather(3)));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 7 } });
+      await tx((s) => s.applyGather(gather(7)));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: null, resources: {} });
     });
 
     it('applyGather com quantidade 0 não cria item', async () => {

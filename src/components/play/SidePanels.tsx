@@ -5,6 +5,7 @@ import type { Catalog, CharacterState, HuntOptions, Tile } from '@/lib/game-clie
 import { huntActions } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, tileActions, type TileAction } from '@/lib/game-client/view-model';
+import { objectName } from '@/lib/game-client/objects';
 import { terrainLabel } from './HexMap';
 import { Ornament } from './Cockpit';
 
@@ -127,6 +128,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, onGather, onM
         {/* Arte placeholder (DEC-24) em miniatura, para caber na tela (DEC-55); biomas sem arte mostram só o texto. */}
         {biome.image ? <img src={biome.image} alt={`Paisagem: ${biome.name}`} className="h-8 w-11 shrink-0 rounded-sm object-cover" /> : null}
         <h2 className="font-headline text-[15px] font-bold tracking-wide">{terrainLabel(tile.terrain)}</h2>
+        {tile.object ? <span className="text-sm">{objectName(tile.object)}</span> : null}
         <span className="truncate text-xs text-muted-foreground">
           ({tile.coord.q}, {tile.coord.r}){here ? ' · você está aqui' : ''}
         </span>

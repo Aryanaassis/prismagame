@@ -4,7 +4,7 @@
  */
 import type { ResourceDefinition } from './content';
 import { GATHER_SPEED, type ToolInstance, bestToolQuality } from './quality';
-import { type Axial, sameHex } from './hex';
+import { type Axial, hexDistance, sameHex } from './hex';
 import type { Rng } from './random';
 import { type CharacterSkill, applySkillGain, findSkill, skillPoints } from './skills';
 
@@ -22,7 +22,18 @@ export interface TileState {
   readonly coord: Axial;
   /** Id do bioma (conteúdo); ausente só em mundos de teste sem terreno. */
   readonly terrain?: string;
+  /** Objeto sobre o chão (spec 008 FR-002); os recursos são o estado dele. Ausente ou nulo: nenhum. */
+  readonly object?: string | null;
   readonly resources: Readonly<Record<string, number>>;
+}
+
+/** Alcance da coleta (spec 008 FR-012): o próprio hexágono ou um vizinho, já que objetos sólidos não se pisam. */
+export const GATHER_REACH = 1;
+
+/** Objeto esgotado sai do hexágono e fica só o chão (spec 008). Sem objeto, o estoque fica como está. */
+export function depleteObject<T extends TileState>(tile: T): T {
+  if (!tile.object || Object.values(tile.resources).some((n) => n > 0)) return tile;
+  return { ...tile, object: null, resources: {} };
 }
 
 export interface GatherContext {
@@ -75,7 +86,7 @@ export function toolSpeed(tools: readonly ToolInstance[], resource: ResourceDefi
 
 function findStartRejection({ character, tile, resource, target }: GatherContext): StartRejection | null {
   if (character.busyJobId !== null) return 'BUSY';
-  if (!sameHex(character.position, target) || !sameHex(tile.coord, target)) return 'NOT_AT_LOCATION';
+  if (hexDistance(character.position, target) > GATHER_REACH || !sameHex(tile.coord, target)) return 'NOT_AT_LOCATION';
   if (availableInTile(tile, resource) <= 0) return 'RESOURCE_UNAVAILABLE';
   if (resource.requiredToolTag !== null && bestToolQuality(character.tools, resource.requiredToolTag) === null) return 'MISSING_TOOL';
   if (!findSkill(character.skills, resource.requiredSkillId)) return 'MISSING_SKILL';

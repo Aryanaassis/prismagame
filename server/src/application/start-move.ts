@@ -3,7 +3,7 @@
  * Mesmo Fluxo de Ação da coleta: valida → persiste job + ocupado na mesma transação → agenda gatilho.
  */
 import type { ActionJob } from '../domain/action-job';
-import type { MovementRule } from '../domain/game-content';
+import type { MovementRule, ObjectRule } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
 import { type MoveRejection, validateMoveStart } from '../domain/movement';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -17,6 +17,8 @@ export interface StartMoveDeps {
   readonly moveTimeMs: number;
   /** Regras de movimento por bioma do conteúdo: embarcação (spec 002) e custo (spec 003). */
   readonly biomes: ReadonlyMap<string, MovementRule>;
+  /** O que cada objeto impede (spec 008 FR-008); objeto fora do conteúdo não bloqueia. */
+  readonly objects: ReadonlyMap<string, ObjectRule>;
 }
 
 export interface StartMoveInput {
@@ -45,6 +47,7 @@ async function createMoveJob(store: GameStore, deps: StartMoveDeps, input: Start
     target: input.target,
     targetExists: tile !== null,
     targetRequiresVessel: rule?.requiresVessel ?? false,
+    targetBlocked: tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false,
     targetMoveCost: rule?.moveCost ?? 1,
     moveTimeMs: deps.moveTimeMs,
   });

@@ -1,12 +1,14 @@
 /**
  * Carrega um pacote de conteúdo validado no PostgreSQL, de forma idempotente.
  * Catálogo (skills, itens, recursos): upsert — a versão do conteúdo manda.
- * Mundo (hex_tiles): gerado pelo gerador procedural (spec 002) só num banco vazio; num mundo existente, apenas
- * confere que é o mesmo (world_meta) e insere hexes ausentes — NUNCA repõe estoque nem troca terreno em silêncio.
+ * Mundo (hex_tiles): gerado pelo gerador procedural (spec 002) só num banco vazio, nos dois níveis (spec 008); num
+ * mundo existente, apenas confere que é o mesmo (world_meta) e insere hexes ausentes — NUNCA repõe estoque nem troca
+ * terreno em silêncio. Com todos os hexes presentes, nem gera: o mundo de 1 × 1 km leva dezenas de segundos.
  * Trocar o mundo é só por `regenerateWorld` (CLI `regenerate-world --confirm`), transacional e auditado.
  */
-import { type GameContent, generateContentWorld, validateContent, validateWorld } from '../../domain/game-content';
-import { GENERATOR_VERSION, type GeneratedHex, type WorldGenParams, worldIdentity } from '../../domain/world-gen';
+import { type GameContent, generateContentCave, generateContentWorld, objectStocks, validateContent, validateWorld } from '../../domain/game-content';
+import { GENERATOR_VERSION, worldIdentity } from '../../domain/world-gen';
+import type { LayeredHex } from '../../domain/world-objects';
 import type { CraftJobData } from '../../domain/action-job';
 import { itemEffects, upsertCreatureRow, upsertRecipeRow } from './pg-admin-store';
 import { PgGameStore } from './pg-game-store';
@@ -51,9 +53,7 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
   if (opts.operator.trim() === '') throw new Error('regeneração exige o operador responsável');
   const violations = validateContent(content);
   if (violations.length > 0) throw new InvalidContentError(violations);
-  const world = generateContentWorld(content);
-  const worldViolations = validateWorld(content, world);
-  if (worldViolations.length > 0) throw new InvalidContentError(worldViolations);
+  const world = generateLevels(content);
   const occurredAt = new Date(opts.now).toISOString();
 
   return db.transaction(async (tx) => {
@@ -76,23 +76,27 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
     }
 
     await tx.query('DELETE FROM hex_tiles');
-    await insertTiles(tx, content, world);
+    const tilesAfter = await insertTiles(tx, content, world);
 
+    // Fora do mundo, na água ou sob objeto sólido: volta ao nascimento (spec 002 FR-009; spec 008 FR-007).
     const water = content.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id);
+    const solid = content.objects.filter((o) => o.blocks).map((o) => o.id);
     const { q, r } = content.characterTemplate.spawn;
     const { rows: relocated } = await tx.query(
       `UPDATE characters c SET q_coord = $1, r_coord = $2
-        WHERE NOT EXISTS (SELECT 1 FROM hex_tiles t WHERE t.q_coord = c.q_coord AND t.r_coord = c.r_coord AND t.terrain_type <> ALL($3::text[]))
+        WHERE NOT EXISTS (SELECT 1 FROM hex_tiles t
+                           WHERE t.level = 0 AND t.q_coord = c.q_coord AND t.r_coord = c.r_coord
+                             AND t.terrain_type <> ALL($3::text[]) AND (t.object_id IS NULL OR t.object_id <> ALL($4::text[])))
         RETURNING c.id`,
-      [q, r, water],
+      [q, r, water, solid],
     );
 
     const params = JSON.stringify(worldParams(content));
     await tx.query('DELETE FROM world_meta');
-    await tx.query('INSERT INTO world_meta (generator_version, params, tile_count) VALUES ($1, $2, $3)', [GENERATOR_VERSION, params, world.length]);
+    await tx.query('INSERT INTO world_meta (generator_version, params, tile_count) VALUES ($1, $2, $3)', [GENERATOR_VERSION, params, tilesAfter]);
     const summary: RegenerationSummary = {
       tilesBefore: before[0]?.n ?? 0,
-      tilesAfter: world.length,
+      tilesAfter,
       jobsCancelled: cancelled.length,
       charactersRelocated: relocated.length,
     };
@@ -137,36 +141,74 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
   for (const c of content.creatures) await upsertCreatureRow(tx, c);
 }
 
-const worldParams = (content: GameContent): WorldGenParams => ({ ...content.world, radius: content.worldRadius });
+/**
+ * Tudo o que decide o mundo gerado: relevo e clima (spec 002), raio, densidades de objeto e caverna (spec 008).
+ * Mudar qualquer um muda o mundo, e só a regeneração explícita pode trocá-lo.
+ */
+const worldParams = (content: GameContent) => ({
+  ...content.world,
+  radius: content.worldRadius,
+  objects: Object.fromEntries(content.biomes.flatMap((b) => (b.objects ? [[b.id, b.objects]] : []))),
+  cave: content.cave,
+  spawn: content.characterTemplate.spawn,
+});
+
+/** Os dois níveis do mundo (spec 008 FR-005), com as invariantes do nascimento conferidas na superfície. */
+interface Levels {
+  readonly surface: readonly LayeredHex[];
+  readonly cave: readonly LayeredHex[];
+}
+
+function generateLevels(content: GameContent): Levels {
+  const surface = generateContentWorld(content);
+  const violations = validateWorld(content, surface);
+  if (violations.length > 0) throw new InvalidContentError(violations);
+  return { surface, cave: generateContentCave(content, surface) };
+}
 
 async function ensureWorld(tx: SqlTx, content: GameContent): Promise<number> {
   const params = worldParams(content);
-  const { rows } = await tx.query<{ generator_version: string; params: WorldGenParams }>('SELECT generator_version, params FROM world_meta');
+  const { rows } = await tx.query<{ generator_version: string; params: object; tile_count: number }>('SELECT generator_version, params, tile_count FROM world_meta');
   const stored = rows[0];
+  const { rows: existing } = await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM hex_tiles');
+  const present = existing[0]?.n ?? 0;
   if (!stored) {
-    const { rows: existing } = await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM hex_tiles');
-    if ((existing[0]?.n ?? 0) > 0) throw new WorldMismatchError('há hexes sem metadados (mundo anterior ao gerador procedural)');
+    if (present > 0) throw new WorldMismatchError('há hexes sem metadados (mundo anterior ao gerador procedural)');
   } else if (stored.generator_version !== GENERATOR_VERSION || worldIdentity(stored.params) !== worldIdentity(params)) {
     throw new WorldMismatchError(`gerador ${stored.generator_version} com outros parâmetros`);
+  } else if (present >= stored.tile_count) {
+    return 0;
   }
-  const world = generateContentWorld(content);
-  const violations = validateWorld(content, world);
-  if (violations.length > 0) throw new InvalidContentError(violations);
-  const inserted = await insertTiles(tx, content, world);
+  const inserted = await insertTiles(tx, content, generateLevels(content));
   if (!stored) {
-    await tx.query('INSERT INTO world_meta (generator_version, params, tile_count) VALUES ($1, $2, $3)', [GENERATOR_VERSION, JSON.stringify(params), world.length]);
+    await tx.query('INSERT INTO world_meta (generator_version, params, tile_count) VALUES ($1, $2, $3)', [GENERATOR_VERSION, JSON.stringify(params), inserted]);
   }
   return inserted;
 }
 
-/** Insere os hexes ausentes do mundo gerado (ON CONFLICT DO NOTHING preserva estoque e terreno existentes). */
-async function insertTiles(tx: SqlTx, content: GameContent, world: readonly GeneratedHex[]): Promise<number> {
-  const biomes = new Map(content.biomes.map((b) => [b.id, b]));
-  const { rows } = await tx.query(
-    `INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources)
-     SELECT * FROM unnest($1::int[], $2::int[], $3::text[], $4::jsonb[])
-     ON CONFLICT (q_coord, r_coord) DO NOTHING RETURNING q_coord`,
-    [world.map((h) => h.coord.q), world.map((h) => h.coord.r), world.map((h) => h.biome), world.map((h) => JSON.stringify(biomes.get(h.biome)?.resources ?? {}))],
-  );
-  return rows.length;
+/** Hexes por lote do INSERT: limita o tamanho de cada comando no mundo de 2,3 milhões de hexes. */
+export const TILE_BATCH = 20_000;
+
+/**
+ * Insere os hexes ausentes dos dois níveis (ON CONFLICT DO NOTHING preserva estoque, objeto e chão existentes).
+ * O estado inicial de cada objeto é o estoque do catálogo (spec 008 FR-002).
+ */
+async function insertTiles(tx: SqlTx, content: GameContent, levels: Levels): Promise<number> {
+  const stock = objectStocks(content);
+  let inserted = 0;
+  for (const [level, hexes] of [[0, levels.surface], [-1, levels.cave]] as const) {
+    for (let start = 0; start < hexes.length; start += TILE_BATCH) {
+      const batch = hexes.slice(start, start + TILE_BATCH);
+      const { rows } = await tx.query<{ n: number }>(
+        `WITH ins AS (
+           INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources)
+           SELECT $1::smallint, * FROM unnest($2::int[], $3::int[], $4::text[], $5::text[], $6::jsonb[])
+           ON CONFLICT (level, q_coord, r_coord) DO NOTHING RETURNING 1)
+         SELECT count(*)::int AS n FROM ins`,
+        [level, batch.map((h) => h.coord.q), batch.map((h) => h.coord.r), batch.map((h) => h.biome), batch.map((h) => h.object), batch.map((h) => JSON.stringify(stock(h.object)))],
+      );
+      inserted += rows[0]?.n ?? 0;
+    }
+  }
+  return inserted;
 }

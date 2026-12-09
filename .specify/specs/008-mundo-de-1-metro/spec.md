@@ -1,6 +1,6 @@
 # 008 — Mundo de 1 metro, com chão, objeto e caverna — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** PROPOSTA (aguarda aprovação do PO)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** DONE em 2026-12-09 · APPROVED em 2026-12-09 (DEC-64)
 > **Fontes:** Manifesto Cap. II Art. 1 (HexTiles), Art. 2 (Fluxo de Ação), Art. 3 (coordenadas axiais, viewport); DEC-57 (o hexágono é a menor unidade); DEC-61 (1 m, 1 × 1 km), DEC-62 (chão + objeto, superfície + caverna), DEC-63 (estudo 21 aprovado).
 > **Origem:** [estudo 21](../../../docs/study/21-mundo-de-1-metro.md), primeira spec da sequência 008 a 013. Revisa as specs 002 (mundo) e 003 (movimento).
 
@@ -61,7 +61,7 @@ Scenario: Caverna de rocha com galerias e veios
   And o chão da caverna acompanha o bioma de cima, pelas regras do conteúdo
 
 Scenario: Coleta pelo estoque do objeto
-  Given um personagem com machado num hexágono com uma Árvore de estoque 5 de madeira
+  Given um personagem com machado ao lado de um hexágono com uma Árvore de estoque 5 de madeira
   When ele coleta Madeira
   Then o estoque da árvore cai, como na spec 001
   And quando chega a 0 a árvore sai do hexágono e fica só o chão
@@ -78,7 +78,7 @@ Scenario: Objeto sólido bloqueia o passo
   And um vizinho com Arbusto aceita o passo
 
 Scenario: Viewport no nível do personagem
-  Given um personagem no nível 0
+  Given um personagem na superfície
   When o cliente pede o viewport de raio 20
   Then recebe 1.261 hexágonos do nível 0, com chão e objeto
   And a resposta sai em menos de 200 ms no PostgreSQL local
@@ -98,11 +98,13 @@ Scenario: Personagens existentes depois da regeneração
 - **FR-004 Objetos da superfície.** Cada bioma ganha `objects`: a densidade (0 a 1) de cada objeto natural. Um ruído próprio, da semente, decide por hexágono se há objeto e qual; o mesmo conteúdo e a mesma semente dão o mesmo mundo. Água e Rio não têm objeto. O campo `resources` por bioma deixa de existir.
 - **FR-005 Caverna.** O nível −1 é gerado com o mesmo raio. Cada hexágono tem Rocha, salvo nas galerias (ruído "em crista", como os rios) e nas câmaras. Veios aparecem dentro da Rocha por um ruído próprio. O chão da caverna vem de uma regra do conteúdo, a partir do bioma de cima (ex.: Geleira → Caverna gelada; o resto → Caverna de pedra). Biomas novos de caverna entram no catálogo.
 - **FR-006 Carga em lotes.** O loader grava o mundo num banco vazio em lotes, numa transação, e a regeneração (`regenerate-world --confirm`) faz o mesmo. O tempo total e o pico de memória são medidos e anotados.
-- **FR-007 Personagem com nível.** `characters` ganha `level`, padrão 0. O nascimento e a recolocação escolhem um hexágono de terra sem objeto sólido, no nível 0.
+- **FR-007 Nascimento livre.** O nascimento e a recolocação escolhem um hexágono de terra sem objeto sólido, no nível 0. O gerador abre uma clareira de raio 2 em volta do ponto de nascimento. O nível do personagem (coluna `level`) entra com a descida à caverna, na spec 009: até lá, todo personagem está na superfície.
 - **FR-008 Passo humano e bloqueio.** `moveTimeMs` passa a 714 (1 m a 1,4 m/s). Andar a um hexágono com objeto que bloqueia é recusado com `BLOCKED`. O resto da spec 003 continua.
-- **FR-009 Viewport e editor por nível.** O viewport e a região do editor leem o nível do personagem e devolvem chão e objeto. O editor (Cap. V) edita chão e objeto de um hexágono.
+- **FR-009 Viewport e editor.** O viewport e a região do editor leem a superfície (nível 0, o único com personagens até a spec 009) e devolvem chão e objeto. O editor (Cap. V) edita chão e objeto de um hexágono.
 - **FR-010 Cliente.** O mapa pinta o chão com a textura do bioma (spec 007) e desenha o objeto por cima, com um ícone vetorial provisório. O menu do hexágono mostra o chão e o objeto. Vizinhos bloqueados não oferecem "Mover".
-- **FR-011 Desenvolvimento leve.** O adaptador em memória e os testes aceitam um raio pequeno no conteúdo de teste; só a Alfa usa 620.
+- **FR-012 Coleta ao alcance da mão.** Como árvore, pedra, rocha e veio bloqueiam o passo (FR-008), ninguém pisa no hexágono deles. A coleta passa a alcançar 1 m: o próprio hexágono ou um vizinho. Longe disso, `NOT_AT_LOCATION`. Consequência direta da DEC-63 Q6, anotada na implementação.
+- **FR-013 Identidade do mundo.** O mundo gravado passa a ser identificado também pelas densidades de objeto, pela caverna e pelo nascimento (que decide a clareira), e o gerador muda de versão (`noise-rank-v2-layers`). Um banco com o mundo antigo é recusado na carga até a regeneração explícita.
+- **FR-011 Desenvolvimento leve.** O adaptador em memória guarda só a superfície (a caverna não é visível por nenhuma porta até a spec 009) e aceita um raio pequeno no conteúdo de teste; só a Alfa usa 620.
 
 ## Fora de escopo
 
@@ -125,8 +127,14 @@ Scenario: Personagens existentes depois da regeneração
 
 ## Success Criteria
 
-- [ ] SC-001: a carga da Alfa num banco vazio termina em menos de 3 min e com pico de memória abaixo de 2 GB; valores medidos anotados.
-- [ ] SC-002: o viewport de raio 20 responde em menos de 200 ms no PostgreSQL local (mediana de 20 chamadas).
-- [ ] SC-003: tamanho de `hex_tiles` com índices medido e anotado.
-- [ ] SC-004: o jogo completa o ciclo da Alfa (nascer, andar, coletar madeira, forjar, caçar) no mundo novo.
-- [ ] SC-005: suíte verde, Gauntlet sem regressão, catraca de tipos sem subir, `next build` verde.
+- [x] SC-001: a carga da Alfa num banco vazio termina em menos de 3 min e com pico de memória abaixo de 2 GB. Medido no PGlite (`server/scripts/measure-world.mjs`): 2.310.122 hexágonos em 103,5 s, pico de 1.531 MB. A segunda carga confere o mundo e não gera nada: 0,6 s.
+- [x] SC-002: o viewport de raio 20 responde em menos de 200 ms (mediana de 20 chamadas). Medido no PGlite: mediana 35,5 ms, máximo 58,4 ms, 1.261 hexágonos por resposta. O PostgreSQL nativo não está nesta máquina; o número dele fica para o primeiro ambiente com banco.
+- [x] SC-003: `hex_tiles` com índices ocupa 232 MB (159 MB de dados). Superfície: 137.562 objetos em 1.155.061 hexágonos (11,9 %, com o mar). Caverna: 15,5 % aberta.
+- [x] SC-004: ciclo da Alfa ao vivo no servidor de desenvolvimento, com o mundo de raio 620 e conta de teste aleatória: nasceu numa clareira de Montanha; andou 3 m até uma árvore; o passo para dentro dela foi recusado com `BLOCKED`; coletou madeira ao lado (a árvore ficou com 4) e pedra (5 → 3); forjou o Martelo de Pedra; andou 122 m até a Floresta em 187 s e caçou o Javali. Foto em 390×844: mapa de 683 px, rolagem 0.
+- [x] SC-005: servidor 683 testes (99,06 % linhas, 94,59 % ramos); cliente 451 testes; Gauntlet 0 regressões; catraca de tipos 64 (sem subir); `next build` verde.
+
+## Achados da prova ao vivo
+
+- **Lentidão do adaptador em memória (corrigido).** Cada transação copiava o mapa de 1,15 milhão de hexágonos: ~1,8 s por leitura. Agora a transação escreve numa camada sobre o mapa (cópia sob escrita), aplicada no commit.
+- **Nascimento longe da caça (para o PO).** A Floresta mais próxima do nascimento (0, 0) fica a 122 m (~3 min a pé); a Planície, a 157 m. No mundo de raio 42 eram poucos passos. Proposta: escolher o nascimento perto de uma Floresta, ou criar caça na Montanha.
+- **Motivos de textura que parecem objetos (para a arte).** Com 1 m por hexágono, motivos como os picos da Montanha e as árvores da Floresta se confundem com os objetos desenhados por cima. Proposta: chão com motivos de solo (pedrisco, folhas, grama baixa) na arte final.

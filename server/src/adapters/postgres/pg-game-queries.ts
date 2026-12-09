@@ -117,15 +117,16 @@ export class PgGameQueries implements GameQueries {
   tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
     return this.db.transaction(async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
-      const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; resources: Record<string, number> }>(
-        `SELECT q_coord, r_coord, terrain_type, resources FROM hex_tiles
-          WHERE q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
+      // Superfície (nível 0), a única com personagens até a spec 009 (spec 008 FR-009).
+      const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
+        `SELECT q_coord, r_coord, terrain_type, object_id, resources FROM hex_tiles
+          WHERE level = 0 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius],
       );
-      return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, terrain: r.terrain_type, resources: r.resources }));
+      return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, terrain: r.terrain_type, object: r.object_id, resources: r.resources }));
     });
   }
 }

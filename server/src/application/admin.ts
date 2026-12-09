@@ -36,7 +36,7 @@ export async function editTile(deps: AdminDeps, actor: Actor, coord: Axial, edit
     const details = validateTileEdit(edit, new Set(await store.resourceIds()));
     if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details } as const;
     const before = await store.getTile(coord);
-    const after = { coord, terrain: edit.terrain, resources: edit.resources };
+    const after = { coord, terrain: edit.terrain, object: edit.object ?? null, resources: edit.resources };
     await store.upsertTile(after);
     await store.appendAudit({ actorPlayerId: actor.playerId, action: 'TILE_UPSERT', target: key(coord), before, after, occurredAt: deps.clock.now() });
     return { ok: true } as const;

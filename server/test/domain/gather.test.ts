@@ -59,13 +59,18 @@ describe('validação de início (Manifesto Cap. II Art. 2)', () => {
 
   it.each<[string, GatherContext, string]>([
     ['ocupado', context({ busyJobId: 'job-1' }), 'BUSY'],
-    ['fora do tile', context({ position: { q: 1, r: 0 } }), 'NOT_AT_LOCATION'],
+    ['a dois hexágonos do tile', context({ position: { q: 2, r: 0 } }), 'NOT_AT_LOCATION'],
     ['tile sem o recurso', context({}, 0), 'RESOURCE_UNAVAILABLE'],
     ['sem ferramenta', context({ tools: [] }), 'MISSING_TOOL'],
     ['sem a skill', context({ skills: [] }), 'MISSING_SKILL'],
     ['sem espaço para 1 unidade', context({ inventoryWeightCurrent: 29_500 }), 'OVERWEIGHT'],
   ])('rejeita quando %s', (_label, ctx, reason) => {
     expect(validateGatherStart(ctx)).toEqual({ ok: false, reason });
+  });
+
+  it('alcance de 1 m (spec 008 FR-012): coleta no próprio hexágono ou num vizinho', () => {
+    expect(validateGatherStart(context({ position: { q: 1, r: 0 } })).ok).toBe(true);
+    expect(validateGatherStart(context({ position: { q: 0, r: 1 } })).ok).toBe(true);
   });
 
   it('o alvo precisa ser o tile informado', () => {

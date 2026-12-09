@@ -449,6 +449,13 @@
       "title": "Estudo 21 aprovado com as propostas de Q1 a Q9",
       "choice": "Mundo hexagonal (raio ~620, borda de mar); os 30 biomas em manchas de dezenas a centenas de metros; desce-se a caverna por entradas naturais e passagens cavadas com ferramenta; caverna de rocha solida com galerias e veios, chao acompanhando o bioma de cima; objetos da Alfa: arvore, arbusto, pedra, veio, parede, bancada, passagem; arvore, pedra, veio e parede bloqueiam o passo, arbusto e bancada nao; andando ate o destino o personagem ocupa os hexagonos do caminho e pode ser interrompido; dois personagens podem dividir um hexagono; construcoes sao conjuntos de objetos, um por hexagono. Sequencia de specs 008 a 013.",
       "rationale": "Resposta do PO: \"aprovado\" (2026-12-09)."
+    },
+    {
+      "id": "DEC-64",
+      "date": "2026-12-09",
+      "title": "Spec 008 aprovada com as propostas de Q1 a Q5",
+      "choice": "Densidades de objeto por bioma derivadas do estoque de hoje (Floresta arvore 0,35 e arbusto 0,10; Selva arvore 0,50; Montanha pedra 0,30...); estoques Arvore 5 madeira, Arbusto 3 fruta, Pedra 5 pedra, Rocha 3 pedra, Veio 2 pedra; ~15% da caverna aberta em tuneis e camaras; biomas de caverna Pedra, Gelada, Cristal e Fungos; personagens recolocados pela regeneracao.",
+      "rationale": "Resposta do PO: \"aprovado\" (2026-12-09)."
     }
   ]
 }

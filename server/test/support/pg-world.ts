@@ -18,11 +18,12 @@ export async function seedDatabase(db: SqlDatabase, seed: MemoryWorldSeed): Prom
   await db.transaction(async (tx) => {
     await seedCatalog(tx, seed);
     for (const tile of seed.tiles) {
-      await tx.query(`INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources) VALUES ($1, $2, $4, $3)`, [
+      await tx.query(`INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources, object_id) VALUES ($1, $2, $4, $3, $5)`, [
         tile.coord.q,
         tile.coord.r,
         JSON.stringify(tile.resources),
         tile.terrain ?? 'UNKNOWN',
+        tile.object ?? null,
       ]);
     }
     for (const c of seed.characters) await seedCharacter(tx, c);

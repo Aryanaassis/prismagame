@@ -48,6 +48,11 @@ export const MOTIF_OF: Readonly<Record<string, Motif>> = {
   JUNGLE: 'canopy',
   FOREST: 'trees',
   PLAINS: 'grass',
+  // caverna (spec 008): o chão do nível −1 reaproveita motivos de pedra, gelo, cristal e fungo
+  CAVE_STONE: 'cracks',
+  CAVE_ICE: 'ice',
+  CAVE_CRYSTAL: 'crystals',
+  CAVE_FUNGUS: 'mushrooms',
 };
 
 export interface TerrainTexture {

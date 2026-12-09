@@ -181,10 +181,10 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
 
 type Command = (send: (id: string) => Promise<ApiResult<unknown>>) => Promise<void>;
 
-/** Intenções do jogador: o servidor valida cada uma (coleta no hexágono onde o personagem está). */
+/** Intenções do jogador: o servidor valida cada uma (coleta no hexágono do personagem ou num vizinho, spec 008 FR-012). */
 function actionCommands(api: GameApi, command: Command, position: Axial) {
   return {
-    gather: (resourceId: string) => command((id) => api.gather(id, resourceId, position)),
+    gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial) => command((id) => api.move(id, target)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),

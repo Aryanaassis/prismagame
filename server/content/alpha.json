@@ -298,24 +298,22 @@
       "id": "WATER",
       "name": "Mar",
       "traversal": "WATER",
-      "moveCost": 1,
-      "resources": {}
+      "moveCost": 1
     },
     {
       "id": "ARCHIPELAGO",
       "name": "Arquipélago",
       "traversal": "WATER",
-      "moveCost": 1,
-      "resources": {}
+      "moveCost": 1
     },
     {
       "id": "SWAMP",
       "name": "Pântano",
       "traversal": "LAND",
       "moveCost": 1.5,
-      "resources": {
-        "wood": 60,
-        "fruit": 40
+      "objects": {
+        "TREE": 0.1,
+        "BUSH": 0.08
       }
     },
     {
@@ -323,34 +321,30 @@
       "name": "Manguezal",
       "traversal": "LAND",
       "moveCost": 1.6,
-      "resources": {
-        "wood": 80,
-        "fruit": 40
+      "objects": {
+        "TREE": 0.15,
+        "BUSH": 0.08
       }
     },
     {
       "id": "RIVER",
       "name": "Rio",
       "traversal": "LAND",
-      "moveCost": 2,
-      "resources": {
-        "fruit": 60
-      }
+      "moveCost": 2
     },
     {
       "id": "GLACIER",
       "name": "Geleira",
       "traversal": "LAND",
-      "moveCost": 1.8,
-      "resources": {}
+      "moveCost": 1.8
     },
     {
       "id": "VOLCANIC",
       "name": "Vulcânico",
       "traversal": "LAND",
       "moveCost": 1.7,
-      "resources": {
-        "stone": 150
+      "objects": {
+        "STONE": 0.2
       }
     },
     {
@@ -358,9 +352,9 @@
       "name": "Montanha",
       "traversal": "LAND",
       "moveCost": 1.6,
-      "resources": {
-        "stone": 300,
-        "wood": 20
+      "objects": {
+        "STONE": 0.3,
+        "TREE": 0.03
       }
     },
     {
@@ -368,9 +362,9 @@
       "name": "Ilhas Flutuantes",
       "traversal": "LAND",
       "moveCost": 1.5,
-      "resources": {
-        "fruit": 100,
-        "stone": 50
+      "objects": {
+        "BUSH": 0.12,
+        "STONE": 0.06
       }
     },
     {
@@ -378,8 +372,8 @@
       "name": "Cavernas de Cristal",
       "traversal": "LAND",
       "moveCost": 1.5,
-      "resources": {
-        "stone": 250
+      "objects": {
+        "STONE": 0.25
       }
     },
     {
@@ -387,9 +381,9 @@
       "name": "Floresta de Cogumelos",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "fruit": 80,
-        "wood": 40
+      "objects": {
+        "BUSH": 0.12,
+        "TREE": 0.08
       }
     },
     {
@@ -397,25 +391,24 @@
       "name": "Terras Feéricas",
       "traversal": "LAND",
       "moveCost": 1.2,
-      "resources": {
-        "fruit": 150,
-        "wood": 60
+      "objects": {
+        "BUSH": 0.15,
+        "TREE": 0.1
       }
     },
     {
       "id": "BONEYARD",
       "name": "Ossário",
       "traversal": "LAND",
-      "moveCost": 1.2,
-      "resources": {}
+      "moveCost": 1.2
     },
     {
       "id": "HAUNTED_WOODS",
       "name": "Bosque Assombrado",
       "traversal": "LAND",
       "moveCost": 1.4,
-      "resources": {
-        "wood": 120
+      "objects": {
+        "TREE": 0.25
       }
     },
     {
@@ -423,8 +416,8 @@
       "name": "Cânion",
       "traversal": "LAND",
       "moveCost": 1.5,
-      "resources": {
-        "stone": 200
+      "objects": {
+        "STONE": 0.2
       }
     },
     {
@@ -432,8 +425,8 @@
       "name": "Campos de Obsidiana",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "stone": 200
+      "objects": {
+        "STONE": 0.2
       }
     },
     {
@@ -441,8 +434,8 @@
       "name": "Terras de Cinzas",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "stone": 60
+      "objects": {
+        "STONE": 0.06
       }
     },
     {
@@ -450,8 +443,8 @@
       "name": "Ermos",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "stone": 120
+      "objects": {
+        "STONE": 0.12
       }
     },
     {
@@ -459,8 +452,8 @@
       "name": "Floresta Petrificada",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "stone": 150
+      "objects": {
+        "STONE": 0.15
       }
     },
     {
@@ -468,9 +461,9 @@
       "name": "Taiga",
       "traversal": "LAND",
       "moveCost": 1.4,
-      "resources": {
-        "wood": 180,
-        "fruit": 20
+      "objects": {
+        "TREE": 0.3,
+        "BUSH": 0.03
       }
     },
     {
@@ -478,9 +471,9 @@
       "name": "Tundra",
       "traversal": "LAND",
       "moveCost": 1.4,
-      "resources": {
-        "fruit": 20,
-        "stone": 30
+      "objects": {
+        "BUSH": 0.02,
+        "STONE": 0.03
       }
     },
     {
@@ -488,8 +481,8 @@
       "name": "Deserto",
       "traversal": "LAND",
       "moveCost": 1.4,
-      "resources": {
-        "stone": 40
+      "objects": {
+        "STONE": 0.03
       }
     },
     {
@@ -497,8 +490,8 @@
       "name": "Mesa",
       "traversal": "LAND",
       "moveCost": 1.4,
-      "resources": {
-        "stone": 180
+      "objects": {
+        "STONE": 0.18
       }
     },
     {
@@ -506,9 +499,9 @@
       "name": "Savana",
       "traversal": "LAND",
       "moveCost": 1.1,
-      "resources": {
-        "fruit": 120,
-        "wood": 40
+      "objects": {
+        "BUSH": 0.1,
+        "TREE": 0.05
       }
     },
     {
@@ -516,9 +509,9 @@
       "name": "Colinas",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "stone": 150,
-        "fruit": 60
+      "objects": {
+        "STONE": 0.15,
+        "BUSH": 0.06
       }
     },
     {
@@ -526,8 +519,8 @@
       "name": "Terra Devastada",
       "traversal": "LAND",
       "moveCost": 1.1,
-      "resources": {
-        "stone": 30
+      "objects": {
+        "STONE": 0.03
       }
     },
     {
@@ -535,9 +528,9 @@
       "name": "Estepe",
       "traversal": "LAND",
       "moveCost": 1,
-      "resources": {
-        "fruit": 80,
-        "stone": 40
+      "objects": {
+        "BUSH": 0.06,
+        "STONE": 0.03
       }
     },
     {
@@ -545,9 +538,9 @@
       "name": "Selva",
       "traversal": "LAND",
       "moveCost": 1.6,
-      "resources": {
-        "wood": 150,
-        "fruit": 120
+      "objects": {
+        "TREE": 0.5,
+        "BUSH": 0.15
       }
     },
     {
@@ -555,9 +548,9 @@
       "name": "Floresta",
       "traversal": "LAND",
       "moveCost": 1.3,
-      "resources": {
-        "wood": 200,
-        "fruit": 50
+      "objects": {
+        "TREE": 0.35,
+        "BUSH": 0.1
       }
     },
     {
@@ -565,26 +558,96 @@
       "name": "Planície",
       "traversal": "LAND",
       "moveCost": 1,
-      "resources": {
-        "fruit": 250,
-        "stone": 30
+      "objects": {
+        "BUSH": 0.05,
+        "STONE": 0.02
+      }
+    },
+    {
+      "id": "CAVE_STONE",
+      "name": "Caverna de Pedra",
+      "traversal": "LAND",
+      "moveCost": 1.2,
+      "layer": "CAVE"
+    },
+    {
+      "id": "CAVE_ICE",
+      "name": "Caverna Gelada",
+      "traversal": "LAND",
+      "moveCost": 1.5,
+      "layer": "CAVE"
+    },
+    {
+      "id": "CAVE_CRYSTAL",
+      "name": "Caverna de Cristal",
+      "traversal": "LAND",
+      "moveCost": 1.3,
+      "layer": "CAVE"
+    },
+    {
+      "id": "CAVE_FUNGUS",
+      "name": "Caverna de Fungos",
+      "traversal": "LAND",
+      "moveCost": 1.3,
+      "layer": "CAVE"
+    }
+  ],
+  "objects": [
+    {
+      "id": "TREE",
+      "name": "Árvore",
+      "blocks": true,
+      "stock": {
+        "wood": 5
+      }
+    },
+    {
+      "id": "BUSH",
+      "name": "Arbusto",
+      "blocks": false,
+      "stock": {
+        "fruit": 3
+      }
+    },
+    {
+      "id": "STONE",
+      "name": "Pedra",
+      "blocks": true,
+      "stock": {
+        "stone": 5
+      }
+    },
+    {
+      "id": "ROCK",
+      "name": "Rocha",
+      "blocks": true,
+      "stock": {
+        "stone": 3
+      }
+    },
+    {
+      "id": "VEIN",
+      "name": "Veio",
+      "blocks": true,
+      "stock": {
+        "stone": 2
       }
     }
   ],
-  "worldRadius": 42,
+  "worldRadius": 620,
   "world": {
     "seed": 1338,
     "elevation": {
       "octaves": 5,
-      "frequency": 0.04,
+      "frequency": 0.00271,
       "persistence": 0.5,
       "lacunarity": 2,
       "islandPower": 1.8
     },
-    "moistureFrequency": 0.07,
-    "temperatureFrequency": 0.04,
-    "weirdnessFrequency": 0.3,
-    "riverFrequency": 0.03,
+    "moistureFrequency": 0.00474,
+    "temperatureFrequency": 0.00271,
+    "weirdnessFrequency": 0.02032,
+    "riverFrequency": 0.00203,
     "temperatureLatitudeWeight": 0.3,
     "seaLevel": 0.38,
     "rules": [
@@ -930,7 +993,28 @@
       }
     ]
   },
-  "moveTimeMs": 3000,
+  "cave": {
+    "galleryFraction": 0.11,
+    "galleryFrequency": 0.03,
+    "chamberFraction": 0.05,
+    "chamberFrequency": 0.02,
+    "veinFraction": 0.04,
+    "veinFrequency": 0.1,
+    "rockObject": "ROCK",
+    "veinObject": "VEIN",
+    "floorFrom": {
+      "GLACIER": "CAVE_ICE",
+      "TUNDRA": "CAVE_ICE",
+      "TAIGA": "CAVE_ICE",
+      "CRYSTAL_CAVES": "CAVE_CRYSTAL",
+      "MUSHROOM_FOREST": "CAVE_FUNGUS",
+      "SWAMP": "CAVE_FUNGUS",
+      "JUNGLE": "CAVE_FUNGUS",
+      "MANGROVE": "CAVE_FUNGUS"
+    },
+    "defaultFloor": "CAVE_STONE"
+  },
+  "moveTimeMs": 714,
   "characterTemplate": {
     "spawn": {
       "q": 0,

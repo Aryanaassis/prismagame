@@ -35,6 +35,8 @@ export function regionCells(center: Axial, radius: number, tiles: readonly Tile[
 
 export interface TileDraft {
   readonly terrain: string;
+  /** Objeto sobre o chão (spec 008 FR-009); vazio = nenhum. */
+  readonly object: string;
   /** Estoque como texto do campo, por recurso conhecido. */
   readonly stocks: Readonly<Record<string, string>>;
 }
@@ -42,7 +44,7 @@ export interface TileDraft {
 export function tileDraft(tile: Tile | null, resourceIds: readonly string[], defaultTerrain: string): TileDraft {
   const stocks: Record<string, string> = {};
   for (const id of resourceIds) stocks[id] = String(tile?.resources[id] ?? 0);
-  return { terrain: tile?.terrain ?? defaultTerrain, stocks };
+  return { terrain: tile?.terrain ?? defaultTerrain, object: tile?.object ?? '', stocks };
 }
 
 export type Built<T> = { ok: true; value: T } | { ok: false; errors: string[] };
@@ -62,7 +64,7 @@ export function buildTileEdit(draft: TileDraft): Built<TileEdit> {
     if (stock > 0) resources[id] = stock;
   }
   if (!draft.terrain) errors.push('Escolha um terreno.');
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { terrain: draft.terrain, resources } };
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { terrain: draft.terrain, object: draft.object || null, resources } };
 }
 
 export interface ItemDraft {

@@ -15,17 +15,20 @@ describe('regionCells', () => {
 
 describe('rascunho e corpo do hexágono', () => {
   it('parte do estado do servidor, ou do terreno padrão para um hex novo', () => {
-    expect(tileDraft(FOREST, ['wood', 'stone'], 'PLAINS')).toEqual({ terrain: 'FOREST', stocks: { wood: '5', stone: '0' } });
-    expect(tileDraft(null, ['wood'], 'PLAINS')).toEqual({ terrain: 'PLAINS', stocks: { wood: '0' } });
+    expect(tileDraft(FOREST, ['wood', 'stone'], 'PLAINS')).toEqual({ terrain: 'FOREST', object: '', stocks: { wood: '5', stone: '0' } });
+    expect(tileDraft(null, ['wood'], 'PLAINS')).toEqual({ terrain: 'PLAINS', object: '', stocks: { wood: '0' } });
+    // spec 008 FR-009: o objeto entra no rascunho e não se perde ao editar o terreno
+    expect(tileDraft({ ...FOREST, object: 'TREE' }, ['wood'], 'PLAINS')).toMatchObject({ object: 'TREE' });
   });
 
   it('omite estoque vazio ou zero e recusa texto que não é inteiro', () => {
-    expect(buildTileEdit({ terrain: 'FOREST', stocks: { wood: ' 12 ', stone: '0', fruit: '' } })).toEqual({ ok: true, value: { terrain: 'FOREST', resources: { wood: 12 } } });
-    expect(buildTileEdit({ terrain: 'FOREST', stocks: { wood: '-1', stone: '1.5' } })).toEqual({
+    expect(buildTileEdit({ terrain: 'FOREST', object: '', stocks: { wood: ' 12 ', stone: '0', fruit: '' } })).toEqual({ ok: true, value: { terrain: 'FOREST', object: null, resources: { wood: 12 } } });
+    expect(buildTileEdit({ terrain: 'FOREST', object: 'TREE', stocks: { wood: '5' } })).toEqual({ ok: true, value: { terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } } });
+    expect(buildTileEdit({ terrain: 'FOREST', object: '', stocks: { wood: '-1', stone: '1.5' } })).toEqual({
       ok: false,
       errors: ['Estoque de wood deve ser um inteiro não negativo.', 'Estoque de stone deve ser um inteiro não negativo.'],
     });
-    expect(buildTileEdit({ terrain: '', stocks: {} })).toEqual({ ok: false, errors: ['Escolha um terreno.'] });
+    expect(buildTileEdit({ terrain: '', object: '', stocks: {} })).toEqual({ ok: false, errors: ['Escolha um terreno.'] });
   });
 });
 

@@ -113,7 +113,10 @@ export interface CatalogCreature extends CreatureEdit {
 
 export interface Tile {
   readonly coord: Axial;
+  /** O chão do hexágono de 1 m: bioma ou piso (spec 008). */
   readonly terrain: string;
+  /** No máximo um objeto sobre o chão (spec 008); `resources` é o estoque dele. Ausente em servidores anteriores. */
+  readonly object?: string | null;
   readonly resources: Readonly<Record<string, number>>;
 }
 
@@ -177,10 +180,19 @@ export interface CatalogBiome {
   readonly moveCost: number;
 }
 
+/** Objeto do conteúdo do servidor (spec 008 FR-010): nome e se bloqueia o passo. */
+export interface CatalogObject {
+  readonly id: string;
+  readonly name: string;
+  readonly blocks: boolean;
+}
+
 export interface Catalog {
   readonly items: readonly CatalogItem[];
   readonly resources: readonly CatalogResource[];
   readonly biomes: readonly CatalogBiome[];
+  /** Objetos (spec 008). Opcional: servidores anteriores ao mundo de 1 m não mandam. */
+  readonly objects?: readonly CatalogObject[];
   /** Tempo base de um passo; a duração efetiva é a calculada pelo servidor. */
   readonly moveTimeMs: number;
   /** Receitas e regras de criação (spec 005). Opcionais: servidores anteriores à Forja não mandam. */
@@ -215,6 +227,8 @@ export type AdminRegion = Viewport;
 /** Edição de hexágono (PUT /v1/admin/tiles/:q/:r). */
 export interface TileEdit {
   readonly terrain: string;
+  /** Objeto sobre o chão (spec 008 FR-009); nulo tira o objeto. */
+  readonly object?: string | null;
   readonly resources: Readonly<Record<string, number>>;
 }
 

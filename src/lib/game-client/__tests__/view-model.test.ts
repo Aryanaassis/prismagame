@@ -15,6 +15,10 @@ const CATALOG: Catalog = {
     { id: 'FOREST', name: 'Floresta', traversal: 'LAND', moveCost: 1.3 },
     { id: 'WATER', name: 'Mar', traversal: 'WATER', moveCost: 1 },
   ],
+  objects: [
+    { id: 'TREE', name: 'Árvore', blocks: true },
+    { id: 'BUSH', name: 'Arbusto', blocks: false },
+  ],
   moveTimeMs: 3000,
 };
 
@@ -85,6 +89,31 @@ describe('tileActions — movimento por bioma (spec 003)', () => {
     expect(tileActions({ ...tile(1, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
       { kind: 'move', label: 'Mover para cá', target: 'Para cá', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
     ]);
+  });
+});
+
+describe('tileActions — objetos do mundo de 1 m (spec 008)', () => {
+  const withObject = (q: number, r: number, object: string, resources: Record<string, number>): Tile => ({ ...tile(q, r, resources), object });
+
+  it('vizinho com árvore: coleta ao lado (alcance de 1 m) e "Mover" bloqueado com o motivo', () => {
+    expect(tileActions(withObject(1, 0, 'TREE', { wood: 5 }), HERO, CATALOG)).toEqual([
+      { kind: 'gather', resourceId: 'wood', label: 'Coletar Madeira', target: 'Madeira', enabled: true },
+      { kind: 'move', label: 'Mover para cá', target: 'Para cá', enabled: false, hint: 'Há algo sólido no caminho.' },
+    ]);
+  });
+
+  it('vizinho com arbusto: passa, e a coleta aparece antes do passo', () => {
+    const actions = tileActions(withObject(1, 0, 'BUSH', { fruit: 3 }), HERO, CATALOG);
+    expect(actions.map((a) => [a.kind, a.enabled])).toEqual([['gather', false], ['move', true]]);
+  });
+
+  it('objeto fora do catálogo não bloqueia (a mesma regra do servidor)', () => {
+    expect(tileActions(withObject(1, 0, 'TOTEM', {}), HERO, CATALOG)[0]).toMatchObject({ kind: 'move', enabled: true });
+  });
+
+  it('mensagens novas', () => {
+    expect(errorMessage('BLOCKED')).toBe('Há algo sólido no caminho.');
+    expect(errorMessage('NOT_AT_LOCATION')).toBe('Você precisa estar neste hexágono ou ao lado dele.');
   });
 });
 

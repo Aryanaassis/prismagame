@@ -73,6 +73,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     admin: { admin: deps.admin, clock, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
     moveTimeMs: deps.content.moveTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
+    objects: deps.content.objects.map(({ id, name, blocks }) => ({ id, name, blocks })),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,

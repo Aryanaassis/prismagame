@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
-import type { CatalogBiome, GameQueries } from '../../application/ports';
+import type { CatalogBiome, CatalogObject, GameQueries } from '../../application/ports';
 import { listMyCharacters, viewCharacter, viewport } from '../../application/queries';
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
@@ -10,7 +10,7 @@ import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
-import { type CombatContent, movementRules } from '../../domain/game-content';
+import { type CombatContent, movementRules, objectRules } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
 import { statusForReason } from './errors';
 import { characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
@@ -35,6 +35,8 @@ export interface CharacterRouteDeps {
   readonly moveTimeMs: number;
   /** Biomas do conteúdo: catálogo do cliente e regras de movimento (spec 002 FR-007; spec 003). */
   readonly biomes: readonly CatalogBiome[];
+  /** Objetos do conteúdo: catálogo do cliente e bloqueio do passo (spec 008 FR-008, FR-010). */
+  readonly objects: readonly CatalogObject[];
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -42,9 +44,10 @@ type CharacterParams = { characterId: string };
 
 export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
   const rules = movementRules(deps.biomes);
+  const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, moveTimeMs: deps.moveTimeMs, craftRules }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, craftRules }));
 
   app.get('/v1/characters', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
@@ -135,7 +138,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const result = await startMove({ ...deps.game, moveTimeMs: deps.moveTimeMs, biomes: rules }, { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
+      const result = await startMove({ ...deps.game, moveTimeMs: deps.moveTimeMs, biomes: rules, objects }, { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },

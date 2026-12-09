@@ -4,6 +4,8 @@ import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layo
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
 import { textureId } from '@/lib/game-client/terrain-textures';
 import { TerrainDefs } from '@/components/map/TerrainDefs';
+import { ObjectGlyph } from '@/components/map/ObjectGlyph';
+import { objectName } from '@/lib/game-client/objects';
 import type { Axial, Tile } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
 import { CoordLabel, HexFocusRing, JourneyGlow, PlayerMarker, SelectionRing, formatCoord } from '@/components/map/hex-parts';
@@ -28,13 +30,18 @@ export function terrainLabel(terrain: string): string {
   return biomeStyle(terrain).name;
 }
 
+/** Chão e objeto (spec 008): "Floresta, Árvore". */
+export function tileLabel(tile: Pick<Tile, 'terrain' | 'object'>): string {
+  return tile.object ? `${terrainLabel(tile.terrain)}, ${objectName(tile.object)}` : terrainLabel(tile.terrain);
+}
+
 export function HexMap(props: HexMapProps) {
   const { tiles, position, selected, onSelect, homeKey = 'play', journey = null } = props;
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const describe = useCallback(
     (c: Axial) => {
       const tile = byKey.get(key(c));
-      return tile ? `${terrainLabel(tile.terrain)} · ${formatCoord(c)}${same(position, c) ? ' · você está aqui' : ''}` : null;
+      return tile ? `${tileLabel(tile)} · ${formatCoord(c)}${same(position, c) ? ' · você está aqui' : ''}` : null;
     },
     [byKey, position],
   );
@@ -71,14 +78,13 @@ interface HexCellProps {
 
 function HexCell(props: HexCellProps) {
   const { tile, center, here, selected, near, onSelect } = props;
-  const stock = Object.values(tile.resources).reduce((a, b) => a + b, 0);
   const biome = biomeStyle(tile.terrain);
   const ink = inkFor(biome.fill);
   const texture = `url(#${textureId(tile.terrain)})`;
   return (
     <g
       role="gridcell"
-      aria-label={`${terrainLabel(tile.terrain)} (${tile.coord.q}, ${tile.coord.r})${here ? ' — você está aqui' : ''}`}
+      aria-label={`${tileLabel(tile)} (${tile.coord.q}, ${tile.coord.r})${here ? ' — você está aqui' : ''}`}
       aria-selected={selected}
       tabIndex={0}
       className="hex-cell cursor-pointer"
@@ -87,7 +93,9 @@ function HexCell(props: HexCellProps) {
     >
       {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta
           do antisserrilhado entre vizinhos; o terreno segue no nome acessível e no menu do hexágono. */}
-      <polygon points={hexPolygon(center, SIZE)} fill={texture} stroke={texture} strokeWidth={1} opacity={stock > 0 ? 1 : 0.75} />
+      <polygon points={hexPolygon(center, SIZE)} fill={texture} stroke={texture} strokeWidth={1} />
+      {/* O objeto sobre o chão (spec 008 FR-010) substitui o antigo esmaecer de hexágono sem estoque. */}
+      {tile.object ? <ObjectGlyph id={tile.object} center={center} size={SIZE} /> : null}
       {near ? <CoordLabel center={center} size={SIZE} coord={tile.coord} ink={ink} /> : null}
       <HexFocusRing center={center} size={SIZE} />
     </g>

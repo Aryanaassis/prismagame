@@ -104,6 +104,7 @@ export const tileEditBody = {
   required: ['terrain', 'resources'],
   properties: {
     terrain: { type: 'string', maxLength: 30 },
+    object: { type: ['string', 'null'], maxLength: 30 },
     resources: { type: 'object', maxProperties: 32, propertyNames: ID, additionalProperties: { type: 'integer' } },
   },
 } as const;

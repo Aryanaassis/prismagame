@@ -18,6 +18,8 @@ const TOOL_TAG = /^[a-z][a-z0-9-]{0,29}$/;
 
 export interface TileEdit {
   readonly terrain: string;
+  /** Objeto sobre o chão (spec 008 FR-009); ausente ou nulo: nenhum. */
+  readonly object?: string | null;
   readonly resources: Readonly<Record<string, number>>;
 }
 
@@ -38,6 +40,7 @@ export interface ItemEdit {
 export function validateTileEdit(edit: TileEdit, knownResources: ReadonlySet<string>): string[] {
   const errors: string[] = [];
   if (!TERRAIN.test(edit.terrain)) errors.push('terreno deve ser MAIÚSCULO_COM_SUBLINHADO (1–30)');
+  if (edit.object !== undefined && edit.object !== null && !TERRAIN.test(edit.object)) errors.push('objeto deve ser MAIÚSCULO_COM_SUBLINHADO (1–30)');
   for (const [resourceId, stock] of Object.entries(edit.resources)) {
     if (!knownResources.has(resourceId)) errors.push(`recurso desconhecido: ${resourceId}`);
     if (!Number.isInteger(stock) || stock < 0 || stock > MAX_TILE_STOCK) errors.push(`estoque inválido de ${resourceId}`);

@@ -109,11 +109,13 @@ export class PgGameStore implements GameStore {
   }
 
   async lockTile(coord: Axial): Promise<TileState | null> {
-    const { rows } = await this.tx.query<{ terrain_type: string; resources: Record<string, number> }>(
-      'SELECT terrain_type, resources FROM hex_tiles WHERE q_coord = $1 AND r_coord = $2 FOR UPDATE',
+    // Superfície (nível 0): todo personagem está nela até a spec 009 (spec 008 FR-007).
+    const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
+      'SELECT terrain_type, object_id, resources FROM hex_tiles WHERE level = 0 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
       [coord.q, coord.r],
     );
-    return rows[0] ? { coord: { q: coord.q, r: coord.r }, terrain: rows[0].terrain_type, resources: rows[0].resources } : null;
+    const row = rows[0];
+    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources } : null;
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
@@ -296,11 +298,18 @@ export class PgGameStore implements GameStore {
     const { rows } = await this.tx.query(
       `UPDATE hex_tiles
           SET resources = jsonb_set(resources, ARRAY[$3::text], to_jsonb(COALESCE((resources->>$3)::int, 0) - $4))
-        WHERE q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$3)::int, 0) >= $4
+        WHERE level = 0 AND q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$3)::int, 0) >= $4
         RETURNING q_coord`,
       [tile.q, tile.r, resource.id, quantity],
     );
     if (rows.length === 0) throw new Error(`tile inexistente ou recurso insuficiente em ${tile.q},${tile.r}`);
+    // Objeto esgotado sai do hexágono e fica só o chão (spec 008).
+    await this.tx.query(
+      `UPDATE hex_tiles SET object_id = NULL, resources = '{}'::jsonb
+        WHERE level = 0 AND q_coord = $1 AND r_coord = $2 AND object_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM jsonb_each_text(resources) e WHERE e.value::numeric > 0)`,
+      [tile.q, tile.r],
+    );
   }
 
   private async addToInventory({ characterId, resource, quantity }: GatherApplication): Promise<void> {

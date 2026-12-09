@@ -1,9 +1,7 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { memorySeedFromContent } from '../../src/adapters/memory/seed-from-content';
 import { timerScheduler } from '../../src/adapters/queue/timer-scheduler';
-import type { GameContent } from '../../src/domain/game-content';
 import { ManualClock } from '../support/world';
+import { MINI_ALPHA } from '../support/alpha';
 
 describe('timerScheduler (dev/local)', () => {
   beforeEach(() => jest.useFakeTimers());
@@ -37,19 +35,19 @@ describe('timerScheduler (dev/local)', () => {
   });
 });
 
-it('memorySeedFromContent gera o mesmo mundo do loader PostgreSQL', () => {
-  const content: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
-  const seed = memorySeedFromContent(content);
-  // raio 42 → 3·42·43 + 1 hexes; nascimento (0,0) cai em MOUNTAIN na semente padrão (spec 002).
+it('memorySeedFromContent gera a mesma superfície do loader PostgreSQL (spec 008 FR-011)', () => {
+  const seed = memorySeedFromContent(MINI_ALPHA);
+  // raio 42 → 3·42·43 + 1 hexes, só a superfície; o nascimento (0,0) é uma clareira em MOUNTAIN (spec 008 FR-007).
   expect(seed.tiles).toHaveLength(5419);
-  expect(seed.tiles.find((t) => t.coord.q === 0 && t.coord.r === 0)).toMatchObject({ terrain: 'MOUNTAIN', resources: { stone: 300, wood: 20 } });
+  expect(seed.tiles.find((t) => t.coord.q === 0 && t.coord.r === 0)).toEqual({ coord: { q: 0, r: 0 }, terrain: 'MOUNTAIN', object: null, resources: {} });
+  const tree = seed.tiles.find((t) => t.object === 'TREE');
+  expect(tree?.resources).toEqual({ wood: 5 });
   expect(seed.items['primitive-axe']).toEqual({ weightGrams: 2000, toolTag: 'axe', name: 'Machado Primitivo', type: 'TOOL' });
   expect(seed.items.wood).toEqual({ weightGrams: 1000, name: 'Madeira', type: 'RESOURCE' });
   expect(seed.resources.find((r) => r.id === 'stone')?.itemWeightGrams).toBe(1500);
 });
 
 it('memorySeedFromContent recusa mundo com nascimento na água (mesma regra do loader)', () => {
-  const content: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
-  const drowned = { ...content, characterTemplate: { ...content.characterTemplate, spawn: { q: 42, r: 0 } } };
+  const drowned = { ...MINI_ALPHA, characterTemplate: { ...MINI_ALPHA.characterTemplate, spawn: { q: 42, r: 0 } } };
   expect(() => memorySeedFromContent(drowned)).toThrow(/mundo inválido: nascimento em WATER/);
 });

@@ -73,15 +73,18 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
 
   /**
    * Transações serializadas sobre uma cópia de trabalho; só o sucesso substitui o estado (commit).
-   * Os hexes são compartilhados (cópia rasa do mapa): os adaptadores sempre substituem o objeto de um hex,
-   * nunca o alteram no lugar. Copiar fundo os 5.419 hexes custava ~16 ms por transação e limitava a vazão do dev.
+   * Os hexes não são copiados: a transação escreve numa camada por cima do mapa (cópia sob escrita), aplicada só no
+   * commit. Com o mundo de 1 m (1,15 milhão de hexes, spec 008), copiar o mapa custava ~1,8 s por transação.
+   * Os adaptadores sempre substituem o objeto de um hex, nunca o alteram no lugar.
    */
   private enqueue<T>(work: (workingCopy: MemoryState) => Promise<T>): Promise<T> {
     const result = this.queue.then(async () => {
       const { tiles, ...rest } = this.state;
-      const workingCopy: MemoryState = { ...structuredClone(rest), tiles: { ...tiles } };
+      const layer = copyOnWrite(tiles);
+      const workingCopy: MemoryState = { ...structuredClone(rest), tiles: layer.view };
       const value = await work(workingCopy);
-      this.state = workingCopy;
+      layer.commit();
+      this.state = { ...workingCopy, tiles };
       return value;
     });
     this.queue = result.catch(() => undefined);
@@ -93,4 +96,32 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
     this.injectedFailure = null;
     throw new Error(`falha injetada em ${method}`);
   }
+}
+
+/**
+ * Camada de escrita sobre o mapa de hexes: leituras passam ao mapa confirmado, escritas e remoções ficam na camada.
+ * `commit` aplica a camada de uma vez (síncrono: nenhuma leitura vê metade); sem commit, a camada é descartada.
+ * Só acesso por chave (o adaptador nunca enumera o mapa).
+ */
+export function copyOnWrite<T>(base: Record<string, T>): { view: Record<string, T>; commit(): void } {
+  const writes = new Map<string, T | undefined>();
+  const view = new Proxy(base, {
+    get: (target, key) => (typeof key === 'string' && writes.has(key) ? writes.get(key) : Reflect.get(target, key)),
+    has: (target, key) => (typeof key === 'string' && writes.has(key) ? writes.get(key) !== undefined : Reflect.has(target, key)),
+    set: (_target, key, value: T) => {
+      writes.set(String(key), value);
+      return true;
+    },
+    deleteProperty: (_target, key) => {
+      writes.set(String(key), undefined);
+      return true;
+    },
+  });
+  const commit = () => {
+    for (const [key, value] of writes) {
+      if (value === undefined) delete base[key];
+      else base[key] = value;
+    }
+  };
+  return { view, commit };
 }

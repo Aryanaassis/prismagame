@@ -34,6 +34,23 @@ function TerrainSelect({ catalog, value, onChange }: { catalog: Catalog; value: 
   );
 }
 
+/** Objeto sobre o chão (spec 008 FR-009): nenhum ou um do catálogo do servidor. */
+function ObjectSelect({ catalog, value, onChange }: { catalog: Catalog; value: string; onChange(object: string): void }) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="object">Objeto</Label>
+      <select id="object" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Nenhum</option>
+        {(catalog.objects ?? []).map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function StockField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange(value: string): void }) {
   return (
     <div className="space-y-1">
@@ -56,7 +73,7 @@ function useTileDraft(cell: RegionCell, catalog: Catalog) {
   return { draft, setDraft, resourceIds };
 }
 
-/** Formulário do hexágono selecionado: terreno e estoque de cada recurso conhecido. */
+/** Formulário do hexágono selecionado: terreno, objeto e estoque de cada recurso conhecido. */
 export function TileForm({ cell, catalog, onSave, onDelete }: TileFormProps) {
   const { draft, setDraft, resourceIds } = useTileDraft(cell, catalog);
   const [busy, setBusy] = useState(false);
@@ -77,6 +94,7 @@ export function TileForm({ cell, catalog, onSave, onDelete }: TileFormProps) {
         {cell.tile ? 'Hexágono' : 'Novo hexágono'} ({cell.coord.q}, {cell.coord.r})
       </h2>
       <TerrainSelect catalog={catalog} value={draft.terrain} onChange={(terrain) => setDraft({ ...draft, terrain })} />
+      <ObjectSelect catalog={catalog} value={draft.object} onChange={(object) => setDraft({ ...draft, object })} />
       {/* Duas colunas de estoque: o formulário cabe sem rolar (DEC-55). */}
       <div className="grid grid-cols-2 gap-2">
         {resourceIds.map((id) => (

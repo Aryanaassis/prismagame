@@ -205,7 +205,7 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     const stock = within(form).getByLabelText('Estoque de Madeira');
     set(stock, '40');
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar' }));
-    await waitFor(() => expect(api.saveTile).toHaveBeenCalledWith({ q: 0, r: 0 }, { terrain: 'PLAINS', resources: { wood: 40 } }));
+    await waitFor(() => expect(api.saveTile).toHaveBeenCalledWith({ q: 0, r: 0 }, { terrain: 'PLAINS', object: null, resources: { wood: 40 } }));
     expect(await screen.findByRole('status')).toHaveTextContent('Hexágono (0, 0) gravado.');
     expect(api.region).toHaveBeenCalledTimes(2);
   });
@@ -217,7 +217,7 @@ describe('Editor do mundo (Manifesto Cap. V; T-406)', () => {
     expect(screen.getByRole('heading', { name: 'Novo hexágono (1, 0)' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apagar' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
-    await waitFor(() => expect(api.saveTile).toHaveBeenCalledWith({ q: 1, r: 0 }, { terrain: 'FOREST', resources: {} }));
+    await waitFor(() => expect(api.saveTile).toHaveBeenCalledWith({ q: 1, r: 0 }, { terrain: 'FOREST', object: null, resources: {} }));
     fireEvent.click(screen.getByRole('gridcell', { name: 'Floresta (0, 0)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
     await waitFor(() => expect(api.deleteTile).toHaveBeenCalledWith({ q: 0, r: 0 }));

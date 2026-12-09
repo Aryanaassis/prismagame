@@ -71,6 +71,6 @@ export class MemoryGameQueries implements GameQueries {
     return hexesInRadius(center, radius)
       .map((coord) => tiles[tileKey(coord)])
       .filter((t) => t !== undefined)
-      .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', resources: { ...t.resources } }));
+      .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources } }));
   }
 }

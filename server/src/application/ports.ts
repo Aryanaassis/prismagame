@@ -190,7 +190,10 @@ export interface CharacterView extends CharacterSummary {
 
 export interface TileView {
   readonly coord: Axial;
+  /** O chão: bioma natural ou piso (spec 008 FR-002). */
   readonly terrain: string;
+  /** No máximo um objeto sobre o chão; `resources` é o estoque dele (spec 008 FR-002). */
+  readonly object: string | null;
   readonly resources: Readonly<Record<string, number>>;
 }
 
@@ -227,6 +230,13 @@ export interface Catalog {
 }
 
 /** Bioma como o cliente o vê (spec 003 FR-004): vem do conteúdo, não do banco. */
+/** Objeto no catálogo do cliente (spec 008 FR-010): nome e se bloqueia o passo. */
+export interface CatalogObject {
+  readonly id: string;
+  readonly name: string;
+  readonly blocks: boolean;
+}
+
 export interface CatalogBiome {
   readonly id: string;
   readonly name: string;

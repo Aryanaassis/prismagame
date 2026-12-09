@@ -103,7 +103,7 @@ describe('PlayScreen', () => {
     expect(document.querySelector('pattern#tex-FOREST')).toHaveAttribute('patternUnits', 'userSpaceOnUse');
     expect(screen.getByAltText('Paisagem: Floresta')).toHaveAttribute('src', '/biomes/forest.png');
     fireEvent.click(screen.getByRole('button', { name: 'Coletar Madeira' }));
-    expect(s.gather).toHaveBeenCalledWith('wood');
+    expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 0 });
 
     fireEvent.keyDown(screen.getByLabelText('Planície (1, 0)'), { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Mover para cá · 3,0 s' }));
@@ -312,6 +312,24 @@ describe('PlayScreen', () => {
     expect(toasts).toHaveTextContent('+5 Madeira');
     expect(screen.getByRole('region', { name: 'Diário da sessão (2)' })).toHaveTextContent('+2 Madeira');
     jest.useRealTimers();
+  });
+
+  it('mundo de 1 m (spec 008 FR-010): objeto desenhado sobre o chão, no nome e no menu; árvore ao lado se coleta e bloqueia o passo', () => {
+    const objects = [{ id: 'TREE', name: 'Árvore', blocks: true }, { id: 'BUSH', name: 'Arbusto', blocks: false }];
+    const tiles = [...VIEW.tiles, { coord: { q: 0, r: 1 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } }];
+    const s = session({ catalog: { ...CATALOG, objects }, viewport: { ...VIEW, tiles } });
+    render(<PlayScreen session={s} />);
+    const tree = screen.getByLabelText('Floresta, Árvore (0, 1)');
+    expect(tree.querySelector('[data-object="TREE"]')).not.toBeNull();
+    // sem objeto, nenhum desenho por cima do chão
+    expect(screen.getByLabelText('Planície (1, 0)').querySelector('[data-object]')).toBeNull();
+    fireEvent.click(tree);
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('Árvore')).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
+    expect(within(menu).getByText('Há algo sólido no caminho.')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Coletar Madeira' }));
+    expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
   });
 
   it('hexágono selecionado que sai do viewport (após mover) limpa o menu; ação indisponível mostra o motivo', () => {

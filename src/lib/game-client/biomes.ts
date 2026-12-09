@@ -43,6 +43,11 @@ export const BIOMES: Readonly<Record<string, BiomeStyle>> = {
   JUNGLE: { name: 'Selva', fill: '#1f7a3a', abbr: 'Se', image: '/biomes/jungle.png' },
   FOREST: { name: 'Floresta', fill: '#2f6b3a', abbr: 'Fl', image: '/biomes/forest.png' },
   PLAINS: { name: 'Planície', fill: '#b9a94f', abbr: 'Pl', image: '/biomes/plains.png' },
+  // Chão da caverna, nível −1 (spec 008 FR-005; DEC-64 Q4).
+  CAVE_STONE: { name: 'Caverna de Pedra', fill: '#6d6259', abbr: 'Kp' },
+  CAVE_ICE: { name: 'Caverna Gelada', fill: '#7fa3b5', abbr: 'Kg' },
+  CAVE_CRYSTAL: { name: 'Caverna de Cristal', fill: '#6f5fa8', abbr: 'Kc' },
+  CAVE_FUNGUS: { name: 'Caverna de Fungos', fill: '#7a5672', abbr: 'Kf' },
 };
 
 const UNKNOWN_FILL = '#555555';

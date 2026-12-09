@@ -40,7 +40,8 @@ export function formatKg(grams: number): string {
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BUSY: 'Seu personagem já está ocupado.',
-  NOT_AT_LOCATION: 'Você precisa estar neste hexágono.',
+  NOT_AT_LOCATION: 'Você precisa estar neste hexágono ou ao lado dele.',
+  BLOCKED: 'Há algo sólido no caminho.',
   RESOURCE_UNAVAILABLE: 'Não há mais deste recurso aqui.',
   MISSING_TOOL: 'Você não tem a ferramenta necessária.',
   MISSING_SKILL: 'Você não tem a habilidade necessária.',
@@ -78,16 +79,19 @@ export function errorMessage(code: string): string {
   return ERROR_MESSAGES[code] ?? 'Algo deu errado. Tente novamente.';
 }
 
-/** Ações do menu contextual de um hexágono, com o motivo quando indisponível. */
+/**
+ * Ações do menu contextual de um hexágono, com o motivo quando indisponível. A coleta alcança 1 m: o próprio
+ * hexágono ou um vizinho, já que árvore e pedra não se pisam (spec 008 FR-012); no vizinho, o passo vem por último.
+ */
 export function tileActions(tile: Tile, character: CharacterState, catalog: Catalog): TileAction[] {
   const distance = hexDistance(tile.coord, character.position);
+  if (distance > 1) return [];
   const busy = character.activeJob !== null;
-  if (distance === 1) return [moveAction(tile, busy, catalog)];
-  if (distance !== 0) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
-  return Object.entries(tile.resources)
+  const gathers = Object.entries(tile.resources)
     .filter(([, stock]) => stock > 0)
     .map(([resourceId]) => gatherAction(resourceId, { busy, tools, catalog, character }));
+  return distance === 1 ? [...gathers, moveAction(tile, busy, catalog)] : gathers;
 }
 
 const MOVE_TARGET = 'Para cá';
@@ -96,6 +100,10 @@ const MOVE_TARGET = 'Para cá';
 function moveAction(tile: Tile, busy: boolean, catalog: Catalog): TileAction {
   const biome = catalog.biomes.find((b) => b.id === tile.terrain);
   if (biome?.traversal === 'WATER') return { kind: 'move', label: 'Mover para cá', target: MOVE_TARGET, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
+  // Objeto sólido (spec 008 FR-008); objeto fora do catálogo não bloqueia, a mesma regra do servidor.
+  if (tile.object && catalog.objects?.find((o) => o.id === tile.object)?.blocks) {
+    return { kind: 'move', label: 'Mover para cá', target: MOVE_TARGET, enabled: false, hint: ERROR_MESSAGES.BLOCKED };
+  }
   // Terreno fora do catálogo: custo 1, a mesma regra do servidor.
   const time = formatSeconds(Math.round(catalog.moveTimeMs * (biome?.moveCost ?? 1)));
   const base = { kind: 'move' as const, label: `Mover para cá · ${time}`, target: MOVE_TARGET, time };

@@ -131,10 +131,10 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       const { queries } = await factory(SEED);
       const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
       expect(tiles).toEqual([
-        { coord: { q: -1, r: 1 }, terrain: 'FOREST', resources: { wood: 1 } },
-        { coord: { q: 0, r: -1 }, terrain: 'HILLS', resources: {} },
-        { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } },
-        { coord: { q: 1, r: 0 }, terrain: 'HILLS', resources: {} },
+        { coord: { q: -1, r: 1 }, terrain: 'FOREST', object: null, resources: { wood: 1 } },
+        { coord: { q: 0, r: -1 }, terrain: 'HILLS', object: null, resources: {} },
+        { coord: { q: 0, r: 0 }, terrain: 'FOREST', object: null, resources: { wood: 10 } },
+        { coord: { q: 1, r: 0 }, terrain: 'HILLS', object: null, resources: {} },
       ]);
       expect((await queries.tilesInRadius({ q: 0, r: 0 }, 2)).length).toBe(5);
       expect(await queries.tilesInRadius({ q: 50, r: 50 }, 3)).toEqual([]);

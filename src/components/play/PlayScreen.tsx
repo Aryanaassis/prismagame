@@ -69,7 +69,7 @@ function SidePanes(props: SidePanesProps) {
             character={character}
             catalog={catalog}
             hunts={session.hunts}
-            onGather={(id) => void session.gather(id)}
+            onGather={(id) => void session.gather(id, current.coord)}
             onMove={(t) => void session.move(t.coord)}
             onHunt={(id) => void session.hunt(id)}
           />

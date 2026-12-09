@@ -1,0 +1,55 @@
+/**
+ * Desenho vetorial provisório do objeto sobre o chão (spec 008 FR-010), até a arte final: vetor próprio, sem sprite
+ * de terceiros. Fica no centro do hexágono e não recebe clique (o clique é do hexágono).
+ */
+import type { ReactNode } from 'react';
+import type { Point } from '@/lib/game-client/hex-layout';
+
+const TRUNK = '#5b3a24';
+const LEAF = '#2c5530';
+const LEAF_LIGHT = '#4f7d45';
+const STONE = '#8d8984';
+const STONE_DARK = '#5f5b57';
+const ROCK = '#57514c';
+const ORE = '#c8843f';
+
+/** Polígono irregular de pedra, em frações do raio do hexágono. */
+const boulder = (s: number) => `${-0.5 * s},${0.2 * s} ${-0.3 * s},${-0.35 * s} ${0.15 * s},${-0.45 * s} ${0.5 * s},${-0.1 * s} ${0.4 * s},${0.35 * s} ${-0.2 * s},${0.42 * s}`;
+
+const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
+  TREE: (s) => (
+    <>
+      <rect x={-0.08 * s} y={0.1 * s} width={0.16 * s} height={0.45 * s} fill={TRUNK} />
+      <circle r={0.48 * s} cy={-0.08 * s} fill={LEAF} stroke="#1c3a20" strokeWidth={1} />
+      <circle r={0.2 * s} cx={-0.14 * s} cy={-0.22 * s} fill={LEAF_LIGHT} />
+    </>
+  ),
+  BUSH: (s) => (
+    <>
+      <circle r={0.22 * s} cx={-0.2 * s} cy={0.08 * s} fill={LEAF_LIGHT} />
+      <circle r={0.24 * s} cx={0.16 * s} cy={0.06 * s} fill={LEAF_LIGHT} />
+      <circle r={0.22 * s} cy={-0.14 * s} fill={LEAF_LIGHT} />
+      <circle r={0.05 * s} cx={-0.1 * s} cy={-0.05 * s} fill="#b3363f" />
+      <circle r={0.05 * s} cx={0.14 * s} cy={0.1 * s} fill="#b3363f" />
+    </>
+  ),
+  STONE: (s) => <polygon points={boulder(0.8 * s)} fill={STONE} stroke={STONE_DARK} strokeWidth={1.5} />,
+  ROCK: (s) => <polygon points={boulder(1.25 * s)} fill={ROCK} stroke="#2f2b28" strokeWidth={1.5} />,
+  VEIN: (s) => (
+    <>
+      <polygon points={boulder(1.25 * s)} fill={ROCK} stroke="#2f2b28" strokeWidth={1.5} />
+      <path d={`M${-0.35 * s},${0.1 * s} L${-0.05 * s},${-0.1 * s} L${0.3 * s},${0.05 * s}`} stroke={ORE} strokeWidth={2.5} fill="none" />
+    </>
+  ),
+};
+
+/** Objeto fora da tabela: um losango neutro, para o hexágono não parecer vazio. */
+const fallback = (s: number) => <polygon points={`0,${-0.3 * s} ${0.3 * s},0 0,${0.3 * s} ${-0.3 * s},0`} fill="#a0a0a0" stroke="#5f5b57" />;
+
+export function ObjectGlyph({ id, center, size }: { id: string; center: Point; size: number }) {
+  return (
+    <g data-object={id} transform={`translate(${center.x} ${center.y})`} pointerEvents="none" aria-hidden="true">
+      {(DRAW[id] ?? fallback)(size)}
+    </g>
+  );
+}

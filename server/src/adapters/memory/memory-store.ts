@@ -3,7 +3,7 @@ import type { RecipeDefinition, ResourceDefinition } from '../../domain/content'
 import type { ArmorInstance, WeaponInstance } from '../../domain/combat';
 import type { InventoryStack } from '../../domain/craft';
 import type { CreatureContent } from '../../domain/game-content';
-import type { TileState } from '../../domain/gather';
+import { depleteObject, type TileState } from '../../domain/gather';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
 import type { AuditEntry } from '../../application/admin-ports';
@@ -87,7 +87,8 @@ export class MemoryGameStore implements GameStore {
 
   async lockTile(coord: Axial): Promise<TileState | null> {
     this.beforeCall('lockTile');
-    return this.state.tiles[tileKey(coord)] ?? null;
+    const tile = this.state.tiles[tileKey(coord)];
+    return tile ? { ...tile, object: tile.object ?? null } : null;
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
@@ -136,7 +137,7 @@ export class MemoryGameStore implements GameStore {
     if (!tile) throw new Error(`tile inexistente: ${tileKey(application.tile)}`);
     const remaining = (tile.resources[resource.id] ?? 0) - quantity;
     if (remaining < 0) throw new Error('recurso do tile ficaria negativo');
-    this.state.tiles[tileKey(application.tile)] = { ...tile, resources: { ...tile.resources, [resource.id]: remaining } };
+    this.state.tiles[tileKey(application.tile)] = depleteObject({ ...tile, resources: { ...tile.resources, [resource.id]: remaining } });
     const inventory = this.state.inventories[characterId] ?? {};
     if (quantity > 0) inventory[resource.itemId] = (inventory[resource.itemId] ?? 0) + quantity;
     this.state.inventories[characterId] = inventory;

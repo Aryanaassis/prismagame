@@ -115,6 +115,9 @@ describe('useGame', () => {
     await act(() => result.current.select('c1'));
     await act(() => result.current.gather('wood'));
     expect(api.gather).toHaveBeenCalledWith('c1', 'wood', { q: 0, r: 0 });
+    // alcance de 1 m (spec 008 FR-012): a árvore do lado
+    await act(() => result.current.gather('wood', { q: 1, r: 0 }));
+    expect(api.gather).toHaveBeenLastCalledWith('c1', 'wood', { q: 1, r: 0 });
     await act(() => result.current.craft('stone-axe'));
     expect(api.craft).toHaveBeenCalledWith('c1', 'stone-axe');
     await act(() => result.current.toggleLock('woodcutting', true));
@@ -206,6 +209,9 @@ describe('useGame', () => {
     // Sem estado carregado, a coleta mira a origem; o servidor é quem valida a localização.
     await act(() => result.current.gather('wood'));
     expect(api.gather).toHaveBeenCalledWith('c1', 'wood', { q: 0, r: 0 });
+    // alcance de 1 m (spec 008 FR-012): a árvore do lado
+    await act(() => result.current.gather('wood', { q: 1, r: 0 }));
+    expect(api.gather).toHaveBeenLastCalledWith('c1', 'wood', { q: 1, r: 0 });
   });
 
   it('comandos e reconsultas sem personagem escolhido não chamam o servidor', async () => {

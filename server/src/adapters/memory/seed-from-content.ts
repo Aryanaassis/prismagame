@@ -1,5 +1,8 @@
-/** Mundo em memória a partir do pacote de conteúdo — mesmo gerador do loader PostgreSQL (spec 002 FR-010). */
-import { type GameContent, generateContentWorld, validateWorld } from '../../domain/game-content';
+/**
+ * Mundo em memória a partir do pacote de conteúdo — mesmo gerador do loader PostgreSQL (spec 002 FR-010).
+ * Só a superfície: a caverna não é visível por nenhuma porta até a spec 009 (spec 008 FR-011).
+ */
+import { type GameContent, generateContentWorld, objectStocks, validateWorld } from '../../domain/game-content';
 import { type ItemDefinition, type MemoryWorldSeed, combatFields } from './memory-state';
 
 export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
@@ -17,7 +20,7 @@ export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
   const world = generateContentWorld(content);
   const violations = validateWorld(content, world);
   if (violations.length > 0) throw new Error(`mundo inválido: ${violations.join('; ')}`);
-  const biomes = new Map(content.biomes.map((b) => [b.id, b]));
+  const stock = objectStocks(content);
   return {
     characters: [],
     items,
@@ -25,6 +28,6 @@ export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
     recipes: content.recipes,
     creatures: content.creatures,
     skills: content.skills.map((s) => s.id),
-    tiles: world.map(({ coord, biome }) => ({ coord, terrain: biome, resources: { ...(biomes.get(biome)?.resources ?? {}) } })),
+    tiles: world.map(({ coord, biome, object }) => ({ coord, terrain: biome, object, resources: stock(object) })),
   };
 }

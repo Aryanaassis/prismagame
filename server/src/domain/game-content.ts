@@ -7,7 +7,8 @@ import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
 import { isToolSpeed } from './quality';
 import { SKILL_TOTAL_CAP } from './skills';
-import { type GeneratedHex, generateWorld, validateRules, type WorldGenParams } from './world-gen';
+import { generateWorld, validateRules, type WorldGenParams } from './world-gen';
+import { type CaveParams, clearAround, generateCave, type LayeredHex, type ObjectDensities, placeObjects } from './world-objects';
 
 export interface SkillContent {
   readonly id: string;
@@ -70,8 +71,23 @@ export interface BiomeContent {
   readonly traversal: Traversal;
   /** Multiplicador do tempo de movimento ao entrar num hex do bioma (spec 003; valores provisórios, Q1). */
   readonly moveCost: number;
-  /** Estoque inicial por recurso em cada hexágono do bioma (valores provisórios: spec 002 Q3). */
-  readonly resources: Readonly<Record<string, number>>;
+  /** SURFACE (padrão) entra nas regras do gerador; CAVE é chão da caverna (spec 008 FR-005). */
+  readonly layer?: BiomeLayer;
+  /** Densidade (0 a 1) de cada objeto natural no bioma (spec 008 FR-004; provisórias, DEC-64). */
+  readonly objects?: ObjectDensities;
+}
+
+export type BiomeLayer = 'SURFACE' | 'CAVE';
+
+/** Objeto sobre o chão de um hexágono (spec 008 FR-003; DEC-62). O estoque vira o estado do objeto no hexágono. */
+export interface ObjectContent {
+  /** Mesmo padrão dos biomas: MAIÚSCULO_COM_SUBLINHADO. */
+  readonly id: string;
+  readonly name: string;
+  /** Objeto sólido: ninguém entra no hexágono (spec 008 FR-008; DEC-63 Q6). */
+  readonly blocks: boolean;
+  /** Estoque inicial por recurso (provisório, DEC-64). */
+  readonly stock: Readonly<Record<string, number>>;
 }
 
 /** Parâmetros do gerador (spec 002); o raio vem de `worldRadius`. */
@@ -89,8 +105,12 @@ export interface GameContent {
   readonly combat: CombatContent;
   /** 30 biomas (DEC-21); a geografia sai do gerador procedural (spec 002). */
   readonly biomes: readonly BiomeContent[];
+  /** Objetos naturais e construídos (spec 008 FR-003). */
+  readonly objects: readonly ObjectContent[];
   readonly worldRadius: number;
   readonly world: WorldContent;
+  /** Nível −1 (spec 008 FR-005). */
+  readonly cave: CaveParams;
   /** Tempo para atravessar a um hexágono vizinho (spec 001 FR-012; parâmetro sem fórmula canônica — Q10). */
   readonly moveTimeMs: number;
   readonly characterTemplate: CharacterTemplate;
@@ -111,8 +131,9 @@ export function validateContent(c: GameContent): string[] {
   const items = new Set(c.items.map((i) => i.id));
   const resources = new Set(c.resources.map((r) => r.id));
   const toolTags = new Set(c.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])));
+  const objects = new Set(c.objects.map((o) => o.id));
 
-  const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)], ['criatura', c.creatures.map((x) => x.id)]] as const;
+  const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)], ['criatura', c.creatures.map((x) => x.id)], ['objeto', c.objects.map((o) => o.id)]] as const;
   for (const [kind, ids] of kinds) {
     for (const id of duplicates(ids)) errors.push(`${kind} duplicado: ${id}`);
   }
@@ -134,13 +155,12 @@ export function validateContent(c: GameContent): string[] {
     if (!(Number.isFinite(b.moveCost) && b.moveCost >= MOVE_COST_MIN && b.moveCost <= MOVE_COST_MAX)) {
       errors.push(`bioma ${b.id}: custo de movimento deve estar em [${MOVE_COST_MIN}, ${MOVE_COST_MAX}]`);
     }
-    for (const [resourceId, stock] of Object.entries(b.resources)) {
-      if (!resources.has(resourceId)) errors.push(`bioma ${b.id}: recurso inexistente ${resourceId}`);
-      if (!isNonNegativeInt(stock)) errors.push(`bioma ${b.id}: estoque inválido de ${resourceId}`);
-    }
+    errors.push(...biomeObjectErrors(b, objects));
   }
+  errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');
-  errors.push(...validateRules(c.world?.rules ?? [], c.biomes.map((b) => b.id)));
+  errors.push(...validateRules(c.world?.rules ?? [], surfaceBiomes(c).map((b) => b.id)));
+  errors.push(...caveErrors(c, objects));
   if (!isPositiveInt(c.worldRadius)) errors.push('worldRadius inválido');
   if (!isPositiveInt(c.moveTimeMs)) errors.push('moveTimeMs inválido');
   errors.push(...validateTemplate(c, skills, items));
@@ -150,6 +170,54 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...c.recipes.filter((r) => !reach.done.has(r.id)).map((r) => `receita ${r.id}: inalcançável a partir do personagem novo`));
   errors.push(...c.creatures.filter((x) => !reach.hunted.has(x.id)).map((x) => `criatura ${x.id}: invencível a partir do personagem novo`));
   return errors;
+}
+
+const isFraction = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1;
+const surfaceBiomes = (c: GameContent) => c.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE');
+
+/** Densidades de objeto de um bioma (spec 008 FR-004): objetos existentes, frações que somam até 1, nada na água. */
+function biomeObjectErrors(b: BiomeContent, objects: ReadonlySet<string>): string[] {
+  const entries = Object.entries(b.objects ?? {});
+  const errors = entries.flatMap(([id, density]) => [
+    ...(objects.has(id) ? [] : [`bioma ${b.id}: objeto inexistente ${id}`]),
+    ...(isFraction(density) ? [] : [`bioma ${b.id}: densidade inválida de ${id}`]),
+  ]);
+  if (entries.reduce((sum, [, d]) => sum + d, 0) > 1 + 1e-9) errors.push(`bioma ${b.id}: densidades somam mais que 1`);
+  if (b.traversal === 'WATER' && entries.length > 0) errors.push(`bioma ${b.id}: água não tem objeto`);
+  if (b.layer !== undefined && b.layer !== 'SURFACE' && b.layer !== 'CAVE') errors.push(`bioma ${b.id}: camada desconhecida ${String(b.layer)}`);
+  return errors;
+}
+
+function objectErrors(o: ObjectContent, resources: ReadonlySet<string>): string[] {
+  const errors: string[] = [];
+  if (!BIOME_ID.test(o.id)) errors.push(`objeto ${o.id}: id deve ser MAIÚSCULO_COM_SUBLINHADO (1–30)`);
+  if (!o.name?.trim()) errors.push(`objeto ${o.id}: sem nome`);
+  if (typeof o.blocks !== 'boolean') errors.push(`objeto ${o.id}: blocks deve ser verdadeiro ou falso`);
+  for (const [resourceId, stock] of Object.entries(o.stock ?? {})) {
+    if (!resources.has(resourceId)) errors.push(`objeto ${o.id}: recurso inexistente ${resourceId}`);
+    if (!isNonNegativeInt(stock)) errors.push(`objeto ${o.id}: estoque inválido de ${resourceId}`);
+  }
+  return errors;
+}
+
+/** Bloco da caverna (spec 008 FR-005): frações, objetos e chãos que existem. */
+function caveErrors(c: GameContent, objects: ReadonlySet<string>): string[] {
+  const p = c.cave;
+  if (!p) return ['caverna ausente'];
+  const caveFloors = new Set(c.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id));
+  const surface = new Set(surfaceBiomes(c).map((b) => b.id));
+  const checks: [boolean, string][] = [
+    ...(['galleryFraction', 'chamberFraction', 'veinFraction'] as const).map((k): [boolean, string] => [!isFraction(p[k]), `${k} fora de [0, 1]`]),
+    ...(['galleryFrequency', 'chamberFrequency', 'veinFrequency'] as const).map((k): [boolean, string] => [!isPositive(p[k]), `${k} deve ser > 0`]),
+    [!objects.has(p.rockObject), `objeto inexistente ${p.rockObject}`],
+    [!objects.has(p.veinObject), `objeto inexistente ${p.veinObject}`],
+    [!caveFloors.has(p.defaultFloor), `chão padrão ${p.defaultFloor} não é bioma de caverna`],
+    ...Object.entries(p.floorFrom ?? {}).flatMap(([from, to]): [boolean, string][] => [
+      [!surface.has(from), `floorFrom: bioma de superfície inexistente ${from}`],
+      [!caveFloors.has(to), `floorFrom: ${to} não é bioma de caverna`],
+    ]),
+  ];
+  return checks.filter(([bad]) => bad).map(([, message]) => `caverna: ${message}`);
 }
 
 const isPositive = (n: number | undefined) => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -341,18 +409,47 @@ function validateTemplate(c: GameContent, skills: Set<string>, items: Set<string
   return errors;
 }
 
-/** Mundo procedural do conteúdo: mesma função para o PostgreSQL e para a memória (spec 002 FR-010). */
-export function generateContentWorld(c: GameContent): GeneratedHex[] {
-  return generateWorld({ ...c.world, radius: c.worldRadius });
+/** Raio da clareira sem objetos em volta do nascimento (spec 008 FR-007). */
+export const SPAWN_CLEARING = 2;
+
+/**
+ * Superfície procedural do conteúdo (nível 0): biomas (spec 002), objetos (spec 008 FR-004) e a clareira de
+ * nascimento. Mesma função para o PostgreSQL e para a memória (spec 002 FR-010).
+ */
+export function generateContentWorld(c: GameContent): LayeredHex[] {
+  const biomes = generateWorld({ ...c.world, radius: c.worldRadius });
+  const densities = new Map(c.biomes.flatMap((b) => (b.objects ? [[b.id, b.objects] as const] : [])));
+  return clearAround(placeObjects(biomes, densities, c.world.seed), c.characterTemplate.spawn, SPAWN_CLEARING);
 }
 
-/** Invariantes do mundo gerado: o nascimento existe e é terra (fail-fast, spec 002). */
-export function validateWorld(c: GameContent, world: readonly GeneratedHex[]): string[] {
+/** Caverna (nível −1) sob a superfície gerada (spec 008 FR-005). */
+export function generateContentCave(c: GameContent, surface: readonly LayeredHex[]): LayeredHex[] {
+  return generateCave(surface, c.cave, c.world.seed);
+}
+
+/** Estado inicial de um objeto no hexágono: o estoque do catálogo (spec 008 FR-002). Sem objeto, nada. */
+export function objectStocks(c: GameContent): (objectId: string | null) => Record<string, number> {
+  const stock = new Map(c.objects.map((o) => [o.id, o.stock]));
+  return (objectId) => ({ ...(objectId === null ? {} : stock.get(objectId) ?? {}) });
+}
+
+/** Invariantes do mundo gerado: o nascimento existe, é terra e não tem objeto sólido (fail-fast, spec 002; spec 008). */
+export function validateWorld(c: GameContent, world: readonly LayeredHex[]): string[] {
   const { q, r } = c.characterTemplate.spawn;
   const spawn = world.find((h) => h.coord.q === q && h.coord.r === r);
   if (!spawn) return [`nascimento fora do mundo gerado (${q}, ${r})`];
   const traversal = c.biomes.find((b) => b.id === spawn.biome)?.traversal;
-  return traversal === 'LAND' ? [] : [`nascimento em ${spawn.biome} (travessia ${traversal ?? 'desconhecida'}): precisa ser terra`];
+  if (traversal !== 'LAND') return [`nascimento em ${spawn.biome} (travessia ${traversal ?? 'desconhecida'}): precisa ser terra`];
+  return objectRules(c.objects).get(spawn.object ?? '')?.blocks ? [`nascimento sob objeto sólido ${spawn.object}`] : [];
+}
+
+export interface ObjectRule {
+  readonly blocks: boolean;
+}
+
+/** O que cada objeto impede (spec 008 FR-008). */
+export function objectRules(objects: readonly Pick<ObjectContent, 'id' | 'blocks'>[]): ReadonlyMap<string, ObjectRule> {
+  return new Map(objects.map((o) => [o.id, { blocks: o.blocks }]));
 }
 
 export interface MovementRule {

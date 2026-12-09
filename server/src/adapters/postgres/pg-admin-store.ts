@@ -107,24 +107,25 @@ export class PgAdminStore implements AdminStore {
   }
 
   async getTile(coord: Axial): Promise<AdminTile | null> {
-    const { rows } = await this.tx.query<{ terrain_type: string; resources: Record<string, number> }>(
-      'SELECT terrain_type, resources FROM hex_tiles WHERE q_coord = $1 AND r_coord = $2 FOR UPDATE',
+    // Superfície (nível 0): o editor ainda não desce à caverna (spec 008 FR-009).
+    const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
+      'SELECT terrain_type, object_id, resources FROM hex_tiles WHERE level = 0 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
       [coord.q, coord.r],
     );
     const row = rows[0];
-    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, resources: row.resources } : null;
+    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources } : null;
   }
 
   async upsertTile(tile: AdminTile): Promise<void> {
     await this.tx.query(
-      `INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (q_coord, r_coord) DO UPDATE SET terrain_type = EXCLUDED.terrain_type, resources = EXCLUDED.resources`,
-      [tile.coord.q, tile.coord.r, tile.terrain, JSON.stringify(tile.resources)],
+      `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources) VALUES (0, $1, $2, $3, $4, $5)
+       ON CONFLICT (level, q_coord, r_coord) DO UPDATE SET terrain_type = EXCLUDED.terrain_type, object_id = EXCLUDED.object_id, resources = EXCLUDED.resources`,
+      [tile.coord.q, tile.coord.r, tile.terrain, tile.object, JSON.stringify(tile.resources)],
     );
   }
 
   async deleteTile(coord: Axial): Promise<void> {
-    await this.tx.query('DELETE FROM hex_tiles WHERE q_coord = $1 AND r_coord = $2', [coord.q, coord.r]);
+    await this.tx.query('DELETE FROM hex_tiles WHERE level = 0 AND q_coord = $1 AND r_coord = $2', [coord.q, coord.r]);
   }
 
   async countCharactersAt(coord: Axial): Promise<number> {

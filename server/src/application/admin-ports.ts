@@ -25,6 +25,7 @@ export interface AuditRecord extends AuditEntry {
 export interface AdminTile {
   readonly coord: Axial;
   readonly terrain: string;
+  readonly object: string | null;
   readonly resources: Readonly<Record<string, number>>;
 }
 

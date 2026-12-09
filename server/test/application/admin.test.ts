@@ -26,13 +26,20 @@ describe('Editor Cartográfico', () => {
           actorPlayerId: 'adm',
           action: 'TILE_UPSERT',
           target: '1,0',
-          before: { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} },
-          after: { coord: { q: 1, r: 0 }, terrain: 'MOUNTAIN', resources: { wood: 7 } },
+          before: { coord: { q: 1, r: 0 }, terrain: 'PLAINS', object: null, resources: {} },
+          after: { coord: { q: 1, r: 0 }, terrain: 'MOUNTAIN', object: null, resources: { wood: 7 } },
           occurredAt: w.clock.now(),
         }),
       ],
     });
     expect(await verifyAudit(w.admin, ADMIN)).toEqual({ ok: true, intact: true, firstBrokenId: null });
+  });
+
+  it('admin põe e tira o objeto do hexágono (spec 008 FR-009); id fora do padrão é recusado', async () => {
+    const w = world();
+    expect(await editTile(w.admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } })).toEqual({ ok: true });
+    expect(await w.uow.runAdmin((s) => s.getTile({ q: 1, r: 0 }))).toEqual({ coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } });
+    expect(await editTile(w.admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'árvore', resources: {} })).toMatchObject({ ok: false, reason: 'INVALID_EDIT' });
   });
 
   it('jogador comum é barrado em toda operação de editor', async () => {

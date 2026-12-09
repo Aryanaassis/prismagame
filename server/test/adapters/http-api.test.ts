@@ -29,6 +29,10 @@ const BIOMES = [
   { id: 'WATER', name: 'Mar', traversal: 'WATER' as const, moveCost: 1 },
   { id: 'MOUNTAIN', name: 'Montanha', traversal: 'LAND' as const, moveCost: 1.6 },
 ];
+const OBJECTS = [
+  { id: 'TREE', name: 'Árvore', blocks: true },
+  { id: 'BUSH', name: 'Arbusto', blocks: false },
+];
 
 /** Receita sem ferramenta, com o insumo que o personagem novo já tem (o Machado Primitivo). */
 const SPLIT_AXE = { ...ROUGH_AXE, id: 'split-axe', name: 'Desmontar Machado', requiredToolTag: null, inputs: { 'primitive-axe': 1 }, outputItemId: 'wood' };
@@ -58,6 +62,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES } },
     moveTimeMs: 3000,
     biomes: BIOMES,
+    objects: OBJECTS,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -189,6 +194,7 @@ describe('API HTTP — contas e sessões', () => {
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
       biomes: BIOMES,
+      objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 1, windowMs: 60_000, clock: world.clock }),
@@ -210,6 +216,7 @@ describe('API HTTP — contas e sessões', () => {
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
       biomes: BIOMES,
+      objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
@@ -240,6 +247,7 @@ describe('API HTTP — contas e sessões', () => {
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
       biomes: BIOMES,
+      objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 1000, windowMs: 60_000, clock: world.clock }),
@@ -274,6 +282,7 @@ describe('API HTTP — contas e sessões', () => {
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
       biomes: BIOMES,
+      objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
       template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
@@ -498,6 +507,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(res.json().craftRules).toEqual({ successChance: { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } });
     // spec 003 FR-004: biomas e tempo base vêm do conteúdo, para o cliente estimar a duração do passo
     expect(res.json()).toMatchObject({ biomes: BIOMES, moveTimeMs: 3000 });
+    // spec 008 FR-010: o cliente sabe o nome de cada objeto e se ele bloqueia o passo
+    expect(res.json().objects).toEqual(OBJECTS);
   });
 
   it('coordenadas fora do esquema são 400', async () => {

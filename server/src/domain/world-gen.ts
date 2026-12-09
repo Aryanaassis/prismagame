@@ -9,7 +9,7 @@ import { type Axial, hexDistance, hexesInRadius } from './hex';
 import { createNoise2D, fbm, type Noise2D, rankNormalize } from './world-noise';
 
 /** Muda sempre que o algoritmo muda: fica gravado com o mundo e impede misturar mundos (FR-008). */
-export const GENERATOR_VERSION = 'noise-rank-v1';
+export const GENERATOR_VERSION = 'noise-rank-v2-layers';
 
 export const FIELD_NAMES = ['elevation', 'moisture', 'temperature', 'weirdness', 'river'] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
@@ -65,10 +65,10 @@ export function classify(fields: Fields, rules: readonly BiomeRule[]): string {
 }
 
 /** Sub-semente independente por campo e oitava (relevo e clima não se correlacionam por acidente). */
-const subSeed = (seed: number, stream: number) => (seed ^ Math.imul(stream + 1, 0x9e3779b1)) >>> 0;
+export const subSeed = (seed: number, stream: number) => (seed ^ Math.imul(stream + 1, 0x9e3779b1)) >>> 0;
 
 /** Axial → plano cartesiano sem a distorção do eixo inclinado. */
-const toPlane = ({ q, r }: Axial) => ({ x: q + r / 2, y: (r * Math.sqrt(3)) / 2 });
+export const toPlane = ({ q, r }: Axial) => ({ x: q + r / 2, y: (r * Math.sqrt(3)) / 2 });
 
 export function generateWorld(p: WorldGenParams): GeneratedHex[] {
   if (!Number.isInteger(p.radius) || p.radius < 1) throw new RangeError('raio do mundo deve ser inteiro ≥ 1');
@@ -172,6 +172,6 @@ function canonical(value: unknown): string {
 }
 
 /** Identidade de um mundo: versão do algoritmo + parâmetros canônicos. Iguais ⇔ mesmo mundo (FR-008). */
-export function worldIdentity(params: WorldGenParams): string {
+export function worldIdentity(params: object): string {
   return `${GENERATOR_VERSION}:${canonical(params)}`;
 }

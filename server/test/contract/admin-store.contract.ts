@@ -87,10 +87,10 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
 
     it('lê, cria, altera e apaga hexágonos', async () => {
       expect(await uow.runAdmin((s) => s.resourceIds())).toEqual(['wood']);
-      expect(await uow.runAdmin((s) => s.getTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } });
-      await uow.runAdmin((s) => s.upsertTile({ coord: { q: 5, r: 5 }, terrain: 'MOUNTAIN', resources: { wood: 3 } }));
-      await uow.runAdmin((s) => s.upsertTile({ coord: { q: 0, r: 0 }, terrain: 'PLAINS', resources: {} }));
-      expect(await uow.runAdmin((s) => s.getTile({ q: 5, r: 5 }))).toEqual({ coord: { q: 5, r: 5 }, terrain: 'MOUNTAIN', resources: { wood: 3 } });
+      expect(await uow.runAdmin((s) => s.getTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: null, resources: { wood: 10 } });
+      await uow.runAdmin((s) => s.upsertTile({ coord: { q: 5, r: 5 }, terrain: 'MOUNTAIN', object: 'TREE', resources: { wood: 3 } }));
+      await uow.runAdmin((s) => s.upsertTile({ coord: { q: 0, r: 0 }, terrain: 'PLAINS', object: null, resources: {} }));
+      expect(await uow.runAdmin((s) => s.getTile({ q: 5, r: 5 }))).toEqual({ coord: { q: 5, r: 5 }, terrain: 'MOUNTAIN', object: 'TREE', resources: { wood: 3 } });
       expect((await uow.runAdmin((s) => s.getTile({ q: 0, r: 0 })))?.terrain).toBe('PLAINS');
       await uow.runAdmin((s) => s.deleteTile({ q: 1, r: 0 }));
       expect(await uow.runAdmin((s) => s.getTile({ q: 1, r: 0 }))).toBeNull();
