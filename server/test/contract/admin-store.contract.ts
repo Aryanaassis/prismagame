@@ -66,6 +66,9 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       expect(await startCraft(craftDeps(game), { playerId: P2, characterId: C2, recipeId: 'rough-axe' })).toMatchObject({ ok: true });
       expect(await uow.runAdmin((s) => s.countActiveCrafts('rough-axe'))).toBe(1);
       expect(await uow.runAdmin((s) => s.countActiveCrafts('axe-2'))).toBe(0);
+      // a trilha aceita a ação nova (migração 012 no PostgreSQL)
+      await uow.runAdmin((s) => s.appendAudit({ actorPlayerId: ADMIN, action: 'RECIPE_UPSERT', target: 'axe-2', before: null, after: { id: 'axe-2' }, occurredAt: 1 }));
+      expect((await uow.runAdmin((s) => s.listAudit(1)))[0]).toMatchObject({ action: 'RECIPE_UPSERT', target: 'axe-2' });
     });
 
     it('item: o peso conta o pior caso da criação em andamento (entrega ou devolução)', async () => {
