@@ -3,6 +3,7 @@ import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } 
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { SqlDatabase } from './sql';
+import type { Quality } from '../../domain/quality';
 
 interface CharacterViewRow {
   id: string;
@@ -68,8 +69,10 @@ export class PgGameQueries implements GameQueries {
         'SELECT s.skill_name, cs.value, cs.is_locked FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = $1 ORDER BY s.skill_name',
         [characterId],
       );
-      const inventory = await tx.query<{ item_key: string; quantity: number }>(
-        'SELECT i.item_key, ci.quantity FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1',
+      // ordem por item e qualidade (a mesma da memória: COMMON < EXCELLENT < MASTERWORK)
+      const inventory = await tx.query<{ item_key: string; quality: Quality; quantity: number }>(
+        `SELECT i.item_key, ci.quality, ci.quantity FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1
+          ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)`,
         [characterId],
       );
       return toView(c, skills.rows, inventory.rows);
@@ -95,8 +98,10 @@ export class PgGameQueries implements GameQueries {
 function toView(
   c: CharacterViewRow,
   skills: ReadonlyArray<{ skill_name: string; value: number; is_locked: boolean }>,
-  inventory: ReadonlyArray<{ item_key: string; quantity: number }>,
+  inventory: ReadonlyArray<{ item_key: string; quality: Quality; quantity: number }>,
 ): CharacterView {
+  const totals: Record<string, number> = {};
+  for (const i of inventory) totals[i.item_key] = (totals[i.item_key] ?? 0) + i.quantity;
   const activeJob =
     c.job_id === null
       ? null
@@ -108,7 +113,8 @@ function toView(
     position: { q: c.q_coord, r: c.r_coord },
     isOnline: c.is_online,
     skills: skills.map((s): CharacterSkill => ({ skillId: s.skill_name, value: s.value, isLocked: s.is_locked })),
-    inventory: Object.fromEntries(inventory.map((i) => [i.item_key, i.quantity])),
+    inventory: totals,
+    stacks: inventory.map((i) => ({ itemId: i.item_key, quality: i.quality, quantity: i.quantity })),
     inventoryWeightCurrent: c.inventory_weight_current,
     inventoryWeightMax: c.inventory_weight_max,
     activeJob,

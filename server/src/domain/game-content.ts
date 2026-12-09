@@ -26,6 +26,8 @@ export interface ResourceContent {
   readonly itemId: string;
   readonly requiredSkillId: string;
   readonly requiredToolTag: string | null;
+  /** Ferramenta que acelera sem ser exigida (spec 005 FR-008). */
+  readonly speedToolTag?: string | null;
   readonly baseTimeMs: number;
   readonly yieldBase: number;
   readonly yieldPerSkillPoint: number;
@@ -96,6 +98,7 @@ export function validateContent(c: GameContent): string[] {
     if (!items.has(r.itemId)) errors.push(`recurso ${r.id}: item inexistente ${r.itemId}`);
     if (!skills.has(r.requiredSkillId)) errors.push(`recurso ${r.id}: skill inexistente ${r.requiredSkillId}`);
     if (r.requiredToolTag !== null && !toolTags.has(r.requiredToolTag)) errors.push(`recurso ${r.id}: nenhuma ferramenta com etiqueta ${r.requiredToolTag}`);
+    if (r.speedToolTag && !toolTags.has(r.speedToolTag)) errors.push(`recurso ${r.id}: nenhuma ferramenta com etiqueta ${r.speedToolTag} (acelera)`);
     if (!isPositiveInt(r.baseTimeMs)) errors.push(`recurso ${r.id}: baseTimeMs inválido`);
     if (!(r.yieldBase >= 0 && r.yieldPerSkillPoint >= 0)) errors.push(`recurso ${r.id}: rendimento negativo`);
     if (!(r.gainChance >= 0 && r.gainChance <= 1)) errors.push(`recurso ${r.id}: gainChance fora de [0,1]`);

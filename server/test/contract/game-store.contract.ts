@@ -62,7 +62,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
 
     it('lê personagem com etiquetas de ferramenta derivadas do inventário', async () => {
       const c = await tx((s) => s.lockCharacter(C1));
-      expect(c).toMatchObject({ id: C1, playerId: P1, busyJobId: null, inventoryWeightCurrent: 2000, toolTags: ['axe'] });
+      expect(c).toMatchObject({ id: C1, playerId: P1, busyJobId: null, inventoryWeightCurrent: 2000, tools: [{ tag: 'axe', quality: 'COMMON' }] });
       expect(await tx((s) => s.lockCharacter(uuid(999)))).toBeNull();
     });
 
@@ -79,7 +79,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       };
       expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('OK');
       expect(await tx((s) => s.lockCharacter(uuid(500)))).toMatchObject({
-        playerId: P1, busyJobId: null, isOnline: true, toolTags: ['axe'], inventoryWeightCurrent: 4000, skills: novo.skills,
+        playerId: P1, busyJobId: null, isOnline: true, tools: [{ tag: 'axe', quality: 'COMMON' }], inventoryWeightCurrent: 4000, skills: novo.skills,
       });
       expect(await tx((s) => s.insertCharacter({ ...novo, id: uuid(501) }, 3))).toBe('NAME_TAKEN');
       // RT03 S-12: a unicidade é pela chave, não pelo texto exato.
@@ -165,6 +165,17 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(c?.inventoryWeightCurrent).toBe(5000);
       expect(c?.skills).toEqual([{ skillId: 'woodcutting', value: 101, isLocked: false }]);
       expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.resources.wood).toBe(7);
+    });
+
+    it('pilhas por qualidade (spec 005 FR-007): ferramentas com a qualidade de cada pilha; a coleta entra na pilha Comum', async () => {
+      const crafted = { ...SEED, characters: [characterSeed(C1, { playerId: P1, inventory: { 'primitive-axe': 1, 'primitive-axe#MASTERWORK': 1, 'wood#EXCELLENT': 2 } })] };
+      uow = await factory(crafted);
+      const c = await tx((s) => s.lockCharacter(C1));
+      expect(c?.tools).toEqual(expect.arrayContaining([{ tag: 'axe', quality: 'COMMON' }, { tag: 'axe', quality: 'MASTERWORK' }]));
+      expect(c?.tools).toHaveLength(2);
+      expect(c?.inventoryWeightCurrent).toBe(6000);
+      await tx((s) => s.applyGather(gather(3)));
+      expect(await tx((s) => s.lockCharacter(C1))).toMatchObject({ inventoryWeightCurrent: 9000 });
     });
 
     it('applyGather com quantidade 0 não cria item', async () => {

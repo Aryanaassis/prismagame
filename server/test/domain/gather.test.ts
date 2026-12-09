@@ -24,7 +24,7 @@ function context(overrides: Partial<GatherContext['character']> = {}, tileWood =
       position: { q: 0, r: 0 },
       busyJobId: null,
       skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
-      toolTags: ['axe'],
+      tools: [{ tag: 'axe', quality: 'COMMON' }],
       inventoryWeightCurrent: 0,
       inventoryWeightMax: 30_000,
       ...overrides,
@@ -61,7 +61,7 @@ describe('validação de início (Manifesto Cap. II Art. 2)', () => {
     ['ocupado', context({ busyJobId: 'job-1' }), 'BUSY'],
     ['fora do tile', context({ position: { q: 1, r: 0 } }), 'NOT_AT_LOCATION'],
     ['tile sem o recurso', context({}, 0), 'RESOURCE_UNAVAILABLE'],
-    ['sem ferramenta', context({ toolTags: [] }), 'MISSING_TOOL'],
+    ['sem ferramenta', context({ tools: [] }), 'MISSING_TOOL'],
     ['sem a skill', context({ skills: [] }), 'MISSING_SKILL'],
     ['sem espaço para 1 unidade', context({ inventoryWeightCurrent: 29_500 }), 'OVERWEIGHT'],
   ])('rejeita quando %s', (_label, ctx, reason) => {
@@ -78,8 +78,29 @@ describe('validação de início (Manifesto Cap. II Art. 2)', () => {
   });
 
   it('recurso sem exigência de ferramenta dispensa ferramenta', () => {
-    const ctx = context({ toolTags: [] });
+    const ctx = context({ tools: [] });
     expect(validateGatherStart({ ...ctx, resource: { ...WOOD, requiredToolTag: null } }).ok).toBe(true);
+  });
+});
+
+describe('qualidade da ferramenta na coleta (spec 005 FR-008; DEC-56 Q6)', () => {
+  const base = Math.round(10_000 / 1.1);
+  const duration = (ctx: GatherContext) => (validateGatherStart(ctx) as { durationMs: number }).durationMs;
+
+  it('a melhor ferramenta exigida divide a duração: Comum ÷ 1; Excelente ÷ 1,15; Obra-Prima ÷ 1,30', () => {
+    expect(duration(context())).toBe(base);
+    expect(duration(context({ tools: [{ tag: 'axe', quality: 'EXCELLENT' }] }))).toBe(Math.round(10_000 / 1.1 / 1.15));
+    const both = context({ tools: [{ tag: 'axe', quality: 'COMMON' }, { tag: 'axe', quality: 'MASTERWORK' }] });
+    expect(duration(both)).toBe(Math.round(10_000 / 1.1 / 1.3));
+  });
+
+  it('ferramenta que acelera (speedToolTag): sem exigência, a picareta Obra-Prima acelera a pedra; sem ela, fator 1', () => {
+    const stone = { ...WOOD, requiredToolTag: null, speedToolTag: 'pickaxe' };
+    const ctx = (tools: GatherContext['character']['tools']) => ({ ...context({ tools }), resource: stone });
+    expect(duration(ctx([]))).toBe(base);
+    expect(duration(ctx([{ tag: 'pickaxe', quality: 'MASTERWORK' }]))).toBe(Math.round(10_000 / 1.1 / 1.3));
+    // ferramenta de outra etiqueta não acelera
+    expect(duration(ctx([{ tag: 'axe', quality: 'MASTERWORK' }]))).toBe(base);
   });
 });
 

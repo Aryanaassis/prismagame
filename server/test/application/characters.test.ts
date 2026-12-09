@@ -22,7 +22,7 @@ describe('criação de personagem (Cap. II 1.2; Cap. VI: ferramenta inicial)', (
     const w = world();
     expect(await createCharacter(w.charDeps, { playerId: 'p1', name: 'Aethelred' })).toEqual({ ok: true, characterId: 'job-1' });
     const c = await w.uow.run((s) => s.lockCharacter('job-1'));
-    expect(c).toMatchObject({ playerId: 'p1', position: { q: 0, r: 0 }, busyJobId: null, toolTags: ['axe'], inventoryWeightCurrent: 2000, inventoryWeightMax: 30_000 });
+    expect(c).toMatchObject({ playerId: 'p1', position: { q: 0, r: 0 }, busyJobId: null, tools: [{ tag: 'axe', quality: 'COMMON' }], inventoryWeightCurrent: 2000, inventoryWeightMax: 30_000 });
     expect(c?.skills).toEqual(TEMPLATE.skills);
   });
 

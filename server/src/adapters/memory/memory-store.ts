@@ -4,7 +4,8 @@ import type { TileState } from '../../domain/gather';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
 import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type MemoryState, inventoryWeight, tileKey } from './memory-state';
+import type { ToolInstance } from '../../domain/quality';
+import { type MemoryState, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -50,7 +51,10 @@ export class MemoryGameStore implements GameStore {
     this.beforeCall('deleteCharactersOf');
     this.state.closedPlayers[playerId] = true;
     const ids = Object.values(this.state.characters).filter((c) => c.playerId === playerId).map((c) => c.id);
-    for (const id of ids) delete this.state.characters[id];
+    for (const id of ids) {
+      delete this.state.characters[id];
+      delete this.state.inventories[id];
+    }
     for (const [jobId, job] of Object.entries(this.state.jobs)) if (ids.includes(job.characterId)) delete this.state.jobs[jobId];
     this.state.events = this.state.events.filter((e) => !ids.includes(e.characterId));
     return ids.length;
@@ -71,7 +75,7 @@ export class MemoryGameStore implements GameStore {
     const row = this.state.characters[characterId];
     if (!row) return null;
     const { name: _name, ...record } = row;
-    return { ...record, toolTags: this.toolTagsOf(characterId) };
+    return { ...record, tools: this.toolsOf(characterId) };
   }
 
   async lockTile(coord: Axial): Promise<TileState | null> {
@@ -161,10 +165,10 @@ export class MemoryGameStore implements GameStore {
     return row;
   }
 
-  private toolTagsOf(characterId: string): string[] {
-    const inventory = this.state.inventories[characterId] ?? {};
-    return Object.keys(inventory)
-      .map((itemId) => this.state.items[itemId]?.toolTag)
-      .filter((tag): tag is string => typeof tag === 'string');
+  private toolsOf(characterId: string): ToolInstance[] {
+    return inventoryStacks(this.state.inventories[characterId] ?? {}).flatMap(({ itemId, quality }) => {
+      const tag = this.state.items[itemId]?.toolTag;
+      return typeof tag === 'string' ? [{ tag, quality }] : [];
+    });
   }
 }

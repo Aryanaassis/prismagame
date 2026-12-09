@@ -31,10 +31,21 @@ export interface ActiveJob {
   readonly completesAt: number;
 }
 
+export type Quality = 'COMMON' | 'EXCELLENT' | 'MASTERWORK';
+
+export interface InventoryStack {
+  readonly itemId: string;
+  readonly quality: Quality;
+  readonly quantity: number;
+}
+
 export interface CharacterState extends CharacterSummary {
   readonly isOnline: boolean;
   readonly skills: readonly CharacterSkill[];
+  /** Total por item, somando as qualidades. */
   readonly inventory: Readonly<Record<string, number>>;
+  /** Pilhas por qualidade (spec 005 FR-007). Opcional: servidores anteriores à Forja não mandam; sem elas, tudo é Comum. */
+  readonly stacks?: readonly InventoryStack[];
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
   readonly activeJob: ActiveJob | null;

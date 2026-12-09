@@ -34,3 +34,17 @@ export function bestToolQuality(tools: readonly ToolInstance[], tag: string): Qu
   }
   return best;
 }
+
+/**
+ * Chave de uma pilha do inventário (spec 005 FR-007): Comum é só o id do item, para os dados de antes da Forja
+ * continuarem iguais; as outras qualidades levam `#QUALIDADE` (ex.: `stone-axe#MASTERWORK`).
+ */
+export function stackKey(itemId: string, quality: Quality): string {
+  return quality === 'COMMON' ? itemId : `${itemId}#${quality}`;
+}
+
+export function parseStackKey(key: string): { itemId: string; quality: Quality } {
+  const [itemId = key, quality = 'COMMON'] = key.split('#');
+  if (!isQuality(quality)) throw new RangeError(`qualidade desconhecida na pilha ${key}`);
+  return { itemId, quality };
+}

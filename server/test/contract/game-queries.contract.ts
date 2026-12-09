@@ -43,6 +43,18 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(catalog.resources).toEqual([{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }]);
     });
 
+    it('pilhas por qualidade (spec 005 FR-007): o total por item soma as qualidades; as pilhas vêm separadas e ordenadas', async () => {
+      const crafted = { ...SEED, characters: [characterSeed(C1, { playerId: P1, inventory: { wood: 3, 'wood#MASTERWORK': 1, 'wood#EXCELLENT': 2 } })] };
+      const { queries } = await factory(crafted);
+      const view = await queries.getCharacter(C1);
+      expect(view?.inventory).toEqual({ wood: 6 });
+      expect(view?.stacks).toEqual([
+        { itemId: 'wood', quality: 'COMMON', quantity: 3 },
+        { itemId: 'wood', quality: 'EXCELLENT', quantity: 2 },
+        { itemId: 'wood', quality: 'MASTERWORK', quantity: 1 },
+      ]);
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);
@@ -60,6 +72,10 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         isOnline: true,
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         inventory: { 'primitive-axe': 1, wood: 3 },
+        stacks: [
+          { itemId: 'primitive-axe', quality: 'COMMON', quantity: 1 },
+          { itemId: 'wood', quality: 'COMMON', quantity: 3 },
+        ],
         inventoryWeightCurrent: 5000,
         inventoryWeightMax: 30_000,
         activeJob: null,

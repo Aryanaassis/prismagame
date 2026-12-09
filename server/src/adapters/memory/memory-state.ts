@@ -2,6 +2,8 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { InventoryStack } from '../../domain/craft';
+import { parseStackKey, qualityRank } from '../../domain/quality';
 import type { ActionJob } from '../../domain/action-job';
 import type { ResourceDefinition } from '../../domain/content';
 import type { TileState } from '../../domain/gather';
@@ -72,8 +74,17 @@ export function tileKey(coord: Axial): string {
   return `${coord.q},${coord.r}`;
 }
 
+/** Peso de um inventário por pilha (`stackKey`): a qualidade não muda o peso (DEC-56 Q7). */
 export function inventoryWeight(inventory: Readonly<Record<string, number>>, items: Readonly<Record<string, ItemDefinition>>): number {
-  return Object.entries(inventory).reduce((sum, [itemId, qty]) => sum + (items[itemId]?.weightGrams ?? 0) * qty, 0);
+  return Object.entries(inventory).reduce((sum, [key, qty]) => sum + (items[parseStackKey(key).itemId]?.weightGrams ?? 0) * qty, 0);
+}
+
+/** Pilhas do inventário em memória, ordenadas por item e qualidade (a mesma ordem do PostgreSQL). */
+export function inventoryStacks(inventory: Readonly<Record<string, number>>): InventoryStack[] {
+  return Object.entries(inventory)
+    .filter(([, quantity]) => quantity > 0)
+    .map(([key, quantity]) => ({ ...parseStackKey(key), quantity }))
+    .sort((a, b) => a.itemId.localeCompare(b.itemId) || qualityRank(a.quality) - qualityRank(b.quality));
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {

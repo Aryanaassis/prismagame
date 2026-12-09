@@ -1,4 +1,4 @@
-import { ARTISAN_BONUS, GATHER_SPEED, QUALITIES, bestToolQuality, isQuality, qualityRank } from '../../src/domain/quality';
+import { ARTISAN_BONUS, GATHER_SPEED, QUALITIES, bestToolQuality, isQuality, parseStackKey, qualityRank, stackKey } from '../../src/domain/quality';
 
 describe('qualidade de item (spec 005 FR-005, FR-006, FR-008)', () => {
   it('escala ordenada Comum < Excelente < Obra-Prima (DEC-56, Q2)', () => {
@@ -25,5 +25,18 @@ describe('qualidade de item (spec 005 FR-005, FR-006, FR-008)', () => {
     expect(bestToolQuality(tools, 'axe')).toBe('EXCELLENT');
     expect(bestToolQuality(tools, 'hammer')).toBe('MASTERWORK');
     expect(bestToolQuality(tools, 'pickaxe')).toBeNull();
+  });
+});
+
+describe('chave da pilha (spec 005 FR-007)', () => {
+  it('Comum é só o id (os dados de antes da Forja não mudam); as outras levam #QUALIDADE', () => {
+    expect(stackKey('wood', 'COMMON')).toBe('wood');
+    expect(stackKey('stone-axe', 'MASTERWORK')).toBe('stone-axe#MASTERWORK');
+    expect(parseStackKey('wood')).toEqual({ itemId: 'wood', quality: 'COMMON' });
+    expect(parseStackKey('stone-axe#EXCELLENT')).toEqual({ itemId: 'stone-axe', quality: 'EXCELLENT' });
+  });
+
+  it('qualidade desconhecida na chave é erro (nunca vira Comum em silêncio)', () => {
+    expect(() => parseStackKey('wood#LENDARIA')).toThrow(/qualidade desconhecida/);
   });
 });

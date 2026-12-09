@@ -22,9 +22,12 @@
 
 ## Incremento 3 — Inventário por qualidade
 
-- [ ] T-301: migração 010 e adaptadores (memória, PostgreSQL), contrato incluindo exportação e exclusão de conta
-- [ ] T-302: coleta com a melhor ferramenta e o fator de qualidade (FR-008)
-- [ ] T-303: protocolo do inventário com qualidade; cliente compatível
+- [x] T-301: migração 010 e adaptadores (memória, PostgreSQL), contrato incluindo exportação e exclusão de conta
+  - Evidência: `server/migrations/010_inventory_quality.sql` (chave `(personagem, item, qualidade)`, tudo vira Comum; `speed_tool_tag`); pilha em memória por `stackKey` (`domain/quality.ts`); contrato GameStore e GameQueries com pilhas por qualidade, verde em memória e PGlite; `privacy.test.ts`: exportação leva `stacks`, eliminação não deixa inventário órfão (bug do adaptador de memória corrigido).
+- [x] T-302: coleta com a melhor ferramenta e o fator de qualidade (FR-008)
+  - Evidência: `gather.ts` `toolSpeed` (exigida ou `speedToolTag`); `gather.test.ts` 'qualidade da ferramenta na coleta'; `alpha.json` pedra com `speedToolTag: pickaxe`; validação recusa etiqueta que acelera sem ferramenta.
+- [x] T-303: protocolo do inventário com qualidade; cliente compatível
+  - Evidência: `CharacterView.stacks` (HTTP `http-api.test.ts`); `inventory` segue como total por item, então o cliente atual não muda; `protocol.ts` ganha `stacks?` opcional.
 
 ## Incremento 4 — Ação CRAFT no servidor
 

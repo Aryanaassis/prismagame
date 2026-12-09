@@ -3,6 +3,7 @@
  * Ref: Manifesto Cap. II Art. 2 (Fluxo de Ação, exemplo canônico "Minerar Ferro").
  */
 import type { ResourceDefinition } from './content';
+import { GATHER_SPEED, type ToolInstance, bestToolQuality } from './quality';
 import { type Axial, sameHex } from './hex';
 import type { Rng } from './random';
 import { type CharacterSkill, applySkillGain, findSkill, skillPoints } from './skills';
@@ -11,7 +12,8 @@ export interface GatherCharacterState {
   readonly position: Axial;
   readonly busyJobId: string | null;
   readonly skills: readonly CharacterSkill[];
-  readonly toolTags: readonly string[];
+  /** Ferramentas no inventário, com a qualidade de cada pilha (spec 005 FR-007). */
+  readonly tools: readonly ToolInstance[];
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
 }
@@ -57,14 +59,22 @@ export function validateGatherStart(ctx: GatherContext): StartValidation {
   const rejection = findStartRejection(ctx);
   if (rejection) return { ok: false, reason: rejection };
   const skill = findSkill(ctx.character.skills, ctx.resource.requiredSkillId) as CharacterSkill;
-  return { ok: true, durationMs: computeActionDuration(ctx.resource.baseTimeMs, skill.value) };
+  const base = ctx.resource.baseTimeMs / toolSpeed(ctx.character.tools, ctx.resource);
+  return { ok: true, durationMs: computeActionDuration(base, skill.value) };
+}
+
+/** Fator da melhor ferramenta que conta para o recurso: a exigida ou, sem exigência, a que acelera (FR-008). */
+export function toolSpeed(tools: readonly ToolInstance[], resource: ResourceDefinition): number {
+  const tag = resource.requiredToolTag ?? resource.speedToolTag ?? null;
+  const quality = tag === null ? null : bestToolQuality(tools, tag);
+  return quality === null ? 1 : GATHER_SPEED[quality];
 }
 
 function findStartRejection({ character, tile, resource, target }: GatherContext): StartRejection | null {
   if (character.busyJobId !== null) return 'BUSY';
   if (!sameHex(character.position, target) || !sameHex(tile.coord, target)) return 'NOT_AT_LOCATION';
   if (availableInTile(tile, resource) <= 0) return 'RESOURCE_UNAVAILABLE';
-  if (resource.requiredToolTag !== null && !character.toolTags.includes(resource.requiredToolTag)) return 'MISSING_TOOL';
+  if (resource.requiredToolTag !== null && bestToolQuality(character.tools, resource.requiredToolTag) === null) return 'MISSING_TOOL';
   if (!findSkill(character.skills, resource.requiredSkillId)) return 'MISSING_SKILL';
   if (carryableUnits(character, resource) < 1) return 'OVERWEIGHT';
   return null;

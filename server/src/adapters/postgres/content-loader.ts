@@ -117,12 +117,13 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
   }
   for (const r of content.resources) {
     await tx.query(
-      `INSERT INTO resource_definitions (id, item_id, required_skill_id, required_tool_tag, base_time_ms, yield_base, yield_per_skill_point, gain_chance, gain_amount)
-         VALUES ($1, (SELECT id FROM items WHERE item_key = $2), (SELECT id FROM skills WHERE skill_name = $3), $4, $5, $6, $7, $8, $9)
+      `INSERT INTO resource_definitions (id, item_id, required_skill_id, required_tool_tag, base_time_ms, yield_base, yield_per_skill_point, gain_chance, gain_amount, speed_tool_tag)
+         VALUES ($1, (SELECT id FROM items WHERE item_key = $2), (SELECT id FROM skills WHERE skill_name = $3), $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (id) DO UPDATE SET item_id = EXCLUDED.item_id, required_skill_id = EXCLUDED.required_skill_id,
            required_tool_tag = EXCLUDED.required_tool_tag, base_time_ms = EXCLUDED.base_time_ms, yield_base = EXCLUDED.yield_base,
-           yield_per_skill_point = EXCLUDED.yield_per_skill_point, gain_chance = EXCLUDED.gain_chance, gain_amount = EXCLUDED.gain_amount`,
-      [r.id, r.itemId, r.requiredSkillId, r.requiredToolTag, r.baseTimeMs, r.yieldBase, r.yieldPerSkillPoint, r.gainChance, r.gainAmount],
+           yield_per_skill_point = EXCLUDED.yield_per_skill_point, gain_chance = EXCLUDED.gain_chance, gain_amount = EXCLUDED.gain_amount,
+           speed_tool_tag = EXCLUDED.speed_tool_tag`,
+      [r.id, r.itemId, r.requiredSkillId, r.requiredToolTag, r.baseTimeMs, r.yieldBase, r.yieldPerSkillPoint, r.gainChance, r.gainAmount, r.speedToolTag ?? null],
     );
   }
 }

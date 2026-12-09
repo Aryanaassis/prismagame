@@ -1,7 +1,15 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
 import { type Axial, hexesInRadius } from '../../domain/hex';
-import { type MemoryState, tileKey } from './memory-state';
+import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
+
+/** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
+function inventoryViews(inventory: Readonly<Record<string, number>>): Pick<CharacterView, 'inventory' | 'stacks'> {
+  const stacks = inventoryStacks(inventory);
+  const totals: Record<string, number> = {};
+  for (const s of stacks) totals[s.itemId] = (totals[s.itemId] ?? 0) + s.quantity;
+  return { inventory: totals, stacks };
+}
 
 export class MemoryGameQueries implements GameQueries {
   constructor(private readonly read: () => MemoryState) {}
@@ -37,7 +45,7 @@ export class MemoryGameQueries implements GameQueries {
       position: c.position,
       isOnline: c.isOnline,
       skills: c.skills,
-      inventory: { ...(state.inventories[c.id] ?? {}) },
+      ...inventoryViews(state.inventories[c.id] ?? {}),
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
       activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,

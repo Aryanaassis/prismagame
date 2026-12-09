@@ -27,6 +27,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-pickaxe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
     ]);
     expect(ALPHA.recipes.every((r) => r.skillId === 'crafting' && r.outputItemId === r.id && r.outputQuantity === 1)).toBe(true);
+    // Q10: a pedra segue sem exigir ferramenta; a picareta só acelera (FR-008)
+    expect(ALPHA.resources.find((r) => r.id === 'stone')).toMatchObject({ requiredToolTag: null, speedToolTag: 'pickaxe' });
   });
 
   it('alcançabilidade (DEC-48, FR-016): toda receita do conteúdo é possível a partir do personagem novo', () => {
@@ -122,6 +124,7 @@ describe('validateContent detecta violações', () => {
     ['receita com chance > 1', { recipes: [{ ...ALPHA.recipes[0]!, gainChance: 1.5 }] }, /receita stone-hammer: gainChance/],
     ['receita com ganho fracionário', { recipes: [{ ...ALPHA.recipes[0]!, gainAmount: 0.5 }] }, /receita stone-hammer: gainAmount/],
     ['receita sem nome', { recipes: [{ ...ALPHA.recipes[0]!, name: ' ' }] }, /receita stone-hammer: sem nome/],
+    ['ferramenta que acelera inexistente', { resources: [{ ...ALPHA.resources[1]!, speedToolTag: 'serra' }] }, /recurso stone: nenhuma ferramenta com etiqueta serra \(acelera\)/],
   ])('%s', (_name, patch, message) => {
     expect(broken(patch).join('\n')).toMatch(message);
   });

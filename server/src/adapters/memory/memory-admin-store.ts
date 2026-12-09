@@ -3,7 +3,7 @@ import type { AdminItem, AdminStore, AdminTile, AuditEntry, AuditRecord } from '
 import { chainHash, firstBrokenLink, GENESIS_HASH } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
-import { type ItemDefinition, type MemoryState, inventoryWeight, tileKey } from './memory-state';
+import { type ItemDefinition, type MemoryState, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 export class MemoryAdminStore implements AdminStore {
   constructor(private readonly state: MemoryState) {}
@@ -37,7 +37,8 @@ export class MemoryAdminStore implements AdminStore {
   async upsertItem(item: AdminItem): Promise<'OK' | 'WEIGHT_OVERFLOW'> {
     const definition: ItemDefinition = { weightGrams: item.weightGrams, name: item.name, type: item.type, ...(item.toolTag ? { toolTag: item.toolTag } : {}) };
     const items = { ...this.state.items, [item.id]: definition };
-    const affected = Object.values(this.state.characters).filter((c) => (this.state.inventories[c.id]?.[item.id] ?? 0) > 0);
+    const holds = (characterId: string) => inventoryStacks(this.state.inventories[characterId] ?? {}).some((s) => s.itemId === item.id);
+    const affected = Object.values(this.state.characters).filter((c) => holds(c.id));
     const weights = affected.map((c) => ({ c, weight: inventoryWeight(this.state.inventories[c.id] ?? {}, items) }));
     if (weights.some(({ c, weight }) => weight > c.inventoryWeightMax)) return 'WEIGHT_OVERFLOW';
     this.state.items = items;

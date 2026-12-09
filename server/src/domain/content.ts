@@ -22,6 +22,8 @@ export interface ResourceDefinition {
   readonly requiredSkillId: string;
   /** Etiqueta de ferramenta exigida (ex.: 'axe'), ou null se a coleta é à mão. */
   readonly requiredToolTag: string | null;
+  /** Ferramenta que acelera sem ser exigida (spec 005 FR-008; ex.: picareta na pedra). Sem ela, fator 1. */
+  readonly speedToolTag?: string | null;
   readonly baseTimeMs: number;
   readonly yieldBase: number;
   readonly yieldPerSkillPoint: number;

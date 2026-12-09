@@ -87,6 +87,7 @@
       "itemId": "stone",
       "requiredSkillId": "mining",
       "requiredToolTag": null,
+      "speedToolTag": "pickaxe",
       "baseTimeMs": 8000,
       "yieldBase": 1,
       "yieldPerSkillPoint": 0.01,

@@ -2,6 +2,7 @@
 import type { ActionJob, ActionType, JobStatus } from '../../domain/action-job';
 import type { ResourceDefinition } from '../../domain/content';
 import type { CharacterSkill } from '../../domain/skills';
+import type { ToolInstance } from '../../domain/quality';
 import type { CharacterRecord } from '../../application/ports';
 
 export interface CharacterRow {
@@ -33,6 +34,7 @@ export interface ResourceRow {
   weight: number;
   skill_name: string;
   required_tool_tag: string | null;
+  speed_tool_tag: string | null;
   base_time_ms: number;
   yield_base: number;
   yield_per_skill_point: number;
@@ -45,11 +47,11 @@ const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
   ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms`;
 
-export const RESOURCE_SELECT = `SELECT rd.id, i.item_key, i.weight, s.skill_name, rd.required_tool_tag, rd.base_time_ms,
+export const RESOURCE_SELECT = `SELECT rd.id, i.item_key, i.weight, s.skill_name, rd.required_tool_tag, rd.speed_tool_tag, rd.base_time_ms,
   rd.yield_base, rd.yield_per_skill_point, rd.gain_chance, rd.gain_amount
   FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id`;
 
-export function toCharacter(row: CharacterRow, skills: CharacterSkill[], toolTags: string[]): CharacterRecord {
+export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: ToolInstance[]): CharacterRecord {
   return {
     id: row.id,
     playerId: row.player_id,
@@ -57,7 +59,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], toolTag
     isOnline: row.is_online,
     busyJobId: row.busy_job_id,
     skills,
-    toolTags,
+    tools,
     inventoryWeightCurrent: row.inventory_weight_current,
     inventoryWeightMax: row.inventory_weight_max,
   };
@@ -83,6 +85,8 @@ export function toResource(row: ResourceRow): ResourceDefinition {
     itemWeightGrams: row.weight,
     requiredSkillId: row.skill_name,
     requiredToolTag: row.required_tool_tag,
+    // só quando existe: o recurso sem ferramenta que acelera é igual ao de antes da Forja (memória e PostgreSQL concordam)
+    ...(row.speed_tool_tag ? { speedToolTag: row.speed_tool_tag } : {}),
     baseTimeMs: row.base_time_ms,
     yieldBase: row.yield_base,
     yieldPerSkillPoint: row.yield_per_skill_point,

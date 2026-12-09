@@ -11,6 +11,7 @@ import type { Axial } from '../../domain/hex';
 import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type ResourceRow, toCharacter, toJob, toResource, JOB_COLUMNS, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
+import type { Quality, ToolInstance } from '../../domain/quality';
 
 const ALL_STATUSES: readonly JobStatus[] = ['PENDING', 'RESOLVING', 'DONE', 'CANCELLED'];
 const MS = 'to_timestamp($MS::double precision / 1000)';
@@ -98,7 +99,7 @@ export class PgGameStore implements GameStore {
     );
     const row = rows[0];
     if (!row) return null;
-    return toCharacter(row, await this.skillsOf(characterId), await this.toolTagsOf(characterId));
+    return toCharacter(row, await this.skillsOf(characterId), await this.toolsOf(characterId));
   }
 
   async lockTile(coord: Axial): Promise<TileState | null> {
@@ -217,7 +218,7 @@ export class PgGameStore implements GameStore {
     await this.tx.query(
       `INSERT INTO character_inventory (character_id, item_id, quantity)
        VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3)
-       ON CONFLICT (character_id, item_id) DO UPDATE SET quantity = character_inventory.quantity + EXCLUDED.quantity`,
+       ON CONFLICT (character_id, item_id, quality) DO UPDATE SET quantity = character_inventory.quantity + EXCLUDED.quantity`,
       [characterId, resource.itemId, quantity],
     );
   }
@@ -231,12 +232,13 @@ export class PgGameStore implements GameStore {
     return rows.map((r) => ({ skillId: r.skill_name, value: r.value, isLocked: r.is_locked }));
   }
 
-  private async toolTagsOf(characterId: string): Promise<string[]> {
-    const { rows } = await this.tx.query<{ tag: string }>(
-      `SELECT DISTINCT i.effects->>'tool_tag' AS tag FROM character_inventory ci JOIN items i ON i.id = ci.item_id
-        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1`,
+  /** Ferramentas com a qualidade de cada pilha (spec 005 FR-007). */
+  private async toolsOf(characterId: string): Promise<ToolInstance[]> {
+    const { rows } = await this.tx.query<{ tag: string; quality: Quality }>(
+      `SELECT DISTINCT i.effects->>'tool_tag' AS tag, ci.quality FROM character_inventory ci JOIN items i ON i.id = ci.item_id
+        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1, 2`,
       [characterId],
     );
-    return rows.map((r) => r.tag);
+    return rows.map((r) => ({ tag: r.tag, quality: r.quality }));
   }
 }

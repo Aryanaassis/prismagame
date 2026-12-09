@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { migrate } from '../../src/adapters/postgres/migrate';
 import type { SqlDatabase, SqlTx } from '../../src/adapters/postgres/sql';
+import { parseStackKey } from '../../src/domain/quality';
 
 /** PostgreSQL real (WASM) em memória, migrado com as migrações de produção. */
 export async function freshDatabase(): Promise<{ db: SqlDatabase; close: () => Promise<void> }> {
@@ -49,7 +50,7 @@ async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]
   const weight = await tx.query<{ w: number }>(
     `SELECT COALESCE(SUM(i.weight * q.qty), 0)::int AS w FROM jsonb_each_text($1::jsonb) AS e(key, qty_text)
        CROSS JOIN LATERAL (SELECT e.qty_text::int AS qty) q JOIN items i ON i.item_key = e.key`,
-    [JSON.stringify(c.inventory)],
+    [JSON.stringify(totalsByItem(c.inventory))],
   );
   await tx.query(
     `INSERT INTO characters (id, player_id, char_name, char_name_key, char_name_skeleton, q_coord, r_coord, is_online, inventory_weight_current, inventory_weight_max)
@@ -63,6 +64,17 @@ async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]
     );
   }
   for (const [key, qty] of Object.entries(c.inventory)) {
-    await tx.query(`INSERT INTO character_inventory (character_id, item_id, quantity) VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3)`, [c.id, key, qty]);
+    const { itemId, quality } = parseStackKey(key);
+    await tx.query(`INSERT INTO character_inventory (character_id, item_id, quality, quantity) VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3, $4)`, [c.id, itemId, quality, qty]);
   }
+}
+
+/** Total por item (as pilhas de qualidades diferentes pesam igual: DEC-56 Q7). */
+function totalsByItem(inventory: Readonly<Record<string, number>>): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const [key, qty] of Object.entries(inventory)) {
+    const { itemId } = parseStackKey(key);
+    totals[itemId] = (totals[itemId] ?? 0) + qty;
+  }
+  return totals;
 }

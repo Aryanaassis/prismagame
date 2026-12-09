@@ -4,6 +4,7 @@
  */
 import type { ActionJob, JobStatus } from '../domain/action-job';
 import type { ResourceDefinition } from '../domain/content';
+import type { InventoryStack } from '../domain/craft';
 import type { Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
@@ -141,7 +142,10 @@ export interface CharacterView extends CharacterSummary {
   readonly playerId: string;
   readonly isOnline: boolean;
   readonly skills: readonly CharacterSkill[];
+  /** Total por item, somando as qualidades (compatível com o cliente de antes da Forja). */
   readonly inventory: Readonly<Record<string, number>>;
+  /** Pilhas por qualidade (spec 005 FR-007), ordenadas por item e qualidade. */
+  readonly stacks: readonly InventoryStack[];
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
   readonly activeJob: ActiveJobView | null;
