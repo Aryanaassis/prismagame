@@ -89,7 +89,7 @@ function MapTab({ editor }: { editor: EditorSession }) {
       <div className="space-y-2">
         <RegionControls view={editor.view} onGo={(center, radius) => void editor.loadRegion(center, radius)} />
         <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mapa da região">
-          <RegionMap cells={cells} selected={selected} onSelect={(cell) => setSelected(cell.coord)} />
+          <RegionMap cells={cells} center={region.center} selected={selected} onSelect={(cell) => setSelected(cell.coord)} />
         </section>
       </div>
       <aside>

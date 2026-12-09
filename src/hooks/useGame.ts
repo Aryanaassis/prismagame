@@ -94,7 +94,10 @@ function useEventFeed(
   return { connected, lastEvent };
 }
 
-export function useGame({ api, openEvents, viewportRadius = 6 }: GameDeps) {
+/** Raio de visão do jogador, em hexes. PROVISÓRIO (spec 004 Q1); o servidor aceita até 20 (VIEWPORT_MAX_RADIUS). */
+export const VIEW_RADIUS = 12;
+
+export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameDeps) {
   const fb = useFeedback();
   const { selected, check, setPhase, setError } = fb;
   const world = useWorld(api, viewportRadius, selected, check);

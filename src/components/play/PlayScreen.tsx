@@ -49,7 +49,7 @@ function GameView({ session }: { session: GameSession }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <section className="aspect-square rounded-lg border bg-background p-2" aria-label="Mundo">
-        <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} />
+        <HexMap tiles={viewport.tiles} position={character.position} selected={current?.coord ?? null} onSelect={setSelected} homeKey={character.id} />
       </section>
       <aside className="space-y-4">
         <StatusHeader name={character.name} connected={session.connected} />

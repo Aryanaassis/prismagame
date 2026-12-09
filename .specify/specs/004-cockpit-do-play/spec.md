@@ -76,7 +76,7 @@ Scenario: Celular
 | FR-003 | Fontes Playfair Display (títulos) e PT Sans (texto) por `next/font`, servidas pelo próprio site (DEC-53) | P2 |
 | FR-004 | Câmera `{x, y, k}` em funções puras: tela ↔ mundo ↔ axial, zoom ancorado, faixa visível (*culling*) com margem; limites de zoom no conteúdo do cliente (Q2) | P1 |
 | FR-005 | Gestos: arrasto com limiar de clique (*pointer events*, inclusive toque), roda com `preventDefault` real (ouvinte não passivo), pinça de dois dedos, botões + / − e "Centrar em mim", teclado (setas movem a câmera; Tab, Enter e Espaço continuam selecionando) | P1 |
-| FR-006 | Nível de detalhe pelo zoom: cor e sigla sempre; ícone do bioma no zoom médio; o marcador do personagem nunca some | P2 |
+| FR-006 | Nível de detalhe pelo zoom: cor e sigla sempre; coordenadas "q,r" no zoom de perto (≥ 1,5×); o marcador do personagem nunca some (raio mínimo na tela). Revisado em 2026-12-08: o ícone do bioma no mapa espera arte (Q5) | P2 |
 | FR-007 | *Tooltip* com nome do bioma e coordenadas no hover e no toque longo | P2 |
 | FR-008 | Viewport pedido com o raio de visão do jogador (Q1); a câmera move dentro do que o servidor entregou | P1 |
 | FR-009 | Servidor: `activeJob.startedAt` (de `createdAt`) no estado do personagem, memória e PostgreSQL, com contrato | P1 |
@@ -127,6 +127,7 @@ Scenario: Celular
 | Q2 | Limites de zoom | 0,5× a 2,5×, de 0,25× em 0,25× nos botões |
 | Q3 | Tamanho do diário e duração da notificação | 50 entradas na sessão; notificação some em 4 s |
 | Q4 | O diário deve persistir entre sessões (rota de histórico de eventos no servidor)? | Não nesta spec: só a sessão. Uma rota `GET /v1/characters/:id/events` fica para quando o PO pedir |
+| Q5 | Ícones de bioma desenhados no mapa (o FR-006 original pedia no zoom médio) | Não há arte de ícone para o mapa; por ora o zoom de perto mostra as coordenadas. Entra quando houver a arte |
 
 ## Referências (// Ref:)
 

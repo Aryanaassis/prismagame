@@ -91,6 +91,16 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* Mapas (spec 004): o foco do teclado é o contorno tracejado no próprio hexágono, não o retângulo do navegador. */
+  .hex-cell:focus {
+    outline: none;
+  }
+  .hex-cell .hex-focus {
+    display: none;
+  }
+  .hex-cell:focus-visible .hex-focus {
+    display: inline;
+  }
   /* Títulos em Playfair Display (Cap. III 1.2, DEC-53). */
   h1, h2, h3 {
     @apply font-headline;

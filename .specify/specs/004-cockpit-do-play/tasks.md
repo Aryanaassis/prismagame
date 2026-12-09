@@ -24,10 +24,15 @@
 
 ## Incremento 3 — Câmera
 
-- [ ] T-301: `camera.ts` puro (tela ↔ mundo ↔ axial, zoom ancorado, pan, faixa visível, centrar)
-- [ ] T-302: `useCamera`: arrasto com limiar, pinça, roda não passiva, teclado, botões + / − e "Centrar em mim"; foco de teclado desenhado no hexágono (sem o retângulo padrão do navegador)
-- [ ] T-303: LoD (ícone no zoom médio), marcador sempre visível, *tooltip*; raio de visão (Q1)
-- [ ] T-304: Editor Cartográfico com a mesma câmera
+- [x] T-301: `camera.ts` puro (tela ↔ mundo ↔ axial, zoom ancorado, pan, faixa visível, centrar)
+  - Evidência (2026-12-08): `camera.test.ts` 9 verdes, `gesture.test.ts` 6 verdes (antes vermelhos: módulos inexistentes). Cobertura: `camera.ts` 100%; `gesture.ts` 100% das linhas e 95% dos ramos. Bug achado ao vivo e reproduzido em teste antes da correção: depois de um zoom pela roda (1,3498…), o botão + caía em 1,4999… e o LoD "perto" não ligava; `zoomStep` agora fixa o múltiplo exato. O teclado virou a função pura `cameraForKey`
+- [x] T-302: `useCamera`: arrasto com limiar, pinça, roda não passiva, teclado, botões + / − e "Centrar em mim"; foco de teclado desenhado no hexágono (sem o retângulo padrão do navegador)
+  - Evidência (2026-12-08): `MapViewport` + `useMapCamera` em `src/components/map/`; `MapViewport.test.tsx` 10 verdes (clique sem arrasto seleciona; arrasto move e engole o clique; pinça; roda com `defaultPrevented`; botões com limites; teclado; tooltip; recentrar; ResizeObserver). Ao vivo no `/play`: arrasto de 200×60 move a câmera 200×60 sem selecionar (registro de eventos); roda despachada no SVG dá zoom e é impedida de rolar a página (a ferramenta de rolagem do navegador não gera `wheel`, então não serve de prova); + e "Centrar em mim" deixam o marcador no centro exato (440, 440 num SVG de 879); Tab desenha o contorno tracejado âmbar no hexágono, e o retângulo do navegador sumiu. Pinça só provada no jsdom (sem toque real aqui)
+- [x] T-303: LoD (coordenadas no zoom de perto; FR-006 revisado, ícone em Q5), marcador sempre visível, *tooltip*; raio de visão (Q1)
+  - Evidência (2026-12-08): `hex-parts.test.tsx` 3 verdes (marcador ≥ 7 px na tela, "Q 3, R −2", rótulo de coordenada). `useGame` pede raio 12 (`VIEW_RADIUS`, teste vermelho → verde). Ao vivo: 423 hexes carregados e 247 desenhados (culling); a 1,5× aparecem 247 coordenadas; tooltip "Vulcânico · Q −4, R −1" no hover
+- [x] T-304: Editor Cartográfico com a mesma câmera
+  - Evidência (2026-12-08): `RegionMap` usa `MapViewport` ("Centrar na região"). Ao vivo: carregar a região (5, 0) recentra a câmera e deixa "Montanha (5, 0)" no centro do SVG (440, 439). `npm run ci` PASS (Gauntlet sem dívida nova, 55+ suítes); catraca 64
+  - Observação para o incremento 5: o mapa ainda é `aspect-square` (879 px de altura numa janela de 585), então os botões ficam abaixo da dobra; e no editor uma região de raio 6 ocupa só o meio do quadro em zoom 1
 
 ## Incremento 4 — Ações Ativas e notificações
 

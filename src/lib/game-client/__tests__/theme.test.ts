@@ -18,6 +18,13 @@ describe('hslToHex', () => {
     expect(hslToHex('0 0% 100%')).toBe('#ffffff');
     expect(hslToHex('0 100% 50%')).toBe('#ff0000');
     expect(hslToHex('120 100% 25%')).toBe('#008000');
+    // os seis setores do círculo de matiz
+    expect(hslToHex('60 100% 50%')).toBe('#ffff00');
+    expect(hslToHex('180 100% 50%')).toBe('#00ffff');
+    expect(hslToHex('240 100% 50%')).toBe('#0000ff');
+    expect(hslToHex('300 100% 50%')).toBe('#ff00ff');
+    expect(hslToHex('34.3 100% 62.9%')).toBe('#ffae42');
+    expect(hslToHex('')).toBe('#000000');
   });
 });
 

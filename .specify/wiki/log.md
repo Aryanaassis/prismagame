@@ -171,3 +171,13 @@
 - Mapas: o fundo azul-marinho (`bg-slate-900`), o rejunte e o anel de seleção amarelo vieram do tema antigo; agora usam as constantes do tema, e o anel âmbar passa 3:1 contra todos os terrenos.
 - Fontes (DEC-53): Playfair Display nos títulos e PT Sans no texto, por `next/font`; ao vivo, nenhum recurso de outra origem. `lang="pt-BR"`.
 - Evidência: `npm run ci` PASS (52 suítes e 318 testes); catraca 64. `next build` fica para a verificação final.
+
+## 2026-12-08 — Spec 004, incremento 3 (câmera) concluído
+
+- Câmera `{x, y, k}` e gestos em funções puras (`camera.ts`, `gesture.ts`); `MapViewport` e `useMapCamera` em `src/components/map/` são usados pelo `/play` e pelo `/editor`. O mapa deixou de encaixar tudo no `viewBox`: agora tem arrasto com limiar de 5 px, pinça, roda não passiva, teclado, botões + / − e "Centrar em mim", culling, LoD e tooltip. O tooltip sai da câmera (tela → mundo → hex), sem ouvinte por célula.
+- Raio de visão do cliente passou de 6 para 12 (Q1, provisório).
+- Bug achado ao vivo e reproduzido em teste: depois de zoom pela roda, o botão + caía em 1,4999… e o nível "perto" não ligava. Corrigido.
+- Duas leituras falsas descartadas: o arrasto "de 80%" era só a leitura do DOM antes da renderização; a "roda que rola a página" era a ferramenta de rolagem do navegador, que não gera evento `wheel` (o evento real despachado é impedido e dá zoom).
+- O Gauntlet barrou o primeiro corte (função de 173 linhas, complexidade 38). Foi dividido em hooks e componentes, sem declarar dívida.
+- FR-006 revisado: não há arte de ícone de bioma para o mapa (Q5); o zoom de perto mostra as coordenadas.
+- Evidência: `npm run ci` PASS; catraca 64; prova ao vivo no `/play` e no `/editor`. A pinça ficou provada só no jsdom.
