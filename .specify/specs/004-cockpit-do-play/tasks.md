@@ -74,4 +74,8 @@
 
 ## Verificação
 
-- [ ] T-701: suítes, cobertura, `npm run ci`, catraca, `next build`; prova ao vivo em desktop e 390 px (SC-005, SC-006)
+- [x] T-701: suítes, cobertura, `npm run ci`, catraca, `next build`; prova ao vivo em desktop e 390 px (SC-005, SC-006)
+  - Evidência (2026-12-08): `npm run ci` PASS (61 suítes, 385 testes; Gauntlet sem regressão); catraca 64 (baseline 66). Cobertura: `src/lib/game-client` 100% linhas e 98,3% ramos; servidor 98,94% linhas e 93,67% ramos (431 testes). `next build` verde: `/play` 132 kB e `/editor` 133 kB de JS inicial.
+  - Prova ao vivo, desktop (1280 × 585): arrasto real de 150 × 80 px moveu a câmera exatamente isso; roda deu zoom 1,57× sem rolar a página; "Centrar em mim" voltou ao centro; "Coletar Madeira" com barra de 7% a 53% e notificação "+1 Madeira"; a barra inferior troca as telas.
+  - Prova ao vivo, 398 × 544: arrasto por toque, zoom pelo botão, centrar, "Coletar Pedra" com barra e "+1 Pedra"; Inventário e Skills escondem o mapa e Mapa o devolve; página sem rolagem. Editor Cartográfico com hexágono *flat-top* (1º vértice a 0°, 2º a 60°) e sem rolagem.
+  - Falso alarme registrado: um clique sintético depois de um arrasto foi engolido. Não é bug: todo toque real começa com `pointerdown`, que desarma a trava.

@@ -213,3 +213,9 @@
 - Achado nos testes: a jornada é salva no navegador, então um teste vazava estado para o seguinte; a suíte antiga passou a limpar o `localStorage`.
 - Aberta a Q6: ações e descrição do item esperam rotas e dados do servidor.
 - Prova ao vivo com uma coleta de verdade (o ciclo inteiro da Jornada) e medição de tela única refeita: zero rolagem.
+
+## 2026-12-08 — Spec 004 concluída (T-701)
+
+- Portões: `npm run ci` PASS (61 suítes, 385 testes), catraca 64, cobertura do `game-client` 100% / 98,3% e do servidor 98,94% / 93,67%, `next build` verde.
+- Prova ao vivo final em desktop e 398 × 544: arrasto, zoom, centrar, coleta com barra e notificação, barra inferior, Editor *flat-top*, tudo sem rolagem.
+- Ficam com o PO: Q5 (arte de ícone de bioma no mapa) e Q6 (ações e descrição de item), além de T-006 e S-22 a S-24.

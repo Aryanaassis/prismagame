@@ -1,6 +1,6 @@
 # 004 — Cockpit do `/play` conforme o Cap. III — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-08 · **Status:** APPROVED (DEC-51 a DEC-54: hexágono deitado, âmbar, Playfair Display + PT Sans, spec antes da Forja; "pode começar a spec 004")
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-08 · **Status:** DONE em 2026-12-08 · APPROVED (DEC-51 a DEC-54: hexágono deitado, âmbar, Playfair Display + PT Sans, spec antes da Forja; "pode começar a spec 004")
 > **Fontes:** Manifesto Cap. III (Art. 1, os 4 princípios; Art. 2, anatomia da interface; Art. 3, Jornada Inaugural); Cap. II Art. 3 (coordenadas axiais).
 > **Origem:** [estudo 19](../../../docs/study/19-interface-arqueologia-ao-vivo.md) (propostas P1–P13, achados A1–A18). Depende das specs 001–003.
 
@@ -92,13 +92,13 @@ Scenario: Celular
 
 ## Success Criteria
 
-- [ ] SC-001: testes das funções puras de geometria e câmera (ida e volta axial ↔ pixel em 1.000 pontos, zoom ancorado, faixa visível) e cobertura ≥ 95% no módulo `src/lib/game-client`
-- [ ] SC-002: testes de componente para os gestos (limiar de arrasto × clique, roda sem rolagem, teclado) e para notificação, Ações Ativas e barra inferior
-- [ ] SC-003: servidor com `startedAt` nos dois adaptadores (contrato) e cobertura ≥ 95% linhas / ≥ 90% ramos
-- [ ] SC-004: contraste ≥ 4,5:1 do texto e ≥ 3:1 do destaque sobre o fundo e o painel, medidos em teste
-- [ ] SC-005: prova ao vivo, desktop e 390 px: arrastar, zoom, centrar em mim, coletar com barra e notificação "+N item", navegar pela barra inferior; Editor Cartográfico com a nova geometria
-- [ ] SC-007: medição ao vivo (desktop e ~390 px): `scrollHeight` = altura da janela em toda fase e tela; os únicos elementos com rolagem interna são as listas permitidas no FR-018
-- [ ] SC-006: `npm run ci` PASS, Gauntlet sem regressão, catraca de tipagem sem regressão, `next build` verde
+- [x] SC-001: testes das funções puras de geometria e câmera (ida e volta axial ↔ pixel em 1.000 pontos, zoom ancorado, faixa visível) e cobertura ≥ 95% no módulo `src/lib/game-client` — concluído em 2026-12-08 (game-client com 100% de linhas e 98,3% de ramos (93 testes))
+- [x] SC-002: testes de componente para os gestos (limiar de arrasto × clique, roda sem rolagem, teclado) e para notificação, Ações Ativas e barra inferior — concluído em 2026-12-08 (suítes de MapViewport, PlayScreen e CockpitScreens)
+- [x] SC-003: servidor com `startedAt` nos dois adaptadores (contrato) e cobertura ≥ 95% linhas / ≥ 90% ramos — concluído em 2026-12-08 (contrato `startedAt: 1_000` nos dois adaptadores; servidor com 98,94% de linhas e 93,67% de ramos (431 testes))
+- [x] SC-004: contraste ≥ 4,5:1 do texto e ≥ 3:1 do destaque sobre o fundo e o painel, medidos em teste — concluído em 2026-12-08 (T-203, `theme.test.ts`)
+- [x] SC-005: prova ao vivo, desktop e 390 px: arrastar, zoom, centrar em mim, coletar com barra e notificação "+N item", navegar pela barra inferior; Editor Cartográfico com a nova geometria — concluído em 2026-12-08 (T-701, desktop e 398 × 544)
+- [x] SC-007: medição ao vivo (desktop e ~390 px): `scrollHeight` = altura da janela em toda fase e tela; os únicos elementos com rolagem interna são as listas permitidas no FR-018 — concluído em 2026-12-08 (T-513, refeita no T-603)
+- [x] SC-006: `npm run ci` PASS, Gauntlet sem regressão, catraca de tipagem sem regressão, `next build` verde — concluído em 2026-12-08 (T-701; `next build` verde)
 
 ## Key Entities (arquivos tocados)
 
