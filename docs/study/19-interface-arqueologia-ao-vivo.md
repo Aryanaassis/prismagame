@@ -96,3 +96,10 @@ Incrementos pequenos, cada um com teste e prova ponta a ponta:
 2. **Cor de destaque.** O Cap. III cita âmbar (#ffae42) ou ciano (#00ffff). O nosso tema e o jogo antigo usam âmbar. *Recomendação:* âmbar.
 3. **Tipografia.** O jogo antigo usava Playfair Display (títulos) e PT Sans (texto). O `/play` usa a fonte do sistema. Adotar o par, servido localmente?
 4. **Ordem.** A spec 004 entra antes da primeira frente da Fase II, ou em paralelo?
+
+### Respostas do PO (2026-12-08)
+
+1. **Orientação:** hexágono deitado (*flat-top*), como no cânone de 2025 (DEC-51).
+2. **Destaque:** âmbar #ffae42 (DEC-52).
+3. **Tipografia:** Playfair Display + PT Sans, servidas pelo próprio site (DEC-53).
+4. **Ordem:** spec 004 antes da Forja (DEC-54).

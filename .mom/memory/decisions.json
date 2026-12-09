@@ -358,6 +358,34 @@
       "title": "Conteudo da arqueologia reaproveitado",
       "choice": "Nomes, descricoes e formatos do workspace antigo (criaturas, POIs, quests, itens, tabelas de loot) sao reaproveitados como conteudo inicial, traduzidos para o portugues e revistos contra os Manifestos e as regras da DEC-48.",
       "rationale": "Resposta do PO as perguntas do estudo 20 (2026-12-08)."
+    },
+    {
+      "id": "DEC-51",
+      "date": "2026-12-08",
+      "title": "Hexagono deitado (flat-top) e canone",
+      "choice": "O mapa do /play e do /editor usa hexagonos deitados (flat-top), confirmando o canone declarado pelo PO em 2025-07 (commit 9a2b3db do workspace antigo). Revoga o pointy-top atual; a troca vem antes da nova camera (spec 004).",
+      "rationale": "Resposta do PO as perguntas do estudo 19 (2026-12-08)."
+    },
+    {
+      "id": "DEC-52",
+      "date": "2026-12-08",
+      "title": "Cor de destaque ambar",
+      "choice": "A cor de destaque e acao e o ambar #ffae42 (Manifesto Cap. III 1.2), usada com moderacao.",
+      "rationale": "Resposta do PO as perguntas do estudo 19 (2026-12-08)."
+    },
+    {
+      "id": "DEC-53",
+      "date": "2026-12-08",
+      "title": "Tipografia Playfair Display + PT Sans",
+      "choice": "Titulos em Playfair Display e texto em PT Sans no /play e no /editor, servidas pelo proprio site (next/font), sem requisicao a terceiros.",
+      "rationale": "Resposta do PO as perguntas do estudo 19 (2026-12-08)."
+    },
+    {
+      "id": "DEC-54",
+      "date": "2026-12-08",
+      "title": "Spec 004 (Cockpit do /play) antes da Forja",
+      "choice": "A spec 004 - Cockpit do /play conforme o Cap. III (tema, camera, Acoes Ativas, notificacoes, barra de status, barra inferior, telas de Inventario e Skills, Jornada Inaugural) e feita antes da Forja (DEC-47), para que as frentes da Fase II nascam sobre a tela nova.",
+      "rationale": "Resposta do PO as perguntas do estudo 19 (2026-12-08)."
     }
   ]
 }
