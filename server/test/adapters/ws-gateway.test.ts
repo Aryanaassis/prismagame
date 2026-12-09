@@ -169,14 +169,15 @@ describe('gateway WebSocket de eventos', () => {
   });
 
   it.each([
-    ['quadro acima do maxPayload', (s: WebSocket) => s.send('x'.repeat(5000))],
-    ['quadro de texto com UTF-8 inválido', (s: WebSocket) => s.send(Buffer.from([0xff]), { binary: false })],
-  ])('rito RT01 S-01: %s fecha só aquela conexão; o processo e os outros jogadores seguem', async (_name, attack) => {
+    ['quadro acima do maxPayload', 1009, (s: WebSocket) => s.send('x'.repeat(5000))],
+    ['quadro de texto com UTF-8 inválido', 1007, (s: WebSocket) => s.send(Buffer.from([0xff]), { binary: false })],
+  ])('rito RT01 S-01: %s fecha só aquela conexão; o processo e os outros jogadores seguem', async (_name, expectedCode, attack) => {
     const ana = await connect('token-ana');
     const mallory = await connect('token-bob');
-    const closed = new Promise((resolve) => mallory.socket.once('close', resolve));
+    const closed = new Promise<number>((resolve) => mallory.socket.once('close', resolve));
     attack(mallory.socket);
-    await closed;
+    // O código diz por que a conexão caiu: o erro de protocolo (1007/1009), não outro motivo (ex.: 1006 do heartbeat).
+    expect({ closeCode: await closed, errors: errors.map(String) }).toMatchObject({ closeCode: expectedCode });
     await eventually(() => errors.some((e) => e instanceof Error && 'code' in e && String(e.code).startsWith('WS_ERR_')));
     await gateway.publisher.publish(event('ana', 7));
     await eventually(() => ana.messages.length === 1);

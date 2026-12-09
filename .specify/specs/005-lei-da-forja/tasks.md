@@ -77,4 +77,7 @@
     - qualidade na tela: lista "Martelo de Pedra Excelente ×1" e detalhe "Qualidade: Excelente"
     - com a ação em andamento, "Criando Martelo de Pedra" aparece no próprio Inventário; nenhuma tela com rolagem de página ou corte
     - **não atendido:** coletar madeira com o Machado de Pedra Comum levou 5430 ms, contra 5455 ms com o Primitivo; a diferença é só a skill (6000 / 1,105 contra 6000 / 1,100). Fator de ferramenta 1 nos dois: é a Q11, aberta para o PO
-  - **Achado fora da spec, anterior a ela:** `server/test/adapters/ws-gateway.test.ts`, caso "RT01 S-01: quadro de texto com UTF-8 inválido", falhou em 2 de 4 rodadas da suíte completa sob carga (cobertura + navegador + Next ao lado): a espera pelo erro `WS_ERR_*` estoura os 3 s do `eventually`. Passa isolado e nas outras rodadas. A spec 005 não tocou no gateway nem no teste; fica para correção própria
+  - **Achado fora da spec, anterior a ela:** `server/test/adapters/ws-gateway.test.ts`, caso "RT01 S-01: quadro de texto com UTF-8 inválido", falhou em 2 de 4 rodadas da suíte completa sob carga (cobertura + navegador + Next ao lado): a espera pelo erro `WS_ERR_*` estoura os 3 s do `eventually`. Passa isolado e nas outras rodadas. A spec 005 não tocou no gateway nem no teste; fica para correção própria. Investigação no mesmo dia, sem causa encontrada:
+    - hipótese do heartbeat de 100 ms derrubando a conexão (1006) antes do ataque: uma sonda com o event loop travado não reproduziu
+    - 0 falhas em 15 rodadas do arquivo com 6 processos queimando CPU, e 0 em 3 rodadas da suíte completa com cobertura
+    - o teste passou a verificar o código de fechamento (1009 e 1007) e a mostrar os erros registrados: se voltar a falhar, a mensagem diz o motivo real. Em aberto até reaparecer
