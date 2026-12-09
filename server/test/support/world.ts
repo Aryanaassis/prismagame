@@ -1,6 +1,6 @@
 import { MemoryUnitOfWork, type MemoryWorldSeed } from '../../src/adapters/memory/memory-unit-of-work';
 import type { Clock, IdGenerator, JobScheduler } from '../../src/application/ports';
-import type { ResourceDefinition } from '../../src/domain/content';
+import type { RecipeDefinition, ResourceDefinition } from '../../src/domain/content';
 import { seededRng } from '../../src/domain/random';
 
 export const WOOD: ResourceDefinition = {
@@ -12,6 +12,22 @@ export const WOOD: ResourceDefinition = {
   baseTimeMs: 10_000,
   yieldBase: 1,
   yieldPerSkillPoint: 0.1,
+  gainChance: 1,
+  gainAmount: 1,
+};
+
+/** Receita de teste só com madeira: 2 Madeira → 1 Machado Primitivo, Artesania, martelo exigido. */
+export const ROUGH_AXE: RecipeDefinition = {
+  id: 'rough-axe',
+  name: 'Machado Rústico',
+  skillId: 'crafting',
+  difficulty: 0,
+  minSkill: 0,
+  inputs: { wood: 2 },
+  outputItemId: 'primitive-axe',
+  outputQuantity: 1,
+  baseTimeMs: 8_000,
+  requiredToolTag: 'hammer',
   gainChance: 1,
   gainAmount: 1,
 };
@@ -59,6 +75,7 @@ export function buildWorld(seed: Partial<MemoryWorldSeed> = {}) {
     tiles: seed.tiles ?? [{ coord: { q: 0, r: 0 }, resources: { wood: 1_000_000 } }],
     resources: seed.resources ?? [WOOD],
     items: seed.items ?? { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+    ...(seed.recipes ? { recipes: seed.recipes } : {}),
   };
   const uow = new MemoryUnitOfWork(fullSeed);
   const clock = new ManualClock();

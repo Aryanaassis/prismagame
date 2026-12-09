@@ -24,6 +24,7 @@ export class MemoryGameQueries implements GameQueries {
       resources: Object.values(state.resources)
         .map((r) => ({ id: r.id, itemId: r.itemId, requiredSkillId: r.requiredSkillId, requiredToolTag: r.requiredToolTag }))
         .sort(byId),
+      recipes: Object.values(state.recipes).sort(byId),
     };
   }
 
@@ -48,7 +49,7 @@ export class MemoryGameQueries implements GameQueries {
       ...inventoryViews(state.inventories[c.id] ?? {}),
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
     };
   }
 

@@ -1,6 +1,6 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
-import type { ActionJob, ActionType, JobStatus } from '../../domain/action-job';
-import type { ResourceDefinition } from '../../domain/content';
+import type { ActionJob, ActionType, CraftJobData, JobStatus } from '../../domain/action-job';
+import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { CharacterSkill } from '../../domain/skills';
 import type { ToolInstance } from '../../domain/quality';
 import type { CharacterRecord } from '../../application/ports';
@@ -26,6 +26,7 @@ export interface JobRow {
   status: string;
   created_ms: string | number;
   completes_ms: string | number;
+  craft: CraftJobData | null;
 }
 
 export interface ResourceRow {
@@ -42,10 +43,46 @@ export interface ResourceRow {
   gain_amount: number;
 }
 
+export interface RecipeRow {
+  id: string;
+  recipe_name: string;
+  skill_name: string;
+  difficulty: number;
+  min_skill: number;
+  inputs: Record<string, number>;
+  output_key: string;
+  output_quantity: number;
+  base_time_ms: number;
+  required_tool_tag: string | null;
+  gain_chance: number;
+  gain_amount: number;
+}
+
 const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft`;
+
+export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
+  rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
+  FROM recipe_definitions rd JOIN skills s ON s.id = rd.skill_id JOIN items i ON i.id = rd.output_item_id`;
+
+export function toRecipe(row: RecipeRow): RecipeDefinition {
+  return {
+    id: row.id,
+    name: row.recipe_name,
+    skillId: row.skill_name,
+    difficulty: row.difficulty,
+    minSkill: row.min_skill,
+    inputs: row.inputs,
+    outputItemId: row.output_key,
+    outputQuantity: row.output_quantity,
+    baseTimeMs: row.base_time_ms,
+    requiredToolTag: row.required_tool_tag,
+    gainChance: row.gain_chance,
+    gainAmount: row.gain_amount,
+  };
+}
 
 export const RESOURCE_SELECT = `SELECT rd.id, i.item_key, i.weight, s.skill_name, rd.required_tool_tag, rd.speed_tool_tag, rd.base_time_ms,
   rd.yield_base, rd.yield_per_skill_point, rd.gain_chance, rd.gain_amount
@@ -75,6 +112,7 @@ export function toJob(row: JobRow): ActionJob {
     status: row.status as JobStatus,
     createdAt: Number(row.created_ms),
     completesAt: Number(row.completes_ms),
+    ...(row.craft ? { craft: row.craft } : {}),
   };
 }
 

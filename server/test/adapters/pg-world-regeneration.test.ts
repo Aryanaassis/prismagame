@@ -5,6 +5,7 @@ import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
 import type { SqlDatabase } from '../../src/adapters/postgres/sql';
 import { createCharacter } from '../../src/application/characters';
 import { setPresence } from '../../src/application/presence';
+import { startCraft } from '../../src/application/start-craft';
 import { startGather } from '../../src/application/start-gather';
 import { type GameContent, generateContentWorld } from '../../src/domain/game-content';
 import { seededRng } from '../../src/domain/random';
@@ -25,8 +26,8 @@ const ids = { newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '
 const scalar = async <T>(db: SqlDatabase, sql: string, params: unknown[] = []): Promise<T> =>
   (await db.transaction((tx) => tx.query<{ v: T }>(sql, params))).rows[0]!.v;
 
-async function character(db: SqlDatabase, name: string, at?: { q: number; r: number }): Promise<string> {
-  const created = await createCharacter({ uow: new PgUnitOfWork(db), ids, template: ALPHA.characterTemplate }, { playerId: PLAYER, name });
+async function character(db: SqlDatabase, name: string, at?: { q: number; r: number }, playerId = PLAYER): Promise<string> {
+  const created = await createCharacter({ uow: new PgUnitOfWork(db), ids, template: ALPHA.characterTemplate }, { playerId, name });
   if (!created.ok) throw new Error(created.reason);
   if (at) await db.transaction((tx) => tx.query('UPDATE characters SET q_coord = $2, r_coord = $3 WHERE id = $1', [created.characterId, at.q, at.r]));
   return created.characterId;
@@ -50,10 +51,31 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
       const deps = { uow, clock: new ManualClock(NOW), ids, scheduler: new RecordingScheduler(), rng: seededRng(1) };
       const started = await startGather(deps, { playerId: PLAYER, characterId: worker, resourceId: 'wood', target: ALPHA.characterTemplate.spawn });
       if (!started.ok) throw new Error(started.reason);
+      // criação em andamento: os insumos já saíram do inventário e têm de voltar (spec 005 FR-010)
+      const artisan = '00000000-0000-4000-8000-0000000000f2';
+      await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, 'artesao@test', 'x')`, [artisan]));
+      const crafter = await character(db, 'Artesao', undefined, artisan);
+      await db.transaction((tx) =>
+        tx.query(
+          `INSERT INTO character_inventory (character_id, item_id, quality, quantity)
+           SELECT $1, id, 'COMMON', CASE item_key WHEN 'wood' THEN 1 ELSE 2 END FROM items WHERE item_key IN ('wood', 'stone')`,
+          [crafter],
+        ),
+      );
+      const crafting = await startCraft(deps, { playerId: artisan, characterId: crafter, recipeId: 'stone-hammer' });
+      if (!crafting.ok) throw new Error(crafting.reason);
+      const inventoryOf = (id: string) =>
+        scalar(db, `SELECT json_object_agg(i.item_key, ci.quantity ORDER BY i.item_key) AS v FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1`, [id]);
+      expect(await inventoryOf(crafter)).toEqual({ 'primitive-axe': 1 });
 
       const summary = await regenerateWorld(db, SMALLER, { operator: 'ops@teste', now: NOW });
 
-      expect(summary).toEqual({ tilesBefore: 5419, tilesAfter: 2791, jobsCancelled: 1, charactersRelocated: 2 });
+      expect(summary).toEqual({ tilesBefore: 5419, tilesAfter: 2791, jobsCancelled: 2, charactersRelocated: 2 });
+      expect(await inventoryOf(crafter)).toEqual({ 'primitive-axe': 1, stone: 2, wood: 1 });
+      expect(await scalar(db, `SELECT payload AS v FROM event_outbox WHERE job_id = $1 AND event_type = 'ACTION_CANCELLED'`, [crafting.jobId])).toEqual({
+        reason: 'WORLD_REGENERATED',
+        refunded: [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }, { itemId: 'stone', quality: 'COMMON', quantity: 2 }],
+      });
       expect(await scalar(db, 'SELECT count(*)::int AS v FROM hex_tiles')).toBe(2791);
       expect(await scalar(db, `SELECT status AS v FROM action_jobs WHERE id = $1`, [started.jobId])).toBe('CANCELLED');
       expect(await scalar(db, 'SELECT count(*)::int AS v FROM characters WHERE busy_job_id IS NOT NULL')).toBe(0);
@@ -65,7 +87,7 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
 
       const audit = await db.transaction((tx) => tx.query('SELECT operator, generator_version, tiles_before, tiles_after, jobs_cancelled, characters_relocated FROM world_audit'));
       expect(audit.rows).toEqual([
-        { operator: 'ops@teste', generator_version: GENERATOR_VERSION, tiles_before: 5419, tiles_after: 2791, jobs_cancelled: 1, characters_relocated: 2 },
+        { operator: 'ops@teste', generator_version: GENERATOR_VERSION, tiles_before: 5419, tiles_after: 2791, jobs_cancelled: 2, characters_relocated: 2 },
       ]);
       await expect(db.transaction((tx) => tx.query('DELETE FROM world_audit'))).rejects.toThrow(/append-only/);
 

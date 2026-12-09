@@ -6,7 +6,7 @@ import type { ActionJob } from '../../src/domain/action-job';
 import type { GameStore, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { characterNameKey, characterNameSkeleton } from '../../src/domain/identity';
-import { characterSeed, WOOD } from '../support/world';
+import { characterSeed, ROUGH_AXE, WOOD } from '../support/world';
 
 /** Nome com chave e esqueleto calculados como a aplicação calcula. */
 const named = (name: string) => ({ name, nameKey: characterNameKey(name), nameSkeleton: characterNameSkeleton(name) });
@@ -29,6 +29,7 @@ const SEED: MemoryWorldSeed = {
   tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } }],
   resources: [WOOD],
   items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+  recipes: [ROUGH_AXE],
 };
 
 const job = (overrides: Partial<ActionJob> = {}): ActionJob => ({
@@ -248,6 +249,65 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.deleteCharactersOf(P1));
       expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('ACCOUNT_CLOSED');
       expect(await tx((s) => s.insertCharacter({ ...novo, playerId: uuid(902) }, 3))).toBe('OK');
+    });
+
+    describe('Forja (spec 005 incremento 4)', () => {
+      const withStacks = (inventory: Record<string, number>) => ({ ...SEED, characters: [characterSeed(C1, { playerId: P1, inventory })] });
+
+      it('getRecipe lê a receita do catálogo; desconhecida é null', async () => {
+        expect(await tx((s) => s.getRecipe('rough-axe'))).toEqual(ROUGH_AXE);
+        expect(await tx((s) => s.getRecipe('nao-existe'))).toBeNull();
+      });
+
+      it('inventoryOf devolve as pilhas por item e qualidade; itemWeights só os itens conhecidos', async () => {
+        uow = await factory(withStacks({ wood: 3, 'wood#EXCELLENT': 1, 'primitive-axe#MASTERWORK': 1 }));
+        expect(await tx((s) => s.inventoryOf(C1))).toEqual([
+          { itemId: 'primitive-axe', quality: 'MASTERWORK', quantity: 1 },
+          { itemId: 'wood', quality: 'COMMON', quantity: 3 },
+          { itemId: 'wood', quality: 'EXCELLENT', quantity: 1 },
+        ]);
+        expect(await tx((s) => s.itemWeights(['wood', 'primitive-axe', 'mithril']))).toEqual({ wood: 1000, 'primitive-axe': 2000 });
+      });
+
+      it('changeInventory tira e põe pilhas por qualidade e recalcula o peso; pilha zerada some', async () => {
+        uow = await factory(withStacks({ wood: 3, 'wood#EXCELLENT': 1 }));
+        await tx((s) =>
+          s.changeInventory(C1, {
+            remove: [{ itemId: 'wood', quality: 'COMMON', quantity: 3 }, { itemId: 'wood', quality: 'EXCELLENT', quantity: 1 }],
+            add: [{ itemId: 'primitive-axe', quality: 'EXCELLENT', quantity: 1 }],
+          }),
+        );
+        expect(await tx((s) => s.inventoryOf(C1))).toEqual([{ itemId: 'primitive-axe', quality: 'EXCELLENT', quantity: 1 }]);
+        expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(2000);
+        await tx((s) => s.changeInventory(C1, { remove: [], add: [{ itemId: 'primitive-axe', quality: 'EXCELLENT', quantity: 2 }] }));
+        expect(await tx((s) => s.inventoryOf(C1))).toEqual([{ itemId: 'primitive-axe', quality: 'EXCELLENT', quantity: 3 }]);
+      });
+
+      it('changeInventory recusa tirar o que não há (nada muda)', async () => {
+        uow = await factory(withStacks({ wood: 1 }));
+        await expect(tx((s) => s.changeInventory(C1, { remove: [{ itemId: 'wood', quality: 'COMMON', quantity: 2 }], add: [] }))).rejects.toThrow();
+        await expect(tx((s) => s.changeInventory(C1, { remove: [{ itemId: 'wood', quality: 'MASTERWORK', quantity: 1 }], add: [] }))).rejects.toThrow();
+        expect(await tx((s) => s.inventoryOf(C1))).toEqual([{ itemId: 'wood', quality: 'COMMON', quantity: 1 }]);
+      });
+
+      it('saveSkills grava a skill existente e cria a que o personagem não tinha (FR-009)', async () => {
+        await tx((s) => s.saveSkills(C1, [{ skillId: 'woodcutting', value: 150, isLocked: false }, { skillId: 'crafting', value: 1, isLocked: false }]));
+        expect((await tx((s) => s.lockCharacter(C1)))?.skills).toEqual(
+          expect.arrayContaining([{ skillId: 'woodcutting', value: 150, isLocked: false }, { skillId: 'crafting', value: 1, isLocked: false }]),
+        );
+      });
+
+      it('job CRAFT guarda a receita e os insumos retirados, e os devolve na reivindicação', async () => {
+        const craft = { recipe: ROUGH_AXE, consumed: [{ itemId: 'wood', quality: 'COMMON' as const, quantity: 2 }] };
+        await tx((s) => s.insertJob(job({ type: 'CRAFT', resourceId: null, craft })));
+        expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'CRAFT', resourceId: null, craft, status: 'RESOLVING' }));
+      });
+
+      it('appendAudit grava a criação de Obra-Prima na trilha', async () => {
+        await expect(
+          tx((s) => s.appendAudit({ actorPlayerId: P1, action: 'CRAFT_MASTERWORK', target: C1, before: null, after: { recipeId: 'rough-axe' }, occurredAt: 5 })),
+        ).resolves.toBeUndefined();
+      });
     });
 
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {

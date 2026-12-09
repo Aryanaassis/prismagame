@@ -3,12 +3,13 @@
  * Ref: docs/central-system.md §4–§5.
  */
 import type { ActionJob, JobStatus } from '../domain/action-job';
-import type { ResourceDefinition } from '../domain/content';
+import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
 import type { Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
 import type { CharacterSkill } from '../domain/skills';
+import type { AuditEntry } from './admin-ports';
 
 export interface Clock {
   /** Epoch em milissegundos, sempre do servidor. */
@@ -32,6 +33,12 @@ export interface GatherApplication {
   readonly quantity: number;
   readonly weightAddedGrams: number;
   readonly skills: readonly CharacterSkill[];
+}
+
+/** Troca no inventário (pilhas por qualidade); o peso atual é recalculado pelo adaptador. */
+export interface InventoryChange {
+  readonly remove: readonly InventoryStack[];
+  readonly add: readonly InventoryStack[];
 }
 
 export interface NewCharacter {
@@ -103,6 +110,17 @@ export interface GameStore {
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   finishJob(jobId: string, status: Extract<JobStatus, 'DONE' | 'CANCELLED'>): Promise<void>;
   applyGather(application: GatherApplication): Promise<void>;
+  getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
+  /** Pilhas do personagem por item e qualidade; ler depois de `lockCharacter` (a trava do personagem serializa). */
+  inventoryOf(characterId: string): Promise<InventoryStack[]>;
+  /** Peso unitário (gramas) dos itens pedidos; item desconhecido fica de fora. */
+  itemWeights(itemIds: readonly string[]): Promise<Record<string, number>>;
+  /** Tira e põe pilhas e recalcula o peso; lança (e a transação desfaz) se faltar o que tirar. */
+  changeInventory(characterId: string, change: InventoryChange): Promise<void>;
+  /** Grava as skills dadas; a que o personagem ainda não tem é criada (spec 005 FR-009). */
+  saveSkills(characterId: string, skills: readonly CharacterSkill[]): Promise<void>;
+  /** Trilha de auditoria encadeada (a mesma dos editores), na transação do jogo. */
+  appendAudit(entry: AuditEntry): Promise<void>;
   appendEvent(event: GameEvent): Promise<void>;
   findOverdueJobIds(now: number, limit: number): Promise<string[]>;
   /** Eventos ainda não publicados, em ordem, travados para esta transação (SKIP LOCKED). */
@@ -132,6 +150,8 @@ export interface ActiveJobView {
   readonly jobId: string;
   readonly type: string;
   readonly resourceId: string | null;
+  /** Receita em criação (CRAFT); null nas outras ações. */
+  readonly recipeId: string | null;
   readonly target: Axial;
   /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
   readonly startedAt: number;
@@ -176,6 +196,8 @@ export interface CatalogResource {
 export interface Catalog {
   readonly items: readonly CatalogItem[];
   readonly resources: readonly CatalogResource[];
+  /** Receitas vigentes (spec 005 FR-001, FR-013), ordenadas por id. */
+  readonly recipes: readonly RecipeDefinition[];
 }
 
 /** Bioma como o cliente o vê (spec 003 FR-004): vem do conteúdo, não do banco. */

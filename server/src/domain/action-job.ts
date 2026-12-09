@@ -5,9 +5,11 @@
  *   PENDING ──claim──▶ RESOLVING ──▶ DONE
  *      └──────────────────────────▶ CANCELLED
  */
+import type { RecipeDefinition } from './content';
+import type { InventoryStack } from './craft';
 import type { Axial } from './hex';
 
-export type ActionType = 'GATHER' | 'MOVE';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
@@ -20,6 +22,13 @@ export interface ActionJob {
   readonly status: JobStatus;
   readonly createdAt: number;
   readonly completesAt: number;
+  /** Só no CRAFT: a receita da hora do início e os insumos retirados (spec 005 FR-010, FR-015). */
+  readonly craft?: CraftJobData;
+}
+
+export interface CraftJobData {
+  readonly recipe: RecipeDefinition;
+  readonly consumed: readonly InventoryStack[];
 }
 
 const ALLOWED: Readonly<Record<JobStatus, readonly JobStatus[]>> = {

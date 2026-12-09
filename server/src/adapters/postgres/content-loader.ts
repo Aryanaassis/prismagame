@@ -7,6 +7,8 @@
  */
 import { type GameContent, generateContentWorld, validateContent, validateWorld } from '../../domain/game-content';
 import { GENERATOR_VERSION, type GeneratedHex, type WorldGenParams, worldIdentity } from '../../domain/world-gen';
+import type { CraftJobData } from '../../domain/action-job';
+import { PgGameStore } from './pg-game-store';
 import type { SqlDatabase, SqlTx } from './sql';
 
 export class InvalidContentError extends Error {
@@ -57,14 +59,18 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
     await upsertCatalog(tx, content);
     const { rows: before } = await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM hex_tiles');
 
-    const { rows: cancelled } = await tx.query<{ id: string; character_id: string }>(
-      `UPDATE action_jobs SET status = 'CANCELLED' WHERE status IN ('PENDING', 'RESOLVING') RETURNING id, character_id`,
+    const { rows: cancelled } = await tx.query<{ id: string; character_id: string; craft: CraftJobData | null }>(
+      `UPDATE action_jobs SET status = 'CANCELLED' WHERE status IN ('PENDING', 'RESOLVING') RETURNING id, character_id, craft`,
     );
     await tx.query('UPDATE characters SET busy_job_id = NULL WHERE busy_job_id IS NOT NULL');
+    const store = new PgGameStore(tx);
     for (const job of cancelled) {
+      // a criação cancelada devolve os insumos que tirou (spec 005 FR-010, DEC-56 Q3)
+      const refunded = job.craft?.consumed ?? null;
+      if (refunded) await store.changeInventory(job.character_id, { remove: [], add: refunded });
       await tx.query(
         `INSERT INTO event_outbox (event_type, character_id, job_id, occurred_at, payload) VALUES ('ACTION_CANCELLED', $1, $2, $3, $4)`,
-        [job.character_id, job.id, occurredAt, JSON.stringify({ reason: 'WORLD_REGENERATED' })],
+        [job.character_id, job.id, occurredAt, JSON.stringify(refunded ? { reason: 'WORLD_REGENERATED', refunded } : { reason: 'WORLD_REGENERATED' })],
       );
     }
 
@@ -124,6 +130,16 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
            yield_per_skill_point = EXCLUDED.yield_per_skill_point, gain_chance = EXCLUDED.gain_chance, gain_amount = EXCLUDED.gain_amount,
            speed_tool_tag = EXCLUDED.speed_tool_tag`,
       [r.id, r.itemId, r.requiredSkillId, r.requiredToolTag, r.baseTimeMs, r.yieldBase, r.yieldPerSkillPoint, r.gainChance, r.gainAmount, r.speedToolTag ?? null],
+    );
+  }
+  for (const r of content.recipes) {
+    await tx.query(
+      `INSERT INTO recipe_definitions (id, recipe_name, skill_id, difficulty, min_skill, inputs, output_item_id, output_quantity, base_time_ms, required_tool_tag, gain_chance, gain_amount)
+         VALUES ($1, $2, (SELECT id FROM skills WHERE skill_name = $3), $4, $5, $6, (SELECT id FROM items WHERE item_key = $7), $8, $9, $10, $11, $12)
+         ON CONFLICT (id) DO UPDATE SET recipe_name = EXCLUDED.recipe_name, skill_id = EXCLUDED.skill_id, difficulty = EXCLUDED.difficulty,
+           min_skill = EXCLUDED.min_skill, inputs = EXCLUDED.inputs, output_item_id = EXCLUDED.output_item_id, output_quantity = EXCLUDED.output_quantity,
+           base_time_ms = EXCLUDED.base_time_ms, required_tool_tag = EXCLUDED.required_tool_tag, gain_chance = EXCLUDED.gain_chance, gain_amount = EXCLUDED.gain_amount`,
+      [r.id, r.name, r.skillId, r.difficulty, r.minSkill, JSON.stringify(r.inputs), r.outputItemId, r.outputQuantity, r.baseTimeMs, r.requiredToolTag, r.gainChance, r.gainAmount],
     );
   }
 }

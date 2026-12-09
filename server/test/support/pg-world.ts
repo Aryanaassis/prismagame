@@ -3,6 +3,7 @@ import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { migrate } from '../../src/adapters/postgres/migrate';
 import type { SqlDatabase, SqlTx } from '../../src/adapters/postgres/sql';
 import { parseStackKey } from '../../src/domain/quality';
+import type { RecipeDefinition } from '../../src/domain/content';
 
 /** PostgreSQL real (WASM) em memória, migrado com as migrações de produção. */
 export async function freshDatabase(): Promise<{ db: SqlDatabase; close: () => Promise<void> }> {
@@ -28,7 +29,12 @@ export async function seedDatabase(db: SqlDatabase, seed: MemoryWorldSeed): Prom
 }
 
 async function seedCatalog(tx: SqlTx, seed: MemoryWorldSeed): Promise<void> {
-  const skillNames = new Set([...seed.characters.flatMap((c) => c.skills.map((s) => s.skillId)), ...seed.resources.map((r) => r.requiredSkillId)]);
+  const recipes = seed.recipes ?? [];
+  const skillNames = new Set([
+    ...seed.characters.flatMap((c) => c.skills.map((s) => s.skillId)),
+    ...seed.resources.map((r) => r.requiredSkillId),
+    ...recipes.map((r) => r.skillId),
+  ]);
   for (const name of skillNames) await tx.query('INSERT INTO skills (skill_name) VALUES ($1)', [name]);
   for (const [key, item] of Object.entries(seed.items)) {
     await tx.query(
@@ -43,6 +49,16 @@ async function seedCatalog(tx: SqlTx, seed: MemoryWorldSeed): Promise<void> {
       [r.id, r.itemId, r.requiredSkillId, r.requiredToolTag, r.baseTimeMs, r.yieldBase, r.yieldPerSkillPoint, r.gainChance, r.gainAmount],
     );
   }
+  for (const r of recipes) await insertRecipe(tx, r);
+}
+
+/** Mesmo INSERT do carregador de conteúdo (sem o upsert). */
+export async function insertRecipe(tx: SqlTx, r: RecipeDefinition): Promise<void> {
+  await tx.query(
+    `INSERT INTO recipe_definitions (id, recipe_name, skill_id, difficulty, min_skill, inputs, output_item_id, output_quantity, base_time_ms, required_tool_tag, gain_chance, gain_amount)
+     VALUES ($1, $2, (SELECT id FROM skills WHERE skill_name = $3), $4, $5, $6, (SELECT id FROM items WHERE item_key = $7), $8, $9, $10, $11, $12)`,
+    [r.id, r.name, r.skillId, r.difficulty, r.minSkill, JSON.stringify(r.inputs), r.outputItemId, r.outputQuantity, r.baseTimeMs, r.requiredToolTag, r.gainChance, r.gainAmount],
+  );
 }
 
 async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]): Promise<void> {

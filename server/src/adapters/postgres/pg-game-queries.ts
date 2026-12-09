@@ -3,6 +3,7 @@ import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } 
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { SqlDatabase } from './sql';
+import { type RecipeRow, RECIPE_SELECT, toRecipe } from './pg-rows';
 import type { Quality } from '../../domain/quality';
 
 interface CharacterViewRow {
@@ -17,6 +18,7 @@ interface CharacterViewRow {
   job_id: string | null;
   action_type: string | null;
   resource_id: string | null;
+  recipe_id: string | null;
   job_q: number | null;
   job_r: number | null;
   started_ms: string | null;
@@ -35,7 +37,9 @@ export class PgGameQueries implements GameQueries {
         `SELECT rd.id, i.item_key, s.skill_name, rd.required_tool_tag
            FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id ORDER BY rd.id`,
       );
+      const recipes = await tx.query<RecipeRow>(`${RECIPE_SELECT} ORDER BY rd.id`);
       return {
+        recipes: recipes.rows.map(toRecipe),
         items: items.rows.map((r) => ({ id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag })),
         resources: resources.rows.map((r) => ({ id: r.id, itemId: r.item_key, requiredSkillId: r.skill_name, requiredToolTag: r.required_tool_tag })),
       };
@@ -56,7 +60,7 @@ export class PgGameQueries implements GameQueries {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max,
-                j.id AS job_id, j.action_type, j.resource_id, j.q_coord AS job_q, j.r_coord AS job_r,
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.q_coord AS job_q, j.r_coord AS job_r,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
@@ -105,7 +109,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
   return {
     id: c.id,
     name: c.char_name,

@@ -1,9 +1,9 @@
 /** AdminStore sobre o estado em memória (cópia de trabalho da transação). */
 import type { AdminItem, AdminStore, AdminTile, AuditEntry, AuditRecord } from '../../application/admin-ports';
-import { chainHash, firstBrokenLink, GENESIS_HASH } from '../../domain/audit-chain';
+import { firstBrokenLink } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
-import { type ItemDefinition, type MemoryState, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import { type ItemDefinition, type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 export class MemoryAdminStore implements AdminStore {
   constructor(private readonly state: MemoryState) {}
@@ -48,9 +48,7 @@ export class MemoryAdminStore implements AdminStore {
   }
 
   async appendAudit(entry: AuditEntry): Promise<void> {
-    const previousHash = this.state.audit.at(-1)?.hash ?? GENESIS_HASH;
-    const copy = structuredClone(entry);
-    this.state.audit.push({ ...copy, id: this.state.audit.length + 1, previousHash, hash: chainHash(previousHash, copy) });
+    appendAuditRecord(this.state, entry);
   }
 
   async verifyAuditChain(): Promise<number | null> {

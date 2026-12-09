@@ -77,16 +77,8 @@ export class PgAdminStore implements AdminStore {
     return 'OK';
   }
 
-  async appendAudit(entry: AuditEntry): Promise<void> {
-    // Serializa quem escreve na trilha: sem isso, dois admins simultâneos leriam o mesmo elo e bifurcariam a cadeia.
-    await this.tx.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK]);
-    const last = await this.tx.query<{ entry_hash: string }>('SELECT entry_hash FROM admin_audit ORDER BY id DESC LIMIT 1');
-    const previousHash = last.rows[0]?.entry_hash ?? GENESIS_HASH;
-    await this.tx.query(
-      `INSERT INTO admin_audit (actor_player_id, action, target, before_state, after_state, occurred_at, previous_hash, entry_hash)
-       VALUES ($1, $2, $3, $4, $5, ${ms('$6')}, $7, $8)`,
-      [entry.actorPlayerId, entry.action, entry.target, JSON.stringify(entry.before), JSON.stringify(entry.after), entry.occurredAt, previousHash, chainHash(previousHash, entry)],
-    );
+  appendAudit(entry: AuditEntry): Promise<void> {
+    return appendAuditRow(this.tx, entry);
   }
 
   async listAudit(limit: number): Promise<AuditRecord[]> {
@@ -139,4 +131,17 @@ export class PgAdminUnitOfWork implements AdminUnitOfWork {
   runAdmin<T>(work: (store: AdminStore) => Promise<T>): Promise<T> {
     return this.db.transaction((tx) => work(new PgAdminStore(tx)));
   }
+}
+
+/** Elo novo da trilha encadeada, na transação dada (o mesmo para o admin e para o jogo). */
+export async function appendAuditRow(tx: SqlTx, entry: AuditEntry): Promise<void> {
+  // Serializa quem escreve na trilha: sem isso, duas transações simultâneas leriam o mesmo elo e bifurcariam a cadeia.
+  await tx.query('SELECT pg_advisory_xact_lock($1)', [AUDIT_CHAIN_LOCK]);
+  const last = await tx.query<{ entry_hash: string }>('SELECT entry_hash FROM admin_audit ORDER BY id DESC LIMIT 1');
+  const previousHash = last.rows[0]?.entry_hash ?? GENESIS_HASH;
+  await tx.query(
+    `INSERT INTO admin_audit (actor_player_id, action, target, before_state, after_state, occurred_at, previous_hash, entry_hash)
+     VALUES ($1, $2, $3, $4, $5, ${ms('$6')}, $7, $8)`,
+    [entry.actorPlayerId, entry.action, entry.target, JSON.stringify(entry.before), JSON.stringify(entry.after), entry.occurredAt, previousHash, chainHash(previousHash, entry)],
+  );
 }

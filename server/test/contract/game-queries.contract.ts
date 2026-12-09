@@ -1,7 +1,7 @@
 /** Suíte de contrato da porta GameQueries (lado de leitura): memória e PostgreSQL DEVEM concordar. */
 import type { GameQueries, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
-import { characterSeed, WOOD } from '../support/world';
+import { characterSeed, ROUGH_AXE, WOOD } from '../support/world';
 
 export type QueriesFactory = (seed: MemoryWorldSeed) => Promise<{ queries: GameQueries; uow: UnitOfWork }>;
 
@@ -27,6 +27,7 @@ const SEED: MemoryWorldSeed = {
   ],
   resources: [WOOD],
   items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
+  recipes: [ROUGH_AXE],
 };
 
 export function describeGameQueriesContract(name: string, factory: QueriesFactory): void {
@@ -41,6 +42,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(catalog.items.every((i) => i.name.length > 0)).toBe(true);
       expect(Object.fromEntries(catalog.items.map((i) => [i.id, i.type]))).toMatchObject({ 'primitive-axe': 'TOOL', wood: 'RESOURCE' });
       expect(catalog.resources).toEqual([{ id: 'wood', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }]);
+      expect(catalog.recipes).toEqual([ROUGH_AXE]);
     });
 
     it('pilhas por qualidade (spec 005 FR-007): o total por item soma as qualidades; as pilhas vêm separadas e ordenadas', async () => {
@@ -84,7 +86,16 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         await s.insertJob({ id: J1, characterId: C1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 1_000, completesAt: 7_000 });
         await s.setCharacterBusy(C1, J1);
       });
-      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', recipeId: null, target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
+      // job CRAFT: o cliente vê qual receita está em criação (spec 005 FR-011)
+      const J2 = '00000000-0000-4000-8000-0000000000f2';
+      await uow.run(async (s) => {
+        await s.finishJob(J1, 'CANCELLED');
+        const craft = { recipe: ROUGH_AXE, consumed: [{ itemId: 'wood', quality: 'COMMON' as const, quantity: 2 }] };
+        await s.insertJob({ id: J2, characterId: C1, type: 'CRAFT', resourceId: null, target: { q: 1, r: -1 }, status: 'PENDING', createdAt: 2_000, completesAt: 9_000, craft });
+        await s.setCharacterBusy(C1, J2);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toMatchObject({ jobId: J2, type: 'CRAFT', resourceId: null, recipeId: 'rough-axe' });
       expect(await queries.getCharacter('00000000-0000-4000-8000-000000000999')).toBeNull();
     });
 

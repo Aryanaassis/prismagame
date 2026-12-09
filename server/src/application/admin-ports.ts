@@ -1,7 +1,8 @@
 /** Portas da administração de conteúdo (FR-013). Separadas do jogo: só o papel admin chega aqui. */
 import type { Axial } from '../domain/hex';
 
-export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT';
+/** CRAFT_MASTERWORK não é edição de admin: é a criação de item de alta qualidade, ação logada (Cap. V 1.2). */
+export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'CRAFT_MASTERWORK';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;

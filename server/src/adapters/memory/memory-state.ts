@@ -5,11 +5,12 @@
 import type { InventoryStack } from '../../domain/craft';
 import { parseStackKey, qualityRank } from '../../domain/quality';
 import type { ActionJob } from '../../domain/action-job';
-import type { ResourceDefinition } from '../../domain/content';
+import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import { chainHash, GENESIS_HASH } from '../../domain/audit-chain';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { CharacterSkill } from '../../domain/skills';
-import type { AuditRecord } from '../../application/admin-ports';
+import type { AuditEntry, AuditRecord } from '../../application/admin-ports';
 import type { GameEvent } from '../../application/ports';
 
 export interface OutboxRow extends GameEvent {
@@ -46,6 +47,7 @@ export interface MemoryState {
   tiles: Record<string, TileSeed>;
   resources: Record<string, ResourceDefinition>;
   items: Record<string, ItemDefinition>;
+  recipes: Record<string, RecipeDefinition>;
   jobs: Record<string, ActionJob>;
   events: OutboxRow[];
   audit: Array<AuditRecord & { previousHash: string }>;
@@ -68,6 +70,7 @@ export interface MemoryWorldSeed {
   readonly tiles: readonly TileSeed[];
   readonly resources: readonly ResourceDefinition[];
   readonly items: Readonly<Record<string, ItemDefinition>>;
+  readonly recipes?: readonly RecipeDefinition[];
 }
 
 export function tileKey(coord: Axial): string {
@@ -88,7 +91,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, jobs: {}, events: [], audit: [], closedPlayers: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, jobs: {}, events: [], audit: [], closedPlayers: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };
@@ -96,5 +99,13 @@ export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
   }
   for (const t of seed.tiles) state.tiles[tileKey(t.coord)] = { ...t, resources: { ...t.resources } };
   for (const r of seed.resources) state.resources[r.id] = r;
+  for (const r of seed.recipes ?? []) state.recipes[r.id] = r;
   return state;
+}
+
+/** Elo novo da trilha encadeada (o mesmo para o admin e para o jogo). */
+export function appendAuditRecord(state: MemoryState, entry: AuditEntry): void {
+  const previousHash = state.audit.at(-1)?.hash ?? GENESIS_HASH;
+  const copy = structuredClone(entry);
+  state.audit.push({ ...copy, id: state.audit.length + 1, previousHash, hash: chainHash(previousHash, copy) });
 }

@@ -1,11 +1,14 @@
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
-import type { ResourceDefinition } from '../../domain/content';
+import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import type { InventoryStack } from '../../domain/craft';
 import type { TileState } from '../../domain/gather';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
-import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
-import type { ToolInstance } from '../../domain/quality';
-import { type MemoryState, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import type { AuditEntry } from '../../application/admin-ports';
+import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { CharacterSkill } from '../../domain/skills';
+import { type ToolInstance, stackKey } from '../../domain/quality';
+import { type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -130,6 +133,60 @@ export class MemoryGameStore implements GameStore {
     const character = this.requireCharacter(characterId);
     character.inventoryWeightCurrent += application.weightAddedGrams;
     character.skills = [...application.skills];
+  }
+
+  async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
+    this.beforeCall('getRecipe');
+    return this.state.recipes[recipeId] ?? null;
+  }
+
+  async inventoryOf(characterId: string): Promise<InventoryStack[]> {
+    this.beforeCall('inventoryOf');
+    return inventoryStacks(this.state.inventories[characterId] ?? {});
+  }
+
+  async itemWeights(itemIds: readonly string[]): Promise<Record<string, number>> {
+    this.beforeCall('itemWeights');
+    const weights: Record<string, number> = {};
+    for (const id of itemIds) {
+      const item = this.state.items[id];
+      if (item) weights[id] = item.weightGrams;
+    }
+    return weights;
+  }
+
+  async changeInventory(characterId: string, change: InventoryChange): Promise<void> {
+    this.beforeCall('changeInventory');
+    const character = this.requireCharacter(characterId);
+    const inventory = { ...(this.state.inventories[characterId] ?? {}) };
+    const shift = (stack: InventoryStack, sign: 1 | -1) => {
+      const key = stackKey(stack.itemId, stack.quality);
+      const quantity = (inventory[key] ?? 0) + sign * stack.quantity;
+      if (quantity < 0) throw new Error(`inventário insuficiente: ${key}`);
+      if (quantity === 0) delete inventory[key];
+      else inventory[key] = quantity;
+    };
+    for (const stack of change.remove) shift(stack, -1);
+    for (const stack of change.add) shift(stack, 1);
+    this.state.inventories[characterId] = inventory;
+    character.inventoryWeightCurrent = inventoryWeight(inventory, this.state.items);
+  }
+
+  async saveSkills(characterId: string, skills: readonly CharacterSkill[]): Promise<void> {
+    this.beforeCall('saveSkills');
+    const character = this.requireCharacter(characterId);
+    const updated = [...character.skills];
+    for (const skill of skills) {
+      const at = updated.findIndex((s) => s.skillId === skill.skillId);
+      if (at === -1) updated.push({ ...skill });
+      else updated[at] = { ...skill };
+    }
+    character.skills = updated;
+  }
+
+  async appendAudit(entry: AuditEntry): Promise<void> {
+    this.beforeCall('appendAudit');
+    appendAuditRecord(this.state, entry);
   }
 
   async appendEvent(event: GameEvent): Promise<void> {

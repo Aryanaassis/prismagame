@@ -5,12 +5,13 @@ import type { CatalogBiome, GameQueries } from '../../application/ports';
 import { listMyCharacters, viewCharacter, viewport } from '../../application/queries';
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
+import { startCraft } from '../../application/start-craft';
 import { startMove } from '../../application/start-move';
 import type { CharacterTemplate } from '../../domain/content';
 import { movementRules } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
 import { statusForReason } from './errors';
-import { characterParams, createCharacterBody, gatherBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { characterParams, craftBody, createCharacterBody, gatherBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -84,6 +85,18 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const result = await startGather(deps.game, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  app.post<{ Params: CharacterParams; Body: { recipeId: string } }>(
+    '/v1/characters/:characterId/actions/craft',
+    { schema: { params: characterParams, body: craftBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await startCraft(deps.game, { playerId: session.playerId, characterId: request.params.characterId, recipeId: request.body.recipeId });
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },

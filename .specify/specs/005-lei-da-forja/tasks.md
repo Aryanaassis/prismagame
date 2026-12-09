@@ -31,10 +31,14 @@
 
 ## Incremento 4 — Ação CRAFT no servidor
 
-- [ ] T-401: migração 011 e job CRAFT com a receita guardada
-- [ ] T-402: `start-craft` (validação, retirada dos insumos), rota HTTP, receitas no catálogo
-- [ ] T-403: resolução, cancelamento com devolução, eventos, auditoria da Obra-Prima
-- [ ] T-404: teste de conservação de itens (SC-004)
+- [x] T-401: migração 011 e job CRAFT com a receita guardada
+  - Evidência (2026-12-09): `server/migrations/011_craft_job.sql`: tabela `recipe_definitions` (o carregador de conteúdo faz upsert), coluna `action_jobs.craft` (receita do início + insumos retirados), `CRAFT` nas restrições do job (só ele tem `craft`), `CRAFT_MASTERWORK` na trilha. Porta `GameStore` ganha `getRecipe`, `inventoryOf`, `itemWeights`, `changeInventory`, `saveSkills`, `appendAudit` (a cadeia de hash é a mesma dos editores, agora em função compartilhada). Contrato com 7 casos novos, vermelhos antes, verdes em memória e PGlite. A pilha que zera é apagada (o esquema exige `quantity > 0`)
+- [x] T-402: `start-craft` (validação, retirada dos insumos), rota HTTP, receitas no catálogo
+  - Evidência: `application/start-craft.ts` (job, retirada, ocupado e evento na mesma transação); `POST /v1/characters/:id/actions/craft` (`recipeId` no esquema; 202, 422 com o motivo, 409 BUSY, 400, 401); `Catalog.recipes` e `ActiveJobView.recipeId` (aditivos) nos dois adaptadores e no `http-api.test.ts`
+- [x] T-403: resolução, cancelamento com devolução, eventos, auditoria da Obra-Prima
+  - Evidência: `resolve-job.ts` `completeCraft` com a receita do job (FR-015, provado trocando a receita no meio) e sorteio semeado pelo id do job (`craftRng` injetável); falha não devolve insumos e a skill sobe (Q4, Q5); Obra-Prima vai para `admin_audit`; cancelamento por saída devolve cada insumo na qualidade em que saiu (Q3). **Achado:** a regeneração do mundo cancelava jobs direto em SQL e perderia os insumos de uma criação; agora devolve (`pg-world-regeneration.test.ts`, vermelho antes)
+- [x] T-404: teste de conservação de itens (SC-004)
+  - Evidência: `test/application/craft-flow.test.ts` (19 testes): inventário + insumos em jobs ativos constantes no início; resolução tripla concorrente, repetida e pelo reconciliador entrega uma vez só; cancelamento repõe o total; falha injetada no meio desfaz tudo e o reconciliador conclui. Servidor: 515 testes, 99,05% linhas / 94,02% ramos; Gauntlet PASS sem item do `server/`. Risco aberto: se o admin aumentar o peso de um item durante a criação, a entrega pode passar do máximo e o job falha em toda tentativa (mesmo risco já existe na coleta); tratar no Editor de Receitas/Itens (incremento 6)
 
 ## Incremento 5 — Tela de criação
 

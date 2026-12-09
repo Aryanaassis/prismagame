@@ -4,7 +4,7 @@ import { MemoryIdentityUnitOfWork } from '../../src/adapters/memory/memory-ident
 import { scryptHasher } from '../../src/adapters/crypto/scrypt-hasher';
 import { sessionTokens } from '../../src/adapters/crypto/session-tokens';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../../src/adapters/http/rate-limiter';
-import { buildWorld, WOOD } from '../support/world';
+import { ROUGH_AXE, WOOD, buildWorld } from '../support/world';
 import { request, fetchRaw } from '../support/http-client';
 
 // Suíte de integração com sockets reais (servidor em loopback): sob carga paralela (suítes PGlite/WASM ocupando CPU),
@@ -29,6 +29,9 @@ const BIOMES = [
   { id: 'MOUNTAIN', name: 'Montanha', traversal: 'LAND' as const, moveCost: 1.6 },
 ];
 
+/** Receita sem ferramenta, com o insumo que o personagem novo já tem (o Machado Primitivo). */
+const SPLIT_AXE = { ...ROUGH_AXE, id: 'split-axe', name: 'Desmontar Machado', requiredToolTag: null, inputs: { 'primitive-axe': 1 }, outputItemId: 'wood' };
+
 const revoked: { sessions: string[]; players: string[] } = { sessions: [], players: [] };
 beforeEach(() => {
   revoked.sessions = [];
@@ -39,6 +42,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
   const world = buildWorld({
     characters: [],
     resources: [WOOD],
+    recipes: [ROUGH_AXE, SPLIT_AXE],
     tiles: [
       { coord: { q: 0, r: 0 }, resources: { wood: 1_000_000 } },
       { coord: { q: 1, r: 0 }, resources: {} },
@@ -432,11 +436,35 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await move({ q: 1, r: 0 })).statusCode).toBe(409);
   });
 
+  it('criação (spec 005): 202 com a receita possível, 422 com o motivo, 409 BUSY, 400 fora do esquema', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const craft = (recipeId: unknown, headers: Record<string, string> = { authorization: bearer }) =>
+      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/craft`, headers, payload: { recipeId } });
+
+    expect((await craft('rough-axe', {})).statusCode).toBe(401);
+    expect([(await craft('rough-axe')).statusCode, (await craft('rough-axe')).json()]).toEqual([422, { error: 'MISSING_TOOL' }]);
+    expect((await craft('nao-existe')).json()).toEqual({ error: 'UNKNOWN_RECIPE' });
+    expect((await craft('../x')).statusCode).toBe(400);
+    expect((await craft(7)).statusCode).toBe(400);
+
+    const ok = await craft('split-axe');
+    expect(ok.statusCode).toBe(202);
+    expect(ok.json()).toMatchObject({ jobId: expect.any(String), completesAt: expect.any(Number) });
+    expect(world.scheduler.scheduled).toHaveLength(1);
+    expect((await craft('split-axe')).statusCode).toBe(409);
+    const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: bearer } });
+    expect(view.json()).toMatchObject({ inventory: {}, activeJob: { type: 'CRAFT', recipeId: 'split-axe' } });
+  });
+
   it('catálogo público', async () => {
     const { app } = server();
     const res = await request(app, { method: 'GET', url: '/v1/catalog' });
     expect(res.statusCode).toBe(200);
     expect(res.json().resources).toEqual([expect.objectContaining({ id: 'wood', requiredToolTag: 'axe' })]);
+    // spec 005 FR-001, FR-013: as receitas vêm do servidor, nunca do cliente
+    expect(res.json().recipes).toEqual([ROUGH_AXE, SPLIT_AXE]);
     // spec 003 FR-004: biomas e tempo base vêm do conteúdo, para o cliente estimar a duração do passo
     expect(res.json()).toMatchObject({ biomes: BIOMES, moveTimeMs: 3000 });
   });

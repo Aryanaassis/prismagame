@@ -40,6 +40,13 @@ export const gatherBody = {
   },
 } as const;
 
+export const craftBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recipeId'],
+  properties: { recipeId: ID },
+} as const;
+
 export const moveBody = {
   type: 'object',
   additionalProperties: false,

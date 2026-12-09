@@ -5,11 +5,15 @@
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
-import type { ResourceDefinition } from '../../domain/content';
+import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import type { InventoryStack } from '../../domain/craft';
+import type { CharacterSkill } from '../../domain/skills';
+import type { AuditEntry } from '../../application/admin-ports';
+import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
-import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type ResourceRow, toCharacter, toJob, toResource, JOB_COLUMNS, RESOURCE_SELECT } from './pg-rows';
+import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, toCharacter, toJob, toRecipe, toResource, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -117,9 +121,9 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')})`,
-      [job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt],
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10)`,
+      [job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt, job.craft ? JSON.stringify(job.craft) : null],
     );
   }
 
@@ -161,6 +165,56 @@ export class PgGameStore implements GameStore {
         [application.characterId, skill.skillId, skill.value],
       );
     }
+  }
+
+  async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
+    const { rows } = await this.tx.query<RecipeRow>(`${RECIPE_SELECT} WHERE rd.id = $1`, [recipeId]);
+    return rows[0] ? toRecipe(rows[0]) : null;
+  }
+
+  async inventoryOf(characterId: string): Promise<InventoryStack[]> {
+    const { rows } = await this.tx.query<{ item_key: string; quality: Quality; quantity: number }>(
+      `SELECT i.item_key, ci.quality, ci.quantity FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1
+        ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)`,
+      [characterId],
+    );
+    return rows.map((r) => ({ itemId: r.item_key, quality: r.quality, quantity: r.quantity }));
+  }
+
+  async itemWeights(itemIds: readonly string[]): Promise<Record<string, number>> {
+    const { rows } = await this.tx.query<{ item_key: string; weight: number }>('SELECT item_key, weight FROM items WHERE item_key = ANY($1::text[])', [itemIds]);
+    return Object.fromEntries(rows.map((r) => [r.item_key, r.weight]));
+  }
+
+  async changeInventory(characterId: string, change: InventoryChange): Promise<void> {
+    for (const stack of change.remove) await this.takeStack(characterId, stack);
+    for (const stack of change.add) {
+      await this.tx.query(
+        `INSERT INTO character_inventory (character_id, item_id, quality, quantity) VALUES ($1, (SELECT id FROM items WHERE item_key = $2), $3, $4)
+         ON CONFLICT (character_id, item_id, quality) DO UPDATE SET quantity = character_inventory.quantity + EXCLUDED.quantity`,
+        [characterId, stack.itemId, stack.quality, stack.quantity],
+      );
+    }
+    await this.tx.query(
+      `UPDATE characters SET inventory_weight_current = (
+         SELECT COALESCE(SUM(i.weight * ci.quantity), 0) FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1)
+       WHERE id = $1`,
+      [characterId],
+    );
+  }
+
+  async saveSkills(characterId: string, skills: readonly CharacterSkill[]): Promise<void> {
+    for (const skill of skills) {
+      await this.tx.query(
+        `INSERT INTO character_skills (character_id, skill_id, value, is_locked) VALUES ($1, (SELECT id FROM skills WHERE skill_name = $2), $3, $4)
+         ON CONFLICT (character_id, skill_id) DO UPDATE SET value = EXCLUDED.value, is_locked = EXCLUDED.is_locked`,
+        [characterId, skill.skillId, skill.value, skill.isLocked],
+      );
+    }
+  }
+
+  appendAudit(entry: AuditEntry): Promise<void> {
+    return appendAuditRow(this.tx, entry);
   }
 
   async appendEvent(event: GameEvent): Promise<void> {
@@ -221,6 +275,16 @@ export class PgGameStore implements GameStore {
        ON CONFLICT (character_id, item_id, quality) DO UPDATE SET quantity = character_inventory.quantity + EXCLUDED.quantity`,
       [characterId, resource.itemId, quantity],
     );
+  }
+
+  /** Tira da pilha (item, qualidade): a pilha que zera é apagada (o esquema exige quantity > 0), a outra diminui. */
+  private async takeStack(characterId: string, { itemId, quality, quantity }: InventoryStack): Promise<void> {
+    const where = `character_id = $1 AND item_id = (SELECT id FROM items WHERE item_key = $2) AND quality = $3`;
+    const params = [characterId, itemId, quality, quantity];
+    const emptied = await this.tx.query(`DELETE FROM character_inventory WHERE ${where} AND quantity = $4 RETURNING id`, params);
+    if (emptied.rows.length > 0) return;
+    const reduced = await this.tx.query(`UPDATE character_inventory SET quantity = quantity - $4 WHERE ${where} AND quantity > $4 RETURNING id`, params);
+    if (reduced.rows.length === 0) throw new Error(`inventário insuficiente: ${itemId}#${quality}`);
   }
 
   private async skillsOf(characterId: string) {
