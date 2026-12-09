@@ -116,3 +116,16 @@
 - Spec 001: SC-001 a SC-005 e os 5 casos de borda marcados com evidência. T-501 e T-502 parciais: CI do GitHub depende do push; rito feito pelo próprio autor (independência pendente).
 - Achado aberto, não mascarado: 1 falha intermitente da suíte do servidor em 7 execuções, sem reprodução.
 - DEC-43: PO aprovou Q1–Q9 da spec 001 como regra do MVP; spec 001 passa a APPROVED e T-504 concluída. Rito independente (auditor ≠ autor): agente separado, persona Segurança/Hacker, em andamento.
+
+## 2026-12-08 — Rito de segurança independente, editores e CI do GitHub verde: spec 001 concluída
+
+- Rito tático 02, persona Segurança/Hacker, com auditor separado (auditor ≠ autor): 5 rodadas, **aprovado**. Relatório em `docs/auditoria/rito-tatico-02-seguranca.md`.
+  - RT01–RT04 (`257ba68`), S-01 a S-13: quadro WS malformado não derruba o processo; falhas de login contadas por conta+IP e reservadas antes do scrypt; proxy Pixellab desligado em produção; até 3 personagens por conta (DEC-44); personagem alheio responde 404; logout, eliminação e expiração fecham os WebSockets; heartbeat de 30 s; nome único por chave NFKC + caixa (DEC-45, migração 008).
+  - RT05 (`6420f28`), S-14 a S-21: dobra de caixa completa, letras invisíveis e latim fonético recusados, esqueleto visual único no mundo (migração 009), alfabeto por Script_Extensions, upgrade WS sob limite por IP e tetos de conexão, eliminação fecha o rol de personagens (DEC-46). Conta admin de dev por `DEV_ADMIN_EMAIL`.
+  - S-22 a S-24 (menores) ficam no backlog do rito.
+- T-406 (`806e6e1`): `/editor` com Editor Cartográfico, Editor de Itens e trilha de auditoria, exigido pelo Manifesto Cap. VI Art. 2. Cliente 51 suítes/310 testes; servidor 430 testes; smoke ponta a ponta pelo proxy do Next.
+- Achado do Gauntlet: em JSX, `} />` seguido de `</Tag>` na mesma linha confunde o S1 (lê regex). Registrado como limitação 3 no `AGENTS.md` §3.
+- Primeiro push para `Aryanaassis/prismagame`. O 1º run da CI falhou em dois jobs. A causa não estava no produto: o `validate.mjs` exigia links para a junção `.gaunlet` (fora do git) e o build Docker do servidor pedia `@types/jest` (`e156148`). Corrigido e reproduzido num clone limpo. O 2º run falhou na carga: o teto de 20 conexões WS por IP (RT05) e o `clientIp` do upgrade, que só aceitava IP exato enquanto o HTTP aceitava CIDR em `TRUST_PROXY`. Corrigido com `net.BlockList` e `X-Forwarded-For` também no WS do `load.mjs` (`58fff7e`).
+- CI do GitHub **verde nos 3 jobs** ([run 48161239433](https://github.com/Aryanaassis/prismagame/actions/runs/48161239433)): T-105 (PostgreSQL real), T-302 (Redis/BullMQ real), T-305 (imagem e Compose) e T-501 cumpridas (`fe626c6`).
+- **Spec 001 concluída**: tasks e plano em DONE. Os 4 critérios de saída da Fase I (Manifesto Cap. VI) têm evidência; a aceitação formal da Alfa é do PO. Única pendência: T-006 (trocar as chaves Pixellab e Brave e renomear a variável), ação do PO.
+- Em observação: falha intermitente da suíte do servidor (RT01-3), sem reprodução desde então, inclusive na CI. Pendente reportar ao repositório do Gaunlet: as aspas do `ci.mjs` e as limitações do A1/S1.

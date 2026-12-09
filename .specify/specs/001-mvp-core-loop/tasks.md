@@ -1,6 +1,6 @@
 # 001 — MVP: Ciclo de Ação Central — Tasks
 
-> **Spec:** [`spec.md`](spec.md) · **Plan:** [`plan.md`](plan.md) · **Estado:** IN_PROGRESS
+> **Spec:** [`spec.md`](spec.md) · **Plan:** [`plan.md`](plan.md) · **Estado:** DONE (2026-12-08; única tarefa aberta é a T-006, ação do PO fora do código)
 > Regra: `[x]` só com evidência citada (Art. IV). Node usado nas medições: 22.23.5.
 
 ## Fase 0 — Fundação de engenharia

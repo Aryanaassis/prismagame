@@ -1,6 +1,6 @@
 # 001 — MVP: Ciclo de Ação Central — Plano Técnico
 
-> **Spec:** [`spec.md`](spec.md) · **Dono:** Arquiteto de Sistemas · **Revisão:** 2026-12-06 · **Status:** IN_PROGRESS
+> **Spec:** [`spec.md`](spec.md) · **Dono:** Arquiteto de Sistemas · **Revisão:** 2026-12-08 · **Status:** DONE
 > Arquitetura: [`docs/central-system.md`](../../../docs/central-system.md) · Decisões: DEC-04..DEC-10.
 
 ## Estratégia
