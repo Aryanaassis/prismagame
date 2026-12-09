@@ -42,9 +42,15 @@
 
 ## Incremento 5 — Tela de criação
 
-- [ ] T-501: `craft-view.ts` puro (tenho / preciso, tempo, chance, motivo)
-- [ ] T-502: aba "Criar" no Inventário; qualidade no inventário, no detalhe e nas Ações Ativas; diário
-- [ ] T-503: prova ao vivo e medição da tela única
+- [x] T-501: `craft-view.ts` puro (tenho / preciso, tempo, chance, motivo)
+  - Evidência (2026-12-09): `craft-view.test.ts` 7 verdes; motivos com os códigos e a ordem do `validateCraftStart`; tempo pela IMM-004. A chance não é fórmula copiada: o servidor publica `craftRules.successChance` no `/v1/catalog` (teste no `http-api.test.ts`), e sem ela o cliente mostra "—" em vez de inventar. Erros meus no próprio teste, corrigidos: chance do Machado com dificuldade 5,0 (37,5%, não 5%) e o teto de 99%
+- [x] T-502: aba "Criar" no Inventário; qualidade no inventário, no detalhe e nas Ações Ativas; diário
+  - Evidência: `InventoryScreen` com abas Itens / Criar (`CraftPanel`); uma linha por pilha (item, qualidade), qualidade em texto na lista e no detalhe; `jobLabel` "Criando …"; diário "+1 Machado de Pedra (Excelente) · Artesania +0,1", "A criação de … falhou", "insumos devolvidos", "o mundo foi regenerado"; `api.craft` e `useGame.craft`. A qualidade só existe depois da conclusão, então as Ações Ativas mostram a receita, e a qualidade vem na notificação. `npm run ci` PASS (63 suítes, 406 testes); catraca 64 (baseline 66)
+- [x] T-503: prova ao vivo e medição da tela única
+  - Evidência (2026-12-09): composição dev (memória) + Next `:9002`, personagem novo online pelo WebSocket. Coleta na Montanha de partida até o servidor recusar por peso (OVERWEIGHT a 30 kg). Pela tela: Martelo habilitado e Machado/Picareta desabilitados por falta de martelo; "Criar Martelo" retirou os insumos na hora (Madeira 10→9, Pedra 12→10) → "+1 Martelo de Pedra (Comum)"; "Criar Machado" → "Criando Machado de Pedra" com barra → "+1 Machado de Pedra (Comum)". Medição, desktop 1280 × 585 e popup 406 × 506: página sem rolagem vertical nem horizontal e nada cortado em Itens, Criar e Mapa; com uma ação em andamento, a lista de receitas rola por dentro (212 de 268 px), como permite a DEC-55
+  - Achado de UX, corrigido com teste antes: quem criava pela aba Criar não via o andamento (as Ações Ativas só existiam no Mapa). O Inventário mostra as Ações Ativas enquanto há ação. Os testes antigos que buscavam a região única passaram a olhar o painel do Mapa (o jsdom não esconde o painel inativo)
+  - Achado de laboratório: um cliente só HTTP (sem WebSocket) fica offline, e o servidor cancela cada coleta no vencimento (spec 001 Q4). Não é bug; a prova precisa do navegador
+  - **Achado de design para o PO (Q11 da spec):** o Machado de Pedra Comum coleta na mesma velocidade do Machado Primitivo, porque pela Q6 só a qualidade acelera. Assim, o "coletar mais rápido com o machado novo" do SC-005 só acontece com Excelente ou Obra-Prima
 
 ## Incremento 6 — Editor de Receitas
 

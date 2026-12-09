@@ -4,7 +4,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
 import { Notifications } from '../ActivityPanels';
 import { NOTIFY_MS, type JournalEntry } from '@/lib/game-client/journal';
-import { HERO, VIEW, session } from '../__fixtures__/session';
+import { CATALOG, HERO, VIEW, session } from '../__fixtures__/session';
+import type { Catalog, CatalogRecipe } from '@/lib/game-client/protocol';
 import type { GameEvent } from '@/lib/game-client/protocol';
 
 const nav = (name: string | RegExp) => within(screen.getByRole('navigation', { name: 'Telas do jogo' })).getByRole('button', { name });
@@ -61,6 +62,101 @@ describe('tela de Inventário (spec 004 FR-014)', () => {
     const empty = { ...rich, inventory: {} };
     rerender(<PlayScreen session={{ ...s, character: empty }} />);
     expect(screen.getByText('Inventário vazio.')).toBeInTheDocument();
+  });
+});
+
+/** Catálogo com a Forja: Martelo (livre) e Machado (exige martelo), como no alpha.json. */
+const HAMMER: CatalogRecipe = {
+  id: 'stone-hammer',
+  name: 'Martelo de Pedra',
+  skillId: 'crafting',
+  difficulty: 0,
+  minSkill: 0,
+  inputs: { wood: 1, stone: 2 },
+  outputItemId: 'stone-hammer',
+  outputQuantity: 1,
+  baseTimeMs: 8000,
+  requiredToolTag: null,
+  gainChance: 0.3,
+  gainAmount: 1,
+};
+const AXE: CatalogRecipe = { ...HAMMER, id: 'stone-axe', name: 'Machado de Pedra', difficulty: 50, inputs: { wood: 2, stone: 3 }, outputItemId: 'stone-axe', requiredToolTag: 'hammer' };
+const FORGE: Catalog = {
+  ...CATALOG,
+  items: [
+    ...CATALOG.items,
+    { id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: 1500, toolTag: null },
+    { id: 'stone-hammer', name: 'Martelo de Pedra', type: 'TOOL', weightGrams: 1500, toolTag: 'hammer' },
+    { id: 'stone-axe', name: 'Machado de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' },
+  ],
+  recipes: [HAMMER, AXE],
+  craftRules: { successChance: { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } },
+};
+
+describe('criação e qualidade (spec 005 FR-013, FR-014)', () => {
+  const crafter = { ...HERO, inventory: { 'primitive-axe': 1, wood: 2, stone: 3 } };
+
+  it('aba Criar: insumos tenho / preciso, tempo, chance; Criar pede ao servidor; a impossível diz o motivo', () => {
+    const s = session({ catalog: FORGE, character: crafter });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(nav('Inventário'));
+    const inv = screen.getByRole('region', { name: 'Inventário' });
+    fireEvent.click(within(inv).getByRole('tab', { name: 'Criar' }));
+    const recipes = within(inv).getByRole('list', { name: 'Receitas' });
+    const hammer = within(recipes).getByRole('listitem', { name: 'Martelo de Pedra' });
+    expect(hammer).toHaveTextContent('Madeira 2/1');
+    expect(hammer).toHaveTextContent('Pedra 3/2');
+    expect(hammer).toHaveTextContent('8,0 s');
+    expect(hammer).toHaveTextContent('chance 50%');
+    fireEvent.click(within(hammer).getByRole('button', { name: 'Criar Martelo de Pedra' }));
+    expect(s.craft).toHaveBeenCalledWith('stone-hammer');
+
+    const axe = within(recipes).getByRole('listitem', { name: 'Machado de Pedra' });
+    expect(axe).toHaveTextContent('Você não tem a ferramenta necessária.');
+    expect(within(axe).getByRole('button', { name: 'Criar Machado de Pedra' })).toBeDisabled();
+    // tenho / preciso em texto, também na receita bloqueada por outro motivo
+    expect(within(axe).getByText('Pedra 3/3')).toBeInTheDocument();
+
+    fireEvent.click(within(inv).getByRole('tab', { name: 'Itens' }));
+    expect(within(inv).getByRole('list', { name: 'Itens' })).toBeInTheDocument();
+  });
+
+  it('servidor sem receitas: a aba Criar explica, sem lista vazia', () => {
+    render(<PlayScreen session={session()} />);
+    fireEvent.click(nav('Inventário'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Criar' }));
+    expect(screen.getByText('Nenhuma receita conhecida.')).toBeInTheDocument();
+  });
+
+  it('qualidade em texto na lista e no detalhe; pilhas de qualidades diferentes não se misturam', () => {
+    const stacks = [
+      { itemId: 'stone-axe', quality: 'COMMON' as const, quantity: 1 },
+      { itemId: 'stone-axe', quality: 'MASTERWORK' as const, quantity: 1 },
+    ];
+    const owner = { ...HERO, inventory: { 'stone-axe': 2 }, stacks };
+    render(<PlayScreen session={session({ catalog: FORGE, character: owner })} />);
+    fireEvent.click(nav('Inventário'));
+    const inv = screen.getByRole('region', { name: 'Inventário' });
+    const items = within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.textContent);
+    expect(items).toEqual(['Machado de Pedra×1', 'Machado de PedraObra-Prima×1']);
+    fireEvent.click(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' }));
+    expect(within(inv).getByRole('region', { name: 'Detalhes do item' })).toHaveTextContent('QualidadeObra-Prima');
+  });
+
+  it('Ações Ativas: "Criando Martelo de Pedra", também no Inventário enquanto cria', () => {
+    // achado ao vivo (T-503): quem criava pela aba Criar não via o andamento, que só aparecia na tela Mapa
+    const job = { jobId: 'j', type: 'CRAFT', resourceId: null, recipeId: 'stone-hammer', target: { q: 0, r: 0 }, startedAt: 0, completesAt: 8000 };
+    render(<PlayScreen session={session({ catalog: FORGE, character: { ...crafter, activeJob: job } })} />);
+    expect(screen.getAllByRole('region', { name: 'Ações Ativas' })[0]).toHaveTextContent('Criando Martelo de Pedra');
+    fireEvent.click(nav('Inventário'));
+    const inv = screen.getByRole('region', { name: 'Inventário' });
+    expect(within(inv).getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Criando Martelo de Pedra');
+  });
+
+  it('livre, o Inventário não repete o "Livre para agir"', () => {
+    render(<PlayScreen session={session({ catalog: FORGE, character: crafter })} />);
+    fireEvent.click(nav('Inventário'));
+    expect(within(screen.getByRole('region', { name: 'Inventário' })).queryByText('Livre para agir.')).toBeNull();
   });
 });
 

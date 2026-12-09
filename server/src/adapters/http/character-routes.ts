@@ -8,6 +8,7 @@ import { startGather, type StartGatherDeps } from '../../application/start-gathe
 import { startCraft } from '../../application/start-craft';
 import { startMove } from '../../application/start-move';
 import type { CharacterTemplate } from '../../domain/content';
+import { SUCCESS_CHANCE } from '../../domain/craft';
 import { movementRules } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
 import { statusForReason } from './errors';
@@ -38,8 +39,9 @@ type CharacterParams = { characterId: string };
 
 export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
   const rules = movementRules(deps.biomes);
-  // Catálogo é público (nomes, regras de coleta e de movimento), sem dados de jogadores.
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, moveTimeMs: deps.moveTimeMs }));
+  // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
+  const craftRules = { successChance: SUCCESS_CHANCE };
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, moveTimeMs: deps.moveTimeMs, craftRules }));
 
   app.get('/v1/characters', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);

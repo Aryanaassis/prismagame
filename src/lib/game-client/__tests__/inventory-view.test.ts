@@ -16,8 +16,8 @@ describe('tela de Inventário (spec 004 FR-014; Manifesto Cap. III 2.2)', () => 
   const rows = inventoryRows({ axe: 1, wood: 3, stone: 1, gema: 2, vazio: 0 }, catalog);
 
   it('linhas com nome, tipo, quantidade e peso; item fora do catálogo usa o id e tipo desconhecido; quantidade 0 some', () => {
-    expect(rows.find((r) => r.id === 'wood')).toEqual({ id: 'wood', name: 'Madeira', type: 'RESOURCE', quantity: 3, unitGrams: 1000, totalGrams: 3000, toolTag: null });
-    expect(rows.find((r) => r.id === 'gema')).toEqual({ id: 'gema', name: 'gema', type: 'UNKNOWN', quantity: 2, unitGrams: null, totalGrams: null, toolTag: null });
+    expect(rows.find((r) => r.id === 'wood')).toEqual({ id: 'wood', itemId: 'wood', quality: 'COMMON', name: 'Madeira', type: 'RESOURCE', quantity: 3, unitGrams: 1000, totalGrams: 3000, toolTag: null });
+    expect(rows.find((r) => r.id === 'gema')).toEqual({ id: 'gema', itemId: 'gema', quality: 'COMMON', name: 'gema', type: 'UNKNOWN', quantity: 2, unitGrams: null, totalGrams: null, toolTag: null });
     expect(rows.map((r) => r.id)).not.toContain('vazio');
     expect(inventoryRows({ wood: 1 }, null)[0]).toMatchObject({ name: 'wood', type: 'UNKNOWN' });
   });
@@ -39,6 +39,21 @@ describe('tela de Inventário (spec 004 FR-014; Manifesto Cap. III 2.2)', () => 
     expect(sortRows(rows, 'type').map((r) => r.id)).toEqual(['gema', 'axe', 'wood', 'stone']);
     // não altera a lista original
     expect(rows[0].id).toBe('axe');
+  });
+
+  it('pilhas por qualidade (spec 005 FR-007, FR-014): uma linha por pilha, que não se misturam', () => {
+    const stacks = [
+      { itemId: 'axe', quality: 'COMMON' as const, quantity: 1 },
+      { itemId: 'axe', quality: 'MASTERWORK' as const, quantity: 1 },
+      { itemId: 'wood', quality: 'COMMON' as const, quantity: 3 },
+    ];
+    const byStack = inventoryRows({ axe: 2, wood: 3 }, catalog, stacks);
+    expect(byStack.map((r) => [r.id, r.itemId, r.quality, r.quantity])).toEqual([
+      ['axe', 'axe', 'COMMON', 1],
+      ['axe#MASTERWORK', 'axe', 'MASTERWORK', 1],
+      ['wood', 'wood', 'COMMON', 3],
+    ]);
+    expect(byStack[1]).toMatchObject({ name: 'Machado Primitivo', totalGrams: 2000 });
   });
 
   it('filtra por tipo; "ALL" mostra tudo; os tipos presentes viram os botões de filtro', () => {

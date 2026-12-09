@@ -465,6 +465,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(res.json().resources).toEqual([expect.objectContaining({ id: 'wood', requiredToolTag: 'axe' })]);
     // spec 005 FR-001, FR-013: as receitas vêm do servidor, nunca do cliente
     expect(res.json().recipes).toEqual([ROUGH_AXE, SPLIT_AXE]);
+    // a chance que o cliente mostra usa os parâmetros do servidor: recalibrar (DEC-56 Q1) não exige mudar o cliente
+    expect(res.json().craftRules).toEqual({ successChance: { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } });
     // spec 003 FR-004: biomas e tempo base vêm do conteúdo, para o cliente estimar a duração do passo
     expect(res.json()).toMatchObject({ biomes: BIOMES, moveTimeMs: 3000 });
   });

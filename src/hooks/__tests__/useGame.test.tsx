@@ -30,6 +30,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     character: jest.fn(() => ok(HERO)),
     viewport: jest.fn(() => ok({ center: { q: 0, r: 0 }, radius: 6, tiles: [] })),
     gather: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    craft: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     setSkillLock: jest.fn(() => ok(undefined)),
     ...overrides,
@@ -112,6 +113,8 @@ describe('useGame', () => {
     await act(() => result.current.select('c1'));
     await act(() => result.current.gather('wood'));
     expect(api.gather).toHaveBeenCalledWith('c1', 'wood', { q: 0, r: 0 });
+    await act(() => result.current.craft('stone-axe'));
+    expect(api.craft).toHaveBeenCalledWith('c1', 'stone-axe');
     await act(() => result.current.toggleLock('woodcutting', true));
     expect(api.setSkillLock).toHaveBeenCalledWith('c1', 'woodcutting', true);
     await act(() => result.current.move({ q: 5, r: 0 }));

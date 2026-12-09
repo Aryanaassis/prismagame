@@ -142,6 +142,7 @@ Cenário: recusas
 | Q8 | **Onde fica a tela de criação.** A barra inferior do Cap. III tem 5 ícones fixos (Mapa, Inventário, Skills, Clã, Social), sem Criação | Aba "Criar" dentro do Inventário (é dali que saem os insumos). Alternativa: trocar Clã ("em breve") por Criação até os clãs existirem |
 | Q9 | Conteúdo inicial: nomes, insumos, dificuldades e tempos | Artesania nasce em 0,0 no personagem novo. Martelo de Pedra: 1 Madeira + 2 Pedra, dif. 0,0, 8 s. Machado de Pedra: 2 Madeira + 3 Pedra, dif. 5,0, 10 s. Picareta de Pedra: 2 Madeira + 3 Pedra, dif. 5,0, 10 s. Martelo exigido nas duas últimas |
 | Q10 | A pedra passa a exigir picareta? (Hoje não exige ferramenta) | Não nesta spec: a picareta só acelera (qualidade, FR-008). Exigir mudaria o começo do jogo e a Jornada Inaugural |
+| Q11 | **O Machado de Pedra Comum deve coletar mais rápido que o Primitivo?** (achado ao vivo, T-503) Hoje só a qualidade acelera (Q6), então os dois são iguais, e criar o machado Comum não compensa | Em aberto. Opções: fator de velocidade por item (ex.: Pedra ×1,15 sobre o Primitivo), além do fator de qualidade; ou aceitar que só o artesão melhor produz ferramenta que vale a pena |
 
 ## Referências (// Ref:)
 

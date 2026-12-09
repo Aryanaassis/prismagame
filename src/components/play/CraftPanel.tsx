@@ -1,0 +1,44 @@
+'use client';
+/**
+ * Aba "Criar" do Inventário (spec 005 FR-013; DEC-56 Q8): receitas com insumos (tenho / preciso), tempo, chance e o
+ * motivo quando não dá. É só dica: o servidor valida, retira os insumos e sorteia.
+ */
+import { Button } from '@/components/ui/button';
+import { type CraftRow, craftRows, formatChance } from '@/lib/game-client/craft-view';
+import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
+import { errorMessage, formatSeconds } from '@/lib/game-client/view-model';
+
+function RecipeCard({ row, onCraft }: { row: CraftRow; onCraft(recipeId: string): void }) {
+  return (
+    <li aria-label={row.name} className="space-y-1 rounded-md border px-2 py-1.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 truncate font-medium">{row.outputQuantity > 1 ? `${row.name} ×${row.outputQuantity}` : row.name}</span>
+        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{`${formatSeconds(row.durationMs)} · chance ${formatChance(row.chance)}`}</span>
+      </div>
+      <p className="flex flex-wrap gap-x-3 text-xs tabular-nums">
+        {row.inputs.map((i) => (
+          <span key={i.itemId} className={i.have < i.need ? 'text-destructive' : 'text-muted-foreground'}>{`${i.name} ${i.have}/${i.need}`}</span>
+        ))}
+      </p>
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-xs text-muted-foreground">{row.blocked ? errorMessage(row.blocked) : ''}</span>
+        <Button type="button" size="sm" className="h-7" disabled={row.blocked !== null} aria-label={`Criar ${row.name}`} onClick={() => onCraft(row.id)}>
+          Criar
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+export function CraftPanel({ character, catalog, onCraft }: { character: CharacterState; catalog: Catalog | null; onCraft(recipeId: string): void }) {
+  const rows = craftRows(character, catalog);
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nenhuma receita conhecida.</p>;
+  return (
+    // Lista de tamanho não limitado (as receitas crescem com o conteúdo): rolagem só aqui dentro (DEC-55).
+    <ul aria-label="Receitas" className="min-h-0 flex-1 space-y-1.5 overflow-y-auto text-sm">
+      {rows.map((row) => (
+        <RecipeCard key={row.id} row={row} onCraft={onCraft} />
+      ))}
+    </ul>
+  );
+}

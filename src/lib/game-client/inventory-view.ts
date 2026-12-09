@@ -2,7 +2,7 @@
  * Tela de Inventário (Manifesto Cap. III 2.2; spec 004 FR-014). Puro: inventário do servidor + catálogo → linhas que
  * a tela filtra e ordena. Item fora do catálogo nunca some: aparece com o id e tipo desconhecido.
  */
-import type { Catalog } from './protocol';
+import type { Catalog, InventoryStack } from './protocol';
 
 export type InventorySort = 'name' | 'weight' | 'type';
 export const INVENTORY_SORTS: readonly { id: InventorySort; label: string }[] = [
@@ -12,7 +12,11 @@ export const INVENTORY_SORTS: readonly { id: InventorySort; label: string }[] = 
 ];
 
 export interface InventoryRow {
+  /** Chave da pilha: o id do item (Comum) ou `item#QUALIDADE`, como no servidor. */
   readonly id: string;
+  readonly itemId: string;
+  /** Qualidade da pilha (spec 005 FR-014); Comum quando o servidor não manda pilhas. */
+  readonly quality: string;
   readonly name: string;
   /** Tipo do catálogo (TOOL, RESOURCE…) ou UNKNOWN para item fora dele. */
   readonly type: string;
@@ -34,14 +38,17 @@ export function itemTypeLabel(type: string): string {
   return TYPE_LABEL[type] ?? type;
 }
 
-export function inventoryRows(inventory: Readonly<Record<string, number>>, catalog: Catalog | null): InventoryRow[] {
-  return Object.entries(inventory)
-    .filter(([, quantity]) => quantity > 0)
-    .map(([id, quantity]) => {
-      const item = catalog?.items.find((i) => i.id === id);
-      if (!item) return { id, name: id, type: 'UNKNOWN', quantity, unitGrams: null, totalGrams: null, toolTag: null };
-      return { id, name: item.name, type: item.type, quantity, unitGrams: item.weightGrams, totalGrams: item.weightGrams * quantity, toolTag: item.toolTag };
-    });
+function row({ itemId, quality, quantity }: InventoryStack, catalog: Catalog | null): InventoryRow {
+  const id = quality === 'COMMON' ? itemId : `${itemId}#${quality}`;
+  const item = catalog?.items.find((i) => i.id === itemId);
+  if (!item) return { id, itemId, quality, name: itemId, type: 'UNKNOWN', quantity, unitGrams: null, totalGrams: null, toolTag: null };
+  return { id, itemId, quality, name: item.name, type: item.type, quantity, unitGrams: item.weightGrams, totalGrams: item.weightGrams * quantity, toolTag: item.toolTag };
+}
+
+/** Uma linha por pilha (item, qualidade); sem pilhas (servidor anterior à Forja), uma por item, tudo Comum. */
+export function inventoryRows(inventory: Readonly<Record<string, number>>, catalog: Catalog | null, stacks?: readonly InventoryStack[]): InventoryRow[] {
+  const source = stacks ?? Object.entries(inventory).map(([itemId, quantity]) => ({ itemId, quality: 'COMMON' as const, quantity }));
+  return source.filter((s) => s.quantity > 0).map((s) => row(s, catalog));
 }
 
 const byName = (a: InventoryRow, b: InventoryRow) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });

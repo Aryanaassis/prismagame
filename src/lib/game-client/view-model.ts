@@ -13,7 +13,7 @@ export function formatSkill(value: number): string {
   return (value / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta' };
+const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', crafting: 'Artesania' };
 
 /** Nome da skill para o jogador; id desconhecido aparece cru (nunca some). */
 export function skillLabel(skillId: string): string {
@@ -47,6 +47,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   NOT_ADJACENT: 'Só é possível mover para um hexágono vizinho.',
   NO_SUCH_TILE: 'Esse hexágono não existe.',
   REQUIRES_VESSEL: 'É preciso uma embarcação para entrar na água.',
+  SKILL_TOO_LOW: 'Sua habilidade ainda é baixa para esta receita.',
+  MISSING_INPUTS: 'Faltam materiais para esta receita.',
+  UNKNOWN_RECIPE: 'Esta receita não existe mais.',
   INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
   EMAIL_TAKEN: 'Este e-mail já está em uso.',
   NAME_TAKEN: 'Este nome já está em uso.',

@@ -67,7 +67,7 @@ function SidePanes(props: SidePanesProps) {
         )}
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
-        <InventoryScreen character={character} catalog={catalog} />
+        <InventoryScreen character={character} catalog={catalog} now={now} onCraft={(id) => void session.craft(id)} />
       </div>
       <div data-testid="pane-skills" className={paneClass(screen, 'skills')}>
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />

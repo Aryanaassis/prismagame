@@ -15,6 +15,9 @@ describe('createGameApi', () => {
     const api = createGameApi(fakeFetch(202, { jobId: 'j', completesAt: 5 }, calls));
     expect(await api.gather('c/1', 'wood', { q: 0, r: 0 })).toEqual({ ok: true, data: { jobId: 'j', completesAt: 5 } });
     expect(calls[0]?.url).toBe('/v1/characters/c%2F1/actions/gather');
+    await api.craft('c/1', 'stone-axe');
+    expect(calls[1]).toMatchObject({ url: '/v1/characters/c%2F1/actions/craft' });
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ recipeId: 'stone-axe' });
     expect(calls[0]?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ resourceId: 'wood', target: { q: 0, r: 0 } });
   });

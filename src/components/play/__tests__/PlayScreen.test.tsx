@@ -1,6 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
 import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
+
+/** Ações Ativas do painel do Mapa (o Inventário repete a mesma região enquanto há ação; o jsdom não esconde o painel inativo). */
+const activeOnMapPane = () => within(screen.getByTestId('pane-map'));
+const activeOnMap = () => within(screen.getByTestId('pane-map')).getByRole('region', { name: 'Ações Ativas' });
 
 describe('PlayScreen', () => {
   afterEach(() => {
@@ -108,8 +112,8 @@ describe('PlayScreen', () => {
     const { rerender } = render(<PlayScreen session={s} />);
     expect(screen.getByText('reconectando…')).toBeInTheDocument();
     // servidor antigo, sem startedAt: só o tempo restante, sem barra (spec 004, casos de borda)
-    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Viajando para Q 1, R 0faltam 2,5 s');
-    expect(screen.queryByRole('progressbar', { name: /^Progresso de/ })).toBeNull();
+    expect(activeOnMap()).toHaveTextContent('Viajando para Q 1, R 0faltam 2,5 s');
+    expect(activeOnMapPane().queryByRole('progressbar', { name: /^Progresso de/ })).toBeNull();
     expect(screen.getByText('gema')).toBeInTheDocument();
     expect(screen.getByText('alquimia')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Fechar'));
@@ -119,8 +123,8 @@ describe('PlayScreen', () => {
     const late = { ...s.character!, activeJob: gathering };
     rerender(<PlayScreen session={{ ...s, character: late }} />);
     // sem catálogo, o rótulo cai no genérico; relógio além do fim: barra cheia e "concluindo"
-    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Coletandoconcluindo…');
-    expect(screen.getByRole('progressbar', { name: 'Progresso de Coletando' })).toHaveAttribute('aria-valuenow', '100');
+    expect(activeOnMap()).toHaveTextContent('Coletandoconcluindo…');
+    expect(activeOnMapPane().getByRole('progressbar', { name: 'Progresso de Coletando' })).toHaveAttribute('aria-valuenow', '100');
     // a barra de peso também informa o valor ao leitor de tela (o wrapper do shadcn engolia `value`)
     expect(screen.getByRole('progressbar', { name: 'Peso do inventário' })).toHaveAttribute('aria-valuenow');
     act(() => {
@@ -133,8 +137,8 @@ describe('PlayScreen', () => {
     jest.useFakeTimers().setSystemTime(1_000_000);
     const job = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, startedAt: 999_000, completesAt: 1_003_000 };
     render(<PlayScreen session={session({ character: { ...HERO, activeJob: job } })} />);
-    expect(screen.getByRole('region', { name: 'Ações Ativas' })).toHaveTextContent('Coletando Madeirafaltam 3,0 s');
-    expect(screen.getByRole('progressbar', { name: 'Progresso de Coletando Madeira' })).toHaveAttribute('aria-valuenow', '25');
+    expect(activeOnMap()).toHaveTextContent('Coletando Madeirafaltam 3,0 s');
+    expect(activeOnMapPane().getByRole('progressbar', { name: 'Progresso de Coletando Madeira' })).toHaveAttribute('aria-valuenow', '25');
   });
 
   it('conclusão vira notificação que some em 4 s e fica no diário; início de ação só no diário', () => {

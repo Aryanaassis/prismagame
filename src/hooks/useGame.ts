@@ -148,10 +148,20 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
     lastEvent: feed.lastEvent,
     events: feed.events,
     ...account,
-    gather: (resourceId: string) => command((id) => api.gather(id, resourceId, world.character?.position ?? { q: 0, r: 0 })),
+    ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),
+    dismissError: () => setError(null),
+  };
+}
+
+type Command = (send: (id: string) => Promise<ApiResult<unknown>>) => Promise<void>;
+
+/** Intenções do jogador: o servidor valida cada uma (coleta no hexágono onde o personagem está). */
+function actionCommands(api: GameApi, command: Command, position: Axial) {
+  return {
+    gather: (resourceId: string) => command((id) => api.gather(id, resourceId, position)),
+    craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial) => command((id) => api.move(id, target)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
-    dismissError: () => setError(null),
   };
 }
 

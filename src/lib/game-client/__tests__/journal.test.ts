@@ -2,7 +2,11 @@ import { JOURNAL_MAX, appendEvent, journalEntry, jobLabel } from '../journal';
 import type { Catalog, GameEvent } from '../protocol';
 
 const catalog = {
-  items: [{ id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null }],
+  items: [
+    { id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null },
+    { id: 'stone-axe', name: 'Machado de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' },
+  ],
+  recipes: [{ id: 'stone-axe', name: 'Machado de Pedra', skillId: 'crafting', outputItemId: 'stone-axe' }],
   resources: [{ id: 'wood-node', itemId: 'wood', requiredSkillId: 'woodcutting', requiredToolTag: 'axe' }],
   biomes: [],
   moveTimeMs: 3000,
@@ -60,6 +64,34 @@ describe('diário e notificações (spec 004 FR-011)', () => {
     expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: {} }), catalog)?.text).toBe('Ação cancelada');
   });
 
+  describe('criação (spec 005 FR-011)', () => {
+    const crafted = (over: Record<string, unknown>) => event({ payload: { recipeId: 'stone-axe', itemId: 'stone-axe', success: true, quality: 'EXCELLENT', quantity: 1, skillGain: 1, ...over } });
+
+    it('sucesso: "+1 Machado de Pedra (Excelente)" e a subida de Artesania', () => {
+      expect(journalEntry(crafted({}), catalog)).toMatchObject({ tone: 'success', text: '+1 Machado de Pedra (Excelente) · Artesania +0,1', notify: true });
+      expect(journalEntry(crafted({ quality: 'COMMON', skillGain: 0 }), catalog)?.text).toBe('+1 Machado de Pedra (Comum)');
+    });
+
+    it('falha: avisa e ainda conta a skill (DEC-56 Q5)', () => {
+      expect(journalEntry(crafted({ success: false, quality: null, quantity: 0 }), catalog)).toMatchObject({
+        tone: 'warning',
+        text: 'A criação de Machado de Pedra falhou · Artesania +0,1',
+        notify: true,
+      });
+    });
+
+    it('início e cancelamento com devolução dos insumos', () => {
+      expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { recipeId: 'stone-axe', itemId: 'stone-axe', completesAt: 9 } }), catalog)?.text).toBe('Começou: criar Machado de Pedra');
+      const refunded = [{ itemId: 'wood', quality: 'COMMON', quantity: 2 }];
+      expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'OFFLINE', refunded } }), catalog)?.text).toBe('Ação cancelada: o personagem saiu do jogo · insumos devolvidos');
+      expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'WORLD_REGENERATED' } }), catalog)?.text).toBe('Ação cancelada: o mundo foi regenerado');
+    });
+
+    it('sem catálogo, usa os ids', () => {
+      expect(journalEntry(crafted({ skillGain: 0 }), null)?.text).toBe('+1 stone-axe (Excelente)');
+    });
+  });
+
   it('payload que não se reconhece não vira entrada', () => {
     expect(journalEntry(event({ payload: { algo: 1 } }), catalog)).toBeNull();
     expect(journalEntry(event({ type: 'ACTION_STARTED', payload: {} }), catalog)).toBeNull();
@@ -81,5 +113,7 @@ describe('diário e notificações (spec 004 FR-011)', () => {
     expect(jobLabel({ jobId: 'j', type: 'GATHER', resourceId: 'wood-node', target: { q: 0, r: 0 }, completesAt: 1 }, catalog)).toBe('Coletando Madeira');
     expect(jobLabel({ jobId: 'j', type: 'GATHER', resourceId: null, target: { q: 0, r: 0 }, completesAt: 1 }, null)).toBe('Coletando');
     expect(jobLabel({ jobId: 'j', type: 'MOVE', resourceId: null, target: { q: -1, r: 2 }, completesAt: 1 }, catalog)).toBe('Viajando para Q −1, R 2');
+    expect(jobLabel({ jobId: 'j', type: 'CRAFT', resourceId: null, recipeId: 'stone-axe', target: { q: 0, r: 0 }, completesAt: 1 }, catalog)).toBe('Criando Machado de Pedra');
+    expect(jobLabel({ jobId: 'j', type: 'CRAFT', resourceId: null, recipeId: 'nova', target: { q: 0, r: 0 }, completesAt: 1 }, catalog)).toBe('Criando nova');
   });
 });

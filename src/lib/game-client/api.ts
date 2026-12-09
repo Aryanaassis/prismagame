@@ -47,6 +47,8 @@ export interface GameApi {
   character(id: string): Promise<ApiResult<CharacterState>>;
   viewport(id: string, radius: number): Promise<ApiResult<Viewport>>;
   gather(id: string, resourceId: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Criação (spec 005): o servidor valida e retira os insumos. */
+  craft(id: string, recipeId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   move(id: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
@@ -64,6 +66,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     character: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}`),
     viewport: (id, radius) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/viewport?radius=${radius}`),
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
+    craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, { target }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };

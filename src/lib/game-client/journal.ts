@@ -3,6 +3,7 @@
  * WebSocket + catálogo → texto. O estado continua vindo do servidor; o diário só narra o que aconteceu.
  */
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
+import { qualityLabel } from './craft-view';
 import { formatCoord, skillLabel } from './view-model';
 
 /** Entradas guardadas na sessão. PROVISÓRIO (spec 004 Q3). */
@@ -24,6 +25,7 @@ export interface JournalEntry {
 const CANCEL_REASONS: Readonly<Record<string, string>> = {
   TARGET_GONE: 'o alvo não existe mais',
   OFFLINE: 'o personagem saiu do jogo',
+  WORLD_REGENERATED: 'o mundo foi regenerado',
 };
 
 const coordText = formatCoord;
@@ -38,19 +40,34 @@ function resourceInfo(resourceId: unknown, catalog: Catalog | null) {
   return { item: resource ? itemName(resource.itemId, catalog) : null, skill: resource?.requiredSkillId ?? null };
 }
 
+/** " · Lenhador +0,1": skillGain vem em décimos, como o valor armazenado (formatSkill: 100 → 10,0). */
+function gainText(skillGain: unknown, skill: string | null): string {
+  if (typeof skillGain !== 'number' || skillGain <= 0 || !skill) return '';
+  return ` · ${skillLabel(skill)} +${(skillGain / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}`;
+}
+
+const recipeOf = (recipeId: unknown, catalog: Catalog | null) => catalog?.recipes?.find((r) => r.id === recipeId);
+
+/** Criação concluída (spec 005 FR-011): o item com a qualidade, ou o aviso de falha; a skill sobe nos dois casos. */
+function craftedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
+  const name = itemName(String(payload.itemId), catalog);
+  const gain = gainText(payload.skillGain, recipeOf(payload.recipeId, catalog)?.skillId ?? null);
+  if (payload.success !== true) return { tone: 'warning', text: `A criação de ${name} falhou${gain}` };
+  return { tone: 'success', text: `+${String(payload.quantity)} ${name} (${qualityLabel(String(payload.quality))})${gain}` };
+}
+
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
   if (typeof payload.itemId !== 'string' || typeof payload.quantity !== 'number') return null;
+  if (typeof payload.recipeId === 'string') return craftedText(payload, catalog);
   const name = itemName(payload.itemId, catalog);
   if (payload.quantity === 0) return { tone: 'info', text: `A coleta de ${name} não rendeu nada` };
-  const { skill } = resourceInfo(payload.resourceId, catalog);
-  // skillGain vem em décimos, como o valor armazenado (formatSkill: 100 → 10,0).
-  const gain = typeof payload.skillGain === 'number' && payload.skillGain > 0 && skill ? ` · ${skillLabel(skill)} +${(payload.skillGain / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}` : '';
-  return { tone: 'success', text: `+${payload.quantity} ${name}${gain}` };
+  return { tone: 'success', text: `+${payload.quantity} ${name}${gainText(payload.skillGain, resourceInfo(payload.resourceId, catalog).skill)}` };
 }
 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
+  if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
   return `Começou: coletar ${resourceInfo(payload.resourceId, catalog).item ?? payload.resourceId}`;
 }
@@ -59,7 +76,8 @@ export function journalEntry(event: GameEvent, catalog: Catalog | null): Journal
   const base = { id: event.eventId, at: event.occurredAt };
   if (event.type === 'ACTION_CANCELLED') {
     const reason = typeof event.payload.reason === 'string' ? CANCEL_REASONS[event.payload.reason] : undefined;
-    return { ...base, tone: 'warning', text: reason ? `Ação cancelada: ${reason}` : 'Ação cancelada', notify: true };
+    const refunded = Array.isArray(event.payload.refunded) && event.payload.refunded.length > 0 ? ' · insumos devolvidos' : '';
+    return { ...base, tone: 'warning', text: `${reason ? `Ação cancelada: ${reason}` : 'Ação cancelada'}${refunded}`, notify: true };
   }
   if (event.type === 'ACTION_STARTED') {
     const text = startedText(event.payload, catalog);
@@ -78,6 +96,7 @@ export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameE
 /** Rótulo da ação ativa no painel de Ações Ativas. */
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.target)}`;
+  if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();
   const { item } = resourceInfo(job.resourceId, catalog);
   return item ? `Coletando ${item}` : 'Coletando';
 }

@@ -25,6 +25,8 @@ export interface ActiveJob {
   readonly jobId: string;
   readonly type: string;
   readonly resourceId: string | null;
+  /** Receita em criação (CRAFT, spec 005). Opcional: servidores anteriores à Forja não mandam. */
+  readonly recipeId?: string | null;
   readonly target: Axial;
   /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
   readonly startedAt?: number;
@@ -79,6 +81,27 @@ export interface CatalogResource {
   readonly requiredToolTag: string | null;
 }
 
+/** Receita do servidor (spec 005 FR-001). Skills em ×10, como no resto do protocolo. */
+export interface CatalogRecipe {
+  readonly id: string;
+  readonly name: string;
+  readonly skillId: string;
+  readonly difficulty: number;
+  readonly minSkill: number;
+  readonly inputs: Readonly<Record<string, number>>;
+  readonly outputItemId: string;
+  readonly outputQuantity: number;
+  readonly baseTimeMs: number;
+  readonly requiredToolTag: string | null;
+  readonly gainChance: number;
+  readonly gainAmount: number;
+}
+
+/** Parâmetros PROVISÓRIOS da chance de sucesso (DEC-56 Q1), publicados pelo servidor: o cliente só estima. */
+export interface CraftRules {
+  readonly successChance: { readonly base: number; readonly perPoint: number; readonly min: number; readonly max: number };
+}
+
 /** Bioma do conteúdo do servidor (spec 003 FR-004): base da estimativa do passo e da recusa na água. */
 export interface CatalogBiome {
   readonly id: string;
@@ -93,6 +116,9 @@ export interface Catalog {
   readonly biomes: readonly CatalogBiome[];
   /** Tempo base de um passo; a duração efetiva é a calculada pelo servidor. */
   readonly moveTimeMs: number;
+  /** Receitas e regras de criação (spec 005). Opcionais: servidores anteriores à Forja não mandam. */
+  readonly recipes?: readonly CatalogRecipe[];
+  readonly craftRules?: CraftRules;
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
