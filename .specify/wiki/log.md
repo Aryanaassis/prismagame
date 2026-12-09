@@ -129,3 +129,16 @@
 - CI do GitHub **verde nos 3 jobs** ([run 48161239433](https://github.com/Aryanaassis/prismagame/actions/runs/48161239433)): T-105 (PostgreSQL real), T-302 (Redis/BullMQ real), T-305 (imagem e Compose) e T-501 cumpridas (`fe626c6`).
 - **Spec 001 concluída**: tasks e plano em DONE. Os 4 critérios de saída da Fase I (Manifesto Cap. VI) têm evidência; a aceitação formal da Alfa é do PO. Única pendência: T-006 (trocar as chaves Pixellab e Brave e renomear a variável), ação do PO.
 - Em observação: falha intermitente da suíte do servidor (RT01-3), sem reprodução desde então, inclusive na CI. Pendente reportar ao repositório do Gaunlet: as aspas do `ci.mjs` e as limitações do A1/S1.
+
+## 2026-12-08 — Arqueologia ao vivo: causa do 404 e estudo 19 (interface)
+
+- O servidor do workspace "Prismma Game" foi ligado: `npm ci` em `Firebase_Arqueologia/` e `next dev` em `:9003`, que reproduz o 404 histórico.
+- **Causa do 404:** a pasta `app/` criada na raiz em 04/10/2025 tem prioridade sobre `src/app/` no Next e não tem `page.tsx`. Os commits do erro ("PageNotFoundError…", "Aparentemente a pagina inicial sumiu") são os mesmos que a criaram. Uma cópia sem ela (`Firebase_Arqueologia/_vivo/`, fora do git) serve o jogo em `:9004`.
+- **Estudo 19** (`docs/study/19-interface-arqueologia-ao-vivo.md`), a pedido do PO: leitura de ~2.500 linhas de interface e visita ao vivo em desktop e a 390 px. São 18 achados, entre eles:
+  - arrastar sobre os hexes não move o mapa;
+  - a roda faz zoom e rola a página ao mesmo tempo;
+  - o tempo prometido mentia (126 s × 50 s), porque o cliente e o servidor usavam fórmulas diferentes;
+  - o mapa vem por último no celular, numa página de 2.329 px.
+  Propostas P1–P13 contra o Manifesto Cap. III, sugestão de spec 004 ("Cockpit do `/play`") e 4 perguntas ao PO, entre elas a orientação dos hexes (*flat-top*, cânone antigo, × *pointy-top*, no `/play`).
+- Precaução: o `.env` da cópia (chave Gemini) foi desligado antes da visita, porque cada ação do jogo antigo chama o Gemini duas vezes.
+- Correção minha antes de publicar: eu tinha escrito que a regra `body { background: #0b1020 }` sobrepunha o tema do `/play`. É falso: a classe `bg-background` do `<body>` vence pela especificidade, e a regra é só resto morto.

@@ -198,3 +198,4 @@ A leitura completa (blueprint, 4 planos, 18 specs) mostra uma visão coerente, m
 - Por ordem do PO (DEC-25), a escavação do Firebase para aqui: os outros 8 workspaces não serão baixados.
 - O workspace "Prismma Game" ficou **desarquivado** (o menu do Studio não oferece arquivar; o Studio arquiva por inatividade).
 - Fora de escopo, por indicação do PO: as pastas locais `D:\PRISMMA`, `D:\PRISMMA_DEF` e `D:\PRISMMA_FIREBASE` são de outro projeto.
+- **Causa do 404 (2026-12-08):** a pasta `app/` criada na raiz em 04/10/2025 (commits `7be78e7` a `2d90ba4`) tem prioridade sobre `src/app/` no Next e não tem `page.tsx`. Sem ela, o jogo abre. Visita ao vivo e lições de interface no [estudo 19](19-interface-arqueologia-ao-vivo.md).
