@@ -267,3 +267,9 @@
 - Sem conseguir redimensionar a janela do Chrome, a prova em celular usou um Chrome separado com emulação de dispositivo (390×844 e 390×544) por depuração remota.
 - Em 390×844: fluxo completo (caçar, relato, vida caindo e subindo sozinha, caça reaberta sozinha, Gibão, golpe do Javali de 6 para 5) e tela única medida em todos os estados.
 - Achado com o PO: em 390×544 o mapa cai para 28 px durante a caçada e as notificações se empilham sobre o menu. Q16 reforçada: com a vida no mínimo (30), o Javali vence quase sempre.
+
+## 2026-12-09 — Mapa em celular baixo corrigido
+
+- Pedido do PO. No celular o painel do Mapa tinha a altura do conteúdo e o mapa ficava com o resto: em 390×544, 28 px durante a caçada. Agora o mapa guarda 45% da coluna e o painel rola por dentro.
+- Medido com `ferramentas/celular.mjs` em seis aparelhos: 390×544 foi para 178 px; os aparelhos altos e o desktop ficaram como antes; nenhuma página rola.
+- Fica com o PO: as notificações empilhadas cobrindo o menu no celular.

@@ -95,7 +95,7 @@ Cenário: recusas
 - [x] SC-002: contrato de repositório (memória e PostgreSQL) para criaturas, job HUNT, vida e resolução idempotente; servidor com cobertura ≥ 95% linhas / ≥ 90% ramos
 - [x] SC-003: alcançabilidade (FR-010) verde no `alpha.json` e vermelha num conteúdo de exemplo com criatura impossível ou material sem fonte
 - [x] SC-004: conservação: o loot entra uma vez só, mesmo com resolução repetida ou concorrente
-- [x] SC-005: prova ao vivo, desktop e 390 px: criar a arma → caçar → ver o relato e a vida cair → ver a vida voltar → criar a armadura com o material → caçar de novo com resultado melhor; tela única medida (DEC-55). **Provado no desktop e em 390×844 (T-701).** Em 390×544 a tela não rola, mas o mapa fica com 28 px durante a caçada (achado de interface, com o PO)
+- [x] SC-005: prova ao vivo, desktop e 390 px: criar a arma → caçar → ver o relato e a vida cair → ver a vida voltar → criar a armadura com o material → caçar de novo com resultado melhor; tela única medida (DEC-55). **Provado no desktop e em 390×844 (T-701).** Em 390×544 o mapa caía para 28 px durante a caçada; corrigido (mapa com 45% da coluna, 178 px)
 - [x] SC-006: `npm run ci` PASS, Gauntlet e catraca sem regressão, `next build` verde
 
 ## Key Entities (arquivos tocados, previsão)

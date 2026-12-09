@@ -50,15 +50,17 @@ interface SidePanesProps {
 }
 
 /**
- * Painel ao lado do mapa: uma tela por vez (DEC-55). `overflow-y-auto` é só rede de segurança: com a página fixa,
- * um painel mais alto que a janela ficaria inalcançável; nas medições ao vivo ele nunca chega a rolar.
+ * Painel ao lado do mapa: uma tela por vez (DEC-55). No celular, na tela Mapa, ele tem a altura do conteúdo, mas
+ * encolhe quando o mapa chega à altura mínima (45%) e então rola por dentro: a lista de ações do hexágono cresce com
+ * o conteúdo do bioma (coletas e criaturas). Medido no T-701 da spec 006: com `shrink-0`, em 390×544, o mapa caía
+ * para 28 px durante a caçada. Em celular alto e no desktop o painel cabe inteiro e não rola.
  */
 function SidePanes(props: SidePanesProps) {
   const { screen, session, character, current, journal, now } = props;
   const { catalog } = session;
   const onMap = screen === 'map';
   return (
-    <aside className={`flex min-h-0 flex-col overflow-y-auto ${onMap ? 'shrink-0' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
+    <aside className={`flex min-h-0 flex-col overflow-y-auto ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
       <div data-testid="pane-map" className={paneClass(screen, 'map')}>
         <ActiveActions character={character} catalog={catalog} now={now} />
         {current && catalog ? (
@@ -104,13 +106,13 @@ interface WorldProps {
   intro: boolean;
 }
 
-/** O mapa: no celular só na tela Mapa; no desktop sempre à vista, à esquerda (DEC-55). */
+/** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
   const { onMap, character, tiles, selected, onSelect, intro } = props;
   return (
     <section
       aria-label="Mundo"
-      className={`${onMap ? 'flex' : 'hidden'} min-h-0 flex-1 rounded-lg border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
+      className={`${onMap ? 'flex' : 'hidden'} min-h-[45%] flex-1 rounded-lg lg:min-h-0 border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
     >
       <HexMap
         tiles={tiles}

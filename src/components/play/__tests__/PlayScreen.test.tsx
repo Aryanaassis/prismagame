@@ -212,6 +212,20 @@ describe('PlayScreen', () => {
   });
 
 
+  it('celular baixo (achado do T-701 da spec 006): o mapa guarda altura mínima e o menu rola dentro do painel', () => {
+    render(<PlayScreen session={session()} />);
+    // medido em 390×544: com o painel do tamanho do conteúdo, o mapa caía para 28 px durante a caçada
+    const world = screen.getByRole('region', { name: 'Mundo' });
+    expect(world).toHaveClass('min-h-[45%]', 'lg:min-h-0');
+    const panel = screen.getByTestId('pane-map').parentElement as HTMLElement;
+    // o painel encolhe (sem shrink-0) e rola por dentro; no Mapa ele não cresce além do conteúdo
+    expect(panel).not.toHaveClass('shrink-0');
+    expect(panel).toHaveClass('min-h-0', 'overflow-y-auto');
+    // nas outras telas o painel ocupa tudo, como antes
+    fireEvent.click(screen.getByRole('button', { name: 'Inventário' }));
+    expect(panel).toHaveClass('flex-1');
+  });
+
   it('caça (spec 006 FR-013): vida na barra de status, Caçar no menu do hexágono com risco e motivo, Ações Ativas', () => {
     jest.useFakeTimers({ now: 0 });
     const hunts = {
