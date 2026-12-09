@@ -19,12 +19,23 @@ export class MemoryGameQueries implements GameQueries {
     const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
     return {
       items: Object.entries(state.items)
-        .map(([id, i]) => ({ id, name: i.name ?? id, type: i.type ?? (i.toolTag ? 'TOOL' : 'RESOURCE'), weightGrams: i.weightGrams, toolTag: i.toolTag ?? null, toolSpeed: i.toolSpeed ?? null }))
+        .map(([id, i]) => ({
+          id,
+          name: i.name ?? id,
+          type: i.type ?? (i.toolTag ? 'TOOL' : 'RESOURCE'),
+          weightGrams: i.weightGrams,
+          toolTag: i.toolTag ?? null,
+          toolSpeed: i.toolSpeed ?? null,
+          weaponDamage: i.weaponDamage ?? null,
+          weaponAttribute: i.weaponAttribute ?? null,
+          armorValue: i.armorValue ?? null,
+        }))
         .sort(byId),
       resources: Object.values(state.resources)
         .map((r) => ({ id: r.id, itemId: r.itemId, requiredSkillId: r.requiredSkillId, requiredToolTag: r.requiredToolTag }))
         .sort(byId),
       recipes: Object.values(state.recipes).sort(byId),
+      creatures: Object.values(state.creatures).sort(byId),
     };
   }
 
@@ -50,7 +61,7 @@ export class MemoryGameQueries implements GameQueries {
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
       health: c.health,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
     };
   }
 

@@ -9,6 +9,7 @@ import type { GameStore, UnitOfWork } from '../../application/ports';
 import { MemoryAdminStore } from './memory-admin-store';
 import { MemoryGameStore } from './memory-store';
 import type { RecipeDefinition } from '../../domain/content';
+import type { CreatureContent } from '../../domain/game-content';
 import { type MemoryState, type MemoryWorldSeed, stateFromSeed, tileKey } from './memory-state';
 
 export type { MemoryWorldSeed } from './memory-state';
@@ -54,6 +55,11 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
   /** Operação de designer: troca uma receita do catálogo (a criação em andamento segue com a do início, FR-015). */
   replaceRecipe(recipe: RecipeDefinition): void {
     this.state.recipes[recipe.id] = recipe;
+  }
+
+  /** Edição de criatura no conteúdo, para os testes de mundo vivo (spec 006 FR-014). */
+  replaceCreature(creature: CreatureContent): void {
+    this.state.creatures[creature.id] = creature;
   }
 
   removeTile(coord: Axial): void {

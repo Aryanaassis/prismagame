@@ -35,7 +35,14 @@
 
 ## Incremento 4 — Ação HUNT no servidor
 
-- [ ] T-401: job HUNT, início, resolução, cancelamento, eventos, rota, catálogo; conservação (SC-004)
+- [x] T-401: job HUNT, início, resolução, cancelamento, eventos, rota, catálogo; conservação (SC-004)
+  - Evidência (2026-12-09): testes antes (`hunt-flow.test.ts`, vermelho por módulo inexistente; contratos e HTTP escritos junto), depois verdes. Migração 014: `creature_definitions` e `action_jobs.hunt`, com a regra de que todo HUNT tem o retrato e nenhum outro tipo tem. O job guarda a criatura e o caçador do início (skills, vida regenerada até ali, melhor arma e armadura com a qualidade); a vida é fixada no início e não regenera durante a caçada (a leitura mostra `fullAt` null). A resolução só simula, com a semente do job: loot Comum só na vitória, Combate e Defesa, vida gravada, evento com o relato (resultado, ticks, golpes, dano levado, vida, loot, ganhos). Offline: cancela sem loot e sem mexer na vida (Q10)
+  - Provado nos testes: retrato no job; vida regenerada até o início; armadura Excelente ×1,15; recusas (FORBIDDEN, CHARACTER_NOT_FOUND, UNKNOWN_CREATURE, CREATURE_NOT_HERE, TOO_WOUNDED, OVERWEIGHT, BUSY) sem efeito colateral; vitória com números exatos (5 golpes de 8 derrubam o Javali no tick 9; 4 × 6 de dano levado; vida 76); derrota com vida 1; mundo vivo (criatura editada no meio da caçada não muda o resultado); mesma semente, mesmo relato; SC-004 (três resoluções concorrentes, uma vence, loot uma vez; falha no meio desfaz e o reconciliador conclui)
+  - Contratos (memória e PostgreSQL/PGlite): `getCreature`, `listCreatures`, `gearOf` (armas e armaduras por pilha e qualidade), job HUNT guardado e devolvido; catálogo com criaturas e números de combate dos itens; job ativo com `creatureId`; o Editor de Itens preserva arma e armadura ao editar (os campos chegam ao editor no T-601)
+  - HTTP: `POST /v1/characters/:id/actions/hunt` (202, 422 com o motivo, 409 BUSY, 400 fora do esquema, 401) e `GET /v1/characters/:id/hunts` (criaturas do bioma do hexágono com a faixa de risco, a duração e o motivo quando não dá); catálogo com as criaturas
+  - Pendências para o T-601 (editor): o grafo do Editor de Receitas não traz criaturas; a recusa de peso do Editor de Itens conta criações em andamento, mas ainda não o pior caso de loot das caçadas em andamento
+  - Achado para o PO (Q14, nova): o personagem nasce numa Montanha; a Floresta mais próxima fica a 9 hexágonos do nascimento e a Planície a 11. Para caçar, o personagem novo precisa andar até lá. Nada foi mudado
+  - Servidor 622 testes (36 pulados: os de PostgreSQL real e latência isolada, que crescem com os contratos), 99,05% linhas / 94,34% ramos; `start-hunt.ts` 100%; `tsc` limpo; `npm run ci` PASS (417), Gauntlet 0 regressões
 
 ## Incremento 5 — `/play`
 

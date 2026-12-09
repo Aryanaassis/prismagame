@@ -5,7 +5,9 @@
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
+import type { ArmorInstance, AttributeId, WeaponInstance } from '../../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import type { CreatureContent } from '../../domain/game-content';
 import type { InventoryStack } from '../../domain/craft';
 import type { CharacterSkill } from '../../domain/skills';
 import type { AuditEntry } from '../../application/admin-ports';
@@ -13,7 +15,7 @@ import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, toCharacter, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -121,9 +123,12 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10)`,
-      [job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt, job.craft ? JSON.stringify(job.craft) : null],
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11)`,
+      [
+        job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
+        job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null,
+      ],
     );
   }
 
@@ -175,6 +180,31 @@ export class PgGameStore implements GameStore {
   async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
     const { rows } = await this.tx.query<RecipeRow>(`${RECIPE_SELECT} WHERE rd.id = $1`, [recipeId]);
     return rows[0] ? toRecipe(rows[0]) : null;
+  }
+
+  async getCreature(creatureId: string): Promise<CreatureContent | null> {
+    const { rows } = await this.tx.query<CreatureRow>(`${CREATURE_SELECT} WHERE id = $1`, [creatureId]);
+    return rows[0] ? toCreature(rows[0]) : null;
+  }
+
+  async listCreatures(): Promise<CreatureContent[]> {
+    const { rows } = await this.tx.query<CreatureRow>(`${CREATURE_SELECT} ORDER BY id`);
+    return rows.map(toCreature);
+  }
+
+  async gearOf(characterId: string): Promise<{ weapons: WeaponInstance[]; armors: ArmorInstance[] }> {
+    // ordem por item e qualidade (a mesma da memória)
+    const { rows } = await this.tx.query<{ quality: Quality; damage: number | null; attribute: AttributeId | null; armor: number | null }>(
+      `SELECT ci.quality, (i.effects->>'weapon_damage')::float8 AS damage, i.effects->>'weapon_attribute' AS attribute, (i.effects->>'armor_value')::float8 AS armor
+         FROM character_inventory ci JOIN items i ON i.id = ci.item_id
+        WHERE ci.character_id = $1 AND ci.quantity > 0 AND (i.effects ? 'weapon_damage' OR i.effects ? 'armor_value')
+        ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)`,
+      [characterId],
+    );
+    return {
+      weapons: rows.flatMap((r) => (r.damage !== null && r.attribute !== null ? [{ damage: r.damage, attribute: r.attribute, quality: r.quality }] : [])),
+      armors: rows.flatMap((r) => (r.armor !== null ? [{ armor: r.armor, quality: r.quality }] : [])),
+    };
   }
 
   async inventoryOf(characterId: string): Promise<InventoryStack[]> {

@@ -1,6 +1,7 @@
 import { MemoryUnitOfWork, type MemoryWorldSeed } from '../../src/adapters/memory/memory-unit-of-work';
 import type { Clock, IdGenerator, JobScheduler } from '../../src/application/ports';
 import type { RecipeDefinition, ResourceDefinition } from '../../src/domain/content';
+import type { CreatureContent } from '../../src/domain/game-content';
 import { seededRng } from '../../src/domain/random';
 
 export const WOOD: ResourceDefinition = {
@@ -29,6 +30,25 @@ export const ROUGH_AXE: RecipeDefinition = {
   baseTimeMs: 8_000,
   requiredToolTag: 'hammer',
   gainChance: 1,
+  gainAmount: 1,
+};
+
+/** Criatura de teste (os números da Q9, spec 006): o Javali Selvagem, na Floresta. */
+export const BOAR: CreatureContent = {
+  id: 'wild-boar',
+  name: 'Javali Selvagem',
+  biomes: ['FOREST'],
+  skill: 50,
+  health: 40,
+  damage: 6,
+  attribute: 10,
+  armor: 0,
+  huntTimeMs: 12_000,
+  loot: [
+    { itemId: 'boar-hide', chance: 1, quantity: 1 },
+    { itemId: 'raw-meat', chance: 0.5, quantity: 2 },
+  ],
+  gainChance: 0.5,
   gainAmount: 1,
 };
 
@@ -77,6 +97,7 @@ export function buildWorld(seed: Partial<MemoryWorldSeed> = {}) {
     resources: seed.resources ?? [WOOD],
     items: seed.items ?? { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
     ...(seed.recipes ? { recipes: seed.recipes } : {}),
+    ...(seed.creatures ? { creatures: seed.creatures } : {}),
   };
   const uow = new MemoryUnitOfWork(fullSeed);
   const clock = new ManualClock();

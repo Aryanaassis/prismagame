@@ -6,13 +6,14 @@ import { listMyCharacters, viewCharacter, viewport } from '../../application/que
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
 import { startCraft } from '../../application/start-craft';
+import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
-import { movementRules } from '../../domain/game-content';
+import { type CombatContent, movementRules } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
 import { statusForReason } from './errors';
-import { characterParams, craftBody, createCharacterBody, gatherBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -28,6 +29,8 @@ export interface CharacterRouteDeps {
   readonly game: StartGatherDeps & ResolveJobDeps;
   readonly accounts: AccountDeps;
   readonly template: CharacterTemplate;
+  /** Skills de ataque e defesa da caçada (spec 006 Q3), do conteúdo. */
+  readonly combat: CombatContent;
   readonly queries: GameQueries;
   readonly moveTimeMs: number;
   /** Biomas do conteúdo: catálogo do cliente e regras de movimento (spec 002 FR-007; spec 003). */
@@ -103,6 +106,28 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
+
+  app.post<{ Params: CharacterParams; Body: { creatureId: string } }>(
+    '/v1/characters/:characterId/actions/hunt',
+    { schema: { params: characterParams, body: huntBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, creatureId: request.body.creatureId };
+      const result = await startHunt({ ...deps.game, combat: deps.combat }, input);
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  // Opções de caça do hexágono onde o personagem está, com a faixa de risco (spec 006 FR-013, Q11).
+  app.get<{ Params: CharacterParams }>('/v1/characters/:characterId/hunts', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await huntOptions({ ...deps.game, combat: deps.combat }, { playerId: session.playerId, characterId: request.params.characterId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.send({ biome: result.biome, creatures: result.creatures });
+  });
 
   app.post<{ Params: CharacterParams; Body: { target: Axial } }>(
     '/v1/characters/:characterId/actions/move',

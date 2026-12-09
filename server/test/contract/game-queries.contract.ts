@@ -1,7 +1,7 @@
 /** Suíte de contrato da porta GameQueries (lado de leitura): memória e PostgreSQL DEVEM concordar. */
 import type { GameQueries, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
-import { characterSeed, ROUGH_AXE, WOOD } from '../support/world';
+import { BOAR, characterSeed, ROUGH_AXE, WOOD } from '../support/world';
 
 export type QueriesFactory = (seed: MemoryWorldSeed) => Promise<{ queries: GameQueries; uow: UnitOfWork }>;
 
@@ -63,6 +63,28 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect((await queries.getCharacter(C1))?.health).toEqual({ current: 40, max: 100, updatedAt: 1000 });
     });
 
+    it('Lei da Espada (spec 006): catálogo com criaturas e números de combate dos itens; caçada ativa traz a criatura', async () => {
+      const armed: MemoryWorldSeed = {
+        ...SEED,
+        items: { ...SEED.items, 'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' }, 'leather-jerkin': { weightGrams: 3000, armorValue: 60 }, 'boar-hide': { weightGrams: 800 }, 'raw-meat': { weightGrams: 500 } },
+        creatures: [BOAR],
+      };
+      const { queries, uow } = await factory(armed);
+      const catalog = await queries.catalog();
+      expect(catalog.creatures).toEqual([BOAR]);
+      const byId = Object.fromEntries(catalog.items.map((i) => [i.id, i]));
+      expect(byId['stone-spear']).toMatchObject({ weaponDamage: 8, weaponAttribute: 'dexterity', armorValue: null });
+      expect(byId['leather-jerkin']).toMatchObject({ weaponDamage: null, weaponAttribute: null, armorValue: 60 });
+      expect(byId.wood).toMatchObject({ weaponDamage: null, weaponAttribute: null, armorValue: null });
+
+      const hunt = { creature: BOAR, hunter: { attackSkill: 0, defenseSkill: 0, health: 100, rawDamage: 8.4, armor: 0 }, skillIds: { attack: 'combat', defense: 'defense' } };
+      await uow.run(async (s) => {
+        await s.insertJob({ id: J1, characterId: C1, type: 'HUNT', resourceId: null, target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 10, completesAt: 20, hunt });
+        await s.setCharacterBusy(C1, J1);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'HUNT', resourceId: null, recipeId: null, creatureId: 'wild-boar', target: { q: 0, r: 0 }, startedAt: 10, completesAt: 20 });
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);
@@ -92,7 +114,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         await s.insertJob({ id: J1, characterId: C1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 1_000, completesAt: 7_000 });
         await s.setCharacterBusy(C1, J1);
       });
-      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', recipeId: null, target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', recipeId: null, creatureId: null, target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
       // job CRAFT: o cliente vê qual receita está em criação (spec 005 FR-011)
       const J2 = '00000000-0000-4000-8000-0000000000f2';
       await uow.run(async (s) => {

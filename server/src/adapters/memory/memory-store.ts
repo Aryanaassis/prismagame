@@ -1,6 +1,8 @@
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import type { ArmorInstance, WeaponInstance } from '../../domain/combat';
 import type { InventoryStack } from '../../domain/craft';
+import type { CreatureContent } from '../../domain/game-content';
 import type { TileState } from '../../domain/gather';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import type { Axial } from '../../domain/hex';
@@ -146,6 +148,32 @@ export class MemoryGameStore implements GameStore {
   async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {
     this.beforeCall('getRecipe');
     return this.state.recipes[recipeId] ?? null;
+  }
+
+  async getCreature(creatureId: string): Promise<CreatureContent | null> {
+    this.beforeCall('getCreature');
+    return this.state.creatures[creatureId] ?? null;
+  }
+
+  async listCreatures(): Promise<CreatureContent[]> {
+    this.beforeCall('listCreatures');
+    return Object.values(this.state.creatures).sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  async gearOf(characterId: string): Promise<{ weapons: WeaponInstance[]; armors: ArmorInstance[] }> {
+    this.beforeCall('gearOf');
+    const stacks = inventoryStacks(this.state.inventories[characterId] ?? {});
+    const item = (id: string) => this.state.items[id];
+    return {
+      weapons: stacks.flatMap(({ itemId, quality }) => {
+        const i = item(itemId);
+        return i?.weaponDamage !== undefined && i.weaponAttribute !== undefined ? [{ damage: i.weaponDamage, attribute: i.weaponAttribute, quality }] : [];
+      }),
+      armors: stacks.flatMap(({ itemId, quality }) => {
+        const armor = item(itemId)?.armorValue;
+        return armor !== undefined ? [{ armor, quality }] : [];
+      }),
+    };
   }
 
   async inventoryOf(characterId: string): Promise<InventoryStack[]> {

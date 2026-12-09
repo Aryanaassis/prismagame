@@ -1,6 +1,7 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
-import type { ActionJob, ActionType, CraftJobData, JobStatus } from '../../domain/action-job';
+import type { ActionJob, ActionType, CraftJobData, HuntJobData, JobStatus } from '../../domain/action-job';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
+import type { CreatureContent } from '../../domain/game-content';
 import type { CharacterSkill } from '../../domain/skills';
 import type { ToolInstance } from '../../domain/quality';
 import type { CharacterRecord } from '../../application/ports';
@@ -39,6 +40,42 @@ export interface JobRow {
   created_ms: string | number;
   completes_ms: string | number;
   craft: CraftJobData | null;
+  hunt: HuntJobData | null;
+}
+
+export interface CreatureRow {
+  id: string;
+  creature_name: string;
+  biomes: string[];
+  skill: number;
+  health: number;
+  damage: number;
+  attribute: number;
+  armor: number;
+  hunt_time_ms: number;
+  loot: CreatureContent['loot'];
+  gain_chance: number;
+  gain_amount: number;
+}
+
+export const CREATURE_SELECT = `SELECT id, creature_name, biomes, skill, health, damage, attribute, armor, hunt_time_ms, loot, gain_chance, gain_amount
+  FROM creature_definitions`;
+
+export function toCreature(row: CreatureRow): CreatureContent {
+  return {
+    id: row.id,
+    name: row.creature_name,
+    biomes: row.biomes,
+    skill: row.skill,
+    health: row.health,
+    damage: row.damage,
+    attribute: row.attribute,
+    armor: row.armor,
+    huntTimeMs: row.hunt_time_ms,
+    loot: row.loot,
+    gainChance: row.gain_chance,
+    gainAmount: row.gain_amount,
+  };
 }
 
 export interface ResourceRow {
@@ -73,7 +110,7 @@ export interface RecipeRow {
 const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
   rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
@@ -126,6 +163,7 @@ export function toJob(row: JobRow): ActionJob {
     createdAt: Number(row.created_ms),
     completesAt: Number(row.completes_ms),
     ...(row.craft ? { craft: row.craft } : {}),
+    ...(row.hunt ? { hunt: row.hunt } : {}),
   };
 }
 

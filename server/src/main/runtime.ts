@@ -76,6 +76,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
+    combat: deps.content.combat,
     authRateLimiter: fixedWindowRateLimiter({ limit: 10, windowMs: 60_000, clock }),
     loginFailures: loginFailureGuard({ perAccountAndIp: 10, perAccount: 100, windowMs: 15 * 60_000, clock }),
     // Uso legítimo do cliente fica muito abaixo de 20 req/s por IP (ações são serializadas pelo BUSY).

@@ -35,8 +35,10 @@ async function ownedCharacter(queries: GameQueries, playerId: string, characterI
 export async function viewCharacter(queries: GameQueries, playerId: string, characterId: string, now: number): Promise<{ ok: true; character: PlayerCharacterView } | Denied> {
   const seen = await ownedCharacter(queries, playerId, characterId);
   if (!seen.ok) return seen;
-  const { health } = seen.character;
-  return { ok: true, character: { ...seen.character, health: { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now) } } };
+  const { health, activeJob } = seen.character;
+  // na caçada a vida fica parada (fixada no início, spec 006): fullAt null com vida abaixo do máximo = regeneração pausada
+  const view = activeJob?.type === 'HUNT' ? { current: health.current, max: health.max, fullAt: null } : { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now) };
+  return { ok: true, character: { ...seen.character, health: view } };
 }
 
 export async function viewport(

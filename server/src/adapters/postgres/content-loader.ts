@@ -8,7 +8,7 @@
 import { type GameContent, generateContentWorld, validateContent, validateWorld } from '../../domain/game-content';
 import { GENERATOR_VERSION, type GeneratedHex, type WorldGenParams, worldIdentity } from '../../domain/world-gen';
 import type { CraftJobData } from '../../domain/action-job';
-import { itemEffects, upsertRecipeRow } from './pg-admin-store';
+import { itemEffects, upsertCreatureRow, upsertRecipeRow } from './pg-admin-store';
 import { PgGameStore } from './pg-game-store';
 import type { SqlDatabase, SqlTx } from './sql';
 
@@ -119,7 +119,7 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $2, $3, $4, TRUE, $5)
          ON CONFLICT (item_key) DO UPDATE SET item_name = EXCLUDED.item_name, item_type = EXCLUDED.item_type,
            weight = EXCLUDED.weight, effects = EXCLUDED.effects`,
-      [i.id, i.name, i.type, i.weightGrams, itemEffects(i.toolTag, i.toolSpeed)],
+      [i.id, i.name, i.type, i.weightGrams, itemEffects(i)],
     );
   }
   for (const r of content.resources) {
@@ -134,6 +134,7 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
     );
   }
   for (const r of content.recipes) await upsertRecipeRow(tx, r);
+  for (const c of content.creatures) await upsertCreatureRow(tx, c);
 }
 
 const worldParams = (content: GameContent): WorldGenParams => ({ ...content.world, radius: content.worldRadius });

@@ -2,7 +2,8 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
-import type { HealthSnapshot } from '../../domain/combat';
+import type { AttributeId, HealthSnapshot } from '../../domain/combat';
+import type { CreatureContent } from '../../domain/game-content';
 import type { InventoryStack } from '../../domain/craft';
 import { parseStackKey, qualityRank } from '../../domain/quality';
 import type { ActionJob } from '../../domain/action-job';
@@ -25,6 +26,20 @@ export interface ItemDefinition {
   readonly toolSpeed?: number;
   readonly name?: string;
   readonly type?: string;
+  /** Arma e armadura (spec 006 FR-009). */
+  readonly weaponDamage?: number;
+  readonly weaponAttribute?: AttributeId;
+  readonly armorValue?: number;
+}
+
+/** Só os números de combate de um item (o Editor de Itens ainda não os edita: são preservados, spec 006 T-601). */
+export function combatFields(item: ItemDefinition | undefined): Pick<ItemDefinition, 'weaponDamage' | 'weaponAttribute' | 'armorValue'> {
+  if (!item) return {};
+  return {
+    ...(item.weaponDamage !== undefined ? { weaponDamage: item.weaponDamage } : {}),
+    ...(item.weaponAttribute !== undefined ? { weaponAttribute: item.weaponAttribute } : {}),
+    ...(item.armorValue !== undefined ? { armorValue: item.armorValue } : {}),
+  };
 }
 
 export interface CharacterRow {
@@ -51,6 +66,7 @@ export interface MemoryState {
   resources: Record<string, ResourceDefinition>;
   items: Record<string, ItemDefinition>;
   recipes: Record<string, RecipeDefinition>;
+  creatures: Record<string, CreatureContent>;
   /** Skills do conteúdo (a memória não tem tabela; sem semente, valem as que o conteúdo usa). */
   skills?: readonly string[];
   jobs: Record<string, ActionJob>;
@@ -77,6 +93,7 @@ export interface MemoryWorldSeed {
   readonly resources: readonly ResourceDefinition[];
   readonly items: Readonly<Record<string, ItemDefinition>>;
   readonly recipes?: readonly RecipeDefinition[];
+  readonly creatures?: readonly CreatureContent[];
   readonly skills?: readonly string[];
 }
 
@@ -98,7 +115,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, jobs: {}, events: [], audit: [], closedPlayers: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };
@@ -107,6 +124,7 @@ export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
   for (const t of seed.tiles) state.tiles[tileKey(t.coord)] = { ...t, resources: { ...t.resources } };
   for (const r of seed.resources) state.resources[r.id] = r;
   for (const r of seed.recipes ?? []) state.recipes[r.id] = r;
+  for (const c of seed.creatures ?? []) state.creatures[c.id] = c;
   if (seed.skills) state.skills = [...seed.skills];
   return state;
 }

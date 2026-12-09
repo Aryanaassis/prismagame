@@ -5,7 +5,7 @@ import type { RecipeDefinition } from '../../domain/content';
 import { firstBrokenLink } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
-import { type ItemDefinition, type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import { type ItemDefinition, type MemoryState, appendAuditRecord, combatFields, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 export class MemoryAdminStore implements AdminStore {
   constructor(private readonly state: MemoryState) {}
@@ -43,6 +43,7 @@ export class MemoryAdminStore implements AdminStore {
       type: item.type,
       ...(item.toolTag ? { toolTag: item.toolTag } : {}),
       ...(item.toolSpeed !== null ? { toolSpeed: item.toolSpeed } : {}),
+      ...combatFields(this.state.items[item.id]),
     };
     const items = { ...this.state.items, [item.id]: definition };
     const holds = (characterId: string) => inventoryStacks(this.state.inventories[characterId] ?? {}).some((s) => s.itemId === item.id);

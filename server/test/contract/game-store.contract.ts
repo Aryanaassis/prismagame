@@ -6,7 +6,7 @@ import type { ActionJob } from '../../src/domain/action-job';
 import type { GameStore, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { characterNameKey, characterNameSkeleton } from '../../src/domain/identity';
-import { characterSeed, ROUGH_AXE, WOOD } from '../support/world';
+import { BOAR, characterSeed, ROUGH_AXE, WOOD } from '../support/world';
 
 /** Nome com chave e esqueleto calculados como a aplicação calcula. */
 const named = (name: string) => ({ name, nameKey: characterNameKey(name), nameSkeleton: characterNameSkeleton(name) });
@@ -273,6 +273,49 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.deleteCharactersOf(P1));
       expect(await tx((s) => s.insertCharacter(novo, 3))).toBe('ACCOUNT_CLOSED');
       expect(await tx((s) => s.insertCharacter({ ...novo, playerId: uuid(902) }, 3))).toBe('OK');
+    });
+
+    describe('Lei da Espada (spec 006 incremento 4)', () => {
+      const ARMED: MemoryWorldSeed = {
+        ...SEED,
+        characters: [characterSeed(C1, { playerId: P1, inventory: { 'stone-spear': 1, 'stone-spear#MASTERWORK': 1, 'leather-jerkin#EXCELLENT': 1, wood: 1 } })],
+        items: {
+          ...SEED.items,
+          'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' },
+          'leather-jerkin': { weightGrams: 3000, armorValue: 60 },
+          'boar-hide': { weightGrams: 800 },
+          'raw-meat': { weightGrams: 500 },
+        },
+        creatures: [{ ...BOAR, id: 'wolf-pup', name: 'Filhote de Lobo' }, BOAR],
+      };
+      beforeEach(async () => {
+        uow = await factory(ARMED);
+      });
+
+      it('getCreature lê a criatura do conteúdo; desconhecida é null; listCreatures em ordem de id', async () => {
+        expect(await tx((s) => s.getCreature('wild-boar'))).toEqual(BOAR);
+        expect(await tx((s) => s.getCreature('dragao'))).toBeNull();
+        expect((await tx((s) => s.listCreatures())).map((c) => c.id)).toEqual(['wild-boar', 'wolf-pup']);
+      });
+
+      it('gearOf: armas e armaduras do inventário, por qualidade; o resto fica de fora', async () => {
+        const gear = await tx((s) => s.gearOf(C1));
+        expect(gear.weapons).toEqual([
+          { damage: 8, attribute: 'dexterity', quality: 'COMMON' },
+          { damage: 8, attribute: 'dexterity', quality: 'MASTERWORK' },
+        ]);
+        expect(gear.armors).toEqual([{ armor: 60, quality: 'EXCELLENT' }]);
+      });
+
+      it('job HUNT guarda o retrato da caçada e o devolve na reivindicação', async () => {
+        const data = {
+          creature: BOAR,
+          hunter: { attackSkill: 0, defenseSkill: 0, health: 100, rawDamage: 8.4, armor: 0 },
+          skillIds: { attack: 'combat', defense: 'defense' },
+        };
+        await tx((s) => s.insertJob(job({ type: 'HUNT', resourceId: null, hunt: data })));
+        expect(await tx((s) => s.claimDueJob(J1, 100))).toMatchObject({ type: 'HUNT', resourceId: null, hunt: data });
+      });
     });
 
     describe('Forja (spec 005 incremento 4)', () => {

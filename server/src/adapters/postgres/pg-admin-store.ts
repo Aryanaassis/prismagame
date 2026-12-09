@@ -1,6 +1,8 @@
 /** AdminStore sobre PostgreSQL. Auditoria é append-only também no banco (trigger, migração 004). */
 import type { AdminItem, AdminStore, AdminTile, AdminUnitOfWork, AuditEntry, AuditRecord, ContentGraph } from '../../application/admin-ports';
+import type { AttributeId } from '../../domain/combat';
 import type { RecipeDefinition } from '../../domain/content';
+import type { CreatureContent } from '../../domain/game-content';
 import { chainHash, firstBrokenLink, GENESIS_HASH } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { RECIPE_SELECT, RESOURCE_SELECT, type RecipeRow, type ResourceRow, toRecipe, toResource } from './pg-rows';
@@ -8,10 +10,37 @@ import type { SqlDatabase, SqlTx } from './sql';
 
 const ms = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
 
-/** `items.effects`: etiqueta e velocidade da ferramenta (spec 005 Q11); null para item que não é ferramenta. */
-export function itemEffects(toolTag: string | null | undefined, toolSpeed: number | null | undefined): string | null {
-  if (!toolTag) return null;
-  return JSON.stringify(toolSpeed === null || toolSpeed === undefined ? { tool_tag: toolTag } : { tool_tag: toolTag, tool_speed: toolSpeed });
+/** O que vai para `items.effects`: ferramenta (spec 005 Q11), arma e armadura (spec 006 FR-009). */
+export interface ItemEffectsInput {
+  readonly toolTag?: string | null | undefined;
+  readonly toolSpeed?: number | null | undefined;
+  readonly weaponDamage?: number | undefined;
+  readonly weaponAttribute?: AttributeId | undefined;
+  readonly armorValue?: number | undefined;
+}
+
+/** `items.effects` em JSON; null para item sem efeito. A velocidade só existe com a etiqueta. */
+export function itemEffects(item: ItemEffectsInput): string | null {
+  const effects = {
+    ...(item.toolTag ? { tool_tag: item.toolTag } : {}),
+    ...(item.toolTag && item.toolSpeed !== null && item.toolSpeed !== undefined ? { tool_speed: item.toolSpeed } : {}),
+    ...(item.weaponDamage !== undefined ? { weapon_damage: item.weaponDamage } : {}),
+    ...(item.weaponAttribute !== undefined ? { weapon_attribute: item.weaponAttribute } : {}),
+    ...(item.armorValue !== undefined ? { armor_value: item.armorValue } : {}),
+  };
+  return Object.keys(effects).length === 0 ? null : JSON.stringify(effects);
+}
+
+/** Mesma escrita para o carregador de conteúdo e para o futuro Editor de Criaturas (spec 006 FR-014). */
+export async function upsertCreatureRow(tx: SqlTx, c: CreatureContent): Promise<void> {
+  await tx.query(
+    `INSERT INTO creature_definitions (id, creature_name, biomes, skill, health, damage, attribute, armor, hunt_time_ms, loot, gain_chance, gain_amount)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (id) DO UPDATE SET creature_name = EXCLUDED.creature_name, biomes = EXCLUDED.biomes, skill = EXCLUDED.skill,
+         health = EXCLUDED.health, damage = EXCLUDED.damage, attribute = EXCLUDED.attribute, armor = EXCLUDED.armor,
+         hunt_time_ms = EXCLUDED.hunt_time_ms, loot = EXCLUDED.loot, gain_chance = EXCLUDED.gain_chance, gain_amount = EXCLUDED.gain_amount`,
+    [c.id, c.name, JSON.stringify(c.biomes), c.skill, c.health, c.damage, c.attribute, c.armor, c.huntTimeMs, JSON.stringify(c.loot), c.gainChance, c.gainAmount],
+  );
 }
 
 /** Mesma escrita para o carregador de conteúdo e para o Editor de Receitas. */
@@ -92,9 +121,10 @@ export class PgAdminStore implements AdminStore {
     if (Number(overflow.rows[0]?.n ?? 0) > 0) return 'WEIGHT_OVERFLOW';
     await this.tx.query(
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $2, $3, $4, TRUE, $5)
-       ON CONFLICT (item_key) DO UPDATE SET item_name = EXCLUDED.item_name, item_type = EXCLUDED.item_type,
-         weight = EXCLUDED.weight, effects = EXCLUDED.effects`,
-      [item.id, item.name, item.type, item.weightGrams, itemEffects(item.toolTag, item.toolSpeed)],
+       ON CONFLICT (item_key) DO UPDATE SET item_name = EXCLUDED.item_name, item_type = EXCLUDED.item_type, weight = EXCLUDED.weight,
+         -- o editor ainda não edita arma e armadura (spec 006 T-601): troca só a ferramenta e preserva o resto
+         effects = NULLIF((COALESCE(items.effects, '{}'::jsonb) - 'tool_tag' - 'tool_speed') || COALESCE(EXCLUDED.effects, '{}'::jsonb), '{}'::jsonb)`,
+      [item.id, item.name, item.type, item.weightGrams, itemEffects(item)],
     );
     await this.tx.query(
       `UPDATE characters c SET inventory_weight_current = (

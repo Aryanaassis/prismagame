@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { itemEffects } from '../../src/adapters/postgres/pg-admin-store';
+import { itemEffects, upsertCreatureRow } from '../../src/adapters/postgres/pg-admin-store';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { migrate } from '../../src/adapters/postgres/migrate';
 import type { SqlDatabase, SqlTx } from '../../src/adapters/postgres/sql';
@@ -40,7 +40,7 @@ async function seedCatalog(tx: SqlTx, seed: MemoryWorldSeed): Promise<void> {
   for (const [key, item] of Object.entries(seed.items)) {
     await tx.query(
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $5, $2, $3, TRUE, $4)`,
-      [key, item.toolTag ? 'TOOL' : 'RESOURCE', item.weightGrams, itemEffects(item.toolTag, item.toolSpeed), key],
+      [key, item.toolTag ? 'TOOL' : 'RESOURCE', item.weightGrams, itemEffects(item), key],
     );
   }
   for (const r of seed.resources) {
@@ -51,6 +51,7 @@ async function seedCatalog(tx: SqlTx, seed: MemoryWorldSeed): Promise<void> {
     );
   }
   for (const r of recipes) await insertRecipe(tx, r);
+  for (const c of seed.creatures ?? []) await upsertCreatureRow(tx, c);
 }
 
 /** Mesmo INSERT do carregador de conteúdo (sem o upsert). */

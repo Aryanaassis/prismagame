@@ -100,6 +100,17 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       expect(await uow.runAdmin((s) => s.countCharactersAt({ q: 1, r: 0 }))).toBe(0);
     });
 
+    it('editar um item pelo editor preserva os números de combate (spec 006; os campos chegam ao editor no T-601)', async () => {
+      const armed: MemoryWorldSeed = {
+        ...SEED,
+        characters: [characterSeed(C1, { playerId: '00000000-0000-4000-8000-0000000000a1', inventory: { 'stone-spear': 1 } })],
+        items: { ...SEED.items, 'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' } },
+      };
+      const { admin, game: world } = await factory(armed);
+      expect(await admin.runAdmin((s) => s.upsertItem({ id: 'stone-spear', name: 'Lança de Pedra', type: 'WEAPON', weightGrams: 2200, toolTag: null, toolSpeed: null }))).toBe('OK');
+      expect((await world.run((s) => s.gearOf(C1))).weapons).toEqual([{ damage: 8, attribute: 'dexterity', quality: 'COMMON' }]);
+    });
+
     it('itens: cria, lê e altera peso recalculando inventários', async () => {
       expect(await uow.runAdmin((s) => s.getItem('wood'))).toMatchObject({ id: 'wood', weightGrams: 1000, toolTag: null });
       expect(await uow.runAdmin((s) => s.getItem('nada'))).toBeNull();

@@ -3,10 +3,10 @@
  * Ref: docs/central-system.md §4–§5.
  */
 import type { ActionJob, JobStatus } from '../domain/action-job';
-import type { HealthSnapshot } from '../domain/combat';
+import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
-import type { Traversal } from '../domain/game-content';
+import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
 import type { CharacterSkill } from '../domain/skills';
@@ -118,6 +118,12 @@ export interface GameStore {
   finishJob(jobId: string, status: Extract<JobStatus, 'DONE' | 'CANCELLED'>): Promise<void>;
   applyGather(application: GatherApplication): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
+  /** Criatura vigente do conteúdo (spec 006 FR-001); desconhecida é null. */
+  getCreature(creatureId: string): Promise<CreatureContent | null>;
+  /** Todas as criaturas vigentes, por id (opções de caça). */
+  listCreatures(): Promise<CreatureContent[]>;
+  /** Armas e armaduras do inventário, uma por pilha (item, qualidade) (spec 006 Q7); ler depois de `lockCharacter`. */
+  gearOf(characterId: string): Promise<{ weapons: WeaponInstance[]; armors: ArmorInstance[] }>;
   /** Pilhas do personagem por item e qualidade; ler depois de `lockCharacter` (a trava do personagem serializa). */
   inventoryOf(characterId: string): Promise<InventoryStack[]>;
   /** Peso unitário (gramas) dos itens pedidos; item desconhecido fica de fora. */
@@ -159,6 +165,8 @@ export interface ActiveJobView {
   readonly resourceId: string | null;
   /** Receita em criação (CRAFT); null nas outras ações. */
   readonly recipeId: string | null;
+  /** Criatura caçada (HUNT); null nas outras ações. */
+  readonly creatureId: string | null;
   readonly target: Axial;
   /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
   readonly startedAt: number;
@@ -195,6 +203,11 @@ export interface CatalogItem {
   readonly toolTag: string | null;
   /** Velocidade de coleta da ferramenta (spec 005 Q11); null vale 1. */
   readonly toolSpeed: number | null;
+  /** Arma (spec 006 FR-009): dano base e atributo; null se não é arma. */
+  readonly weaponDamage: number | null;
+  readonly weaponAttribute: AttributeId | null;
+  /** Armadura (spec 006 FR-009); null se não é armadura. */
+  readonly armorValue: number | null;
 }
 
 export interface CatalogResource {
@@ -209,6 +222,8 @@ export interface Catalog {
   readonly resources: readonly CatalogResource[];
   /** Receitas vigentes (spec 005 FR-001, FR-013), ordenadas por id. */
   readonly recipes: readonly RecipeDefinition[];
+  /** Criaturas vigentes (spec 006 FR-001), ordenadas por id. */
+  readonly creatures: readonly CreatureContent[];
 }
 
 /** Bioma como o cliente o vê (spec 003 FR-004): vem do conteúdo, não do banco. */

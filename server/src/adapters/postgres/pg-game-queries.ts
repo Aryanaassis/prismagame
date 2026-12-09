@@ -3,8 +3,21 @@ import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } 
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { SqlDatabase } from './sql';
-import { healthColumns, type RecipeRow, RECIPE_SELECT, toHealth, toRecipe } from './pg-rows';
+import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
+import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
+
+interface CatalogItemRow {
+  item_key: string;
+  item_name: string;
+  item_type: string;
+  weight: number;
+  tool_tag: string | null;
+  tool_speed: number | null;
+  weapon_damage: number | null;
+  weapon_attribute: AttributeId | null;
+  armor_value: number | null;
+}
 
 interface CharacterViewRow {
   id: string;
@@ -19,6 +32,7 @@ interface CharacterViewRow {
   health_max: number;
   health_updated_ms: string | number;
   job_id: string | null;
+  creature_id: string | null;
   action_type: string | null;
   resource_id: string | null;
   recipe_id: string | null;
@@ -33,17 +47,31 @@ export class PgGameQueries implements GameQueries {
 
   catalog(): Promise<Catalog> {
     return this.db.transaction(async (tx) => {
-      const items = await tx.query<{ item_key: string; item_name: string; item_type: string; weight: number; tool_tag: string | null; tool_speed: number | null }>(
-        `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed FROM items ORDER BY item_key`,
+      const items = await tx.query<CatalogItemRow>(
+        `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed,
+                (effects->>'weapon_damage')::float8 AS weapon_damage, effects->>'weapon_attribute' AS weapon_attribute, (effects->>'armor_value')::float8 AS armor_value
+           FROM items ORDER BY item_key`,
       );
       const resources = await tx.query<{ id: string; item_key: string; skill_name: string; required_tool_tag: string | null }>(
         `SELECT rd.id, i.item_key, s.skill_name, rd.required_tool_tag
            FROM resource_definitions rd JOIN items i ON i.id = rd.item_id JOIN skills s ON s.id = rd.required_skill_id ORDER BY rd.id`,
       );
       const recipes = await tx.query<RecipeRow>(`${RECIPE_SELECT} ORDER BY rd.id`);
+      const creatures = await tx.query<CreatureRow>(`${CREATURE_SELECT} ORDER BY id`);
       return {
         recipes: recipes.rows.map(toRecipe),
-        items: items.rows.map((r) => ({ id: r.item_key, name: r.item_name, type: r.item_type, weightGrams: r.weight, toolTag: r.tool_tag, toolSpeed: r.tool_speed })),
+        creatures: creatures.rows.map(toCreature),
+        items: items.rows.map((r) => ({
+          id: r.item_key,
+          name: r.item_name,
+          type: r.item_type,
+          weightGrams: r.weight,
+          toolTag: r.tool_tag,
+          toolSpeed: r.tool_speed,
+          weaponDamage: r.weapon_damage,
+          weaponAttribute: r.weapon_attribute,
+          armorValue: r.armor_value,
+        })),
         resources: resources.rows.map((r) => ({ id: r.id, itemId: r.item_key, requiredSkillId: r.skill_name, requiredToolTag: r.required_tool_tag })),
       };
     });
@@ -63,7 +91,7 @@ export class PgGameQueries implements GameQueries {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
-                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.q_coord AS job_q, j.r_coord AS job_r,
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.q_coord AS job_q, j.r_coord AS job_r,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
@@ -112,7 +140,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
   return {
     id: c.id,
     name: c.char_name,

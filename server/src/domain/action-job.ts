@@ -5,11 +5,13 @@
  *   PENDING ──claim──▶ RESOLVING ──▶ DONE
  *      └──────────────────────────▶ CANCELLED
  */
+import type { HunterFighter } from './combat';
 import type { RecipeDefinition } from './content';
+import type { CreatureContent } from './game-content';
 import type { InventoryStack } from './craft';
 import type { Axial } from './hex';
 
-export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
@@ -24,6 +26,14 @@ export interface ActionJob {
   readonly completesAt: number;
   /** Só no CRAFT: a receita da hora do início e os insumos retirados (spec 005 FR-010, FR-015). */
   readonly craft?: CraftJobData;
+  /** Só no HUNT: a criatura e o caçador da hora do início (spec 006 FR-003, FR-014); a resolução só simula. */
+  readonly hunt?: HuntJobData;
+}
+
+export interface HuntJobData {
+  readonly creature: CreatureContent;
+  readonly hunter: HunterFighter;
+  readonly skillIds: { readonly attack: string; readonly defense: string };
 }
 
 export interface CraftJobData {

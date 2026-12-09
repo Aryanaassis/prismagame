@@ -137,6 +137,7 @@ Cenário: recusas
 | Q10 | **Saída do jogo no meio da caçada** | Cancela sem loot e sem perda de vida (só a vitória ou a derrota simuladas mudam a vida) |
 | Q11 | **Risco mostrado antes de caçar** | O servidor calcula a chance de vitória simulando 200 sementes e devolve uma faixa (Baixo, Médio, Alto risco); o número exato não aparece, para não virar planilha |
 | Q12 | **População de criaturas por hexágono.** O estudo 18 manda coleta dependente da densidade para recursos; vale para criaturas? | Não nesta spec: criatura não se esgota. A densidade entra junto com a telemetria (estudo 18 §5) |
+| Q14 | **Distância até a caça** (achado no incremento 4). O personagem nasce numa Montanha; a Floresta mais próxima fica a 9 hexágonos e a Planície a 11 | Em aberto. Opções: aceitar a caminhada (a caçada vira a primeira viagem do jogo); pôr o Javali também na Montanha; mover o nascimento para perto de uma Floresta |
 | Q13 | **Carne Crua sem uso** fere a alcançabilidade "útil" | Carne entra como material só de venda futura (mercadores) e fica marcada no conteúdo como "sem uso ainda"; alternativa: tirar do loot até haver culinária |
 
 ## Referências (// Ref:)

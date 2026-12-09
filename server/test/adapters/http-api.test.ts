@@ -4,7 +4,7 @@ import { MemoryIdentityUnitOfWork } from '../../src/adapters/memory/memory-ident
 import { scryptHasher } from '../../src/adapters/crypto/scrypt-hasher';
 import { sessionTokens } from '../../src/adapters/crypto/session-tokens';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../../src/adapters/http/rate-limiter';
-import { ROUGH_AXE, WOOD, buildWorld } from '../support/world';
+import { BOAR, ROUGH_AXE, WOOD, buildWorld } from '../support/world';
 import { request, fetchRaw } from '../support/http-client';
 
 // Suíte de integração com sockets reais (servidor em loopback): sob carga paralela (suítes PGlite/WASM ocupando CPU),
@@ -44,8 +44,9 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     characters: [],
     resources: [WOOD],
     recipes: [ROUGH_AXE, SPLIT_AXE],
+    creatures: [BOAR],
     tiles: [
-      { coord: { q: 0, r: 0 }, resources: { wood: 1_000_000 } },
+      { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 1_000_000 } },
       { coord: { q: 1, r: 0 }, resources: {} },
       { coord: { q: -1, r: 0 }, terrain: 'WATER', resources: {} },
     ],
@@ -59,6 +60,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     biomes: BIOMES,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
+    combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
     authRateLimiter: fixedWindowRateLimiter({ limit, windowMs: 60_000, clock: world.clock }),
     secureCookies: true,
     onSessionRevoked: (sessionId) => revoked.sessions.push(sessionId),
@@ -188,7 +190,7 @@ describe('API HTTP — contas e sessões', () => {
       moveTimeMs: 3000,
       biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
-      template: TEMPLATE,
+      template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 1, windowMs: 60_000, clock: world.clock }),
       secureCookies: true,
       trustedProxies: ['127.0.0.1', '::1', '::ffff:127.0.0.1'],
@@ -209,7 +211,7 @@ describe('API HTTP — contas e sessões', () => {
       moveTimeMs: 3000,
       biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
-      template: TEMPLATE,
+      template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
       loginFailures: loginFailureGuard({ perAccountAndIp: 2, perAccount: 3, windowMs: 60_000, clock: world.clock }),
       secureCookies: true,
@@ -239,7 +241,7 @@ describe('API HTTP — contas e sessões', () => {
       moveTimeMs: 3000,
       biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
-      template: TEMPLATE,
+      template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 1000, windowMs: 60_000, clock: world.clock }),
       loginFailures: loginFailureGuard({ perAccountAndIp: 2, perAccount: 5, windowMs: 60_000, clock: world.clock }),
       secureCookies: true,
@@ -273,7 +275,7 @@ describe('API HTTP — contas e sessões', () => {
       moveTimeMs: 3000,
       biomes: BIOMES,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
-      template: TEMPLATE,
+      template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
       authRateLimiter: fixedWindowRateLimiter({ limit: 100, windowMs: 60_000, clock: world.clock }),
       requestRateLimiter: fixedWindowRateLimiter({ limit: 2, windowMs: 1_000, clock: world.clock }),
       secureCookies: true,
@@ -459,6 +461,30 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(view.json()).toMatchObject({ inventory: {}, activeJob: { type: 'CRAFT', recipeId: 'split-axe' } });
   });
 
+  it('caçada (spec 006): opções com risco, 202 ao caçar, 422 com o motivo, 409 BUSY, 400 fora do esquema', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const hunt = (creatureId: unknown, headers: Record<string, string> = { authorization: bearer }) =>
+      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/hunt`, headers, payload: { creatureId } });
+
+    const options = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts`, headers: { authorization: bearer } });
+    // sem arma, os punhos não derrubam o Javali: risco alto, mas caçar é permitido
+    expect(options.json()).toEqual({ biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'HIGH', durationMs: 12_000, available: true, reason: null }] });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts` })).statusCode).toBe(401);
+
+    expect((await hunt('wild-boar', {})).statusCode).toBe(401);
+    expect([(await hunt('dragao')).statusCode, (await hunt('dragao')).json()]).toEqual([422, { error: 'UNKNOWN_CREATURE' }]);
+    expect((await hunt('../x')).statusCode).toBe(400);
+    const ok = await hunt('wild-boar');
+    expect(ok.statusCode).toBe(202);
+    expect(ok.json()).toMatchObject({ jobId: expect.any(String), completesAt: expect.any(Number) });
+    expect(world.scheduler.scheduled).toHaveLength(1);
+    expect((await hunt('wild-boar')).statusCode).toBe(409);
+    const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: bearer } });
+    expect(view.json()).toMatchObject({ activeJob: { type: 'HUNT', creatureId: 'wild-boar' }, health: { current: 100, max: 100, fullAt: null } });
+  });
+
   it('catálogo público', async () => {
     const { app } = server();
     const res = await request(app, { method: 'GET', url: '/v1/catalog' });
@@ -466,6 +492,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(res.json().resources).toEqual([expect.objectContaining({ id: 'wood', requiredToolTag: 'axe' })]);
     // spec 005 FR-001, FR-013: as receitas vêm do servidor, nunca do cliente
     expect(res.json().recipes).toEqual([ROUGH_AXE, SPLIT_AXE]);
+    // spec 006 FR-001: as criaturas também vêm do servidor
+    expect(res.json().creatures).toEqual([BOAR]);
     // a chance que o cliente mostra usa os parâmetros do servidor: recalibrar (DEC-56 Q1) não exige mudar o cliente
     expect(res.json().craftRules).toEqual({ successChance: { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } });
     // spec 003 FR-004: biomas e tempo base vêm do conteúdo, para o cliente estimar a duração do passo

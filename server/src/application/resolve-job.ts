@@ -2,7 +2,8 @@
  * Caso de uso: resolver um job vencido (Manifesto Cap. II Art. 2 — Resolução e Notificação).
  * Idempotente: a reivindicação condicional PENDING→RESOLVING garante um único vencedor.
  */
-import type { ActionJob, CraftJobData } from '../domain/action-job';
+import type { ActionJob, CraftJobData, HuntJobData } from '../domain/action-job';
+import { resolveHunt } from '../domain/combat';
 import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
@@ -14,6 +15,8 @@ export interface ResolveJobDeps {
   readonly rng: Rng;
   /** Sorteio da criação, semeado pelo job (spec 005 FR-004): resolver de novo sorteia igual. Injetável nos testes. */
   readonly craftRng?: (jobId: string) => Rng;
+  /** Sorteio da caçada, semeado pelo job (spec 006 FR-003). Injetável nos testes. */
+  readonly huntRng?: (jobId: string) => Rng;
 }
 
 const jobSeededRng = (jobId: string): Rng => seededRng(seedFrom(jobId));
@@ -29,6 +32,7 @@ export function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<Resolve
     if (!character || !character.isOnline) return cancel(store, job, now, 'OFFLINE');
     if (job.type === 'MOVE') return completeMove(store, job, now);
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
+    if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
     return complete(store, { job, character, now, rng: deps.rng });
   });
 }
@@ -115,5 +119,36 @@ async function completeCraft(store: GameStore, { job, character, now, rng }: Com
   if (outcome.quality === 'MASTERWORK') {
     await store.appendAudit({ actorPlayerId: character.playerId, action: 'CRAFT_MASTERWORK', target: character.id, before: null, after: { jobId: job.id, ...result }, occurredAt: now });
   }
+  return 'RESOLVED';
+}
+
+function huntOf(job: ActionJob): HuntJobData {
+  // o banco garante (action_jobs_resource_check): todo HUNT tem o retrato da caçada
+  if (!job.hunt) throw new Error(`job HUNT sem caçada: ${job.id}`);
+  return job.hunt;
+}
+
+/**
+ * Loot (só na vitória, Comum), skills, vida e evento no mesmo commit (IMM-007). Criatura e caçador são os guardados no
+ * job (FR-014); as skills que sobem partem das de agora. A vida gravada recomeça a regenerar a partir do fim.
+ */
+async function completeHunt(store: GameStore, { job, character, now, rng }: CompletionInput): Promise<ResolveOutcome> {
+  const { creature, hunter, skillIds } = huntOf(job);
+  const outcome = resolveHunt({ hunter, creature, skills: character.skills, skillIds }, rng);
+  if (outcome.loot.length > 0) await store.changeInventory(character.id, { remove: [], add: outcome.loot.map((l) => ({ ...l, quality: 'COMMON' as const })) });
+  const raised = new Set<string>();
+  if (outcome.gains.attack > 0) raised.add(skillIds.attack);
+  if (outcome.gains.defense > 0) raised.add(skillIds.defense);
+  if (raised.size > 0) await store.saveSkills(character.id, outcome.skills.filter((s) => raised.has(s.skillId)));
+  await store.setHealth(character.id, outcome.report.health, now);
+  await store.finishJob(job.id, 'DONE');
+  await store.setCharacterBusy(character.id, null);
+  await store.appendEvent({
+    type: 'ACTION_COMPLETED',
+    characterId: character.id,
+    jobId: job.id,
+    occurredAt: now,
+    payload: { creatureId: creature.id, ...outcome.report, loot: outcome.loot, gains: outcome.gains },
+  });
   return 'RESOLVED';
 }

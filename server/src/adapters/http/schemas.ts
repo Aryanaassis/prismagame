@@ -47,6 +47,13 @@ export const craftBody = {
   properties: { recipeId: ID },
 } as const;
 
+export const huntBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['creatureId'],
+  properties: { creatureId: ID },
+} as const;
+
 export const moveBody = {
   type: 'object',
   additionalProperties: false,
