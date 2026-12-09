@@ -7,7 +7,7 @@ import type { RecipeDefinition } from './content';
 import { computeActionDuration } from './gather';
 import { ARTISAN_BONUS, type Quality, type ToolInstance, bestToolQuality, qualityRank } from './quality';
 import type { Rng } from './random';
-import { type CharacterSkill, applySkillGain, findSkill, skillPoints } from './skills';
+import { type CharacterSkill, findSkill, gainOrCreateSkill, skillPoints } from './skills';
 
 /** PROVISÓRIO (DEC-56 Q1): 50% com Δ = 0, +2,5% por ponto, em [5%, 99%]. */
 export const SUCCESS_CHANCE = { base: 0.5, perPoint: 0.025, min: 0.05, max: 0.99 } as const;
@@ -108,16 +108,6 @@ export function validateCraftStart({ character, recipe, itemWeights }: CraftStar
   return { ok: true, durationMs: computeActionDuration(recipe.baseTimeMs, skill), consumed };
 }
 
-/** Ganho de skill de artesão: a skill que o personagem não tem nasce com 0 no primeiro ganho (FR-009). */
-function gainCraftSkill(skills: readonly CharacterSkill[], skillId: string, gain: number): { skills: CharacterSkill[]; gained: number } {
-  const had = findSkill(skills, skillId) !== undefined;
-  const base = had ? skills : [...skills, { skillId, value: 0, isLocked: false }];
-  const updated = applySkillGain(base, skillId, gain);
-  const gained = skillValue(updated, skillId) - skillValue(skills, skillId);
-  if (!had && gained === 0) return { skills: [...skills], gained: 0 };
-  return { skills: updated, gained };
-}
-
 export interface CraftResolveContext {
   readonly character: Pick<CraftCharacterState, 'skills' | 'tools'>;
   readonly recipe: RecipeDefinition;
@@ -133,6 +123,6 @@ export function resolveCraft({ character, recipe }: CraftResolveContext, rng: Rn
   const tool = recipe.requiredToolTag === null ? null : bestToolQuality(character.tools, recipe.requiredToolTag);
   const quality = success ? rollQuality(delta + (tool ? ARTISAN_BONUS[tool] : 0), rng.next()) : null;
   const rolledGain = rng.next() < recipe.gainChance ? recipe.gainAmount : 0;
-  const { skills, gained } = gainCraftSkill(character.skills, recipe.skillId, rolledGain);
+  const { skills, gained } = gainOrCreateSkill(character.skills, recipe.skillId, rolledGain);
   return { success, quality, quantity: success ? recipe.outputQuantity : 0, skillGain: gained, skills };
 }

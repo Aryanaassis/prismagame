@@ -1,6 +1,6 @@
 # 006 — Lei da Espada (caçadas PvE) — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** DRAFT (aguarda o PO; nada é implementado antes da aprovação)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-09 · **Status:** APPROVED (DEC-59: "aprovado, sigo suas recomendações", com os tratamentos provisórios de Q1–Q13)
 > **Fontes:** Manifesto Cap. IV Art. 1.1 (HitChance, RawDamage, DamageMitigation, FinalDamage), 1.3 (combate abstrato: "Caçar" num HexTile simula vários *ticks* em segundo plano e entrega o resultado no fim do *timer*), 1.4 (prioridade de ação); Cap. II Art. 2 (ação por *timer*, IMM-002); Cap. III (menu contextual do Hexágono de Floresta: "Coletar Madeira", "Caçar"); Cap. V (Editor de NPC: atributos de combate); Cap. VI Fase II ("Lei da Espada para caçadas PvE baseadas em timer"; "progressão de skills de combate [...] justa").
 > **Decisões:** DEC-47 (depois da Forja, o Combate PvE), DEC-48 (alcançabilidade, conservação, mundo vivo), DEC-50 (criaturas do projeto antigo como conteúdo inicial), DEC-27 (qualidade age nos stats base), DEC-55 (tela única), DEC-56 e DEC-58 (Forja, qualidade e velocidade de ferramenta).
 > **Origem:** estudo 03 (criaturas do Tier 1: Goblin, Javali Selvagem, Filhote de Lobo, Abelha Gigante); estudo 05 (equipamento do protótipo antigo, Firebase, só como referência). Depende das specs 001–005.
@@ -120,6 +120,8 @@ Cenário: recusas
 - Arma de qualidade desconhecida vinda de versão nova do servidor: o cliente mostra o código cru, nunca some.
 
 ## Questões abertas ao PO (nenhum valor de jogo foi inventado sem marcação)
+
+> Aprovadas em 2026-12-09 (DEC-59) como estão: os tratamentos provisórios abaixo valem até o PO calibrar. São parâmetros de conteúdo, não código.
 
 | ID | Lacuna | Tratamento provisório |
 |---|---|---|

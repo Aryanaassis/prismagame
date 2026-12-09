@@ -43,3 +43,17 @@ export function applySkillGain(skills: readonly CharacterSkill[], skillId: strin
   if (!target || target.isLocked || applied <= 0) return [...skills];
   return skills.map((s) => (s.skillId === skillId ? { ...s, value: s.value + applied } : s));
 }
+
+/**
+ * Ganho que cria a skill: a que o personagem ainda não tem nasce com 0 no primeiro ganho (spec 005 FR-009, spec 006
+ * FR-008). Sem ganho efetivo, a lista não muda.
+ */
+export function gainOrCreateSkill(skills: readonly CharacterSkill[], skillId: string, gain: number): { skills: CharacterSkill[]; gained: number } {
+  const value = (list: readonly CharacterSkill[]) => findSkill(list, skillId)?.value ?? 0;
+  const had = findSkill(skills, skillId) !== undefined;
+  const base = had ? skills : [...skills, { skillId, value: 0, isLocked: false }];
+  const updated = applySkillGain(base, skillId, gain);
+  const gained = value(updated) - value(skills);
+  if (!had && gained === 0) return { skills: [...skills], gained: 0 };
+  return { skills: updated, gained };
+}

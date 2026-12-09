@@ -414,6 +414,13 @@
       "title": "Velocidade de coleta por item (spec 005 Q11)",
       "choice": "Cada ferramenta tem uma velocidade de coleta propria (toolSpeed, dado do conteudo, faixa 0,5-3, editavel no Editor de Itens), multiplicada pelo fator de qualidade (DEC-56 Q6); vale o maior produto entre as ferramentas da etiqueta. Valores PROVISORIOS: Machado e Picareta de Pedra x1,15; Primitivo e Martelo x1.",
       "rationale": "Achado ao vivo (T-503): com so a qualidade acelerando, o Machado de Pedra Comum coletava no mesmo tempo do Primitivo e criar a ferramenta nao compensava. PO: 'sigo suas recomendacoes'. Prova: madeira 5455 ms -> 4743 ms com a mesma skill."
+    },
+    {
+      "id": "DEC-59",
+      "date": "2026-12-09",
+      "title": "Spec 006 (Lei da Espada) aprovada com os provisorios",
+      "choice": "Cacada PvE abstrata por timer, simulada em ticks com as formulas do Cap. IV 1.1. Valem os tratamentos provisorios de Q1-Q13: atributos fixos em 10; ate 30 ticks; skills Combate e Defesa; derrota deixa vida 1 sem perder itens; vida volta 1 ponto a cada 6 s; cacar exige 30% da vida; punhos dano 2; melhor arma e armadura do inventario, sem slots; qualidade x1,0/x1,15/x1,30; Javali Selvagem, Filhote de Lobo, Lanca de Pedra e Gibao de Couro; sair do jogo cancela sem loot; risco em faixas; criaturas nao se esgotam; Carne Crua marcada sem uso.",
+      "rationale": "Resposta do PO: 'aprovado, sigo suas recomendacoes' (2026-12-09)."
     }
   ]
 }
