@@ -83,7 +83,7 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument();
     expect(screen.getByText('online')).toBeInTheDocument();
     expect(screen.getByText('Machado Primitivo')).toBeInTheDocument();
-    expect(screen.getByText('×2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /×2$/ })).toBeInTheDocument();
     expect(screen.getByText(/4,0 kg/)).toBeInTheDocument();
     expect(screen.getByText('10,5')).toBeInTheDocument();
     expect(screen.getByText('Selecione um hexágono para ver as ações.')).toBeInTheDocument();
@@ -92,15 +92,21 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
     expect(screen.getByTestId('selection')).toBeInTheDocument();
     expect(screen.getByLabelText('Floresta (0, 0) — você está aqui')).toHaveAttribute('aria-selected', 'true');
-    // spec 002: sigla de 2 letras no mapa (não só cor) e arte do bioma no painel; terreno sem tabela cai na sigla do id
-    expect(screen.getByText('Fl')).toBeInTheDocument();
-    expect(screen.getByText('DE')).toBeInTheDocument();
+    // spec 007 FR-001: mapa contínuo, sem sigla nem rejunte; cada hexágono pintado pela textura do bioma (o terreno sem
+    // tabela usa a neutra); o nome do terreno fica no nome acessível e no menu
+    expect(screen.queryByText('Fl')).toBeNull();
+    expect(screen.queryByText('DE')).toBeNull();
+    const forest = screen.getByLabelText('Floresta (0, 0) — você está aqui').querySelector('polygon');
+    expect(forest).toHaveAttribute('fill', 'url(#tex-FOREST)');
+    expect(forest).toHaveAttribute('stroke', 'url(#tex-FOREST)');
+    expect(screen.getByLabelText('DESCONHECIDO (3, 0)').querySelector('polygon')).toHaveAttribute('fill', 'url(#tex-UNKNOWN)');
+    expect(document.querySelector('pattern#tex-FOREST')).toHaveAttribute('patternUnits', 'userSpaceOnUse');
     expect(screen.getByAltText('Paisagem: Floresta')).toHaveAttribute('src', '/biomes/forest.png');
-    fireEvent.click(screen.getByText('Coletar Madeira'));
+    fireEvent.click(screen.getByRole('button', { name: 'Coletar Madeira' }));
     expect(s.gather).toHaveBeenCalledWith('wood');
 
     fireEvent.keyDown(screen.getByLabelText('Planície (1, 0)'), { key: 'Enter' });
-    fireEvent.click(screen.getByText('Mover para cá · 3,0 s'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mover para cá · 3,0 s' }));
     expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 });
 
     fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: 'x' });
@@ -237,22 +243,27 @@ describe('PlayScreen', () => {
     };
     const s = session({ character: { ...HERO, health: { current: 76, max: 100, fullAt: 144_000 } }, hunts });
     const { rerender } = render(<PlayScreen session={s} />);
-    const vida = within(screen.getByRole('banner')).getByText('Vida 76/100');
-    expect(vida).toHaveAttribute('title', 'Vida 76/100 · cheia em 2 min 24 s');
+    // spec 007 FR-005: Vida em barra fina, com o número e o tempo até encher no nome acessível
+    const vida = within(screen.getByRole('banner')).getByRole('meter', { name: 'Vida 76/100 · cheia em 2 min 24 s' });
+    expect(vida).toHaveAttribute('aria-valuenow', '76');
+    expect(vida).toHaveTextContent('76/100');
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
     fireEvent.click(within(menu).getByRole('button', { name: /Caçar Javali · 20,0 s/ }));
     expect(s.hunt).toHaveBeenCalledWith('wild-boar');
     expect(within(menu).getByText('Risco médio')).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: /Caçar Filhote de Lobo/ })).toBeDisabled();
-    expect(within(menu).getByText('Risco alto · Seu inventário está pesado demais.')).toBeInTheDocument();
+    // o risco fica à direita da linha; o motivo (que não é a ocupação) fica sob a ação
+    expect(within(menu).getByText('Risco alto')).toBeInTheDocument();
+    expect(within(menu).getByText('Seu inventário está pesado demais.')).toBeInTheDocument();
+    expect(within(menu).getByText('Caçar')).toBeInTheDocument();
     // vizinho não oferece caça: só no hexágono onde o personagem está
     fireEvent.click(screen.getByLabelText(/Planície \(1, 0\)/));
     expect(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).queryByRole('button', { name: /Caçar/ })).toBeNull();
     // caçando: Ações Ativas nomeia a criatura e a vida fica parada
     rerender(<PlayScreen session={{ ...s, character: HUNTING, catalog: WITH_BOAR }} />);
     expect(activeOnMap()).toHaveTextContent('Caçando Javali');
-    expect(within(screen.getByRole('banner')).getByText('Vida 76/100')).toHaveAttribute('title', 'Vida 76/100 · sem regenerar durante a caçada');
+    expect(within(screen.getByRole('banner')).getByRole('meter', { name: 'Vida 76/100 · sem regenerar durante a caçada' })).toBeInTheDocument();
   });
 
   it('servidor sem vida no personagem (anterior à spec 006) não mostra a vida', () => {
@@ -260,9 +271,47 @@ describe('PlayScreen', () => {
     expect(within(screen.getByRole('banner')).queryByText(/Vida/)).toBeNull();
   });
 
-  it('sem ação em andamento mostra que está livre', () => {
+  it('sem ação em andamento, Ações Ativas some (spec 007 FR-004)', () => {
     render(<PlayScreen session={session()} />);
-    expect(screen.getByText('Livre para agir.')).toBeInTheDocument();
+    expect(screen.queryByText('Livre para agir.')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Ações Ativas' })).toBeNull();
+    expect(screen.queryByTestId('job-strip')).toBeNull();
+  });
+
+  it('ocupado (spec 007 FR-002 a FR-004): lista de comandos, motivo uma vez só e faixa de progresso', () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const job = { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: ORIGIN, startedAt: 999_000, completesAt: 1_003_000 };
+    const hunts = { biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali', risk: 'LOW' as const, durationMs: 12_000, available: true, reason: null }] };
+    render(<PlayScreen session={session({ character: { ...HERO, activeJob: job }, hunts })} />);
+    expect(screen.getByTestId('job-strip')).toHaveStyle({ width: '25%' });
+    fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getAllByText('Seu personagem já está ocupado.')).toHaveLength(1);
+    expect(within(menu).getByText('Coletar')).toBeInTheDocument();
+    const gather = within(menu).getByRole('button', { name: 'Coletar Madeira' });
+    expect(gather).toBeDisabled();
+    expect(gather).toHaveTextContent('Madeira');
+    expect(gather).not.toHaveTextContent('Coletar');
+    const hunt = within(menu).getByRole('button', { name: /Caçar Javali/ });
+    expect(hunt).toHaveTextContent('Javali');
+    expect(hunt).toHaveTextContent('12,0 s');
+    // âmbar com moderação: nenhuma ação do menu é botão cheio
+    for (const b of within(menu).getAllByRole('button')) expect(b).not.toHaveClass('bg-primary');
+    jest.useRealTimers();
+  });
+
+  it('uma notificação por vez (spec 007 FR-006): a mais recente fica, o diário guarda todas', () => {
+    jest.useFakeTimers();
+    const done = (eventId: number, quantity: number) => ({ eventId, type: 'ACTION_COMPLETED' as const, characterId: 'c1', jobId: 'j' + eventId, occurredAt: eventId, payload: { resourceId: 'wood', itemId: 'wood', quantity, skillGain: 0 } });
+    const s = session();
+    const { rerender } = render(<PlayScreen session={s} />);
+    rerender(<PlayScreen session={{ ...s, events: [done(1, 2)] }} />);
+    rerender(<PlayScreen session={{ ...s, events: [done(2, 5), done(1, 2)] }} />);
+    const toasts = screen.getByRole('status', { name: 'Notificações' });
+    expect(toasts.children).toHaveLength(1);
+    expect(toasts).toHaveTextContent('+5 Madeira');
+    expect(screen.getByRole('region', { name: 'Diário da sessão (2)' })).toHaveTextContent('+2 Madeira');
+    jest.useRealTimers();
   });
 
   it('hexágono selecionado que sai do viewport (após mover) limpa o menu; ação indisponível mostra o motivo', () => {
@@ -270,7 +319,7 @@ describe('PlayScreen', () => {
     const { rerender } = render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
     expect(screen.getByText('Você não tem a ferramenta necessária.')).toBeInTheDocument();
-    expect(screen.getByText('Coletar Madeira')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Coletar Madeira' })).toBeDisabled();
     rerender(<PlayScreen session={{ ...s, viewport: { ...VIEW, tiles: VIEW.tiles.slice(1) } }} />);
     expect(screen.getByText('Selecione um hexágono para ver as ações.')).toBeInTheDocument();
   });

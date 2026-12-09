@@ -273,3 +273,10 @@
 - Pedido do PO. No celular o painel do Mapa tinha a altura do conteúdo e o mapa ficava com o resto: em 390×544, 28 px durante a caçada. Agora o mapa guarda 45% da coluna e o painel rola por dentro.
 - Medido com `ferramentas/celular.mjs` em seis aparelhos: 390×544 foi para 178 px; os aparelhos altos e o desktop ficaram como antes; nenhuma página rola.
 - Fica com o PO: as notificações empilhadas cobrindo o menu no celular.
+
+## 2026-12-09 — Spec 007: cockpit compacto e rpgístico
+
+- Pedido do PO: interface mais compacta, minimalista e rpgística. A proposta foi para um canvas antes do código. O PO manteve Playfair Display (DEC-53), tirou as siglas dos hexágonos e pediu o mapa sem rejunte preto, contínuo, com textura (DEC-60).
+- Não havia texturas de terreno autorizadas: as 7 da DEC-24 são pinturas de paisagem, e os sprites do protótipo ficam fora da IMM. Fiz texturas vetoriais próprias, uma por bioma, em coordenadas do mundo, para atravessarem os hexágonos sem emenda.
+- Ações do hexágono viraram lista de comandos; o "já está ocupado" aparece uma vez só; Vida em barra fina; uma notificação por vez; inventário em espaços; `WEAPON` agora é "Arma".
+- Em 390×844 o mapa foi de 394 para 421 px com o menu aberto, e de 328 para 352 caçando. Nenhuma página rola nos cinco tamanhos medidos.

@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Boxes, CircleHelp, FlaskConical, Shield, Wrench, type LucideIcon } from 'lucide-react';
+import { Boxes, CircleHelp, FlaskConical, Shield, Shirt, Sword, Wrench, type LucideIcon } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { INVENTORY_SORTS, filterRows, inventoryRows, itemTypeLabel, sortRows, typesPresent, type InventoryRow, type InventorySort } from '@/lib/game-client/inventory-view';
@@ -8,19 +8,20 @@ import { formatKg } from '@/lib/game-client/view-model';
 import { qualityLabel } from '@/lib/game-client/craft-view';
 import { ActiveActions } from './ActivityPanels';
 import { CraftPanel } from './CraftPanel';
+import { Ornament } from './Cockpit';
 
-const TYPE_ICON: Readonly<Record<string, LucideIcon>> = { TOOL: Wrench, RESOURCE: Boxes, CONSUMABLE: FlaskConical, EQUIPMENT: Shield };
+const TYPE_ICON: Readonly<Record<string, LucideIcon>> = { TOOL: Wrench, RESOURCE: Boxes, CONSUMABLE: FlaskConical, EQUIPMENT: Shield, WEAPON: Sword, ARMOR: Shirt };
 
-function Chip({ label, pressed, onClick }: { label: string; pressed: boolean; onClick(): void }) {
+/** Lista de escolha compacta (spec 007 FR-007): filtro e ordem cabem numa linha só. */
+function Choice({ label, value, options, onChange }: { label: string; value: string; options: ReadonlyArray<{ id: string; label: string }>; onChange(value: string): void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`h-8 rounded-full border px-3 text-xs ${pressed ? 'border-accent bg-accent text-accent-foreground' : 'text-muted-foreground'}`}
-    >
-      {label}
-    </button>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 min-w-0 rounded border bg-card px-1.5 text-xs text-foreground">
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -35,17 +36,9 @@ interface ToolbarProps {
 function Toolbar(props: ToolbarProps) {
   const { types, filter, sort, onFilter, onSort } = props;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-1">
-        {['ALL', ...types].map((t) => (
-          <Chip key={t} label={t === 'ALL' ? 'Todos' : itemTypeLabel(t)} pressed={filter === t} onClick={() => onFilter(t)} />
-        ))}
-      </div>
-      <div role="group" aria-label="Ordenar por" className="flex gap-1">
-        {INVENTORY_SORTS.map((s) => (
-          <Chip key={s.id} label={s.label} pressed={sort === s.id} onClick={() => onSort(s.id)} />
-        ))}
-      </div>
+    <div className="flex shrink-0 items-center justify-end gap-2">
+      <Choice label="Filtrar por tipo" value={filter} options={[{ id: 'ALL', label: 'Todos' }, ...types.map((t) => ({ id: t, label: itemTypeLabel(t) }))]} onChange={onFilter} />
+      <Choice label="Ordenar por" value={sort} options={INVENTORY_SORTS} onChange={(s) => onSort(s as InventorySort)} />
     </div>
   );
 }
@@ -53,21 +46,25 @@ function Toolbar(props: ToolbarProps) {
 function ItemList({ rows, selected, onSelect }: { rows: readonly InventoryRow[]; selected: string | null; onSelect(id: string): void }) {
   return (
     // Lista de tamanho não limitado: a rolagem permitida pela DEC-55, só dentro desta área.
-    <ul aria-label="Itens" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-sm">
+    // Espaços de mochila (spec 007 FR-007): ícone do tipo, nome, qualidade quando não é Comum, quantidade no canto
+    // quando passa de 1. Grade de tamanho não limitado: rola só aqui dentro (DEC-55).
+    <ul aria-label="Itens" className="grid min-h-0 flex-1 auto-rows-min grid-cols-4 gap-2 overflow-y-auto">
       {rows.map((row) => {
         const Icon = TYPE_ICON[row.type] ?? CircleHelp;
+        const quality = row.quality === 'COMMON' ? '' : ` ${qualityLabel(row.quality)}`;
         return (
           <li key={row.id}>
             <button
               type="button"
+              aria-label={`${row.name}${quality} ×${row.quantity}`}
               aria-pressed={selected === row.id}
               onClick={() => onSelect(row.id)}
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${selected === row.id ? 'bg-accent/15 text-foreground' : 'hover:bg-muted'}`}
+              className={`relative flex aspect-square w-full flex-col items-center justify-center gap-1 rounded border bg-background p-1 text-center ${selected === row.id ? 'border-accent/70' : 'hover:border-muted-foreground/50'}`}
             >
-              <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="flex-1 truncate">{row.name}</span>
-              {row.quality === 'COMMON' ? null : <span className="text-xs text-accent">{qualityLabel(row.quality)}</span>}
-              <span className="tabular-nums text-muted-foreground">×{row.quantity}</span>
+              <Icon className="h-6 w-6 text-foreground" aria-hidden />
+              <span className="line-clamp-2 text-[11px] leading-tight text-muted-foreground">{row.name}</span>
+              {quality ? <span className="text-[10px] leading-none text-accent">{qualityLabel(row.quality)}</span> : null}
+              {row.quantity > 1 ? <span className="absolute right-1 top-0.5 text-xs font-bold tabular-nums">{row.quantity}</span> : null}
             </button>
           </li>
         );
@@ -89,7 +86,7 @@ function ItemDetail({ row }: { row: InventoryRow }) {
   if (row.toolSpeed !== null) facts.push(['Velocidade da ferramenta', `×${row.toolSpeed.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`]);
   return (
     <section aria-label="Detalhes do item" className="shrink-0 space-y-1 border-t pt-2">
-      <h3 className="font-headline text-lg font-semibold">{row.name}</h3>
+      <h3 className="font-headline text-base font-bold tracking-wide">{row.name}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">
@@ -161,12 +158,13 @@ export function InventoryScreen({ character, catalog, now: clock, onCraft }: Inv
   const [tab, setTab] = useState<InventoryTab>('items');
   const { inventoryWeightCurrent: now, inventoryWeightMax: max } = character;
   return (
-    <section aria-label="Inventário" className="flex min-h-0 flex-1 flex-col gap-2 rounded-lg border bg-card p-3">
+    <section aria-label="Inventário" className="relative flex min-h-0 flex-1 flex-col gap-2 rounded-md border bg-card p-3">
+      <Ornament />
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-headline text-base font-semibold">Inventário</h2>
+        <h2 className="font-headline text-lg font-bold tracking-wide">Inventário</h2>
         <p className="text-sm tabular-nums">{`${formatKg(now)} / ${formatKg(max)}`}</p>
       </div>
-      <Progress value={Math.min(100, (now / max) * 100)} aria-label="Peso do inventário" className="h-1.5" />
+      <Progress value={Math.min(100, (now / max) * 100)} aria-label="Peso do inventário" className="h-1" />
       {/* quem cria por aqui vê o andamento sem voltar ao Mapa (achado ao vivo, spec 005 T-503) */}
       {character.activeJob ? <ActiveActions character={character} catalog={catalog} now={clock} /> : null}
       <Tabs tab={tab} onTab={setTab} />

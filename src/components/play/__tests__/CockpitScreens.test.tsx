@@ -24,18 +24,25 @@ describe('tela de Inventário (spec 004 FR-014)', () => {
     fireEvent.click(nav('Inventário'));
     const inv = screen.getByRole('region', { name: 'Inventário' });
     expect(within(inv).getByText('4,0 kg / 30,0 kg')).toBeInTheDocument();
-    const items = () => within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.textContent);
-    expect(items()).toEqual(['gema×2', 'Machado Primitivo×1', 'Madeira×3']);
+    const items = () => within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(items()).toEqual(['gema ×2', 'Machado Primitivo ×1', 'Madeira ×3']);
+    // spec 007 FR-007: espaço quadrado com o nome; a quantidade no canto só quando passa de 1
+    const slot = within(inv).getByRole('button', { name: 'Madeira ×3' });
+    expect(slot).toHaveTextContent('Madeira3');
+    expect(within(inv).getByRole('button', { name: 'Machado Primitivo ×1' })).toHaveTextContent(/^Machado Primitivo$/);
 
-    fireEvent.click(within(inv).getByRole('button', { name: 'Peso' }));
-    expect(within(inv).getByRole('button', { name: 'Peso' })).toHaveAttribute('aria-pressed', 'true');
-    expect(items()).toEqual(['Madeira×3', 'Machado Primitivo×1', 'gema×2']);
-    fireEvent.click(within(inv).getByRole('button', { name: 'Tipo' }));
-    expect(items()).toEqual(['gema×2', 'Machado Primitivo×1', 'Madeira×3']);
+    // filtro e ordem em listas de escolha, numa linha só
+    const sort = within(inv).getByRole('combobox', { name: 'Ordenar por' });
+    fireEvent.change(sort, { target: { value: 'weight' } });
+    expect(sort).toHaveValue('weight');
+    expect(items()).toEqual(['Madeira ×3', 'Machado Primitivo ×1', 'gema ×2']);
+    fireEvent.change(sort, { target: { value: 'type' } });
+    expect(items()).toEqual(['gema ×2', 'Machado Primitivo ×1', 'Madeira ×3']);
 
-    fireEvent.click(within(inv).getByRole('button', { name: 'Recurso' }));
-    expect(items()).toEqual(['Madeira×3']);
-    fireEvent.click(within(inv).getByRole('button', { name: 'Todos' }));
+    const filter = within(inv).getByRole('combobox', { name: 'Filtrar por tipo' });
+    fireEvent.change(filter, { target: { value: 'RESOURCE' } });
+    expect(items()).toEqual(['Madeira ×3']);
+    fireEvent.change(filter, { target: { value: 'ALL' } });
     expect(items()).toHaveLength(3);
 
     expect(within(inv).getByText('Toque num item para ver os detalhes.')).toBeInTheDocument();
@@ -138,8 +145,9 @@ describe('criação e qualidade (spec 005 FR-013, FR-014)', () => {
     render(<PlayScreen session={session({ catalog: FORGE, character: owner })} />);
     fireEvent.click(nav('Inventário'));
     const inv = screen.getByRole('region', { name: 'Inventário' });
-    const items = within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.textContent);
-    expect(items).toEqual(['Machado de Pedra×1', 'Machado de PedraObra-Prima×1']);
+    const items = within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(items).toEqual(['Machado de Pedra ×1', 'Machado de Pedra Obra-Prima ×1']);
+    expect(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' })).toHaveTextContent('Obra-Prima');
     fireEvent.click(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' }));
     const detail = within(inv).getByRole('region', { name: 'Detalhes do item' });
     expect(detail).toHaveTextContent('QualidadeObra-Prima');
@@ -282,7 +290,7 @@ describe('casos de borda (spec 004)', () => {
     fireEvent.pointerMove(svg, { clientX: 400, clientY: 300, pointerId: 1, pointerType: 'mouse', buttons: 1 });
     fireEvent.pointerUp(svg, { clientX: 400, clientY: 300, pointerId: 1 });
     expect(cell).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Coletar Madeira')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Coletar Madeira' })).toBeInTheDocument();
   });
 
   it('notificação que chega com a aba escondida espera a volta: aparece então por 4 s, uma vez só', () => {

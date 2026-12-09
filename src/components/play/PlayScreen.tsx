@@ -14,7 +14,7 @@ import { introTarget } from '@/lib/game-client/journey';
 import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
 import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
 import { HexMap, terrainLabel } from './HexMap';
-import { locationText } from '@/lib/game-client/view-model';
+import { actionProgress, locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
 
@@ -60,7 +60,7 @@ function SidePanes(props: SidePanesProps) {
   const { catalog } = session;
   const onMap = screen === 'map';
   return (
-    <aside className={`flex min-h-0 flex-col overflow-y-auto ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
+    <aside className={`flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
       <div data-testid="pane-map" className={paneClass(screen, 'map')}>
         <ActiveActions character={character} catalog={catalog} now={now} />
         {current && catalog ? (
@@ -74,7 +74,7 @@ function SidePanes(props: SidePanesProps) {
             onHunt={(id) => void session.hunt(id)}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">Selecione um hexágono para ver as ações.</p>
+          <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
         )}
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
@@ -126,6 +126,13 @@ function World(props: WorldProps) {
   );
 }
 
+/** Andamento da ação para a faixa da barra de status; sem ação ou sem início conhecido (servidor antigo), nada. */
+function jobProgress(character: CharacterState, now: number): number | null {
+  const job = character.activeJob;
+  if (!job || job.startedAt === undefined) return null;
+  return actionProgress(job.startedAt, job.completesAt, now);
+}
+
 /** O hexágono selecionado como está agora no viewport; null se saiu dele (depois de mover). */
 function selectedTile(tiles: readonly Tile[], selected: Tile | null): Tile | null {
   if (!selected) return null;
@@ -150,6 +157,7 @@ function GameView({ session }: { session: GameSession }) {
         location={locationText(character.position, viewport.tiles, terrainLabel)}
         connected={session.connected}
         health={character.health ? healthText(character.health, now) : null}
+        progress={jobProgress(character, now)}
         screen={screen}
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />

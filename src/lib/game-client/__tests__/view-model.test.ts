@@ -48,8 +48,8 @@ describe('formatação', () => {
 describe('tileActions (menu contextual)', () => {
   it('no próprio hexágono: coletar recursos com estoque, com motivo quando indisponível', () => {
     expect(tileActions(tile(0, 0, { wood: 5, fruit: 3, stone: 0 }), HERO, CATALOG)).toEqual([
-      { kind: 'gather', resourceId: 'wood', label: 'Coletar Madeira', enabled: true },
-      { kind: 'gather', resourceId: 'fruit', label: 'Coletar Frutas', enabled: false, hint: 'Você não tem a habilidade necessária.' },
+      { kind: 'gather', resourceId: 'wood', label: 'Coletar Madeira', target: 'Madeira', enabled: true },
+      { kind: 'gather', resourceId: 'fruit', label: 'Coletar Frutas', target: 'Frutas', enabled: false, hint: 'Você não tem a habilidade necessária.' },
     ]);
   });
 
@@ -64,11 +64,11 @@ describe('tileActions (menu contextual)', () => {
   });
 
   it('recurso fora do catálogo usa o id como nome', () => {
-    expect(tileActions(tile(0, 0, { gem: 1 }), HERO, CATALOG)).toEqual([{ kind: 'gather', resourceId: 'gem', label: 'Coletar gem', enabled: true }]);
+    expect(tileActions(tile(0, 0, { gem: 1 }), HERO, CATALOG)).toEqual([{ kind: 'gather', resourceId: 'gem', label: 'Coletar gem', target: 'gem', enabled: true }]);
   });
 
   it('vizinho: mover; longe: nada; ocupado: tudo desabilitado', () => {
-    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá · 3,9 s', enabled: true }]);
+    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá · 3,9 s', target: 'Para cá', time: '3,9 s', enabled: true }]);
     expect(tileActions(tile(2, 0), HERO, CATALOG)).toEqual([]);
     const busy = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
     expect(tileActions(tile(1, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false });
@@ -83,7 +83,7 @@ describe('tileActions — movimento por bioma (spec 003)', () => {
 
   it('água: desabilitado com o motivo, sem estimativa (spec 002 FR-007)', () => {
     expect(tileActions({ ...tile(1, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
-      { kind: 'move', label: 'Mover para cá', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
+      { kind: 'move', label: 'Mover para cá', target: 'Para cá', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
     ]);
   });
 });

@@ -4,25 +4,29 @@
  * O tempo exibido é só leitura do relógio local; quem decide o fim da ação é o servidor.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Hourglass } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { NOTIFY_MS, jobLabel, type JournalEntry, type JournalTone } from '@/lib/game-client/journal';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { actionProgress, formatSeconds } from '@/lib/game-client/view-model';
+import { Ornament } from './Cockpit';
 
+/** Ações Ativas numa linha (spec 007 FR-004); sem ação não ocupa espaço: o menu do hexágono já diz o que dá para fazer. */
 export function ActiveActions({ character, catalog, now }: { character: CharacterState; catalog: Catalog | null; now: number }) {
   const job = character.activeJob;
-  if (!job) return <p className="text-sm text-muted-foreground">Livre para agir.</p>;
+  if (!job) return null;
   const label = jobLabel(job, catalog);
   const remaining = job.completesAt - now;
   // Sem startedAt (servidor antigo), não há como desenhar a barra: só o tempo restante.
   const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, job.completesAt, now) * 100);
   return (
-    <section aria-label="Ações Ativas" className="space-y-1.5 rounded-lg border bg-card px-3 py-2">
-      <p className="flex justify-between gap-2 text-sm">
-        <span className="truncate font-medium">{label}</span>
+    <section aria-label="Ações Ativas" className="shrink-0 space-y-1 rounded-md border bg-card px-3 py-1.5">
+      <p className="flex items-center gap-2 text-sm">
+        <Hourglass className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+        <span className="flex-1 truncate">{label}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</span>
       </p>
-      {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-1.5" /> : null}
+      {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-1" /> : null}
     </section>
   );
 }
@@ -85,8 +89,9 @@ export function Notifications({ entries }: { entries: readonly JournalEntry[] })
 
   return (
     <div role="status" aria-label="Notificações" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 lg:bottom-4 flex flex-col items-center gap-2 px-4">
-      {toasts.map((t) => (
-        <p key={t.id} className={`rounded-md border border-l-4 bg-card px-4 py-2 text-sm text-card-foreground shadow-lg ${TONE_BORDER[t.tone]}`}>
+      {/* uma por vez (spec 007 FR-006): a mais recente; as outras seguem no Diário */}
+      {toasts.slice(0, 1).map((t) => (
+        <p key={t.id} className={`rounded-md border border-l-4 bg-card px-3 py-1.5 text-sm text-card-foreground shadow-lg ${TONE_BORDER[t.tone]}`}>
           {t.text}
         </p>
       ))}
@@ -103,8 +108,9 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('pt-BR', { hour: '
 export function JournalPanel({ entries }: { entries: readonly JournalEntry[] }) {
   const title = `Diário da sessão (${entries.length})`;
   return (
-    <section aria-label={title} className="flex min-h-0 flex-1 flex-col rounded-lg border bg-card p-3 text-sm">
-      <h2 className="font-medium">{title}</h2>
+    <section aria-label={title} className="relative flex min-h-0 flex-1 flex-col rounded-md border bg-card p-3 text-sm">
+      <Ornament />
+      <h2 className="font-headline text-lg font-bold tracking-wide">{title}</h2>
       {entries.length === 0 ? (
         <p className="mt-2 text-muted-foreground">Nada aconteceu ainda.</p>
       ) : (

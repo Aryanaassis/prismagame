@@ -27,19 +27,30 @@ function healthNow(health: Health, now: number): number {
 }
 
 /** Curto para a barra de status; longo com o tempo até encher (ou a regeneração parada na caçada). */
-export function healthText(health: Health, now: number): { short: string; long: string } {
+export interface HealthText {
+  readonly short: string;
+  readonly long: string;
+  readonly current: number;
+  readonly max: number;
+}
+
+export function healthText(health: Health, now: number): HealthText {
   const current = healthNow(health, now);
   const short = `Vida ${current}/${health.max}`;
-  if (current >= health.max) return { short, long: short };
-  if (health.fullAt === null) return { short, long: `${short} · sem regenerar durante a caçada` };
+  const base = { short, current, max: health.max };
+  if (current >= health.max) return { ...base, long: short };
+  if (health.fullAt === null) return { ...base, long: `${short} · sem regenerar durante a caçada` };
   const wait = health.fullAt - now;
-  return { short, long: `${short} · cheia em ${wait > 0 ? formatWait(wait) : 'instantes'}` };
+  return { ...base, long: `${short} · cheia em ${wait > 0 ? formatWait(wait) : 'instantes'}` };
 }
 
 export interface HuntAction {
   readonly kind: 'hunt';
   readonly creatureId: string;
   readonly label: string;
+  /** Para a lista de comandos (spec 007 FR-002): o alvo e a duração, sem o verbo, que vira o título do grupo. */
+  readonly target: string;
+  readonly time: string;
   readonly risk: string;
   readonly enabled: boolean;
   readonly hint?: string;
@@ -50,7 +61,8 @@ export function huntActions(options: HuntOptions | null, character: CharacterSta
   if (!options) return [];
   const busy = character.activeJob !== null;
   return options.creatures.map((c) => {
-    const base = { kind: 'hunt' as const, creatureId: c.creatureId, label: `Caçar ${c.name} · ${formatSeconds(c.durationMs)}`, risk: RISK_LABEL[c.risk] };
+    const time = formatSeconds(c.durationMs);
+    const base = { kind: 'hunt' as const, creatureId: c.creatureId, label: `Caçar ${c.name} · ${time}`, target: c.name, time, risk: RISK_LABEL[c.risk] };
     if (busy) return { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY };
     return c.available ? { ...base, enabled: true } : { ...base, enabled: false, hint: errorMessage(c.reason ?? '') };
   });

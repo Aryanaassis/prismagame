@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useMemo } from 'react';
 import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layout';
-import { HEX_GROUT, SELECTION_RING } from '@/lib/game-client/theme';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
+import { textureId } from '@/lib/game-client/terrain-textures';
+import { TerrainDefs } from '@/components/map/TerrainDefs';
 import type { Axial, Tile } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
 import { CoordLabel, HexFocusRing, JourneyGlow, PlayerMarker, SelectionRing, formatCoord } from '@/components/map/hex-parts';
@@ -41,6 +42,7 @@ export function HexMap(props: HexMapProps) {
     <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
       {(view) => (
         <>
+          <TerrainDefs />
           {tiles.map((tile) => {
             const center = axialToPixel(tile.coord, SIZE);
             return view.visible(center) ? (
@@ -72,6 +74,7 @@ function HexCell(props: HexCellProps) {
   const stock = Object.values(tile.resources).reduce((a, b) => a + b, 0);
   const biome = biomeStyle(tile.terrain);
   const ink = inkFor(biome.fill);
+  const texture = `url(#${textureId(tile.terrain)})`;
   return (
     <g
       role="gridcell"
@@ -82,11 +85,9 @@ function HexCell(props: HexCellProps) {
       onClick={() => onSelect(tile)}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(tile)}
     >
-      <polygon points={hexPolygon(center, SIZE - 1)} fill={biome.fill} stroke={HEX_GROUT} strokeWidth={1} opacity={stock > 0 ? 1 : 0.75} />
-      {/* Terreno não depende só de cor (WCAG 1.4.1): sigla única de 2 letras, na tinta de maior contraste. */}
-      <text x={center.x} y={center.y + SIZE / 2} textAnchor="middle" fontSize={SIZE / 3} fill={ink} aria-hidden="true">
-        {biome.abbr}
-      </text>
+      {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta
+          do antisserrilhado entre vizinhos; o terreno segue no nome acessível e no menu do hexágono. */}
+      <polygon points={hexPolygon(center, SIZE)} fill={texture} stroke={texture} strokeWidth={1} opacity={stock > 0 ? 1 : 0.75} />
       {near ? <CoordLabel center={center} size={SIZE} coord={tile.coord} ink={ink} /> : null}
       <HexFocusRing center={center} size={SIZE} />
     </g>

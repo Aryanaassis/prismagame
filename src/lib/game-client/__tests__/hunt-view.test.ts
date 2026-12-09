@@ -27,8 +27,8 @@ const event = (type: 'ACTION_STARTED' | 'ACTION_COMPLETED', payload: Record<stri
 
 describe('hunt-view (spec 006 FR-012, FR-013)', () => {
   it('vida: cheia, regenerando com o tempo até encher, e parada na caçada', () => {
-    expect(healthText({ current: 100, max: 100, fullAt: null }, 0)).toEqual({ short: 'Vida 100/100', long: 'Vida 100/100' });
-    expect(healthText({ current: 76, max: 100, fullAt: 144_000 }, 0)).toEqual({ short: 'Vida 76/100', long: 'Vida 76/100 · cheia em 2 min 24 s' });
+    expect(healthText({ current: 100, max: 100, fullAt: null }, 0)).toEqual({ short: 'Vida 100/100', long: 'Vida 100/100', current: 100, max: 100 });
+    expect(healthText({ current: 76, max: 100, fullAt: 144_000 }, 0)).toEqual({ short: 'Vida 76/100', long: 'Vida 76/100 · cheia em 2 min 24 s', current: 76, max: 100 });
     expect(healthText({ current: 76, max: 100, fullAt: 30_000 }, 0).long).toBe('Vida 76/100 · cheia em 30 s');
     // o relógio local passou do fim estimado antes da reconsulta: não mostra tempo negativo
     expect(healthText({ current: 99, max: 100, fullAt: 1_000 }, 5_000).long).toBe('Vida 99/100 · cheia em instantes');
@@ -43,8 +43,8 @@ describe('hunt-view (spec 006 FR-012, FR-013)', () => {
     expect(healthText(hurt, 0).short).toBe('Vida 1/100');
     expect(healthText(hurt, 5_999).short).toBe('Vida 1/100');
     expect(healthText(hurt, 6_000).short).toBe('Vida 2/100');
-    expect(healthText(hurt, 60_000)).toEqual({ short: 'Vida 11/100', long: 'Vida 11/100 · cheia em 8 min 54 s' });
-    expect(healthText(hurt, 594_000)).toEqual({ short: 'Vida 100/100', long: 'Vida 100/100' });
+    expect(healthText(hurt, 60_000)).toEqual({ short: 'Vida 11/100', long: 'Vida 11/100 · cheia em 8 min 54 s', current: 11, max: 100 });
+    expect(healthText(hurt, 594_000)).toEqual({ short: 'Vida 100/100', long: 'Vida 100/100', current: 100, max: 100 });
     expect(healthText(hurt, 700_000).short).toBe('Vida 100/100');
     // relógio local atrás do servidor: nunca mostra menos do que a leitura
     expect(healthText(hurt, -60_000).short).toBe('Vida 1/100');
@@ -54,8 +54,8 @@ describe('hunt-view (spec 006 FR-012, FR-013)', () => {
 
   it('ações de caça: risco em faixa, duração, e o motivo quando não dá; ocupado bloqueia tudo', () => {
     expect(huntActions(OPTIONS, HERO)).toEqual([
-      { kind: 'hunt', creatureId: 'wild-boar', label: 'Caçar Javali · 20,0 s', risk: 'Risco baixo', enabled: true },
-      { kind: 'hunt', creatureId: 'wolf-pup', label: 'Caçar Filhote de Lobo · 30,0 s', risk: 'Risco alto', enabled: false, hint: 'Você está ferido demais para caçar.' },
+      { kind: 'hunt', creatureId: 'wild-boar', label: 'Caçar Javali · 20,0 s', target: 'Javali', time: '20,0 s', risk: 'Risco baixo', enabled: true },
+      { kind: 'hunt', creatureId: 'wolf-pup', label: 'Caçar Filhote de Lobo · 30,0 s', target: 'Filhote de Lobo', time: '30,0 s', risk: 'Risco alto', enabled: false, hint: 'Você está ferido demais para caçar.' },
     ]);
     const busy = { activeJob: { jobId: 'j', type: 'GATHER' } } as unknown as CharacterState;
     expect(huntActions(OPTIONS, busy)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });

@@ -33,6 +33,8 @@ const TYPE_LABEL: Readonly<Record<string, string>> = {
   RESOURCE: 'Recurso',
   CONSUMABLE: 'Consumível',
   EQUIPMENT: 'Equipamento',
+  WEAPON: 'Arma',
+  ARMOR: 'Armadura',
   UNKNOWN: 'Desconhecido',
 };
 

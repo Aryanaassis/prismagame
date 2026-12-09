@@ -1,30 +1,110 @@
 'use client';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { Switch } from '@/components/ui/switch';
+import type { ReactNode } from 'react';
+import { Crosshair, Footprints, Sprout, type LucideIcon } from 'lucide-react';
 import type { Catalog, CharacterState, HuntOptions, Tile } from '@/lib/game-client/protocol';
 import { huntActions } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
-import { formatKg, formatSkill, skillLabel, tileActions } from '@/lib/game-client/view-model';
+import { ERROR_MESSAGES, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { terrainLabel } from './HexMap';
+import { Ornament } from './Cockpit';
 
+const BUSY = ERROR_MESSAGES.BUSY;
+
+/** O que a linha mostra de uma ação: `label` é o nome acessível completo ("Coletar Madeira"); a linha mostra só o
+ * alvo, o verbo é o título do grupo. `hint` é o motivo do bloqueio; o de ocupado não se repete aqui (FR-003). */
+interface CommandAction {
+  readonly label: string;
+  readonly target: string;
+  readonly enabled: boolean;
+  readonly hint?: string;
+}
+
+interface CommandProps {
+  action: CommandAction;
+  icon: LucideIcon;
+  meta?: ReactNode;
+  onRun(): void;
+}
+
+/** Uma linha da lista de comandos (spec 007 FR-002): 44 px, cursor ▸ ao passar, sem fundo âmbar. */
+function Command({ action, icon: Icon, meta, onRun }: CommandProps) {
+  const { label, target, enabled, hint } = action;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={!enabled}
+        onClick={onRun}
+        className="group flex h-11 w-full items-center gap-2.5 rounded px-1.5 text-left text-[15px] hover:bg-muted disabled:text-muted-foreground disabled:opacity-60 disabled:hover:bg-transparent"
+      >
+        <span aria-hidden="true" className="w-2 text-accent opacity-0 group-hover:opacity-100 group-disabled:!opacity-0">
+          ▸
+        </span>
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1 truncate">{target}</span>
+        {meta}
+      </button>
+      {hint && hint !== BUSY ? <p className="pb-1 pl-11 text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <h3 className="px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+const Time = ({ value }: { value?: string }) => (value ? <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{value}</span> : null);
+
+function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAction[]; onGather(id: string): void; onMove(): void }) {
+  const gathers = actions.filter((a) => a.kind === 'gather');
+  const moves = actions.filter((a) => a.kind === 'move');
+  return (
+    <>
+      {gathers.length > 0 ? (
+        <Group title="Coletar">
+          {gathers.map((a) => (
+            <Command key={a.resourceId} action={a} icon={Sprout} onRun={() => onGather(a.resourceId)} />
+          ))}
+        </Group>
+      ) : null}
+      {moves.map((a) => (
+        <Group key="move" title="Mover">
+          <Command action={a} icon={Footprints} meta={<Time value={a.time} />} onRun={onMove} />
+        </Group>
+      ))}
+    </>
+  );
+}
 
 /** Caça só no hexágono onde o personagem está: as opções do servidor são desse hexágono (spec 006 FR-013). */
-function HuntButtons({ tile, character, hunts, onHunt }: { tile: Tile; character: CharacterState; hunts: HuntOptions | null; onHunt(creatureId: string): void }) {
+function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; character: CharacterState; hunts: HuntOptions | null; onHunt(creatureId: string): void }) {
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const actions = here ? huntActions(hunts, character) : [];
-  return actions.map((a) => (
-    <div key={`hunt-${a.creatureId}`}>
-      <Button className="h-9 w-full" variant="secondary" disabled={!a.enabled} onClick={() => onHunt(a.creatureId)}>
-        {a.label}
-      </Button>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        {a.risk}
-        {a.hint ? ` · ${a.hint}` : ''}
-      </p>
-    </div>
-  ));
+  if (actions.length === 0) return null;
+  return (
+    <Group title="Caçar">
+      {actions.map((a) => (
+        <Command
+          key={a.creatureId}
+          action={a}
+          icon={Crosshair}
+          meta={
+            <>
+              <span className="shrink-0 text-xs text-muted-foreground">{a.risk}</span>
+              <Time value={a.time} />
+            </>
+          }
+          onRun={() => onHunt(a.creatureId)}
+        />
+      ))}
+    </Group>
+  );
 }
 
 export function TileMenu({ tile, character, catalog, hunts = null, onGather, onMove, onHunt = () => undefined }: {
@@ -37,29 +117,25 @@ export function TileMenu({ tile, character, catalog, hunts = null, onGather, onM
   onHunt?(creatureId: string): void;
 }) {
   const actions = tileActions(tile, character, catalog);
-  const huntable = tile.coord.q === character.position.q && tile.coord.r === character.position.r && (hunts?.creatures.length ?? 0) > 0;
+  const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
+  const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
   return (
-    <section aria-label="Hexágono selecionado" className="space-y-2 rounded-lg border bg-card p-3">
-      <div className="flex items-center gap-3">
+    <section aria-label="Hexágono selecionado" className="relative shrink-0 rounded-md border bg-card px-1.5 pb-1.5 pt-2.5">
+      <Ornament />
+      <div className="flex items-center gap-2.5 px-1.5 pb-1">
         {/* Arte placeholder (DEC-24) em miniatura, para caber na tela (DEC-55); biomas sem arte mostram só o texto. */}
-        {biome.image ? <img src={biome.image} alt={`Paisagem: ${biome.name}`} className="h-10 w-14 shrink-0 rounded object-cover" /> : null}
-        <h2 className="font-headline text-base font-semibold">
-          {terrainLabel(tile.terrain)} ({tile.coord.q}, {tile.coord.r})
-        </h2>
+        {biome.image ? <img src={biome.image} alt={`Paisagem: ${biome.name}`} className="h-8 w-11 shrink-0 rounded-sm object-cover" /> : null}
+        <h2 className="font-headline text-[15px] font-bold tracking-wide">{terrainLabel(tile.terrain)}</h2>
+        <span className="truncate text-xs text-muted-foreground">
+          ({tile.coord.q}, {tile.coord.r}){here ? ' · você está aqui' : ''}
+        </span>
       </div>
-      <div className="space-y-2">
-        {actions.length === 0 && !huntable ? <p className="text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
-        {actions.map((a) => (
-          <div key={a.kind === 'gather' ? a.resourceId : 'move'}>
-            <Button className="h-9 w-full" disabled={!a.enabled} onClick={() => (a.kind === 'gather' ? onGather(a.resourceId) : onMove(tile))}>
-              {a.label}
-            </Button>
-            {a.hint ? <p className="mt-0.5 text-xs text-muted-foreground">{a.hint}</p> : null}
-          </div>
-        ))}
-        <HuntButtons tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
-      </div>
+      {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
+      {character.activeJob && (actions.length > 0 || huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
+      {actions.length === 0 && !huntable ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      <TileCommands actions={actions} onGather={onGather} onMove={() => onMove(tile)} />
+      <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
     </section>
   );
 }

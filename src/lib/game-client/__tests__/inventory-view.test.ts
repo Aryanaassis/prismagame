@@ -22,6 +22,10 @@ describe('tela de Inventário (spec 004 FR-014; Manifesto Cap. III 2.2)', () => 
     expect(inventoryRows({ wood: 1 }, null)[0]).toMatchObject({ name: 'wood', type: 'UNKNOWN' });
   });
 
+  it('arma e armadura em português (spec 007 FR-007: nada de WEAPON cru na tela)', () => {
+    expect(['WEAPON', 'ARMOR'].map(itemTypeLabel)).toEqual(['Arma', 'Armadura']);
+  });
+
   it('rótulos de tipo em português; tipo novo aparece cru', () => {
     expect(['TOOL', 'RESOURCE', 'CONSUMABLE', 'EQUIPMENT', 'UNKNOWN', 'RUNA'].map(itemTypeLabel)).toEqual([
       'Ferramenta',
