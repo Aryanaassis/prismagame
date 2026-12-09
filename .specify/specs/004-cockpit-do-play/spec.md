@@ -113,13 +113,13 @@ Scenario: Celular
 
 ## Edge Cases
 
-- [ ] Arrasto que começa num hexágono e termina fora do mapa: a câmera para onde o ponteiro saiu, e nada é selecionado.
-- [ ] Toque com dois dedos que vira um: a pinça termina e o arrasto continua sem salto.
-- [ ] Notificação de uma ação concluída enquanto a aba estava em segundo plano: aparece ao voltar, uma vez só (o deduplicador de eventos já existe).
-- [ ] `startedAt` ausente (servidor antigo): o painel mostra só o tempo restante, sem barra.
-- [ ] Relógio do cliente adiantado ou atrasado: a barra é limitada a [0, 100]%, e o fim continua vindo do servidor.
-- [ ] Hexágono selecionado sai da faixa visível depois do pan: continua selecionado e o menu continua aberto.
-- [ ] Usuário com `prefers-reduced-motion`: brilho e piscar viram realce estático.
+- [x] Arrasto que começa num hexágono e termina fora do mapa: depois do limiar, o mapa captura o ponteiro e a câmera segue até soltar (ou até o cancelamento); nada é selecionado. *Revisado em 2026-12-08: o texto original ("a câmera para onde o ponteiro saiu") foi escrito antes da captura do ponteiro, que é o comportamento padrão dos mapas e evita o arrasto preso.* Teste: `MapViewport.test.tsx`, "arrasto que sai do mapa"
+- [x] Toque com dois dedos que vira um: a pinça termina e o arrasto continua sem salto. Teste: `gesture.test.ts`, "pinça que vira arrasto de um dedo"
+- [x] Notificação de uma ação concluída enquanto a aba estava em segundo plano: aparece ao voltar, uma vez só (o deduplicador de eventos já existe). Falha real achada no T-701 (o relógio de 4 s corria com a aba escondida) e corrigida: o relógio só começa com a aba visível. Teste: `CockpitScreens.test.tsx`, "aba escondida"
+- [x] `startedAt` ausente (servidor antigo): o painel mostra só o tempo restante, sem barra. Teste: `PlayScreen.test.tsx`, "ação em andamento…"
+- [x] Relógio do cliente adiantado ou atrasado: a barra é limitada a [0, 100]%, e o fim continua vindo do servidor. Testes: `view-model.test.ts` ("fração limitada a [0, 1]") e `PlayScreen.test.tsx` (barra cheia e "concluindo…")
+- [x] Hexágono selecionado sai da faixa visível depois do pan: continua selecionado e o menu continua aberto. Teste: `CockpitScreens.test.tsx`, "depois do pan"
+- [x] Usuário com `prefers-reduced-motion`: brilho e piscar viram realce estático. Teste: `CockpitScreens.test.tsx` lê o `globals.css` e confere que toda animação nova está no bloco `no-preference`
 
 ## Questões abertas ao PO (nenhum valor de jogo foi inventado sem marcação)
 

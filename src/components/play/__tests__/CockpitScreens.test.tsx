@@ -1,5 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
+import { Notifications } from '../ActivityPanels';
+import { NOTIFY_MS, type JournalEntry } from '@/lib/game-client/journal';
 import { HERO, VIEW, session } from '../__fixtures__/session';
 import type { GameEvent } from '@/lib/game-client/protocol';
 
@@ -144,3 +148,79 @@ describe('Jornada Inaugural (spec 004 FR-016)', () => {
     expect(nav('Skills (novidade)')).toHaveAttribute('data-attention', 'true');
   });
 });
+
+// jsdom 20 não tem PointerEvent: o mínimo para os gestos do mapa (clientX/Y vêm de MouseEvent).
+class FakePointerEvent extends MouseEvent {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 1;
+    this.pointerType = init.pointerType ?? 'mouse';
+  }
+}
+(globalThis as unknown as { PointerEvent: typeof FakePointerEvent }).PointerEvent = FakePointerEvent;
+
+const setHidden = (hidden: boolean) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+const toast = (id: number): JournalEntry => ({ id, at: 0, tone: 'success', text: `+${id} Madeira`, notify: true });
+
+describe('casos de borda (spec 004)', () => {
+  afterEach(() => {
+    setHidden(false);
+    jest.useRealTimers();
+  });
+
+  it('hexágono selecionado continua selecionado, com o menu aberto, depois do pan', () => {
+    render(<PlayScreen session={session()} />);
+    const cell = screen.getByLabelText('Floresta (0, 0) — você está aqui');
+    fireEvent.click(cell);
+    const svg = screen.getByRole('grid', { name: 'Mapa' });
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, pointerId: 1, pointerType: 'mouse', button: 0 });
+    fireEvent.pointerMove(svg, { clientX: 400, clientY: 300, pointerId: 1, pointerType: 'mouse', buttons: 1 });
+    fireEvent.pointerUp(svg, { clientX: 400, clientY: 300, pointerId: 1 });
+    expect(cell).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Coletar Madeira')).toBeInTheDocument();
+  });
+
+  it('notificação que chega com a aba escondida espera a volta: aparece então por 4 s, uma vez só', () => {
+    jest.useFakeTimers();
+    const { rerender } = render(<Notifications entries={[]} />);
+    setHidden(true);
+    rerender(<Notifications entries={[toast(3)]} />);
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('+3 Madeira')).toBeInTheDocument();
+    act(() => setHidden(false));
+    act(() => {
+      jest.advanceTimersByTime(NOTIFY_MS - 1);
+    });
+    expect(screen.getByText('+3 Madeira')).toBeInTheDocument();
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText('+3 Madeira')).toBeNull();
+    // a mesma entrada não volta; esconder e voltar de novo não repete nada
+    rerender(<Notifications entries={[toast(3)]} />);
+    act(() => setHidden(true));
+    act(() => setHidden(false));
+    expect(screen.queryByText('+3 Madeira')).toBeNull();
+  });
+
+  it('prefers-reduced-motion: brilho e piscar só se movem dentro do bloco no-preference', () => {
+    const css = readFileSync(join(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const start = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const end = css.indexOf('@keyframes journey-glow');
+    expect(start).toBeGreaterThan(-1);
+    const outside = css.slice(0, start) + css.slice(end);
+    expect(outside).not.toMatch(/animation:\s*(journey-glow|nav-blink)/);
+    expect(css.slice(start, end)).toMatch(/animation:\s*journey-glow/);
+    expect(css.slice(start, end)).toMatch(/animation:\s*nav-blink/);
+    // fora do bloco, o realce estático continua
+    expect(css.slice(0, start)).toMatch(/\.journey-glow \{\s*filter: drop-shadow/);
+  });
+});
+

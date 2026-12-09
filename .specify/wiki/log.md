@@ -219,3 +219,4 @@
 - Portões: `npm run ci` PASS (61 suítes, 385 testes), catraca 64, cobertura do `game-client` 100% / 98,3% e do servidor 98,94% / 93,67%, `next build` verde.
 - Prova ao vivo final em desktop e 398 × 544: arrasto, zoom, centrar, coleta com barra e notificação, barra inferior, Editor *flat-top*, tudo sem rolagem.
 - Ficam com o PO: Q5 (arte de ícone de bioma no mapa) e Q6 (ações e descrição de item), além de T-006 e S-22 a S-24.
+- Casos de borda revistos no fechamento: a notificação com a aba escondida sumia sem ser vista (corrigido, com teste); os demais ganharam teste ou já tinham.

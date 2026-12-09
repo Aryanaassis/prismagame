@@ -74,6 +74,28 @@ describe('MapViewport (câmera dos mapas)', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
+  it('arrasto que sai do mapa: captura o ponteiro depois do limiar, segue até soltar e não seleciona; cancelamento encerra', () => {
+    const { svg, onSelect, transform } = setup();
+    const capture = jest.fn();
+    (svg as unknown as { setPointerCapture: jest.Mock }).setPointerCapture = capture;
+    const cell = screen.getByLabelText('alvo');
+    down(cell, 100, 100);
+    move(cell, 102, 100);
+    // antes do limiar não captura: o clique ainda precisa chegar ao hexágono
+    expect(capture).not.toHaveBeenCalled();
+    move(cell, 130, 100);
+    expect(capture).toHaveBeenCalledWith(1);
+    // fora do mapa (coordenadas além da caixa), a câmera continua seguindo o ponteiro capturado
+    move(svg, 900, 700);
+    expect(transform()).toBe('translate(1100 900) scale(1)');
+    fireEvent.pointerCancel(svg, { pointerId: 1 });
+    fireEvent.click(cell);
+    expect(onSelect).not.toHaveBeenCalled();
+    // encerrado: mover sem apertar não arrasta mais
+    move(svg, 0, 0);
+    expect(transform()).toBe('translate(1100 900) scale(1)');
+  });
+
   it('pinça de dois dedos dá zoom', () => {
     const { svg, transform } = setup();
     down(svg, 100, 100, 1, 'touch');

@@ -3,7 +3,7 @@
  * Ações Ativas, notificações e diário da sessão (Manifesto Cap. III 1.4 e 2.1; spec 004 FR-010 e FR-011).
  * O tempo exibido é só leitura do relógio local; quem decide o fim da ação é o servidor.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { NOTIFY_MS, jobLabel, type JournalEntry, type JournalTone } from '@/lib/game-client/journal';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
@@ -33,13 +33,46 @@ const TONE_BORDER: Readonly<Record<JournalTone, string>> = {
   warning: 'border-l-destructive',
 };
 
+/**
+ * Agenda a saída de cada notificação NOTIFY_MS depois de ela poder ser vista: com a aba escondida, o relógio só
+ * começa quando o jogador volta (spec 004, casos de borda), senão a notificação sumiria sem ninguém ver.
+ */
+function useVisibleExpiry(remove: (id: number) => void) {
+  const waiting = useRef<number[]>([]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const removeRef = useRef(remove);
+  removeRef.current = remove;
+  const schedule = useCallback((id: number) => {
+    timers.current.push(setTimeout(() => removeRef.current(id), NOTIFY_MS));
+  }, []);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) return;
+      waiting.current.splice(0).forEach(schedule);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const pending = timers.current;
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      pending.forEach(clearTimeout);
+    };
+  }, [schedule]);
+  return useCallback(
+    (id: number) => {
+      if (document.hidden) waiting.current.push(id);
+      else schedule(id);
+    },
+    [schedule],
+  );
+}
+
 /** Notificações discretas: região viva educada, sem roubar o foco; cada uma some em NOTIFY_MS. */
 export function Notifications({ entries }: { entries: readonly JournalEntry[] }) {
   // O que já existia ao montar não vira notificação (só o que chega depois).
   const seen = useRef<Set<number> | null>(null);
   if (seen.current === null) seen.current = new Set(entries.map((e) => e.id));
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [toasts, setToasts] = useState<JournalEntry[]>([]);
+  const expire = useVisibleExpiry((id) => setToasts((current) => current.filter((t) => t.id !== id)));
 
   useEffect(() => {
     const known = seen.current as Set<number>;
@@ -47,12 +80,8 @@ export function Notifications({ entries }: { entries: readonly JournalEntry[] })
     entries.forEach((e) => known.add(e.id));
     if (fresh.length === 0) return;
     setToasts((current) => [...fresh, ...current]);
-    for (const entry of fresh) {
-      timers.current.push(setTimeout(() => setToasts((current) => current.filter((t) => t.id !== entry.id)), NOTIFY_MS));
-    }
-  }, [entries]);
-
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+    fresh.forEach((entry) => expire(entry.id));
+  }, [entries, expire]);
 
   return (
     <div role="status" aria-label="Notificações" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 lg:bottom-4 flex flex-col items-center gap-2 px-4">
