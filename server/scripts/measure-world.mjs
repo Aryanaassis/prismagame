@@ -1,12 +1,14 @@
 /**
  * Medição do mundo de 1 m (spec 008 SC-001 a SC-003): carga num banco vazio, pico de memória, tamanho de
- * hex_tiles e latência do viewport de raio 20. E o caminho de 40 m (spec 009 SC-001): ler a área e rodar o A*. Roda no PGlite (PostgreSQL em WASM, o mesmo dos testes), já que
- * esta máquina não tem PostgreSQL nativo; o número do banco nativo fica para o primeiro ambiente com banco.
+ * hex_tiles e latência do viewport de raio 20. E o caminho de 40 m (spec 009 SC-001): ler a área e rodar o A*. Roda no PGlite
+ * (PostgreSQL em WASM, o mesmo dos testes) ou, com MEASURE_DATABASE_URL apontando para um banco vazio, no PostgreSQL nativo.
  *
- * Uso: node scripts/measure-world.mjs [conteúdo.json]   (depois de `npm run build`)
+ * Uso: [MEASURE_DATABASE_URL=postgres://…] node scripts/measure-world.mjs [conteúdo.json]   (depois de `npm run build`)
  */
 import { readFileSync } from 'fs';
 import { PGlite } from '@electric-sql/pglite';
+import pg from 'pg';
+import { pgDatabase } from '../dist/adapters/postgres/sql.js';
 import { migrate } from '../dist/adapters/postgres/migrate.js';
 import { loadContent } from '../dist/adapters/postgres/content-loader.js';
 import { PgGameQueries } from '../dist/adapters/postgres/pg-game-queries.js';
@@ -22,8 +24,13 @@ let peak = 0;
 const sample = () => (peak = Math.max(peak, process.memoryUsage().rss));
 const timer = setInterval(sample, 100);
 
-const pg = new PGlite();
-const db = { transaction: (work) => pg.transaction((tx) => work(tx)) };
+// com MEASURE_DATABASE_URL (um banco vazio), mede no PostgreSQL nativo; sem ele, no PGlite
+const url = process.env.MEASURE_DATABASE_URL;
+const pool = url ? new pg.Pool({ connectionString: url, max: 4 }) : null;
+const lite = url ? null : new PGlite();
+const db = pool ? pgDatabase(pool) : { transaction: (work) => lite.transaction((tx) => work(tx)) };
+const sql = { query: (text) => (pool ? pool.query(text) : lite.query(text)), close: () => (pool ? pool.end() : lite.close()) };
+console.log(`banco: ${url ? 'PostgreSQL nativo' : 'PGlite'}`);
 await migrate(db);
 
 const t0 = performance.now();
@@ -31,8 +38,8 @@ const { tilesInserted } = await loadContent(db, content);
 const loadSeconds = (performance.now() - t0) / 1000;
 sample();
 
-const size = await pg.query(`SELECT pg_total_relation_size('hex_tiles') AS total, pg_relation_size('hex_tiles') AS heap`);
-const levels = await pg.query('SELECT level, count(*)::int AS n, count(object_id)::int AS objects FROM hex_tiles GROUP BY level ORDER BY level DESC');
+const size = await sql.query(`SELECT pg_total_relation_size('hex_tiles') AS total, pg_relation_size('hex_tiles') AS heap`);
+const levels = await sql.query('SELECT level, count(*)::int AS n, count(object_id)::int AS objects FROM hex_tiles GROUP BY level ORDER BY level DESC');
 
 const queries = new PgGameQueries(db);
 const times = [];
@@ -90,4 +97,4 @@ console.log(JSON.stringify({
   },
   reload: { tilesInserted: again.tilesInserted, seconds: Number(reloadSeconds.toFixed(1)) },
 }, null, 2));
-await pg.close();
+await sql.close();

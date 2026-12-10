@@ -128,7 +128,7 @@ Scenario: Personagens existentes depois da regeneração
 ## Success Criteria
 
 - [x] SC-001: a carga da Alfa num banco vazio termina em menos de 3 min e com pico de memória abaixo de 2 GB. Medido no PGlite (`server/scripts/measure-world.mjs`): 2.310.122 hexágonos em 103,5 s, pico de 1.531 MB. A segunda carga confere o mundo e não gera nada: 0,6 s.
-- [x] SC-002: o viewport de raio 20 responde em menos de 200 ms (mediana de 20 chamadas). Medido no PGlite: mediana 35,5 ms, máximo 58,4 ms, 1.261 hexágonos por resposta. O PostgreSQL nativo não está nesta máquina; o número dele fica para o primeiro ambiente com banco.
+- [x] SC-002: o viewport de raio 20 responde em menos de 200 ms (mediana de 20 chamadas). Medido no PGlite: mediana 35,5 ms, máximo 58,4 ms, 1.261 hexágonos por resposta. **No PostgreSQL 16.6 nativo** (2026-12-10, `MEASURE_DATABASE_URL`, binários portáteis): mediana 7,5 ms, máximo 13,2 ms; carga do mundo em 61,7 s, `hex_tiles` com 251 MB.
 - [x] SC-003: `hex_tiles` com índices ocupa 232 MB (159 MB de dados). Superfície: 137.562 objetos em 1.155.061 hexágonos (11,9 %, com o mar). Caverna: 15,5 % aberta.
 - [x] SC-004: ciclo da Alfa ao vivo no servidor de desenvolvimento, com o mundo de raio 620 e conta de teste aleatória: nasceu numa clareira de Montanha; andou 3 m até uma árvore; o passo para dentro dela foi recusado com `BLOCKED`; coletou madeira ao lado (a árvore ficou com 4) e pedra (5 → 3); forjou o Martelo de Pedra; andou 122 m até a Floresta em 187 s e caçou o Javali. Foto em 390×844: mapa de 683 px, rolagem 0.
 - [x] SC-005: servidor 683 testes (99,06 % linhas, 94,59 % ramos); cliente 451 testes; Gauntlet 0 regressões; catraca de tipos 64 (sem subir); `next build` verde.

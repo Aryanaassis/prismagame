@@ -361,3 +361,10 @@
 - Ação `TERRAFORM` no próprio hexágono: Reflorestar (Planície, Estepe, Savana, Ermo, Badlands → Floresta), 10 Frutas e 10 min por passo, 1.000 passos somados por todos no contador do mundo do hexágono: ~167 h de trabalho e 10.000 frutas.
 - Cliente: grupo "Terraformar" com o custo; diário com o progresso e o bioma novo.
 
+## 2026-12-10 — PostgreSQL nativo medido nesta máquina
+
+- Com autorização do PO, PostgreSQL 16.6 portátil (binários da EDB, sem instalação) na pasta temporária da sessão, porta 55432.
+- Os 48 testes de integração que só rodavam na CI (`TEST_DATABASE_URL`) passaram no banco nativo.
+- `measure-world.mjs` aceita `MEASURE_DATABASE_URL`: viewport de raio 20 em 7,5 ms (mediana; 35,5 ms no PGlite), área de 40 m em 16,5 ms, A* 3,2 ms, carga do mundo em 61,7 s (specs 008 e 009).
+- Push dos 9 commits locais para `origin/main` feito com autorização do PO.
+

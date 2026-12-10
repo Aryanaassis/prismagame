@@ -74,7 +74,7 @@ Scenario: Descer e subir pela entrada de caverna
 
 ## Success Criteria
 
-- [x] SC-001: A* de 40 m no mundo da Alfa responde em menos de 50 ms no servidor (mediana de 20 destinos ao acaso). **Medido** (`server/scripts/measure-world.mjs`, PGlite): A* mediana 3,8 ms, máximo 14,7 ms, 20/20 caminhos, o mais longo com 44 passos. A leitura da área de raio 40 (4.921 hexágonos) leva à parte 63 ms no PGlite (WASM); o viewport de raio 20 leva 18 ms no mesmo banco. O número do PostgreSQL nativo fica para o primeiro ambiente com banco.
+- [x] SC-001: A* de 40 m no mundo da Alfa responde em menos de 50 ms no servidor (mediana de 20 destinos ao acaso). **Medido** (`server/scripts/measure-world.mjs`, PGlite): A* mediana 3,8 ms, máximo 14,7 ms, 20/20 caminhos, o mais longo com 44 passos. A leitura da área de raio 40 (4.921 hexágonos) leva à parte 63 ms no PGlite (WASM); o viewport de raio 20 leva 18 ms no mesmo banco. **No PostgreSQL 16.6 nativo** (2026-12-10): leitura da área de raio 40 em 16,5 ms (mediana), A* mediana 3,2 ms, máximo 11,1 ms, 20/20 caminhos.
 - [x] SC-002: ao vivo, o personagem anda 30 m em um único `move`, com eventos de progresso, desviando de objetos sólidos. De (21, −122) a (−9, −122): 1 `ACTION_STARTED`, 31 `ACTION_PROGRESS`, 1 `ACTION_COMPLETED`; 32 passos para 30 m, contornando 8 árvores na linha reta; nenhum passo sobre objeto sólido.
 - [x] SC-003: ao vivo, desce por uma entrada, anda na caverna e sobe. Pela API e pela tela em 390 × 844: entrada (22, −123), viewport da caverna (Caverna de Pedra), coleta recusada com `WRONG_LEVEL`, "Para cá" de 6 m na caverna com o destino marcado, subida à superfície.
 - [x] SC-004: suíte verde, Gauntlet sem regressão, catraca de tipos sem subir, `next build` verde.

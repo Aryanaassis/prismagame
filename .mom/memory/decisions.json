@@ -540,6 +540,13 @@
       "title": "Spec 017 (terraformacao intencional) com decisoes provisorias",
       "choice": "Acao TERRAFORM no hexagono do personagem, superficie; progresso coletivo no contador do mundo do hexagono; Alfa: Reflorestar (Planicie, Estepe, Savana, Ermo, Badlands -> Floresta), 1000 passos de 10 min e 10 Frutas; itens gastos na conclusao; floresta nova sem arvores.",
       "rationale": "Fecha a pendencia da DEC-34 (terraformacao de proposito muito lenta e cara). Provisoria: o objetivo da sessao estende a DEC-65, como nas DEC-73 a DEC-75; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-77",
+      "date": "2026-12-10",
+      "title": "Masmorras instanciaveis e temporarias",
+      "choice": "As masmorras sao instanciaveis e nao editaveis pelos jogadores; as construcoes la dentro sao temporarias, assim como tudo que ocorrer la.",
+      "rationale": "Resposta do PO (2026-12-10) ao pedido de desenho das masmorras; o PO autorizou seguir com o resto em decisoes provisorias."
     }
   ]
 }
