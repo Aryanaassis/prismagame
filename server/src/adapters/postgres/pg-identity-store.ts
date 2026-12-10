@@ -10,7 +10,7 @@ import type {
   SessionRecord,
 } from '../../application/identity-ports';
 import { ERASED_PASSWORD, erasedEmail } from '../../domain/identity';
-import type { SqlDatabase, SqlTx } from './sql';
+import { type SqlDatabase, type SqlTx, readOnly } from './sql';
 
 const toTimestamp = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
 
@@ -84,5 +84,9 @@ export class PgIdentityUnitOfWork implements IdentityUnitOfWork {
 
   run<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
     return this.db.transaction((tx) => work(new PgIdentityStore(tx)));
+  }
+
+  read<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
+    return readOnly(this.db, (tx) => work(new PgIdentityStore(tx)));
   }
 }

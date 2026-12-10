@@ -23,7 +23,11 @@ function migratedImage(): Promise<Blob> {
 /** PostgreSQL real (WASM) em memória, no estado das migrações de produção. */
 export async function freshDatabase(): Promise<{ db: SqlDatabase; close: () => Promise<void> }> {
   const pg = new PGlite({ loadDataDir: await migratedImage() });
-  const db: SqlDatabase = { transaction: (work) => pg.transaction((tx) => work(tx as unknown as SqlTx)) };
+  const db: SqlDatabase = {
+    transaction: (work) => pg.transaction((tx) => work(tx as unknown as SqlTx)),
+    // o caminho de leitura sem transação, como no pool de produção (spec 019)
+    read: (work) => work(pg as unknown as SqlTx),
+  };
   return { db, close: () => pg.close() };
 }
 

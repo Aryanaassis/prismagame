@@ -6,7 +6,7 @@ import type { Cell } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
-import type { SqlDatabase } from './sql';
+import { type SqlDatabase, readOnly } from './sql';
 import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
 import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
@@ -24,6 +24,8 @@ interface CatalogItemRow {
 }
 
 interface CharacterViewRow {
+  skills: Array<[string, number, boolean]>;
+  inventory: Array<[string, Quality, number]>;
   id: string;
   char_name: string;
   player_id: string;
@@ -54,7 +56,7 @@ export class PgGameQueries implements GameQueries {
   constructor(private readonly db: SqlDatabase) {}
 
   catalog(): Promise<Catalog> {
-    return this.db.transaction(async (tx) => {
+    return readOnly(this.db, async (tx) => {
       const items = await tx.query<CatalogItemRow>(
         `SELECT item_key, item_name, item_type, weight, effects->>'tool_tag' AS tool_tag, (effects->>'tool_speed')::float8 AS tool_speed,
                 (effects->>'weapon_damage')::float8 AS weapon_damage, effects->>'weapon_attribute' AS weapon_attribute, (effects->>'armor_value')::float8 AS armor_value
@@ -86,7 +88,7 @@ export class PgGameQueries implements GameQueries {
   }
 
   listCharacters(playerId: string): Promise<CharacterSummary[]> {
-    return this.db.transaction(async (tx) => {
+    return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<{ id: string; char_name: string; q_coord: number; r_coord: number; level: number }>(
         'SELECT id, char_name, q_coord, r_coord, level FROM characters WHERE player_id = $1 ORDER BY created_at, id',
         [playerId],
@@ -96,29 +98,30 @@ export class PgGameQueries implements GameQueries {
   }
 
   getCharacter(characterId: string): Promise<CharacterView | null> {
-    return this.db.transaction(async (tx) => {
+    return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
                 j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
-                ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
+                ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms,
+                (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.skill_name), '[]')
+                   FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = c.id) AS skills,
+                -- ordem por item e qualidade (a mesma da memória: COMMON < EXCELLENT < MASTERWORK)
+                (SELECT COALESCE(json_agg(json_build_array(i.item_key, ci.quality, ci.quantity)
+                          ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)), '[]')
+                   FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = c.id) AS inventory
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
       );
       const c = rows[0];
       if (!c) return null;
-      const skills = await tx.query<{ skill_name: string; value: number; is_locked: boolean }>(
-        'SELECT s.skill_name, cs.value, cs.is_locked FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = $1 ORDER BY s.skill_name',
-        [characterId],
+      // skills e inventário vêm no mesmo comando, como arrays compactos (uma ida e volta em vez de três)
+      return toView(
+        c,
+        c.skills.map(([skill_name, value, is_locked]) => ({ skill_name, value, is_locked })),
+        c.inventory.map(([item_key, quality, quantity]) => ({ item_key, quality, quantity })),
       );
-      // ordem por item e qualidade (a mesma da memória: COMMON < EXCELLENT < MASTERWORK)
-      const inventory = await tx.query<{ item_key: string; quality: Quality; quantity: number }>(
-        `SELECT i.item_key, ci.quality, ci.quantity FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = $1
-          ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)`,
-        [characterId],
-      );
-      return toView(c, skills.rows, inventory.rows);
     });
   }
 
@@ -126,7 +129,7 @@ export class PgGameQueries implements GameQueries {
     if (cells.length === 0) return Promise.resolve([]);
     const is = cells.map((c) => c.i);
     const js = cells.map((c) => c.j);
-    return this.db.transaction(async (tx) => {
+    return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<{ ci: number; cj: number; kind: 'T' | 'O'; key: string; n: number }>(
         `SELECT l.ci, l.cj, l.kind, l.key, l.n FROM lod_counts l
            JOIN unnest($3::int[], $4::int[]) AS c(i, j) ON l.ci = c.i AND l.cj = c.j
@@ -141,7 +144,7 @@ export class PgGameQueries implements GameQueries {
   }
 
   tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
-    return this.db.transaction(async (tx) => {
+    return readOnly(this.db, async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
       const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; resources: Record<string, number>; regrows_at: string | null }>(
         `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at FROM hex_tiles

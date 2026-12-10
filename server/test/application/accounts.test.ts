@@ -122,3 +122,18 @@ describe('scryptHasher', () => {
     expect(await hasher.verify(PASSWORD, encoded.replace(/\$[^$]+$/, '$AAAA'))).toBe(false);
   });
 });
+
+describe('sessão pelo caminho de leitura (spec 019)', () => {
+  it('autenticar não abre transação quando a unidade de trabalho oferece leitura; sem ela, usa a transação', async () => {
+    const d = deps();
+    await registerAccount(d, { email: 'leitura@example.test', password: 'senha-bem-comprida-1' });
+    const session = await login(d, { email: 'leitura@example.test', password: 'senha-bem-comprida-1' });
+    if (!session.ok) throw new Error('login falhou');
+    const run = jest.spyOn(d.identity, 'run');
+    expect((await authenticate(d, session.token))?.playerId).toBeDefined();
+    expect(run).not.toHaveBeenCalled();
+    const withoutRead = { ...d, identity: { run: d.identity.run.bind(d.identity) } };
+    expect((await authenticate(withoutRead, session.token))?.playerId).toBeDefined();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});

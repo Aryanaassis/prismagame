@@ -13,6 +13,17 @@ export interface SqlTx {
 
 export interface SqlDatabase {
   transaction<T>(work: (tx: SqlTx) => Promise<T>): Promise<T>;
+  /**
+   * Leitura sem BEGIN/COMMIT (spec 019): cada comando vai direto ao pool, em autocommit. No READ COMMITTED (o padrão),
+   * cada comando já tem o seu próprio instantâneo também dentro de uma transação: a leitura não perde consistência,
+   * só as duas idas e voltas a mais e a conexão presa. Sem ela, a leitura cai na transação.
+   */
+  read?<T>(work: (tx: SqlTx) => Promise<T>): Promise<T>;
+}
+
+/** Leitura pelo caminho mais curto que o banco oferecer. */
+export function readOnly<T>(db: SqlDatabase, work: (tx: SqlTx) => Promise<T>): Promise<T> {
+  return db.read ? db.read(work) : db.transaction(work);
 }
 
 /** Adapta um Pool do `pg`: uma conexão dedicada por transação, BEGIN/COMMIT/ROLLBACK explícitos. */
@@ -31,6 +42,9 @@ export function pgDatabase(pool: Pool): SqlDatabase {
       } finally {
         client.release();
       }
+    },
+    read<T>(work: (tx: SqlTx) => Promise<T>): Promise<T> {
+      return work({ query: (text, params) => pool.query(text, params) as never });
     },
   };
 }

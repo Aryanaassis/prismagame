@@ -20,6 +20,7 @@ interface IdentityState {
 }
 
 import { ERASED_PASSWORD, erasedEmail } from '../../domain/identity';
+import { cloneOnTouch } from './memory-unit-of-work';
 
 class MemoryIdentityStore implements IdentityStore {
   constructor(private readonly state: IdentityState) {}
@@ -76,15 +77,23 @@ export class MemoryIdentityUnitOfWork implements IdentityUnitOfWork {
   private state: IdentityState = { players: {}, sessions: [] };
   private queue: Promise<unknown> = Promise.resolve();
 
+  /** Copia só os jogadores e sessões que a transação tocar (spec 019); o resto fica onde está. */
   run<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
     const result = this.queue.then(async () => {
-      const copy = structuredClone(this.state);
-      const value = await work(new MemoryIdentityStore(copy));
-      this.state = copy;
+      const players = cloneOnTouch(this.state.players);
+      const sessions = cloneOnTouch(this.state.sessions);
+      const value = await work(new MemoryIdentityStore({ players: players.view, sessions: sessions.view }));
+      players.commit();
+      sessions.commit();
       return value;
     });
     this.queue = result.catch(() => undefined);
     return result;
+  }
+
+  /** Só leitura sobre o estado confirmado, sem cópia nem fila (os commits trocam entradas inteiras, de uma vez). */
+  read<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
+    return work(new MemoryIdentityStore(this.state));
   }
 
   storedTokenHashes(): string[] {

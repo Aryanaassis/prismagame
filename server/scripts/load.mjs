@@ -5,19 +5,20 @@
  * Cada jogador tem IP próprio via X-Forwarded-For (o servidor só honra isso de proxy confiável — DEC-14).
  *
  * Uso: node scripts/load.mjs [baseUrl] [jogadores] [segundos] [origin]
- * Saída: latências HTTP (p50/p95/p99), atraso dos eventos em relação ao prometido, erros. Código 1 se houver 5xx
- * ou se algum orçamento (BUDGET) for violado.
+ * Saída: latências HTTP (p50/p95/p99) no todo e por rota, atraso dos eventos em relação ao prometido, erros. Código 1
+ * se houver 5xx ou se algum orçamento de `load-budgets.json` (o todo, o evento ou uma rota) for violado (spec 019).
  */
+import { readFileSync } from 'fs';
 import WebSocket from 'ws';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8080';
 const PLAYERS = Number(process.argv[3] ?? 50);
 const SECONDS = Number(process.argv[4] ?? 60);
 const origin = process.argv[5] ?? 'http://localhost:9002';
-const BUDGET = { httpP95Ms: 250, eventLateP95Ms: 1_000 };
+const BUDGET = JSON.parse(readFileSync(new URL('../load-budgets.json', import.meta.url), 'utf8'));
 const NEIGHBORS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
-const stats = { http: [], auth: [], eventLate: [], status: new Map(), serverErrors: 0, timeouts: 0, gathers: 0, moves: 0 };
+const stats = { http: [], auth: [], eventLate: [], routes: new Map(), status: new Map(), serverErrors: 0, timeouts: 0, gathers: 0, moves: 0 };
 
 /** Nome só com letras (regra do domínio): número em base 26 com a–z. */
 function letters(n) {
@@ -43,8 +44,15 @@ async function call(player, method, path, body) {
   const res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
   // Autenticação (scrypt, CPU-bound por projeto) é medida à parte do jogo.
-  (path === '/v1/accounts' || path === '/v1/sessions' ? stats.auth : stats.http).push(performance.now() - started);
-  const key = `${method} ${path.replace(/[0-9a-f-]{36}/g, ':id').replace(/\?.*/, '')} ${res.status}`;
+  const elapsed = performance.now() - started;
+  const route = `${method} ${path.replace(/[0-9a-f-]{36}/g, ':id').replace(/\?.*/, '')}`;
+  if (path === '/v1/accounts' || path === '/v1/sessions') stats.auth.push(elapsed);
+  else {
+    stats.http.push(elapsed);
+    if (!stats.routes.has(route)) stats.routes.set(route, []);
+    stats.routes.get(route).push(elapsed);
+  }
+  const key = `${route} ${res.status}`;
   stats.status.set(key, (stats.status.get(key) ?? 0) + 1);
   if (res.status >= 500) stats.serverErrors++;
   return { status: res.status, json: text ? JSON.parse(text) : null, setCookie: res.headers.getSetCookie() };
@@ -136,7 +144,15 @@ function report(enrolled) {
   console.log(`HTTP de jogo ms   p50 ${http.p50.toFixed(1)} · p95 ${http.p95.toFixed(1)} · p99 ${http.p99.toFixed(1)}`);
   console.log(`atraso do evento ms (após o prometido)   p50 ${late.p50} · p95 ${late.p95} · máx ${late.max}`);
   console.log('respostas:', Object.fromEntries([...stats.status.entries()].sort()));
+  const routeViolations = [];
+  for (const [route, times] of [...stats.routes.entries()].sort()) {
+    const p95 = percentile(times, 95);
+    const budget = BUDGET.routes?.[route]?.p95Ms;
+    console.log(`  ${route.padEnd(48)} n ${String(times.length).padStart(6)} · p50 ${percentile(times, 50).toFixed(1).padStart(6)} · p95 ${p95.toFixed(1).padStart(6)} · p99 ${percentile(times, 99).toFixed(1).padStart(6)} ms${budget ? ` (orçamento ${budget})` : ''}`);
+    if (budget && p95 > budget) routeViolations.push(`${route} p95 ${p95.toFixed(0)} ms > ${budget}`);
+  }
   const violations = [
+    ...routeViolations,
     stats.serverErrors > 0 ? `${stats.serverErrors} respostas 5xx` : null,
     stats.timeouts > 0 ? `${stats.timeouts} jobs sem evento` : null,
     http.p95 > BUDGET.httpP95Ms ? `HTTP p95 ${http.p95.toFixed(0)} ms > ${BUDGET.httpP95Ms}` : null,

@@ -100,15 +100,25 @@ export class PgGameStore implements GameStore {
     await this.tx.query('UPDATE characters SET is_online = FALSE WHERE is_online');
   }
 
+  /** Personagem, skills e ferramentas num só comando (spec 019: eram três idas e voltas em toda ação). */
   async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
-    const { rows } = await this.tx.query<CharacterRow>(
-      `SELECT id, player_id, q_coord, r_coord, level, is_online, busy_job_id, inventory_weight_current, inventory_weight_max, ${healthColumns()}
-         FROM characters WHERE id = $1 FOR UPDATE`,
+    const { rows } = await this.tx.query<CharacterRow & { skills: Array<[string, number, boolean]>; tools: Array<[string, Quality, number | null]> }>(
+      `SELECT c.id, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.busy_job_id, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
+              (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.id), '[]')
+                 FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = c.id) AS skills,
+              (SELECT COALESCE(json_agg(json_build_array(t.tag, t.quality, t.speed) ORDER BY t.tag, t.quality, t.speed), '[]')
+                 FROM (SELECT DISTINCT i.effects->>'tool_tag' AS tag, ci.quality, (i.effects->>'tool_speed')::float8 AS speed
+                         FROM character_inventory ci JOIN items i ON i.id = ci.item_id
+                        WHERE ci.character_id = c.id AND i.effects ? 'tool_tag') t) AS tools
+         FROM characters c WHERE c.id = $1 FOR UPDATE OF c`,
       [characterId],
     );
     const row = rows[0];
     if (!row) return null;
-    return toCharacter(row, await this.skillsOf(characterId), await this.toolsOf(characterId));
+    const skills = row.skills.map(([skillId, value, isLocked]) => ({ skillId, value, isLocked }));
+    // velocidade só quando o item a define (Q11): ausente vale 1
+    const tools = row.tools.map(([tag, quality, speed]): ToolInstance => (speed === null ? { tag, quality } : { tag, quality, speed }));
+    return toCharacter(row, skills, tools);
   }
 
   async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
@@ -471,27 +481,6 @@ export class PgGameStore implements GameStore {
     if (emptied.rows.length > 0) return;
     const reduced = await this.tx.query(`UPDATE character_inventory SET quantity = quantity - $4 WHERE ${where} AND quantity > $4 RETURNING id`, params);
     if (reduced.rows.length === 0) throw new Error(`inventário insuficiente: ${itemId}#${quality}`);
-  }
-
-  private async skillsOf(characterId: string) {
-    const { rows } = await this.tx.query<{ skill_name: string; value: number; is_locked: boolean }>(
-      `SELECT s.skill_name, cs.value, cs.is_locked FROM character_skills cs JOIN skills s ON s.id = cs.skill_id
-        WHERE cs.character_id = $1 ORDER BY s.id`,
-      [characterId],
-    );
-    return rows.map((r) => ({ skillId: r.skill_name, value: r.value, isLocked: r.is_locked }));
-  }
-
-  /** Ferramentas com a qualidade de cada pilha (spec 005 FR-007). */
-  private async toolsOf(characterId: string): Promise<ToolInstance[]> {
-    const { rows } = await this.tx.query<{ tag: string; quality: Quality; speed: number | null }>(
-      `SELECT DISTINCT i.effects->>'tool_tag' AS tag, ci.quality, (i.effects->>'tool_speed')::float8 AS speed
-         FROM character_inventory ci JOIN items i ON i.id = ci.item_id
-        WHERE ci.character_id = $1 AND i.effects ? 'tool_tag' ORDER BY 1, 2, 3`,
-      [characterId],
-    );
-    // Velocidade só quando o item a define (Q11): ausente vale 1.
-    return rows.map((r) => (r.speed === null ? { tag: r.tag, quality: r.quality } : { tag: r.tag, quality: r.quality, speed: r.speed }));
   }
 }
 

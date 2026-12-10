@@ -56,6 +56,8 @@ export interface IdentityStore {
 
 export interface IdentityUnitOfWork {
   run<T>(work: (store: IdentityStore) => Promise<T>): Promise<T>;
+  /** Só leitura (spec 019): sem transação, para o que roda a cada requisição (a sessão). Sem ela, vale `run`. */
+  read?<T>(work: (store: IdentityStore) => Promise<T>): Promise<T>;
 }
 
 export interface PasswordHasher {

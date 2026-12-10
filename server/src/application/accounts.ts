@@ -3,7 +3,7 @@
  * Ref: OWASP ASVS V2.1 (senha), V2.2 (resposta genérica a credencial inválida), V3 (sessão).
  */
 import { SESSION_TTL_MS, normalizeEmail, validateEmail, validatePassword, type PasswordRejection } from '../domain/identity';
-import type { IdentityUnitOfWork, PasswordHasher, PlayerRole, SessionRecord, SessionTokens } from './identity-ports';
+import type { IdentityStore, IdentityUnitOfWork, PasswordHasher, PlayerRole, SessionRecord, SessionTokens } from './identity-ports';
 import type { Clock, IdGenerator } from './ports';
 
 export interface AccountDeps {
@@ -52,7 +52,9 @@ export async function login(deps: AccountDeps, input: Credentials): Promise<Logi
 
 export function authenticate(deps: AccountDeps, token: string): Promise<SessionRecord | null> {
   if (token.length === 0) return Promise.resolve(null);
-  return deps.identity.run((store) => store.findActiveSession(deps.tokens.hash(token), deps.clock.now()));
+  // roda em toda requisição autenticada: pelo caminho de leitura, sem transação
+  const lookup = (store: IdentityStore) => store.findActiveSession(deps.tokens.hash(token), deps.clock.now());
+  return deps.identity.read ? deps.identity.read(lookup) : deps.identity.run(lookup);
 }
 
 /** Operação de servidor (CLI), nunca exposta pela API: evita escalada de privilégio pela rede. */

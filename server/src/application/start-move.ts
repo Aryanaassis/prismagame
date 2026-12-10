@@ -5,7 +5,7 @@
  */
 import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
-import type { Axial } from '../domain/hex';
+import { type Axial, hexDistance } from '../domain/hex';
 import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -102,11 +102,37 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
     },
   });
   if (!validation.ok) return validation;
-  const route = validation.stay ? planned([]) : planned(findPath(walkGraph(deps, await store.readArea(from, WALK_RADIUS, levelsOf(from, destination))), from, destination));
+  const route = validation.stay ? planned([]) : planned(await shortestPath(store, deps, from, destination));
   if (!route.ok) return route;
   const path = route.path;
   if (walking) return redirect(store, walking, { path, destination });
   return begin(store, deps, { character, path, destination });
+}
+
+/** Folga além da distância no disco pequeno: cobre o contorno de um obstáculo comum sem ir ao raio inteiro. */
+export const NEAR_MARGIN = 3;
+
+/**
+ * O caminho mais rápido lendo só a vizinhança que ele precisa (spec 019): primeiro o disco de raio distância + folga;
+ * o raio inteiro (4.921 hexes por nível) só quando o disco não basta. Exato: todo caminho que sai do disco de raio R
+ * dá ao menos R + 1 passos, cada um custando ao menos `minStepMs`; se o achado não custa mais que isso, é o ótimo.
+ * Antes, todo passo a um vizinho lia e montava os 4.921 hexes dentro da transação.
+ */
+export async function shortestPath(store: Pick<GameStore, 'readArea'>, deps: WalkRules, from: Place, to: Place): Promise<WalkStep[] | null> {
+  const levels = levelsOf(from, to);
+  const near = hexDistance(from, to) + NEAR_MARGIN;
+  if (near < WALK_RADIUS) {
+    const graph = walkGraph(deps, await store.readArea(from, near, levels));
+    const path = findPath(graph, from, to, near);
+    if (path && totalMs(path) <= (near + 1) * graph.minStepMs) return path;
+  }
+  return findPath(walkGraph(deps, await store.readArea(from, WALK_RADIUS, levels)), from, to);
+}
+
+function totalMs(path: readonly WalkStep[]): number {
+  let ms = 0;
+  for (const step of path) ms += step.durationMs;
+  return ms;
 }
 
 /** O job de quem anda; null se está livre ou ocupado em outra ação. */
