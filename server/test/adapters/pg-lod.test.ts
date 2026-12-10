@@ -11,8 +11,8 @@ import { freshDatabase, seedDatabase } from '../support/pg-world';
 jest.setTimeout(60_000);
 
 const opened: Array<() => Promise<void>> = [];
-afterAll(async () => {
-  await Promise.all(opened.map((close) => close()));
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((close) => close()));
 });
 
 const RECOUNT = `

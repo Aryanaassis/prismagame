@@ -6,26 +6,38 @@ import type { SqlDatabase, SqlTx } from '../../src/adapters/postgres/sql';
 import { parseStackKey } from '../../src/domain/quality';
 import type { RecipeDefinition } from '../../src/domain/content';
 
-/** PostgreSQL real (WASM) em memória, migrado com as migrações de produção. */
+let migrated: Promise<Blob> | null = null;
+
+/** As migrações rodam uma vez por processo; cada banco novo nasce de uma cópia do diretório já migrado. */
+function migratedImage(): Promise<Blob> {
+  migrated ??= (async () => {
+    const pg = new PGlite();
+    await migrate({ transaction: (work) => pg.transaction((tx) => work(tx as unknown as SqlTx)) });
+    const image = await pg.dumpDataDir('none');
+    await pg.close();
+    return image;
+  })();
+  return migrated;
+}
+
+/** PostgreSQL real (WASM) em memória, no estado das migrações de produção. */
 export async function freshDatabase(): Promise<{ db: SqlDatabase; close: () => Promise<void> }> {
-  const pg = new PGlite();
+  const pg = new PGlite({ loadDataDir: await migratedImage() });
   const db: SqlDatabase = { transaction: (work) => pg.transaction((tx) => work(tx as unknown as SqlTx)) };
-  await migrate(db);
   return { db, close: () => pg.close() };
 }
 
 export async function seedDatabase(db: SqlDatabase, seed: MemoryWorldSeed): Promise<void> {
   await db.transaction(async (tx) => {
     await seedCatalog(tx, seed);
-    for (const tile of seed.tiles) {
-      await tx.query(`INSERT INTO hex_tiles (q_coord, r_coord, terrain_type, resources, object_id, level) VALUES ($1, $2, $4, $3, $5, $6)`, [
-        tile.coord.q,
-        tile.coord.r,
-        JSON.stringify(tile.resources),
-        tile.terrain ?? 'UNKNOWN',
-        tile.object ?? null,
-        tile.level ?? 0,
-      ]);
+    // um INSERT para o mundo inteiro (não um por hexágono)
+    const t = seed.tiles;
+    if (t.length > 0) {
+      await tx.query(
+        `INSERT INTO hex_tiles (q_coord, r_coord, resources, terrain_type, object_id, level)
+         SELECT * FROM unnest($1::int[], $2::int[], $3::jsonb[], $4::text[], $5::text[], $6::smallint[])`,
+        [t.map((x) => x.coord.q), t.map((x) => x.coord.r), t.map((x) => JSON.stringify(x.resources)), t.map((x) => x.terrain ?? 'UNKNOWN'), t.map((x) => x.object ?? null), t.map((x) => x.level ?? 0)],
+      );
     }
     for (const c of seed.characters) await seedCharacter(tx, c);
   });

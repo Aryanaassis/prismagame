@@ -17,9 +17,10 @@ import { freshDatabase, seedDatabase } from '../support/pg-world';
 
 jest.setTimeout(60_000);
 
+// cada teste abre o seu banco; fecha ao fim do teste (não do arquivo), para não acumular centenas de Postgres vivos
 const opened: Array<() => Promise<void>> = [];
-afterAll(async () => {
-  await Promise.all(opened.map((close) => close()));
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((close) => close()));
 });
 
 describeGameStoreContract('PostgreSQL (PGlite)', async (seed) => {
