@@ -83,6 +83,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     structures: [POST, WALL],
     workbench: WORKBENCH,
     portals: PORTALS,
+    prospecting: { object: 'ROCK', into: 'VEIN', baseChance: 0.25, budget: 5000, timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining', gainChance: 0.3, gainAmount: 1 },
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -560,6 +561,18 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(started.json()).toEqual({ jobId: expect.any(String), completesAt: expect.any(Number) });
     expect((await explore({ portalId: 'P0.0' })).statusCode).toBe(409);
     expect((await explore({ portal: 'P0.0' })).statusCode).toBe(400);
+  });
+
+  it('prospectar (spec 015 FR-003): regras no catálogo; na superfície, 422 NOT_PROSPECTABLE; corpo inválido, 400', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const headers = { authorization: bearer };
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers, payload: { name: 'Aethelred' } })).json();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().prospecting).toEqual({ object: 'ROCK', timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining' });
+    const prospect = (body: object) => request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/prospect`, headers, payload: body });
+    const refused = await prospect({ target: { q: 1, r: 0 } });
+    expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_PROSPECTABLE' }]);
+    expect((await prospect({ at: { q: 1, r: 0 } })).statusCode).toBe(400);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

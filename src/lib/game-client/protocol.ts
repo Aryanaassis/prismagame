@@ -281,6 +281,8 @@ export interface Catalog {
   readonly workbench?: { readonly object: string; readonly speed: number };
   /** Portais vagantes (spec 014): duração da exploração e nomes dos tipos. Opcional: servidores anteriores não mandam. */
   readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };
+  /** Prospecção (spec 015): o objeto que se examina, o tempo base, a ferramenta e a skill. Opcional: servidores anteriores não mandam. */
+  readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

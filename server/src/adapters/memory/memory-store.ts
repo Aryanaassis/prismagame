@@ -216,6 +216,16 @@ export class MemoryGameStore implements GameStore {
     this.state.portalVisits[`${characterId}|${portalId}`] = at;
   }
 
+  async lockWorldCounter(name: string): Promise<number> {
+    this.beforeCall('lockWorldCounter');
+    return this.state.worldCounters[name] ?? 0;
+  }
+
+  async setWorldCounter(name: string, value: number): Promise<void> {
+    this.beforeCall('setWorldCounter');
+    this.state.worldCounters[name] = value;
+  }
+
   async occupied(coord: Axial, level: Level): Promise<boolean> {
     this.beforeCall('occupied');
     return Object.values(this.state.characters).some((c) => c.level === level && c.position.q === coord.q && c.position.r === coord.r);

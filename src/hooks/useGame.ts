@@ -226,6 +226,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
+    prospect: (target: Axial) => command((id) => api.prospect(id, target)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

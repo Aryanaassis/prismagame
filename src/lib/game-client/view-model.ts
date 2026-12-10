@@ -63,6 +63,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   UNKNOWN_CREATURE: 'Esta criatura não existe mais.',
   NO_PORTAL: 'O portal não está mais aqui.',
   ALREADY_EXPLORED: 'Você já explorou este portal hoje.',
+  NOT_PROSPECTABLE: 'Só se prospecta a rocha da caverna.',
+  NOTHING_LEFT: 'Não há mais veios a descobrir no mundo.',
   INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
   EMAIL_TAKEN: 'Este e-mail já está em uso.',
   NAME_TAKEN: 'Este nome já está em uso.',
@@ -100,12 +102,9 @@ export function tileActions(tile: Tile, character: CharacterState, catalog: Cata
   const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0 };
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   // coleta no nível do personagem: na caverna, minera-se a rocha ao lado (spec 010 FR-001)
-  const gathers =
-    distance <= 1
-      ? Object.entries(tile.resources)
-          .filter(([, stock]) => stock > 0)
-          .map(([resourceId]) => gatherAction(resourceId, { busy: job !== null, tools, catalog, character, object: tile.object ?? null }))
-      : [];
+  const stocked = distance <= 1 ? Object.entries(tile.resources).filter(([, stock]) => stock > 0) : [];
+  const several = stocked.length > 1;
+  const gathers = stocked.map(([resourceId]) => gatherAction(resourceId, { busy: job !== null, tools, catalog, character, object: tile.object ?? null, several }));
   const walk = distance >= 1 ? [walkAction(tile, ctx)] : [];
   const climb = linksLevels(tile, catalog) ? [climbAction(ctx)] : [];
   return [...gathers, ...walk, ...climb];
@@ -153,13 +152,15 @@ export function formatSeconds(ms: number): string {
 
 function gatherAction(
   resourceId: string,
-  ctx: { busy: boolean; tools: Set<string>; catalog: Catalog; character: CharacterState; object: string | null },
+  ctx: { busy: boolean; tools: Set<string>; catalog: Catalog; character: CharacterState; object: string | null; several: boolean },
 ): TileAction {
   const resource = ctx.catalog.resources.find((r) => r.id === resourceId);
   const itemName = ctx.catalog.items.find((i) => i.id === resource?.itemId)?.name ?? resourceId;
-  // o verbo do objeto (spec 010 FR-005): "Cortar Árvore"; sem verbo, "Coletar Madeira"
+  // o verbo do objeto (spec 010 FR-005): "Cortar Árvore"; sem verbo, "Coletar Madeira". Objeto que dá mais de um
+  // recurso (o Veio, spec 015) diz o que sai, para cada botão ter o seu nome: "Minerar Veio: Minério de Cobre"
   const object = ctx.object === null ? undefined : ctx.catalog.objects?.find((o) => o.id === ctx.object);
-  const label = object?.verb ? `${object.verb} ${object.name}` : `Coletar ${itemName}`;
+  const named = object?.verb ? `${object.verb} ${object.name}` : null;
+  const label = named ? (ctx.several ? `${named}: ${itemName}` : named) : `Coletar ${itemName}`;
   const base = { kind: 'gather' as const, resourceId, label, target: itemName, ...(object?.verb ? { verb: object.verb } : {}) };
   if (ctx.busy) return { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY };
   if (resource?.requiredToolTag && !ctx.tools.has(resource.requiredToolTag)) return { ...base, enabled: false, hint: ERROR_MESSAGES.MISSING_TOOL };
@@ -173,6 +174,8 @@ const HOUR_MS = 3_600_000;
 export function regrowText(tile: Tile, now: number): string | null {
   if (tile.regrowsAt === undefined) return null;
   const left = tile.regrowsAt - now;
+  // a renovação geológica (spec 015) leva meses: em dias passa de 3 dias
+  if (left > 72 * HOUR_MS) return `Rebrota em ~${Math.round(left / (24 * HOUR_MS))} dias`;
   if (left >= HOUR_MS) return `Rebrota em ~${Math.round(left / HOUR_MS)} h`;
   if (left > 60_000) return `Rebrota em ~${Math.ceil(left / 60_000)} min`;
   return 'Rebrota em instantes';

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { CatalogCreature, LodMap } from '@/lib/game-client/protocol';
+import type { CatalogCreature, LodMap, Viewport } from '@/lib/game-client/protocol';
 import { PlayScreen } from '../PlayScreen';
 import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
 
@@ -418,6 +418,23 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Região' }));
     fireEvent.click(await screen.findByRole('gridcell', { name: /portal: Esconderijo$/ }));
     expect(within(screen.getByRole('region', { name: 'Célula selecionada' })).getByText('Portal vagante: Esconderijo')).toBeInTheDocument();
+  });
+
+  it('prospectar (spec 015 FR-005): na caverna, a Rocha ao lado tem o grupo Prospectar', () => {
+    const catalog = {
+      ...CATALOG,
+      items: [...CATALOG.items, { id: 'pick', name: 'Picareta', type: 'TOOL', weightGrams: 1000, toolTag: 'pickaxe' }],
+      objects: [{ id: 'ROCK', name: 'Rocha', blocks: true }],
+      prospecting: { object: 'ROCK', timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining' },
+    };
+    const viewport: Viewport = { center: ORIGIN, level: -1, radius: 1, tiles: [{ coord: ORIGIN, terrain: 'CAVE_STONE', resources: {} }, { coord: EAST, terrain: 'CAVE_STONE', object: 'ROCK', resources: { stone: 3 } }] };
+    const s = session({ catalog, viewport, character: { ...HERO, level: -1, inventory: { pick: 1 } } });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText(/Rocha \(1, 0\)/));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('Prospectar')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Prospectar Rocha' }));
+    expect(s.prospect).toHaveBeenCalledWith(EAST);
   });
 
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {

@@ -9,6 +9,7 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   STONE: 'Pedra',
   ROCK: 'Rocha',
   VEIN: 'Veio',
+  VEIN_SPENT: 'Veio esgotado',
   STUMP: 'Toco',
   BUSH_BARE: 'Arbusto colhido',
   ENTRANCE: 'Entrada de caverna',

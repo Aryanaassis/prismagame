@@ -63,6 +63,12 @@ const structureName = (structureId: unknown, catalog: Catalog | null) => structu
 
 const recipeOf = (recipeId: unknown, catalog: Catalog | null) => catalog?.recipes?.find((r) => r.id === recipeId);
 
+/** Prospecção concluída (spec 015 FR-005): achou o veio ou nada; a skill sobe nos dois casos. */
+function prospectedText(payload: GameEvent['payload']): Pick<JournalEntry, 'tone' | 'text'> {
+  const gain = gainText(payload.skillGain, typeof payload.skillId === 'string' ? payload.skillId : null);
+  return payload.found === true ? { tone: 'success', text: `Achou um Veio!${gain}` } : { tone: 'info', text: `Prospectou: nada achado${gain}` };
+}
+
 /** Exploração concluída (spec 014 FR-006): o que se trouxe do portal, ou que estava vazio. */
 function exploredText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
   const where = portalName(String(payload.kind), catalog);
@@ -83,6 +89,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
   if (typeof payload.creatureId === 'string') return huntCompletedText(payload, catalog);
   if (typeof payload.portalId === 'string') return exploredText(payload, catalog);
+  if (payload.prospect === true) return prospectedText(payload);
   if (typeof payload.structureId === 'string') {
     const gain = gainText(payload.skillGain, structureOf(payload.structureId, catalog)?.skillId ?? null);
     return { tone: 'success', text: `Construiu ${structureName(payload.structureId, catalog)}${gain}` };
@@ -99,6 +106,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
+  if (payload.prospect === true) return 'Começou: prospectar a rocha';
   if (typeof payload.portalId === 'string') return `Começou: explorar ${portalName(String(payload.kind), catalog)}`;
   if (typeof payload.structureId === 'string') return `Começou: construir ${structureName(payload.structureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
@@ -136,6 +144,7 @@ export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameE
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.destination ?? job.target)}${job.destination?.level === -1 ? ' (caverna)' : ''}`;
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
+  if (job.type === 'PROSPECT') return 'Prospectando';
   if (job.type === 'EXPLORE') return job.portalKind ? `Explorando ${portalName(job.portalKind, catalog)}` : 'Explorando';
   if (job.type === 'BUILD') return job.structureId ? `Construindo ${structureName(job.structureId, catalog)}` : 'Construindo';
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();

@@ -43,6 +43,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     setSkillLock: jest.fn(() => ok(undefined)),
     hunt: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     explore: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    prospect: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     hunts: jest.fn(() => ok({ biome: 'FOREST', creatures: [] })),
     ...overrides,
   };

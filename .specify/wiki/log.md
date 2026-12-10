@@ -341,3 +341,10 @@
 - Mundo da Alfa: 756 lugares, 459 selvagens hoje; viewport com portais em 30 ms de mediana (raio 12).
 - Cliente: luz azulada no mapa local e na Região, grupo "Explorar" no menu, diário e Ações Ativas; a tela relê o viewport quando o portal anda.
 
+## 2026-12-10 — Spec 015 concluída: prospecção e minério
+
+- Fecha a pendência da DEC-31 e da DEC-68. O Veio dá Minério de Cobre (com picareta) e pedra; esgotado, vira "Veio esgotado", que volta a Veio em 180 dias pelo processo de renascimento da spec 010. Conteúdo `alpha-9`.
+- Ação `PROSPECT` (migração 022): numa Rocha da caverna, com picareta, 12 s. A chance é 25% × (1 − achados / 5.000), com o contador do mundo travado na conclusão: o 1º veio pede 4 prospecções em média; o 4.900º, quase 200; depois do 5.000º, nenhum.
+- Cliente: grupo "Prospectar" no menu da Rocha, diário "Achou um Veio!" ou "nada achado"; botões de coleta com o recurso quando o objeto dá mais de um; rebrota longa em dias.
+- Fica para depois: fundição e o uso do minério (metalurgia); outros minérios; rendimento por densidade (DEC-36, spec de flora).
+

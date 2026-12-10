@@ -156,6 +156,20 @@ export class PgGameStore implements GameStore {
     return rows[0] ? Number(rows[0].at) : null;
   }
 
+  async lockWorldCounter(name: string): Promise<number> {
+    // a linha nasce em 0 na primeira vez, para que o FOR UPDATE tenha o que travar
+    await this.tx.query('INSERT INTO world_counters (name, value) VALUES ($1, 0) ON CONFLICT (name) DO NOTHING', [name]);
+    const { rows } = await this.tx.query<{ value: string | number }>('SELECT value FROM world_counters WHERE name = $1 FOR UPDATE', [name]);
+    return Number(rows[0]?.value ?? 0);
+  }
+
+  async setWorldCounter(name: string, value: number): Promise<void> {
+    await this.tx.query(
+      'INSERT INTO world_counters (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value',
+      [name, value],
+    );
+  }
+
   async recordPortalVisit(characterId: string, portalId: string, at: number): Promise<void> {
     await this.tx.query(
       `INSERT INTO portal_visits (character_id, portal_id, visited_at) VALUES ($1, $2, ${ms('$3')})

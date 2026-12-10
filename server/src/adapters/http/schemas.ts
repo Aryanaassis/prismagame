@@ -96,6 +96,14 @@ export const viewportQuery = {
   properties: { radius: { type: 'string', pattern: '^(?:[0-9]|1[0-9]|20)$' } },
 } as const;
 
+/** Prospectar uma Rocha (spec 015 FR-003). */
+export const prospectBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['target'],
+  properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

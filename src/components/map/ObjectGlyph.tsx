@@ -58,6 +58,13 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <path d={`M${-0.35 * s},${0.1 * s} L${-0.05 * s},${-0.1 * s} L${0.3 * s},${0.05 * s}`} stroke={ORE} strokeWidth={2.5} fill="none" />
     </>
   ),
+  // veio esgotado (spec 015): cascalho baixo com um fio apagado; dá para pisar
+  VEIN_SPENT: (s) => (
+    <>
+      <polygon points={boulder(0.6 * s)} fill={STONE_DARK} stroke="#2f2b28" strokeWidth={1} />
+      <path d={`M${-0.2 * s},${0.05 * s} L${0.15 * s},${-0.03 * s}`} stroke="#7a5a3a" strokeWidth={1.5} fill="none" />
+    </>
+  ),
   // boca escura com borda de pedra e degraus: dá para pisar (spec 009 FR-009)
   ENTRANCE: (s) => (
     <>

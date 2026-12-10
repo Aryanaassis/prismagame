@@ -57,6 +57,7 @@ export function session(overrides: Partial<GameSession> = {}): GameSession {
     move: jest.fn(async () => undefined),
     hunt: jest.fn(async () => undefined),
     explore: jest.fn(async () => undefined),
+    prospect: jest.fn(async () => undefined),
     toggleLock: jest.fn(async () => undefined),
     deleteAccount: jest.fn(async () => undefined),
     dismissError: jest.fn(),

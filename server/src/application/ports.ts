@@ -173,6 +173,9 @@ export interface GameStore {
   /** Última exploração do portal pelo personagem (spec 014 FR-006); nunca, null. */
   lastPortalVisit(characterId: string, portalId: string): Promise<number | null>;
   recordPortalVisit(characterId: string, portalId: string, at: number): Promise<void>;
+  /** Contador do mundo (spec 015 FR-002), travado até o fim da transação; nunca gravado, 0. */
+  lockWorldCounter(name: string): Promise<number>;
+  setWorldCounter(name: string, value: number): Promise<void>;
   /** Troca o chão do hexágono (piso construído, spec 011); inexistente lança. */
   writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;

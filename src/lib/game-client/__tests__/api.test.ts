@@ -36,6 +36,10 @@ describe('createGameApi', () => {
     await api.explore('c/1', 'P3.-2');
     expect(calls[6]).toMatchObject({ url: '/v1/characters/c%2F1/actions/explore', init: { method: 'POST' } });
     expect(JSON.parse(String(calls[6]?.init?.body))).toEqual({ portalId: 'P3.-2' });
+    // spec 015: prospectar
+    await api.prospect('c/1', { q: 1, r: 0 });
+    expect(calls[7]).toMatchObject({ url: '/v1/characters/c%2F1/actions/prospect', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[7]?.init?.body))).toEqual({ target: { q: 1, r: 0 } });
   });
 
   it('erro do servidor vira { ok:false, status, error } — com detalhes quando houver', async () => {

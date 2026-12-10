@@ -189,9 +189,16 @@ describe('coleta por objeto (spec 010 FR-005, FR-008)', () => {
     expect(tileActions({ ...tile(1, 0, { fruit: 3 }), object: 'BUSH' }, HERO, verbs)[0]).toMatchObject({ label: 'Coletar Frutas' });
   });
 
+  it('objeto com mais de um recurso (Veio, spec 015): cada botão diz o que sai', () => {
+    const labels = tileActions({ ...tile(1, 0, { wood: 2, fruit: 1 }), object: 'TREE' }, HERO, verbs).filter((a) => a.kind === 'gather').map((a) => a.label);
+    expect(labels).toEqual(['Cortar Árvore: Madeira', 'Cortar Árvore: Frutas']);
+  });
+
   it('rebrota: em horas, em minutos, em instantes; nada sem hora', () => {
     const at = (ms: number): Tile => ({ ...tile(1, 0, {}), object: 'STUMP', regrowsAt: 1_000 + ms });
     expect(regrowText(at(24 * 3_600_000), 1_000)).toBe('Rebrota em ~24 h');
+    expect(regrowText(at(72 * 3_600_000), 1_000)).toBe('Rebrota em ~72 h');
+    expect(regrowText(at(180 * 24 * 3_600_000), 1_000)).toBe('Rebrota em ~180 dias');
     expect(regrowText(at(90 * 60_000), 1_000)).toBe('Rebrota em ~2 h');
     expect(regrowText(at(30 * 60_000), 1_000)).toBe('Rebrota em ~30 min');
     expect(regrowText(at(20_000), 1_000)).toBe('Rebrota em instantes');

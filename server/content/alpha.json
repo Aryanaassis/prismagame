@@ -1,5 +1,5 @@
 {
-  "version": "alpha-8",
+  "version": "alpha-9",
   "skills": [
     {
       "id": "woodcutting",
@@ -119,6 +119,12 @@
       "name": "Seda de Aranha",
       "type": "RESOURCE",
       "weightGrams": 50
+    },
+    {
+      "id": "copper-ore",
+      "name": "Minério de Cobre",
+      "type": "RESOURCE",
+      "weightGrams": 1500
     }
   ],
   "resources": [
@@ -153,6 +159,17 @@
       "baseTimeMs": 4000,
       "yieldBase": 2,
       "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "copper-ore",
+      "itemId": "copper-ore",
+      "requiredSkillId": "mining",
+      "requiredToolTag": "pickaxe",
+      "baseTimeMs": 10000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0,
       "gainChance": 0.3,
       "gainAmount": 1
     }
@@ -697,9 +714,21 @@
       "name": "Veio",
       "blocks": true,
       "stock": {
-        "stone": 2
+        "copper-ore": 2,
+        "stone": 1
       },
-      "verb": "Minerar"
+      "verb": "Minerar",
+      "depletedInto": "VEIN_SPENT"
+    },
+    {
+      "id": "VEIN_SPENT",
+      "name": "Veio esgotado",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "VEIN",
+        "afterMs": 15552000000
+      }
     },
     {
       "id": "STUMP",
@@ -825,6 +854,17 @@
   "workbench": {
     "object": "WORKBENCH",
     "speed": 1.25
+  },
+  "prospecting": {
+    "object": "ROCK",
+    "into": "VEIN",
+    "baseChance": 0.25,
+    "budget": 5000,
+    "timeMs": 12000,
+    "requiredToolTag": "pickaxe",
+    "skillId": "mining",
+    "gainChance": 0.3,
+    "gainAmount": 1
   },
   "portals": {
     "density": 0.06,

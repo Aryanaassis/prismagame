@@ -193,3 +193,13 @@ describe('exploração no diário (spec 014 FR-007)', () => {
     expect(jobLabel(job, withPortals)).toBe('Explorando');
   });
 });
+
+describe('prospecção no diário (spec 015 FR-005)', () => {
+  it('começou, achou (com a skill), não achou; rótulo Prospectando', () => {
+    const at = { q: 1, r: 0, level: -1 };
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { prospect: true, at, completesAt: 9 } }), catalog)?.text).toBe('Começou: prospectar a rocha');
+    expect(journalEntry(event({ payload: { prospect: true, found: true, at, skillGain: 1, skillId: 'mining' } }), catalog)).toMatchObject({ tone: 'success', text: 'Achou um Veio! · Mineração +0,1' });
+    expect(journalEntry(event({ payload: { prospect: true, found: false, at, skillGain: 0 } }), catalog)).toMatchObject({ tone: 'info', text: 'Prospectou: nada achado' });
+    expect(jobLabel({ jobId: 'j', type: 'PROSPECT', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 }, catalog)).toBe('Prospectando');
+  });
+});

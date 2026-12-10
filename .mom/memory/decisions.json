@@ -519,6 +519,13 @@
       "title": "Spec 014 (portais vagantes) com decisoes provisorias",
       "choice": "Celula de Regiao da superficie e selvagem com no maximo 4 marcas de jogadores (toco, arbusto colhido, parede, bancada, passagem, piso) e ao menos 60% de terra; 6% das celulas tem lugar de portal, sorteado pela posicao; o portal vagueia por pontos sorteados em trechos de 5 min, sem estado guardado; tipos Esconderijo e Ruina com loot; explorar e job EXPLORE de 5 s, a ate 1 hexagono, uma vez por personagem e portal a cada 24 h; entrada de masmorra fica para a spec das masmorras.",
       "rationale": "Pedido do PO na DEC-69. Provisoria: o objetivo da sessao (projeto sem pendencias) estende a DEC-65 a esta spec; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-74",
+      "date": "2026-12-10",
+      "title": "Spec 015 (prospeccao e minerio) com decisoes provisorias",
+      "choice": "Minerio de cobre no Veio (com picareta); Veio esgotado volta a Veio em 180 dias; Rocha e Pedra nao voltam; prospectar uma Rocha da caverna (job PROSPECT, 12 s, picareta) tem chance 25% x (1 - achados/5000), contador do mundo; a skill nao muda a chance; fundicao fica para a metalurgia.",
+      "rationale": "Fecha a pendencia da DEC-31 e da DEC-68. Provisoria: o objetivo da sessao (projeto sem pendencias) estende a DEC-65, como na DEC-73; revisavel pelo PO."
     }
   ]
 }

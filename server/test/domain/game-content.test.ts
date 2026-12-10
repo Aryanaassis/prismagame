@@ -3,11 +3,11 @@ import { hexDistance } from '../../src/domain/hex';
 import { ALPHA, MINI_ALPHA } from '../support/alpha';
 
 describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
-  it('é válido: 30 biomas de superfície (DEC-21) e 4 de caverna (DEC-64), 3 recursos, 1 ferramenta inicial (Machado Primitivo)', () => {
+  it('é válido: 30 biomas de superfície (DEC-21) e 4 de caverna (DEC-64), 4 recursos (o minério na spec 015), 1 ferramenta inicial (Machado Primitivo)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
     expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(30);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
-    expect(ALPHA.resources).toHaveLength(3);
+    expect(ALPHA.resources).toHaveLength(4);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
 
@@ -82,7 +82,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['BUSH', false, { fruit: 3 }],
       ['STONE', true, { stone: 5 }],
       ['ROCK', true, { stone: 3 }],
-      ['VEIN', true, { stone: 2 }],
+      ['VEIN', true, { 'copper-ore': 2, stone: 1 }],
+      ['VEIN_SPENT', false, {}],
       ['STUMP', false, {}],
       ['BUSH_BARE', false, {}],
       ['ENTRANCE', false, {}],
@@ -98,7 +99,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       BUSH: ['Colher', 'BUSH_BARE', undefined, undefined],
       STONE: ['Quebrar', undefined, undefined, undefined],
       ROCK: ['Minerar', undefined, undefined, undefined],
-      VEIN: ['Minerar', undefined, undefined, undefined],
+      // spec 015 (DEC-74): o veio esgotado volta em 180 dias
+      VEIN: ['Minerar', 'VEIN_SPENT', undefined, undefined],
+      VEIN_SPENT: [undefined, undefined, 'VEIN', 180 * 24 * h],
       STUMP: [undefined, undefined, 'TREE', 24 * h],
       BUSH_BARE: [undefined, undefined, 'BUSH', 8 * h],
       ENTRANCE: [undefined, undefined, undefined, undefined],
@@ -159,6 +162,13 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(open).toBeGreaterThan(0.1);
     expect(open).toBeLessThan(0.2);
     expect(cave.some((h) => h.object === 'VEIN')).toBe(true);
+  });
+
+  it('prospecção e minério da Alfa (spec 015 FR-001, DEC-74)', () => {
+    expect(ALPHA.prospecting).toEqual({ object: 'ROCK', into: 'VEIN', baseChance: 0.25, budget: 5000, timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining', gainChance: 0.3, gainAmount: 1 });
+    expect(ALPHA.items.find((i) => i.id === 'copper-ore')).toMatchObject({ name: 'Minério de Cobre', weightGrams: 1500 });
+    expect(ALPHA.resources.find((r) => r.id === 'copper-ore')).toMatchObject({ requiredSkillId: 'mining', requiredToolTag: 'pickaxe' });
+    expect(validateContent({ ...ALPHA, prospecting: { ...ALPHA.prospecting!, object: 'NADA' } })).toEqual(['prospecção: objeto inexistente NADA']);
   });
 
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {

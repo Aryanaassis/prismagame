@@ -317,6 +317,20 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'EXPLORE', resourceId: null, explore, status: 'RESOLVING' }));
     });
 
+    it('job PROSPECT (spec 015 FR-004): só o alvo, sem dados próprios', async () => {
+      await tx((s) => s.insertJob(job({ type: 'PROSPECT', resourceId: null })));
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'PROSPECT', resourceId: null, status: 'RESOLVING' }));
+    });
+
+    it('contador do mundo (spec 015 FR-002): começa em 0, trava e grava', async () => {
+      expect(await tx((s) => s.lockWorldCounter('veins-found'))).toBe(0);
+      await tx((s) => s.setWorldCounter('veins-found', 3));
+      expect(await tx((s) => s.lockWorldCounter('veins-found'))).toBe(3);
+      await tx((s) => s.setWorldCounter('veins-found', 4));
+      expect(await tx((s) => s.lockWorldCounter('veins-found'))).toBe(4);
+      expect(await tx((s) => s.lockWorldCounter('outro'))).toBe(0);
+    });
+
     it('visitas a portal (spec 014 FR-006): a última por personagem e portal; gravar de novo substitui', async () => {
       expect(await tx((s) => s.lastPortalVisit(C1, 'P1.1'))).toBeNull();
       await tx((s) => s.recordPortalVisit(C1, 'P1.1', 1_000));

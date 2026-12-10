@@ -7,6 +7,8 @@ import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
 import { startBuild } from '../../application/start-build';
 import { type PortalWorld, startExplore } from '../../application/explore';
+import { startProspect } from '../../application/prospect';
+import type { ProspectRules } from '../../domain/prospect';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
@@ -18,7 +20,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, prospectBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -49,6 +51,8 @@ export interface CharacterRouteDeps {
   readonly workbench?: WorkbenchRule;
   /** Portais vagantes (spec 014), do conteúdo; sem eles, o mundo não tem portais. */
   readonly portals?: PortalWorld;
+  /** Prospecção (spec 015), do conteúdo. */
+  readonly prospecting?: ProspectRules;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -59,7 +63,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
@@ -151,6 +155,19 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
+  app.post<{ Params: CharacterParams; Body: { target: Axial } }>(
+    '/v1/characters/:characterId/actions/prospect',
+    { schema: { params: characterParams, body: prospectBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target };
+      const result = await startProspect({ ...deps.game, ...(deps.prospecting ? { prospecting: deps.prospecting } : {}) }, input);
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
   app.post<{ Params: CharacterParams; Body: { portalId: string } }>(
     '/v1/characters/:characterId/actions/explore',
     { schema: { params: characterParams, body: exploreBody } },
@@ -225,4 +242,10 @@ const NO_PORTALS: PortalWorld = {
 function portalCatalog(world: PortalWorld | undefined) {
   if (!world) return {};
   return { portals: { exploreMs: world.rules.exploreMs, kinds: world.rules.kinds.map(({ id, name }) => ({ id, name })) } };
+}
+
+/** O que o cliente precisa para o menu: o objeto, o tempo base, a ferramenta e a skill (a chance fica no servidor). */
+function prospectCatalog(rules: ProspectRules) {
+  const { object, timeMs, requiredToolTag, skillId } = rules;
+  return { object, timeMs, requiredToolTag, skillId };
 }

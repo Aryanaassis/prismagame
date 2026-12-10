@@ -16,7 +16,7 @@ import type { Axial } from './hex';
 import type { PortalKind } from './portals';
 import type { Level, Place, WalkStep } from './walk';
 
-export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD' | 'EXPLORE';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD' | 'EXPLORE' | 'PROSPECT';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
