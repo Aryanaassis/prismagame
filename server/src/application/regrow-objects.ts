@@ -2,7 +2,7 @@
  * Caso de uso: renascimento dos objetos (spec 010 FR-003, FR-004; DEC-48 regra 3, mundo vivo). Roda periodicamente no
  * servidor: troca os objetos vencidos pelo `into` do conteúdo, cheio, numa transação por lote.
  */
-import { type ObjectBook, type TileObjectState, placed } from '../domain/object-life';
+import { type ObjectBook, type TileObjectState, placed, renewOne } from '../domain/object-life';
 import type { Clock, DueRegrowth, UnitOfWork } from './ports';
 
 export interface RegrowDeps {
@@ -30,6 +30,9 @@ export async function regrowObjects(deps: RegrowDeps): Promise<{ regrown: number
 
 /** O que acontece com um hexágono vencido: renasce, é adiado (alguém ficaria preso) ou só perde a hora. */
 function nextState(due: DueRegrowth, deps: RegrowDeps, now: number): { state: TileObjectState; outcome: 'regrown' | 'postponed' | 'cleared' } {
+  // renovação parcial (spec 016 FR-004): uma unidade de cada recurso abaixo do cheio, remarcando
+  const renewed = renewOne(due, deps.objects, now);
+  if (renewed) return { state: renewed, outcome: 'regrown' };
   const into = (due.object === null ? undefined : deps.objects.get(due.object))?.regrowth?.into;
   // o conteúdo mudou e o objeto não renasce mais: só perde a hora (efeito declarado, DEC-48 regra 3)
   if (into === undefined) return { state: { ...placed(due.object, deps.objects, now), regrowsAt: null }, outcome: 'cleared' };

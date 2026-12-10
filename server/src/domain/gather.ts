@@ -35,6 +35,8 @@ export interface GatherContext {
   readonly tile: TileState;
   readonly resource: ResourceDefinition;
   readonly target: Axial;
+  /** Estoque cheio do objeto para este recurso (spec 016 FR-005); sem ele, o rendimento de antes. */
+  readonly capacity?: number;
 }
 
 export type StartRejection =
@@ -90,7 +92,7 @@ function findStartRejection({ character, tile, resource, target }: GatherContext
 
 export function resolveGather(ctx: GatherContext, rng: Rng): GatherOutcome {
   const { character, resource } = ctx;
-  const quantity = gatherQuantity(ctx);
+  const quantity = gatherQuantity(ctx, rng);
   const skills = character.skills;
   if (quantity === 0) return { quantity: 0, weightAddedGrams: 0, skillGain: 0, skills: [...skills] };
 
@@ -101,9 +103,22 @@ export function resolveGather(ctx: GatherContext, rng: Rng): GatherOutcome {
   return { quantity, weightAddedGrams: quantity * resource.itemWeightGrams, skillGain: after - before, skills: updated };
 }
 
-function gatherQuantity({ character, tile, resource }: GatherContext): number {
+/**
+ * Rendimento pela densidade (spec 016 FR-005): o rendimento × estoque / capacidade, com a fração sorteada. Cheio ou sem
+ * capacidade conhecida, o rendimento de antes, sem sorteio.
+ */
+export function densityQuantity(rolled: number, stock: number, capacity: number | undefined, rng: Rng): number {
+  if (capacity === undefined || stock >= capacity) return rolled;
+  const exact = (rolled * stock) / capacity;
+  const whole = Math.floor(exact);
+  const fraction = exact - whole;
+  return fraction > 0 && rng.next() < fraction ? whole + 1 : whole;
+}
+
+function gatherQuantity({ character, tile, resource, capacity }: GatherContext, rng: Rng): number {
   const skillValue = findSkill(character.skills, resource.requiredSkillId)?.value ?? 0;
-  const rolled = Math.floor(resource.yieldBase + skillPoints(skillValue) * resource.yieldPerSkillPoint);
+  const base = Math.floor(resource.yieldBase + skillPoints(skillValue) * resource.yieldPerSkillPoint);
+  const rolled = densityQuantity(base, availableInTile(tile, resource), capacity, rng);
   return Math.max(0, Math.min(rolled, availableInTile(tile, resource), carryableUnits(character, resource)));
 }
 

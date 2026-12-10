@@ -3,7 +3,7 @@
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
 import { type StructureContent, structureErrors } from './build';
-import { type Regrowth, regrowthErrors } from './object-life';
+import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
 import { type PortalRules, portalErrors } from './portals';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
@@ -101,6 +101,8 @@ export interface ObjectContent {
   readonly depletedInto?: string;
   /** Renascimento por processo do servidor (spec 010 FR-003). */
   readonly regrowth?: Regrowth;
+  /** Renovação parcial do estoque, com T90 (spec 016 FR-001). */
+  readonly renewal?: { readonly t90Ms: number };
 }
 
 export interface WorkbenchRule {
@@ -187,6 +189,7 @@ export function validateContent(c: GameContent): string[] {
   }
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   errors.push(...regrowthErrors(c.objects));
+  errors.push(...renewalErrors(c.objects));
   errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
   if (c.prospecting) errors.push(...prospectErrors(c.prospecting, { objects, skills, toolTags }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));

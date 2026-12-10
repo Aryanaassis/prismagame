@@ -64,6 +64,8 @@ export interface DueRegrowth {
   readonly coord: Axial;
   readonly level: Level;
   readonly object: string | null;
+  /** O estoque de agora: a renovação parcial soma a ele (spec 016 FR-004). */
+  readonly resources: Readonly<Record<string, number>>;
   readonly occupied: boolean;
 }
 

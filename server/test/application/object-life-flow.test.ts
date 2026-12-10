@@ -3,6 +3,7 @@ import { resolveJob } from '../../src/application/resolve-job';
 import { startGather } from '../../src/application/start-gather';
 import type { ResourceDefinition } from '../../src/domain/content';
 import { objectBook } from '../../src/domain/object-life';
+import { fixedRng } from '../../src/domain/random';
 import { buildWorld, characterSeed, WOOD } from '../support/world';
 
 const HOUR = 3_600_000;
@@ -20,7 +21,8 @@ const skills = [{ skillId: 'woodcutting', value: 100, isLocked: false }, { skill
 describe('coleta por objeto (spec 010 FR-001, FR-002)', () => {
   it('cortar a árvore até o fim deixa um toco transitável, com a hora de rebrota', async () => {
     const w = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, resources: {} }, { coord: { q: 1, r: 0 }, object: 'TREE', resources: { wood: 1 } }] });
-    const deps = { ...w.deps, objects };
+    // 1 de 5: a densidade sorteia a última unidade com chance 20% (spec 016); aqui o sorteio sai
+    const deps = { ...w.deps, objects, rng: fixedRng([0.1]) };
     expect((await startGather(deps, { playerId: 'player-of-c1', characterId: 'c1', resourceId: 'wood', target: { q: 1, r: 0 } })).ok).toBe(true);
     w.clock.advance(60_000);
     expect(await resolveJob(deps, 'job-1')).toBe('RESOLVED');

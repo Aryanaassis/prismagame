@@ -98,7 +98,7 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
 
     it('a hora de rebrota gravada pelo editor vale para o renascimento; nula, apaga (spec 010 FR-007)', async () => {
       await uow.runAdmin((s) => s.upsertTile({ coord: { q: 5, r: 5 }, terrain: 'FOREST', object: 'STUMP', resources: {}, regrowsAt: 500 }));
-      expect(await game.run((s) => s.lockDueRegrowths(500, 10))).toEqual([{ coord: { q: 5, r: 5 }, level: 0, object: 'STUMP', occupied: false }]);
+      expect(await game.run((s) => s.lockDueRegrowths(500, 10))).toEqual([{ coord: { q: 5, r: 5 }, level: 0, object: 'STUMP', resources: {}, occupied: false }]);
       await uow.runAdmin((s) => s.upsertTile({ coord: { q: 5, r: 5 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 }, regrowsAt: null }));
       expect(await game.run((s) => s.lockDueRegrowths(500, 10))).toEqual([]);
       await uow.runAdmin((s) => s.upsertTile({ coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {}, regrowsAt: 1 }));

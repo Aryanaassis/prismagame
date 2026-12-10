@@ -199,6 +199,8 @@ describe('coleta por objeto (spec 010 FR-005, FR-008)', () => {
     expect(regrowText(at(24 * 3_600_000), 1_000)).toBe('Rebrota em ~24 h');
     expect(regrowText(at(72 * 3_600_000), 1_000)).toBe('Rebrota em ~72 h');
     expect(regrowText(at(180 * 24 * 3_600_000), 1_000)).toBe('Rebrota em ~180 dias');
+    // spec 016: com estoque, é a renovação parcial
+    expect(regrowText({ ...tile(1, 0, { fruit: 1 }), object: 'BUSH', regrowsAt: 1_000 + 2 * 3_600_000 }, 1_000)).toBe('Cresce +1 em ~2 h');
     expect(regrowText(at(90 * 60_000), 1_000)).toBe('Rebrota em ~2 h');
     expect(regrowText(at(30 * 60_000), 1_000)).toBe('Rebrota em ~30 min');
     expect(regrowText(at(20_000), 1_000)).toBe('Rebrota em instantes');

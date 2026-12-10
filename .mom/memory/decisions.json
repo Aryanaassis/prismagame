@@ -526,6 +526,13 @@
       "title": "Spec 015 (prospeccao e minerio) com decisoes provisorias",
       "choice": "Minerio de cobre no Veio (com picareta); Veio esgotado volta a Veio em 180 dias; Rocha e Pedra nao voltam; prospectar uma Rocha da caverna (job PROSPECT, 12 s, picareta) tem chance 25% x (1 - achados/5000), contador do mundo; a skill nao muda a chance; fundicao fica para a metalurgia.",
       "rationale": "Fecha a pendencia da DEC-31 e da DEC-68. Provisoria: o objetivo da sessao (projeto sem pendencias) estende a DEC-65, como na DEC-73; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-75",
+      "date": "2026-12-10",
+      "title": "Spec 016 (flora: renovacao parcial e rendimento por densidade) com decisoes provisorias",
+      "choice": "Rendimento da coleta = rendimento x S/K com a fracao sorteada (K = estoque cheio do objeto); objeto com renewal { t90Ms } e estoque parcial ganha 1 unidade por passo pela logistica discreta com T90 do conteudo (Arvore 24 h, Arbusto 8 h), pelo processo de renascimento da spec 010; esgotado segue a spec 010.",
+      "rationale": "Fecha a pendencia da DEC-36 e aplica a DEC-35 ao estoque parcial. Provisoria: o objetivo da sessao (projeto sem pendencias) estende a DEC-65, como nas DEC-73 e DEC-74; revisavel pelo PO."
     }
   ]
 }

@@ -19,6 +19,8 @@ export interface ObjectLifeContent {
   /** Em que o objeto vira quando o estoque acaba; ausente: sai do hexágono. */
   readonly depletedInto?: string;
   readonly regrowth?: Regrowth;
+  /** Renovação parcial (spec 016): o estoque abaixo do cheio volta uma unidade por vez, com esta T90. */
+  readonly renewal?: { readonly t90Ms: number };
 }
 
 export type ObjectBook = ReadonlyMap<string, ObjectLifeContent>;
@@ -52,8 +54,47 @@ export function afterTaking(
   const resources = { ...tile.resources, [take.resourceId]: remaining };
   const object = tile.object ?? null;
   const exhausted = Object.values(resources).every((n) => n <= 0);
-  if (object === null || !exhausted) return { object, resources, regrowsAt: null };
+  if (object === null) return { object, resources, regrowsAt: null };
+  if (!exhausted) return { object, resources, regrowsAt: nextRenewalAt(book.get(object), resources, now) };
   return placed(book.get(object)?.depletedInto ?? null, book, now);
+}
+
+/**
+ * Passo logístico (spec 016 FR-002): o tempo para o estoque ir de `S` a `S + 1`, com cheio `K` e T90 (de 10% a 90%).
+ * O meio-ponto em `K + ½` e o piso em ½ evitam os infinitos da curva contínua nas pontas.
+ */
+export function renewalStepMs(full: number, stock: number, t90Ms: number): number {
+  const r = Math.log(81) / t90Ms;
+  const L = (x: number) => Math.log(x / (full + 0.5 - x));
+  return (L(stock + 1) - L(Math.max(stock, 0.5))) / r;
+}
+
+/** A hora da próxima unidade: o menor passo entre os recursos abaixo do cheio; nenhum abaixo ou sem renovação, null. */
+function nextRenewalAt(life: ObjectLifeContent | undefined, resources: Readonly<Record<string, number>>, now: number): number | null {
+  if (!life?.renewal) return null;
+  const steps = Object.entries(life.stock)
+    .filter(([id, full]) => (resources[id] ?? 0) < full)
+    .map(([id, full]) => renewalStepMs(full, resources[id] ?? 0, life.renewal!.t90Ms));
+  return steps.length === 0 ? null : Math.round(now + Math.min(...steps));
+}
+
+/** FR-004: uma unidade de cada recurso abaixo do cheio, remarcando; objeto que não renova, null. */
+export function renewOne(tile: { readonly object: string | null; readonly resources: Readonly<Record<string, number>> }, book: ObjectBook, now: number): TileObjectState | null {
+  const life = tile.object === null ? undefined : book.get(tile.object);
+  if (!life?.renewal) return null;
+  const resources: Record<string, number> = { ...tile.resources };
+  for (const [id, full] of Object.entries(life.stock)) if ((resources[id] ?? 0) < full) resources[id] = (resources[id] ?? 0) + 1;
+  return { object: tile.object, resources, regrowsAt: nextRenewalAt(life, resources, now) };
+}
+
+/** FR-001: renovação só em objeto com estoque cheio, sem `regrowth`, com T90 inteira positiva. */
+export function renewalErrors(objects: readonly ObjectLifeContent[]): string[] {
+  return objects.flatMap((o) => {
+    if (!o.renewal) return [];
+    if (Object.keys(o.stock).length === 0) return [`objeto ${o.id}: renewal sem estoque`];
+    if (!(Number.isInteger(o.renewal.t90Ms) && o.renewal.t90Ms > 0)) return [`objeto ${o.id}: renewal.t90Ms deve ser inteiro > 0`];
+    return o.regrowth ? [`objeto ${o.id}: renewal e regrowth juntos`] : [];
+  });
 }
 
 /** Referências, tempos, verbos e ciclos de esgotamento (FR-006). */

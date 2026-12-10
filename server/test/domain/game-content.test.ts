@@ -171,6 +171,13 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent({ ...ALPHA, prospecting: { ...ALPHA.prospecting!, object: 'NADA' } })).toEqual(['prospecção: objeto inexistente NADA']);
   });
 
+  it('renovação parcial da Alfa (spec 016 FR-001, DEC-75): Árvore 24 h, Arbusto 8 h; inválida é recusada', () => {
+    const renewing = ALPHA.objects.filter((o) => o.renewal).map((o) => [o.id, o.renewal?.t90Ms]);
+    expect(renewing).toEqual([['TREE', 24 * 3_600_000], ['BUSH', 8 * 3_600_000]]);
+    const broken = ALPHA.objects.map((o) => (o.id === 'TREE' ? { ...o, renewal: { t90Ms: -1 } } : o));
+    expect(validateContent({ ...ALPHA, objects: broken })).toEqual(['objeto TREE: renewal.t90Ms deve ser inteiro > 0']);
+  });
+
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
     expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD']);

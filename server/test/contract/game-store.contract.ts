@@ -248,7 +248,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.applyGather(gather(7, { object: 'STUMP', resources: {}, regrowsAt: 5000 })));
       expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {} });
       expect(await tx((s) => s.lockDueRegrowths(4999, 10))).toEqual([]);
-      expect(await tx((s) => s.lockDueRegrowths(5000, 10))).toEqual([{ coord: { q: 0, r: 0 }, level: 0, object: 'STUMP', occupied: true }]);
+      expect(await tx((s) => s.lockDueRegrowths(5000, 10))).toEqual([{ coord: { q: 0, r: 0 }, level: 0, object: 'STUMP', resources: {}, occupied: true }]);
     });
 
     it('applyGather no nível do personagem: minerar a rocha da caverna (spec 010 FR-001)', async () => {
@@ -266,13 +266,16 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       });
       // C1 está em (0, 0) na superfície; na caverna embaixo não há ninguém
       expect(await tx((s) => s.lockDueRegrowths(1000, 2))).toEqual([
-        { coord: { q: 0, r: 0 }, level: -1, object: 'STUMP', occupied: false },
-        { coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', occupied: false },
+        { coord: { q: 0, r: 0 }, level: -1, object: 'STUMP', resources: {}, occupied: false },
+        { coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', resources: {}, occupied: false },
       ]);
       await tx((s) => s.writeTileObject({ q: 0, r: 0 }, -1, { object: 'TREE', resources: { wood: 5 }, regrowsAt: null }));
       expect(await tx((s) => s.lockTile({ q: 0, r: 0 }, -1))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'TREE', resources: { wood: 5 } });
       expect((await tx((s) => s.lockDueRegrowths(1000, 10))).map((d) => d.object)).toEqual(['STUMP', 'BUSH_BARE']);
       expect((await tx((s) => s.lockDueRegrowths(1000, 10)))[1]).toMatchObject({ occupied: true });
+      // a renovação parcial lê o estoque de agora (spec 016 FR-004)
+      await tx((s) => s.writeTileObject({ q: 3, r: 0 }, 0, { object: 'BUSH', resources: { fruit: 1 }, regrowsAt: 400 }));
+      expect((await tx((s) => s.lockDueRegrowths(1000, 10))).find((d) => d.object === 'BUSH')).toMatchObject({ coord: { q: 3, r: 0 }, resources: { fruit: 1 } });
       await expect(tx((s) => s.writeTileObject({ q: 9, r: 9 }, 0, { object: null, resources: {}, regrowsAt: null }))).rejects.toThrow();
     });
 
@@ -284,7 +287,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         ]),
       );
       expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, -1))).toMatchObject({ object: 'TREE', resources: { wood: 5 } });
-      expect(await tx((s) => s.lockDueRegrowths(10, 10))).toEqual([{ coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', occupied: false }]);
+      expect(await tx((s) => s.lockDueRegrowths(10, 10))).toEqual([{ coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', resources: {}, occupied: false }]);
       await expect(
         tx((s) => s.writeTileObjects([{ coord: { q: 3, r: 0 }, level: 0, state: { object: null, resources: {}, regrowsAt: null } }, { coord: { q: 9, r: 9 }, level: 0, state: { object: null, resources: {}, regrowsAt: null } }])),
       ).rejects.toThrow();

@@ -174,11 +174,13 @@ const HOUR_MS = 3_600_000;
 export function regrowText(tile: Tile, now: number): string | null {
   if (tile.regrowsAt === undefined) return null;
   const left = tile.regrowsAt - now;
+  // com estoque, é a renovação parcial (spec 016 FR-006): cresce uma unidade; sem, o objeto todo rebrota
+  const what = Object.values(tile.resources).some((n) => n > 0) ? 'Cresce +1' : 'Rebrota';
   // a renovação geológica (spec 015) leva meses: em dias passa de 3 dias
-  if (left > 72 * HOUR_MS) return `Rebrota em ~${Math.round(left / (24 * HOUR_MS))} dias`;
-  if (left >= HOUR_MS) return `Rebrota em ~${Math.round(left / HOUR_MS)} h`;
-  if (left > 60_000) return `Rebrota em ~${Math.ceil(left / 60_000)} min`;
-  return 'Rebrota em instantes';
+  if (left > 72 * HOUR_MS) return `${what} em ~${Math.round(left / (24 * HOUR_MS))} dias`;
+  if (left >= HOUR_MS) return `${what} em ~${Math.round(left / HOUR_MS)} h`;
+  if (left > 60_000) return `${what} em ~${Math.ceil(left / 60_000)} min`;
+  return `${what} em instantes`;
 }
 
 /** Quando a ação termina: numa caminhada, a chegada (spec 009); nas outras, o fim do job. */

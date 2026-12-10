@@ -348,3 +348,10 @@
 - Cliente: grupo "Prospectar" no menu da Rocha, diário "Achou um Veio!" ou "nada achado"; botões de coleta com o recurso quando o objeto dá mais de um; rebrota longa em dias.
 - Fica para depois: fundição e o uso do minério (metalurgia); outros minérios; rendimento por densidade (DEC-36, spec de flora).
 
+## 2026-12-10 — Spec 016 concluída: flora, densidade e renovação parcial
+
+- Fecha a pendência da DEC-36 (com simulação) e aplica a DEC-35 ao estoque parcial. Conteúdo `alpha-10`.
+- Coleta: rendimento × estoque / cheio, com a fração sorteada. Árvore (T90 24 h) e Arbusto (T90 8 h) colhidos pela metade voltam uma unidade por vez pela curva logística, pelo mesmo processo da spec 010; esgotados, seguem a spec 010.
+- Cliente: "Cresce +1 em ~N" no objeto parcial.
+- Fica para depois: sucessão de biomas (DEC-34); estação.
+

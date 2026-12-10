@@ -1,5 +1,5 @@
 {
-  "version": "alpha-9",
+  "version": "alpha-10",
   "skills": [
     {
       "id": "woodcutting",
@@ -679,7 +679,10 @@
         "wood": 5
       },
       "verb": "Cortar",
-      "depletedInto": "STUMP"
+      "depletedInto": "STUMP",
+      "renewal": {
+        "t90Ms": 86400000
+      }
     },
     {
       "id": "BUSH",
@@ -689,7 +692,10 @@
         "fruit": 3
       },
       "verb": "Colher",
-      "depletedInto": "BUSH_BARE"
+      "depletedInto": "BUSH_BARE",
+      "renewal": {
+        "t90Ms": 28800000
+      }
     },
     {
       "id": "STONE",

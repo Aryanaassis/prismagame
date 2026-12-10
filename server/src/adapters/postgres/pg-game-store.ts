@@ -374,8 +374,8 @@ export class PgGameStore implements GameStore {
   }
 
   async lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]> {
-    const { rows } = await this.tx.query<{ q_coord: number; r_coord: number; level: number; object_id: string | null; occupied: boolean }>(
-      `SELECT t.q_coord, t.r_coord, t.level, t.object_id,
+    const { rows } = await this.tx.query<{ q_coord: number; r_coord: number; level: number; object_id: string | null; resources: Record<string, number>; occupied: boolean }>(
+      `SELECT t.q_coord, t.r_coord, t.level, t.object_id, t.resources,
               EXISTS (SELECT 1 FROM characters c WHERE c.q_coord = t.q_coord AND c.r_coord = t.r_coord AND c.level = t.level) AS occupied
          FROM hex_tiles t
         WHERE t.regrows_at IS NOT NULL AND t.regrows_at <= $1
@@ -384,7 +384,7 @@ export class PgGameStore implements GameStore {
         FOR UPDATE OF t SKIP LOCKED`,
       [now, limit],
     );
-    return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, level: r.level as Level, object: r.object_id, occupied: r.occupied }));
+    return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, level: r.level as Level, object: r.object_id, resources: r.resources, occupied: r.occupied }));
   }
 
   async writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void> {

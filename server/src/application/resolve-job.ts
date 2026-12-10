@@ -110,8 +110,11 @@ interface CompletionInput {
 }
 
 async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook): Promise<ResolveOutcome> {
-  const context = await loadContext(store, job, character);
-  if (!context) return cancelJob(store, job, now, 'TARGET_GONE');
+  const loaded = await loadContext(store, job, character);
+  if (!loaded) return cancelJob(store, job, now, 'TARGET_GONE');
+  // a capacidade é o estoque cheio do objeto no conteúdo (spec 016 FR-005)
+  const capacity = loaded.tile.object ? objects.get(loaded.tile.object)?.stock[loaded.resource.id] : undefined;
+  const context = capacity === undefined ? loaded : { ...loaded, capacity };
   const outcome = resolveGather(context, rng);
   await store.applyGather({
     characterId: character.id,

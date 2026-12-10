@@ -194,6 +194,7 @@ export class MemoryGameStore implements GameStore {
         coord: { ...r.coord },
         level: r.level,
         object: this.state.tiles[key]?.object ?? null,
+        resources: { ...(this.state.tiles[key]?.resources ?? {}) },
         occupied: characters.some((c) => c.level === r.level && c.position.q === r.coord.q && c.position.r === r.coord.r),
       }));
   }
