@@ -77,6 +77,10 @@ export interface MemoryState {
   skills?: readonly string[];
   jobs: Record<string, ActionJob>;
   events: OutboxRow[];
+  /** Próximo id do outbox (sequência: não se repete quando a eliminação da conta tira eventos do meio). */
+  nextEventId: number;
+  /** Índice do primeiro evento possivelmente não publicado: o relay não varre o histórico inteiro a cada volta. */
+  outboxCursor: number;
   audit: Array<AuditRecord & { previousHash: string }>;
   /** Jogadores com o rol de personagens fechado pela eliminação da conta (RT04 S-20). */
   closedPlayers: Record<string, true>;
@@ -131,7 +135,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

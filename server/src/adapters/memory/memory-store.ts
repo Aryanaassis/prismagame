@@ -13,7 +13,7 @@ import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
-import { type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import { type MemoryState, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -68,6 +68,7 @@ export class MemoryGameStore implements GameStore {
     }
     for (const [jobId, job] of Object.entries(this.state.jobs)) if (ids.includes(job.characterId)) delete this.state.jobs[jobId];
     this.state.events = this.state.events.filter((e) => !ids.includes(e.characterId));
+    this.state.outboxCursor = 0;
     return ids.length;
   }
 
@@ -370,7 +371,7 @@ export class MemoryGameStore implements GameStore {
 
   async appendEvent(event: GameEvent): Promise<void> {
     this.beforeCall('appendEvent');
-    this.state.events.push({ ...event, eventId: this.state.events.length + 1, publishedAt: null });
+    this.state.events.push({ ...event, eventId: this.state.nextEventId++, publishedAt: null });
   }
 
   async findOverdueJobIds(now: number, limit: number): Promise<string[]> {
@@ -384,15 +385,26 @@ export class MemoryGameStore implements GameStore {
 
   async fetchUnpublishedEvents(limit: number): Promise<OutboxEvent[]> {
     this.beforeCall('fetchUnpublishedEvents');
-    return this.state.events
-      .filter((e) => e.publishedAt === null)
-      .slice(0, limit)
-      .map(({ publishedAt: _published, ...event }) => ({ ...event, playerId: this.requireCharacter(event.characterId).playerId }));
+    const { events } = this.state;
+    const found: OutboxEvent[] = [];
+    for (let i = this.state.outboxCursor; i < events.length && found.length < limit; i++) {
+      const { publishedAt, ...event } = events[i]!;
+      if (publishedAt === null) found.push({ ...event, playerId: this.requireCharacter(event.characterId).playerId });
+    }
+    return found;
   }
 
+  /** Ids crescentes no array: busca binária por id, e o cursor avança sobre o prefixo já publicado. */
   async markEventsPublished(eventIds: readonly number[], now: number): Promise<void> {
     this.beforeCall('markEventsPublished');
-    for (const e of this.state.events) if (eventIds.includes(e.eventId)) e.publishedAt = now;
+    const { events } = this.state;
+    for (const id of eventIds) {
+      const at = eventIndex(events, id, this.state.outboxCursor);
+      if (at >= 0) events[at]!.publishedAt = now;
+    }
+    let cursor = this.state.outboxCursor;
+    while (cursor < events.length && events[cursor]!.publishedAt !== null) cursor++;
+    this.state.outboxCursor = cursor;
   }
 
   private requireCharacter(characterId: string) {
@@ -408,4 +420,18 @@ export class MemoryGameStore implements GameStore {
       return [item.toolSpeed === undefined ? { tag: item.toolTag, quality } : { tag: item.toolTag, quality, speed: item.toolSpeed }];
     });
   }
+}
+
+/** Posição do evento de id `id` (ids crescentes a partir de `from`), ou −1. */
+function eventIndex(events: readonly OutboxRow[], id: number, from: number): number {
+  let lo = from;
+  let hi = events.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const at = events[mid]!.eventId;
+    if (at === id) return mid;
+    if (at < id) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
 }

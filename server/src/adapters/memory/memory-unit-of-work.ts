@@ -84,19 +84,31 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
   }
 
   /**
-   * Transações serializadas sobre uma cópia de trabalho; só o sucesso substitui o estado (commit).
-   * Os hexes não são copiados: a transação escreve numa camada por cima do mapa (cópia sob escrita), aplicada só no
-   * commit. Com o mundo de 1 m (1,15 milhão de hexes, spec 008), copiar o mapa custava ~1,8 s por transação.
-   * Os adaptadores sempre substituem o objeto de um hex, nunca o alteram no lugar.
+   * Transações serializadas sobre uma vista de trabalho; só o sucesso escreve no estado (commit síncrono).
+   * Nada é copiado por inteiro: os hexes passam por uma camada de escrita (os adaptadores sempre substituem o objeto
+   * de um hex) e as demais coleções por uma camada que copia só a entrada que a transação tocar. Copiar o estado
+   * inteiro a cada transação custava O(personagens + jobs + eventos): 92% da CPU com 1.000 personagens (spec 019).
    */
   private enqueue<T>(work: (workingCopy: MemoryState) => Promise<T>): Promise<T> {
     const result = this.queue.then(async () => {
-      const { tiles, ...rest } = this.state;
-      const layer = copyOnWrite(tiles);
-      const workingCopy: MemoryState = { ...structuredClone(rest), tiles: layer.view };
-      const value = await work(workingCopy);
-      if (layer.commit()) this.tilesVersion++;
-      this.state = { ...workingCopy, tiles };
+      const state = this.state as unknown as Record<string, unknown>;
+      const tiles = copyOnWrite(this.state.tiles);
+      const layers = new Map<string, { view: object; commit(): void }>();
+      const working: Record<string, unknown> = { tiles: tiles.view };
+      for (const [key, value] of Object.entries(state)) {
+        if (key === 'tiles') continue;
+        const layer = value !== null && typeof value === 'object' ? cloneOnTouch(value) : null;
+        if (layer) layers.set(key, layer);
+        working[key] = layer ? layer.view : value;
+      }
+      const value = await work(working as unknown as MemoryState);
+      if (tiles.commit()) this.tilesVersion++;
+      for (const [key, current] of Object.entries(working)) {
+        if (key === 'tiles') continue;
+        const layer = layers.get(key);
+        if (layer && current === layer.view) layer.commit();
+        else state[key] = current;
+      }
       return value;
     });
     this.queue = result.catch(() => undefined);
@@ -138,4 +150,61 @@ export function copyOnWrite<T>(base: Record<string, T>): { view: Record<string, 
     return writes.size > 0;
   };
   return { view, commit };
+}
+
+const GONE = Symbol('removido');
+type Bag = Record<string | symbol, unknown>;
+
+/**
+ * Camada transacional sobre uma coleção (objeto ou array): a entrada é copiada (cópia profunda só dela) no primeiro
+ * acesso e a cópia guardada; escritas e remoções ficam na camada. `commit` grava as entradas tocadas na coleção.
+ * O custo é proporcional ao que a transação toca, não ao tamanho da coleção; alterar a entrada no lugar é seguro.
+ */
+export function cloneOnTouch<T extends object>(base: T): { view: T; commit(): void } {
+  const target = base as Bag;
+  const writes = new Map<string | symbol, unknown>();
+  const own = (key: string | symbol) => Object.prototype.hasOwnProperty.call(target, key);
+  const present = (key: string | symbol) => (writes.has(key) ? writes.get(key) !== GONE : own(key));
+  const read = (key: string | symbol): unknown => {
+    if (writes.has(key)) {
+      const value = writes.get(key);
+      return value === GONE ? undefined : value;
+    }
+    const copy = structuredClone(target[key]);
+    writes.set(key, copy);
+    return copy;
+  };
+  const view = new Proxy(target, {
+    get: (t, key, receiver) => (writes.has(key) || own(key) ? read(key) : Reflect.get(t, key, receiver)),
+    set: (_t, key, value) => {
+      writes.set(key, value);
+      return true;
+    },
+    deleteProperty: (_t, key) => {
+      writes.set(key, GONE);
+      return true;
+    },
+    has: (t, key) => (writes.has(key) ? writes.get(key) !== GONE : Reflect.has(t, key)),
+    ownKeys: (t) => {
+      const keys = new Set(Reflect.ownKeys(t));
+      for (const [key, value] of writes) {
+        if (value === GONE) keys.delete(key);
+        else keys.add(key);
+      }
+      return [...keys];
+    },
+    getOwnPropertyDescriptor: (t, key) => {
+      if (!present(key)) return undefined;
+      const fixed = Reflect.getOwnPropertyDescriptor(t, key);
+      if (fixed && !fixed.configurable) return { ...fixed, value: read(key) };
+      return { value: read(key), writable: true, enumerable: true, configurable: true };
+    },
+  });
+  const commit = () => {
+    for (const [key, value] of writes) {
+      if (value === GONE) delete target[key];
+      else target[key] = value;
+    }
+  };
+  return { view: view as T, commit };
 }
