@@ -60,6 +60,21 @@ export function JourneyGlow({ center, size, coord, testId }: { center: Point; si
  * Portal vagante (spec 014 FR-007): uma luz azulada no alto à direita do hexágono, para não ficar sob o marcador do
  * personagem. Arte provisória; o nome acessível fica no hexágono.
  */
+/** Mercador (spec 020): uma tenda âmbar com bandeirola, no canto de cima à esquerda; não pega cliques. */
+export function MerchantStall({ center, size }: { center: Point; size: number }) {
+  const x = center.x - size * 0.3;
+  const y = center.y - size * 0.22;
+  const w = size * 0.26;
+  return (
+    <g data-testid="merchant-stall" pointerEvents="none">
+      <polygon points={`${x - w},${y + w * 0.8} ${x},${y - w * 0.6} ${x + w},${y + w * 0.8}`} fill="#d9a441" stroke="#5a3d10" strokeWidth={1.5} strokeLinejoin="round" />
+      <line x1={x} y1={y + w * 0.8} x2={x} y2={y + w * 0.05} stroke="#5a3d10" strokeWidth={1.5} />
+      <line x1={x} y1={y - w * 0.6} x2={x} y2={y - w * 1.2} stroke="#5a3d10" strokeWidth={1.2} />
+      <polygon points={`${x},${y - w * 1.2} ${x + w * 0.6},${y - w * 1.0} ${x},${y - w * 0.8}`} fill="#c0392b" />
+    </g>
+  );
+}
+
 export function PortalWisp({ center, size, kind }: { center: Point; size: number; kind: string }) {
   const x = center.x + size * 0.32;
   const y = center.y - size * 0.3;

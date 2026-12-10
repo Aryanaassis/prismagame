@@ -72,6 +72,26 @@ export interface CharacterState extends CharacterSummary {
   readonly activeJob: ActiveJob | null;
   /** Vida já regenerada até agora (spec 006 FR-006). Opcional: servidores anteriores à Lei da Espada não mandam. */
   readonly health?: Health;
+  /** Saldo de moedas (spec 020). Opcional: servidores anteriores não mandam. */
+  readonly coins?: number;
+}
+
+/** Mercador (spec 020): o que compra e o que vende, com o preço antes da taxa e o estoque por período. */
+export interface CatalogMerchant {
+  readonly id: string;
+  readonly name: string;
+  readonly at: Axial;
+  readonly buys: readonly { readonly itemId: string; readonly price: number }[];
+  readonly sells: readonly { readonly itemId: string; readonly price: number; readonly stock: number }[];
+}
+
+export type TradeSide = 'sell' | 'buy';
+
+export interface TradeRequest {
+  readonly merchantId: string;
+  readonly side: TradeSide;
+  readonly itemId: string;
+  readonly quantity: number;
 }
 
 /** `fullAt`: quando enche; null se cheia ou se a regeneração está parada (caçando). */
@@ -285,6 +305,8 @@ export interface Catalog {
   readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
   /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
   readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
+  /** Moeda e mercadores (spec 020): a taxa sobre toda transação, a duração, o período do estoque e os mercadores. */
+  readonly economy?: { readonly feeRate: number; readonly tradeMs: number; readonly restockMs: number; readonly merchants: readonly CatalogMerchant[] };
   /** Terraformação (spec 017): transições do chão, com o custo de cada passo. */
   readonly terraforming?: readonly {
     readonly id: string;
@@ -298,7 +320,37 @@ export interface Catalog {
   }[];
 }
 
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+/** CLAN_CHANGED (spec 021): algo mudou no clã; a tela de Clã relê. */
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED';
+
+export type ClanRank = 'LEADER' | 'OFFICER' | 'MEMBER';
+
+export interface ClanMemberView {
+  readonly characterId: string;
+  readonly name: string;
+  readonly rank: ClanRank;
+  readonly joinedAt: number;
+  readonly isOnline: boolean;
+  readonly busy: boolean;
+}
+
+/** A tela de Clã (spec 021): o clã do personagem com membros e convites, ou os convites que ele recebeu. */
+export interface ClanScreenData {
+  readonly clan: {
+    readonly id: string;
+    readonly name: string;
+    readonly tag: string;
+    readonly description: string;
+    readonly motd: string;
+    readonly createdAt: number;
+    readonly members: readonly ClanMemberView[];
+    readonly invites: readonly { readonly characterId: string; readonly name: string }[];
+  } | null;
+  readonly rank: ClanRank | null;
+  readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
+}
+
+export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts';
 
 export interface GameEvent {
   readonly eventId: number;

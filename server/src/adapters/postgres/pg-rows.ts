@@ -1,4 +1,5 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
+import type { TradeJobData } from '../../domain/trade';
 import type { ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
 import type { Level } from '../../domain/walk';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
@@ -17,6 +18,7 @@ export interface CharacterRow {
   busy_job_id: string | null;
   inventory_weight_current: number;
   inventory_weight_max: number;
+  coins: string | number;
   health_current: number;
   health_max: number;
   /** Epoch ms (bigint chega como texto). */
@@ -46,6 +48,7 @@ export interface JobRow {
   walk: WalkJobData | null;
   build: BuildJobData | null;
   explore: ExploreJobData | null;
+  trade: TradeJobData | null;
 }
 
 export interface CreatureRow {
@@ -115,7 +118,7 @@ export interface RecipeRow {
 export const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore, trade`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
   rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
@@ -154,6 +157,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     tools,
     inventoryWeightCurrent: row.inventory_weight_current,
     inventoryWeightMax: row.inventory_weight_max,
+    coins: Number(row.coins),
     health: toHealth(row),
   };
 }
@@ -173,6 +177,7 @@ export function toJob(row: JobRow): ActionJob {
     ...(row.walk ? { walk: row.walk } : {}),
     ...(row.build ? { build: row.build } : {}),
     ...(row.explore ? { explore: row.explore } : {}),
+    ...(row.trade ? { trade: row.trade } : {}),
   };
 }
 

@@ -213,6 +213,20 @@ describe('prospecção no diário (spec 015 FR-005)', () => {
     expect(journalEntry(event({ payload: { dungeon: 'left', to: at } }), tf)?.text).toBe('Saiu da masmorra; ela se desfez');
     expect(journalEntry(event({ payload: { dungeon: 'expired', to: at } }), tf)).toMatchObject({ tone: 'warning' });
     expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'DUNGEON_CLOSED' } }), tf)?.text).toContain('a masmorra se desfez');
+    // spec 021: clãs
+    expect(journalEntry(event({ type: 'CLAN_CHANGED', payload: { clanId: 'k', change: 'INVITED' } }), tf)).toMatchObject({ tone: 'info', text: 'Clã: novo convite', notify: true });
+    expect(journalEntry(event({ type: 'CLAN_CHANGED', payload: { clanId: 'k', change: 'JOINED' } }), tf)).toMatchObject({ text: 'Clã: novo membro', notify: false });
+    expect(journalEntry(event({ type: 'CLAN_CHANGED', payload: { clanId: 'k', change: '???' } }), tf)?.text).toBe('Clã: mudança');
+    // spec 020: negociação
+    const trade = { merchantId: 'orla', itemId: 'stone-axe', quantity: 1, gross: 60, fee: 3 };
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { trade: { ...trade, side: 'buy' }, completesAt: 9 } }), tf)?.text).toBe('Começou: comprar 1 Machado de Pedra');
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { trade: { ...trade, side: 'sell' }, completesAt: 9 } }), tf)?.text).toBe('Começou: vender 1 Machado de Pedra');
+    expect(journalEntry(event({ payload: { trade: { ...trade, side: 'buy' }, coins: 37 } }), tf)).toMatchObject({ tone: 'success', text: 'Comprou 1 Machado de Pedra: −63 moedas (taxa 3) · saldo 37' });
+    expect(journalEntry(event({ payload: { trade: { ...trade, side: 'sell' } } }), tf)?.text).toBe('Vendeu 1 Machado de Pedra: +57 moedas (taxa 3)');
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'OUT_OF_STOCK' } }), tf)?.text).toContain('o mercador esgotou');
+    for (const [type, label] of [['TRADE', 'Negociando'], ['TERRAFORM', 'Terraformando'], ['ENTER_DUNGEON', 'Entrando na masmorra'], ['LEAVE_DUNGEON', 'Saindo da masmorra'], ['PROSPECT', 'Prospectando']]) {
+      expect(jobLabel({ jobId: 'j', type, resourceId: null, target: at, startedAt: 0, completesAt: 1 } as never, tf)).toBe(label);
+    }
     expect(jobLabel({ jobId: 'j', type: 'PROSPECT', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 }, catalog)).toBe('Prospectando');
   });
 });

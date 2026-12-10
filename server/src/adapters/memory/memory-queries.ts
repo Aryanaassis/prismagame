@@ -5,6 +5,8 @@ import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
+import type { ClanScreen } from '../../application/clan-ports';
+import { clanScreen } from './memory-clans';
 
 /** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
 function inventoryViews(inventory: Readonly<Record<string, number>>): Pick<CharacterView, 'inventory' | 'stacks'> {
@@ -23,6 +25,10 @@ export class MemoryGameQueries implements GameQueries {
     private readonly read: () => MemoryState,
     private readonly tilesVersion?: () => number,
   ) {}
+
+  async clanScreen(characterId: string): Promise<ClanScreen> {
+    return clanScreen(this.read(), characterId);
+  }
 
   async catalog(): Promise<Catalog> {
     const state = this.read();
@@ -71,6 +77,7 @@ export class MemoryGameQueries implements GameQueries {
       ...inventoryViews(state.inventories[c.id] ?? {}),
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
+      coins: c.coins,
       health: c.health,
       activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), ...(job.explore ? { portalKind: job.explore.kind.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };

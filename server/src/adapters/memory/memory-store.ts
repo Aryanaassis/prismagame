@@ -1,3 +1,7 @@
+import type { LedgerEntry } from '../../domain/trade';
+import type { ClanRank } from '../../domain/clan';
+import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
+import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
@@ -43,6 +47,7 @@ export class MemoryGameStore implements GameStore {
       inventoryWeightMax: c.inventoryWeightMax,
       // nasce cheia: a hora da gravação não muda a vida enquanto ela está no máximo
       health: { current: c.healthMax, max: c.healthMax, updatedAt: 0 },
+      coins: 0,
     };
     return 'OK';
   }
@@ -68,6 +73,8 @@ export class MemoryGameStore implements GameStore {
     }
     for (const [jobId, job] of Object.entries(this.state.jobs)) if (ids.includes(job.characterId)) delete this.state.jobs[jobId];
     this.state.events = this.state.events.filter((e) => !ids.includes(e.characterId));
+    this.state.ledger = this.state.ledger.filter((e) => !ids.includes(e.characterId));
+    clans.forgetCharacters(this.state, ids);
     this.state.outboxCursor = 0;
     return ids.length;
   }
@@ -337,6 +344,71 @@ export class MemoryGameStore implements GameStore {
       if (item) weights[id] = item.weightGrams;
     }
     return weights;
+  }
+
+  async membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null> {
+    this.beforeCall('membershipOf');
+    return clans.membershipOf(this.state, characterId);
+  }
+
+  async lockClan(clanId: string): Promise<LockedClan | null> {
+    this.beforeCall('lockClan');
+    return clans.lockClan(this.state, clanId);
+  }
+
+  async insertClan(clan: NewClan): Promise<'OK' | 'NAME_TAKEN' | 'TAG_TAKEN'> {
+    this.beforeCall('insertClan');
+    return clans.insertClan(this.state, clan);
+  }
+
+  async deleteClan(clanId: string): Promise<void> {
+    this.beforeCall('deleteClan');
+    clans.deleteClan(this.state, clanId);
+  }
+
+  async putMember(clanId: string, member: ClanMember): Promise<void> {
+    this.beforeCall('putMember');
+    clans.putMember(this.state, clanId, member);
+  }
+
+  async removeMember(characterId: string): Promise<void> {
+    this.beforeCall('removeMember');
+    delete this.state.clanMembers[characterId];
+  }
+
+  async setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {
+    this.beforeCall('setClanTexts');
+    clans.setClanTexts(this.state, clanId, texts);
+  }
+
+  async characterIdByNameKey(nameKey: string): Promise<string | null> {
+    this.beforeCall('characterIdByNameKey');
+    return clans.characterIdByNameKey(this.state, nameKey);
+  }
+
+  async putInvite(invite: { clanId: string; characterId: string; invitedBy: string; at: number }): Promise<'OK' | 'ALREADY_INVITED'> {
+    this.beforeCall('putInvite');
+    return clans.putInvite(this.state, invite);
+  }
+
+  async takeInvite(clanId: string, characterId: string): Promise<boolean> {
+    this.beforeCall('takeInvite');
+    return clans.takeInvite(this.state, clanId, characterId);
+  }
+
+  async dropInvitesOf(characterId: string): Promise<void> {
+    this.beforeCall('dropInvitesOf');
+    clans.dropInvitesOf(this.state, characterId);
+  }
+
+  async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {
+    this.beforeCall('postLedger');
+    const character = this.requireCharacter(characterId);
+    let coins = character.coins;
+    for (const e of entries) coins += e.delta;
+    if (coins < 0) throw new Error(`saldo insuficiente: ${characterId}`);
+    character.coins = coins;
+    for (const e of entries) this.state.ledger.push({ ...e, characterId, jobId, at });
   }
 
   async changeInventory(characterId: string, change: InventoryChange): Promise<void> {

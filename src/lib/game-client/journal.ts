@@ -2,6 +2,7 @@
  * Diário da sessão e notificações (Manifesto Cap. III 1.4: feedback imediato; spec 004 FR-011). Puro: evento do
  * WebSocket + catálogo → texto. O estado continua vindo do servidor; o diário só narra o que aconteceu.
  */
+import { CLAN_CHANGE_TEXT } from './clan-view';
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
 import { qualityLabel } from './craft-view';
 import { creatureName, huntCompletedText } from './hunt-view';
@@ -34,6 +35,10 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   MISSING_INPUTS: 'faltaram materiais',
   DUNGEON_CLOSED: 'a masmorra se desfez',
   WORLD_REGENERATED: 'o mundo foi regenerado',
+  MISSING_ITEMS: 'faltaram os itens',
+  NOT_ENOUGH_COINS: 'faltaram moedas',
+  OUT_OF_STOCK: 'o mercador esgotou',
+  OVERWEIGHT: 'o inventário ficou pesado demais',
 };
 
 const coordText = formatCoord;
@@ -102,7 +107,26 @@ function craftedText(payload: GameEvent['payload'], catalog: Catalog | null): Pi
   return { tone: 'success', text: `+${String(payload.quantity)} ${name} (${qualityLabel(String(payload.quality))})${gain}` };
 }
 
+interface TradePayload {
+  readonly side: string;
+  readonly itemId: string;
+  readonly quantity: number;
+  readonly gross: number;
+  readonly fee: number;
+}
+
+const isTrade = (v: unknown): v is TradePayload => typeof v === 'object' && v !== null && typeof (v as TradePayload).itemId === 'string' && typeof (v as TradePayload).gross === 'number';
+
+/** Negociação concluída (spec 020): o que saiu ou entrou e o efeito no saldo, com a taxa. */
+function tradedText(trade: TradePayload, coins: unknown, catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
+  const item = `${trade.quantity} ${itemName(trade.itemId, catalog)}`;
+  const balance = typeof coins === 'number' ? ` · saldo ${coins}` : '';
+  if (trade.side === 'sell') return { tone: 'success', text: `Vendeu ${item}: +${trade.gross - trade.fee} moedas (taxa ${trade.fee})${balance}` };
+  return { tone: 'success', text: `Comprou ${item}: −${trade.gross + trade.fee} moedas (taxa ${trade.fee})${balance}` };
+}
+
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
+  if (isTrade(payload.trade)) return tradedText(payload.trade, payload.coins, catalog);
   // antes da chegada: a saída da masmorra também diz para onde (`to`)
   if (typeof payload.dungeon === 'string') return dungeonText(payload);
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
@@ -124,6 +148,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
 }
 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
+  if (isTrade(payload.trade)) return `Começou: ${payload.trade.side === 'sell' ? 'vender' : 'comprar'} ${payload.trade.quantity} ${itemName(payload.trade.itemId, catalog)}`;
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
   if (payload.prospect === true) return 'Começou: prospectar a rocha';
@@ -143,6 +168,7 @@ export function journalEntry(event: GameEvent, catalog: Catalog | null): Journal
   // cada passo da caminhada (spec 009 FR-007) só atualiza o mapa; o diário conta a partida e a chegada
   if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
+  if (event.type === 'CLAN_CHANGED') return { ...base, tone: 'info', text: CLAN_CHANGE_TEXT[String(event.payload.change)] ?? 'Clã: mudança', notify: event.payload.change === 'INVITED' };
   if (event.type === 'ACTION_CANCELLED') {
     const reason = typeof event.payload.reason === 'string' ? CANCEL_REASONS[event.payload.reason] : undefined;
     const refunded = Array.isArray(event.payload.refunded) && event.payload.refunded.length > 0 ? ' · insumos devolvidos' : '';
@@ -164,10 +190,20 @@ export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameE
 }
 
 /** Rótulo da ação ativa no painel de Ações Ativas. */
+/** Ações sem alvo para nomear: o rótulo fixo (as specs 015, 017, 018 e 020 caíam em "Coletando"). */
+const FIXED_LABELS: Readonly<Record<string, string>> = {
+  PROSPECT: 'Prospectando',
+  TERRAFORM: 'Terraformando',
+  ENTER_DUNGEON: 'Entrando na masmorra',
+  LEAVE_DUNGEON: 'Saindo da masmorra',
+  TRADE: 'Negociando',
+};
+
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
+  const fixed = FIXED_LABELS[job.type];
+  if (fixed) return fixed;
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.destination ?? job.target)}${job.destination?.level === -1 ? ' (caverna)' : ''}`;
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
-  if (job.type === 'PROSPECT') return 'Prospectando';
   if (job.type === 'EXPLORE') return job.portalKind ? `Explorando ${portalName(job.portalKind, catalog)}` : 'Explorando';
   if (job.type === 'BUILD') return job.structureId ? `Construindo ${structureName(job.structureId, catalog)}` : 'Construindo';
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();

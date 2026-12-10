@@ -1,0 +1,78 @@
+/**
+ * Portas dos clãs (spec 021 FR-002, FR-004). A escrita roda dentro da transação do jogo (o `GameStore` estende
+ * `ClanStore`): a fundação paga no mesmo livro-razão das moedas. A leitura (`ClanQueries`) monta a tela.
+ */
+import type { ClanIdentity, ClanRank } from '../domain/clan';
+
+export interface ClanMember {
+  readonly characterId: string;
+  readonly rank: ClanRank;
+  readonly joinedAt: number;
+}
+
+/** O clã travado para uma mudança: os membros e quantos convites pendentes ele tem. */
+export interface LockedClan {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly members: readonly ClanMember[];
+  readonly pendingInvites: number;
+}
+
+export interface NewClan extends ClanIdentity {
+  readonly id: string;
+  readonly founderId: string;
+  readonly createdAt: number;
+}
+
+export interface ClanStore {
+  /** O clã e o rank do personagem, com trava na linha dele; null sem clã. */
+  membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null>;
+  /** O clã com trava, os membros e os convites pendentes; null se não existe. */
+  lockClan(clanId: string): Promise<LockedClan | null>;
+  /** Grava o clã; a unicidade de nome (chave, esqueleto) e tag é conferida aqui, até na corrida. */
+  insertClan(clan: NewClan): Promise<'OK' | 'NAME_TAKEN' | 'TAG_TAKEN'>;
+  /** Apaga o clã, com os membros e os convites. */
+  deleteClan(clanId: string): Promise<void>;
+  /** Põe o membro no clã com o rank, ou muda o rank de quem já está. */
+  putMember(clanId: string, member: ClanMember): Promise<void>;
+  removeMember(characterId: string): Promise<void>;
+  setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void>;
+  /** O personagem com este nome (pela chave de unicidade); null se não há. */
+  characterIdByNameKey(nameKey: string): Promise<string | null>;
+  putInvite(invite: { clanId: string; characterId: string; invitedBy: string; at: number }): Promise<'OK' | 'ALREADY_INVITED'>;
+  /** Tira o convite; diz se existia. */
+  takeInvite(clanId: string, characterId: string): Promise<boolean>;
+  /** Tira todos os convites recebidos pelo personagem (ao entrar num clã). */
+  dropInvitesOf(characterId: string): Promise<void>;
+}
+
+export interface ClanMemberView extends ClanMember {
+  readonly name: string;
+  readonly isOnline: boolean;
+  readonly busy: boolean;
+}
+
+export interface ClanView {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly description: string;
+  readonly motd: string;
+  readonly createdAt: number;
+  /** Ordenados por rank (Líder, Oficiais, Membros) e nome. */
+  readonly members: readonly ClanMemberView[];
+  /** Convites pendentes do clã (só líderes e oficiais os veem na tela). */
+  readonly invites: readonly { readonly characterId: string; readonly name: string }[];
+}
+
+/** O que a tela de Clã mostra: o clã do personagem, ou os convites que ele recebeu. */
+export interface ClanScreen {
+  readonly clan: ClanView | null;
+  readonly rank: ClanRank | null;
+  readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
+}
+
+export interface ClanQueries {
+  clanScreen(characterId: string): Promise<ClanScreen>;
+}

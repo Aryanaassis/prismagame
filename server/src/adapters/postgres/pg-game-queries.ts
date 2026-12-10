@@ -7,6 +7,8 @@ import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type SqlDatabase, readOnly } from './sql';
+import type { ClanScreen } from '../../application/clan-ports';
+import { clanScreen } from './pg-clan-store';
 import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
 import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
@@ -35,6 +37,7 @@ interface CharacterViewRow {
   is_online: boolean;
   inventory_weight_current: number;
   inventory_weight_max: number;
+  coins: string | number;
   health_current: number;
   health_max: number;
   health_updated_ms: string | number;
@@ -54,6 +57,10 @@ interface CharacterViewRow {
 
 export class PgGameQueries implements GameQueries {
   constructor(private readonly db: SqlDatabase) {}
+
+  clanScreen(characterId: string): Promise<ClanScreen> {
+    return readOnly(this.db, (tx) => clanScreen(tx, characterId));
+  }
 
   catalog(): Promise<Catalog> {
     return readOnly(this.db, async (tx) => {
@@ -100,7 +107,7 @@ export class PgGameQueries implements GameQueries {
   getCharacter(characterId: string): Promise<CharacterView | null> {
     return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
-        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
+        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, c.coins, ${healthColumns('c.')},
                 j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms,
@@ -188,6 +195,7 @@ function toView(
     stacks: inventory.map((i) => ({ itemId: i.item_key, quality: i.quality, quantity: i.quantity })),
     inventoryWeightCurrent: c.inventory_weight_current,
     inventoryWeightMax: c.inventory_weight_max,
+    coins: Number(c.coins),
     health: toHealth(c),
     activeJob,
   };

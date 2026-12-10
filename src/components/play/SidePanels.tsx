@@ -1,8 +1,9 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, TreePine, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Coins, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
-import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
+import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest } from '@/lib/game-client/protocol';
+import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
 import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-view';
@@ -161,6 +162,32 @@ function DungeonCommand({ option, onDungeon }: { option: DungeonOption | null; o
   );
 }
 
+function TradeCommand({ line, time, onTrade }: { line: TradeLine; time: string; onTrade(request: TradeRequest): void }) {
+  const action = { label: line.label, target: line.label, enabled: line.enabled, ...(line.hint ? { hint: line.hint } : {}) };
+  const meta = (
+    <>
+      <span className="shrink-0 tabular-nums text-xs text-accent">{line.net}</span>
+      <Time value={time} />
+    </>
+  );
+  return <Command action={action} icon={Coins} meta={meta} onRun={() => onTrade(line.request)} />;
+}
+
+/** Mercador no hexágono (spec 020 FR-005): vender e comprar, com o efeito líquido no saldo (já com a taxa de 5%). */
+function TradeCommands({ option, onTrade }: { option: MerchantOption | null; onTrade(request: TradeRequest): void }) {
+  if (!option) return null;
+  return (
+    <Group title={option.name}>
+      {option.blocked ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.blocked}</p> : null}
+      {option.lines.map((line) => (
+        <TradeCommand key={line.key} line={line} time={option.time} onTrade={onTrade} />
+      ))}
+      {option.wants ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.wants}</p> : null}
+      <p className="px-1.5 pb-1 text-xs text-muted-foreground">Preços com a taxa de 5% já descontada.</p>
+    </Group>
+  );
+}
+
 /** Terraformar o próprio hexágono (spec 017 FR-005): o custo de cada passo e quantos são; o progresso vem no diário. */
 function TerraformCommand({ option, onTerraform }: { option: TerraformOption | null; onTerraform(): void }) {
   if (!option) return null;
@@ -218,7 +245,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -240,6 +267,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Entrar ou sair de uma masmorra (spec 018); null sem nada aqui. */
   dungeon?: DungeonOption | null;
   onDungeon?(option: DungeonOption): void;
+  /** Mercador neste hexágono (spec 020); null sem mercador. */
+  trade?: MerchantOption | null;
+  onTrade?(request: TradeRequest): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -263,7 +293,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      <TradeCommands option={trade} onTrade={onTrade} />
       <DungeonCommand option={dungeon} onDungeon={onDungeon} />
       <ExploreCommand option={explore} onExplore={onExplore} />
       <ProspectCommand option={prospect} onProspect={onProspect} />

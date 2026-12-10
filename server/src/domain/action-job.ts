@@ -7,6 +7,7 @@
  *      └──── rearma ───────┘        (caminhada, um passo por vez: spec 009 FR-004)
  *   PENDING ou RESOLVING ──────────▶ CANCELLED
  */
+import type { TradeJobData } from './trade';
 import type { StructureContent } from './build';
 import type { HunterFighter } from './combat';
 import type { RecipeDefinition } from './content';
@@ -16,7 +17,7 @@ import type { Axial } from './hex';
 import type { PortalKind } from './portals';
 import type { Level, Place, WalkStep } from './walk';
 
-export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD' | 'EXPLORE' | 'PROSPECT' | 'TERRAFORM' | 'ENTER_DUNGEON' | 'LEAVE_DUNGEON';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD' | 'EXPLORE' | 'PROSPECT' | 'TERRAFORM' | 'ENTER_DUNGEON' | 'LEAVE_DUNGEON' | 'TRADE';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
@@ -39,6 +40,8 @@ export interface ActionJob {
   readonly build?: BuildJobData;
   /** Só no EXPLORE (spec 014 FR-006): o portal e o tipo (com o loot) da hora do início. */
   readonly explore?: ExploreJobData;
+  /** Só no TRADE (spec 020 FR-003): a negociação e os preços da hora do início. */
+  readonly trade?: TradeJobData;
 }
 
 export interface ExploreJobData {

@@ -5,7 +5,21 @@ import type { CreatureContent, ReachGraph } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
 
 /** CRAFT_MASTERWORK não é edição de admin: é a criação de item de alta qualidade, ação logada (Cap. V 1.2). */
-export type AuditAction = 'TILE_UPSERT' | 'TILE_DELETE' | 'ITEM_UPSERT' | 'RECIPE_UPSERT' | 'CREATURE_UPSERT' | 'CRAFT_MASTERWORK';
+export type AuditAction =
+  | 'TILE_UPSERT'
+  | 'TILE_DELETE'
+  | 'ITEM_UPSERT'
+  | 'RECIPE_UPSERT'
+  | 'CREATURE_UPSERT'
+  | 'CRAFT_MASTERWORK'
+  // clãs (spec 021; Manifesto V: ações logadas)
+  | 'CLAN_FOUND'
+  | 'CLAN_JOIN'
+  | 'CLAN_LEAVE'
+  | 'CLAN_KICK'
+  | 'CLAN_RANK'
+  | 'CLAN_TRANSFER'
+  | 'CLAN_DISSOLVE';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
@@ -133,7 +133,8 @@ function useEventFeed(
         if (event.characterId !== selected.current) return;
         setLastEvent(event);
         setEvents((list) => appendEvent(list, event));
-        void refreshWorld();
+        // o clã não muda o mundo: a tela de Clã relê sozinha (spec 021)
+        if (event.type !== 'CLAN_CHANGED') void refreshWorld();
       },
       onConnected: () => {
         setConnected(true);
@@ -186,7 +187,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
 
   return {
     phase: fb.phase,
-    loadMap: useLoadMap(api, check, selected),
+    ...useLoaders(api, check, selected),
     characters,
     catalog: world.catalog,
     character: world.character,
@@ -215,6 +216,21 @@ function useLoadMap(api: GameApi, check: (result: ApiResult<unknown>) => boolean
   );
 }
 
+/** Leituras sob demanda: o mapa agregado (spec 012) e a tela de Clã (spec 021). */
+function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return { loadMap: useLoadMap(api, check, selected), loadClan: useLoadClan(api, check, selected) };
+}
+
+/** Tela de Clã (spec 021): leitura sob demanda; falha vira null (e a mensagem). */
+function useLoadClan(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (): Promise<ClanScreenData | null> => {
+    const id = selected.current;
+    if (!id) return null;
+    const result = await api.clan(id);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check, selected]);
+}
+
 type Command = (send: (id: string) => Promise<ApiResult<unknown>>) => Promise<void>;
 
 /** Intenções do jogador: o servidor valida cada uma (coleta no hexágono do personagem ou num vizinho, spec 008 FR-012). */
@@ -228,8 +244,10 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),
     terraform: () => command((id) => api.terraform(id)),
+    trade: (request: TradeRequest) => command((id) => api.trade(id, request)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
+    clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

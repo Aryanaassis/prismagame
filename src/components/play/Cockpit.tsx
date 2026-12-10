@@ -8,7 +8,7 @@ import { Backpack, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, User
 import { Button } from '@/components/ui/button';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 
-export type Screen = 'map' | 'inventory' | 'skills' | 'journal' | 'account';
+export type Screen = 'map' | 'inventory' | 'skills' | 'clan' | 'journal' | 'account';
 
 /** Classe de um painel do lado do mapa: só a tela atual aparece (celular e desktop). */
 export function paneClass(screen: Screen, own: Screen): string {
@@ -21,6 +21,8 @@ interface StatusBarProps {
   connected: boolean;
   /** Vida (spec 006 FR-013; barra fina na spec 007 FR-005), com o tempo até encher no nome; null em servidor sem vida. */
   health?: HealthText | null;
+  /** Saldo de moedas (spec 020); ausente em servidor sem moeda. */
+  coins?: number | null | undefined;
   /** Andamento da ação atual em [0, 1] (spec 007 FR-004): faixa âmbar na base da barra; null sem ação. */
   progress?: number | null;
   screen: Screen;
@@ -54,6 +56,16 @@ function HealthBar({ health }: { health: HealthText }) {
   );
 }
 
+/** Moedas (spec 020): rótulo pequeno e o número, no estilo da vida. */
+function Purse({ coins }: { coins: number }) {
+  return (
+    <div aria-label={`${coins} moedas`} title={`${coins} moedas`} className="shrink-0 space-y-0.5 text-right">
+      <div aria-hidden="true" className="text-[11px] leading-none tracking-wider text-muted-foreground">MOEDAS</div>
+      <div aria-hidden="true" className="text-sm leading-none tabular-nums text-accent">{coins}</div>
+    </div>
+  );
+}
+
 /** Online: só um ponto verde (o texto fica para o leitor de tela). Reconectando: o aviso por extenso. */
 function Connection({ connected }: { connected: boolean }) {
   if (!connected) return <span className="text-xs text-accent">reconectando…</span>;
@@ -65,13 +77,14 @@ function Connection({ connected }: { connected: boolean }) {
 }
 
 export function StatusBar(props: StatusBarProps) {
-  const { name, location, connected, health = null, progress = null, screen, onToggle } = props;
+  const { name, location, connected, health = null, coins = null, progress = null, screen, onToggle } = props;
   return (
     <header className="relative flex items-center gap-2 border-b bg-card py-1 pl-3 pr-1 lg:col-span-2">
       <div className="min-w-0 flex-1">
         <h1 className="truncate font-headline text-base font-bold leading-tight tracking-wide">{name}</h1>
         <p className="truncate text-xs text-muted-foreground">{location}</p>
       </div>
+      {coins === null || coins === undefined ? null : <Purse coins={coins} />}
       {health ? <HealthBar health={health} /> : null}
       <Connection connected={connected} />
       {STATUS_BUTTONS.map(({ id, label, icon: Icon }) => (
@@ -85,12 +98,12 @@ export function StatusBar(props: StatusBarProps) {
 }
 
 interface NavItem {
-  readonly id: Screen | 'clan' | 'social';
+  readonly id: Screen | 'social';
   readonly label: string;
   readonly icon: LucideIcon;
 }
 
-/** Clã e Social existem no Manifesto, mas não no servidor ainda: aparecem desabilitados ("em breve"). */
+/** Social existe no Manifesto, mas não no servidor ainda: aparece desabilitado ("em breve"). O Clã chegou na spec 021. */
 const NAV: readonly NavItem[] = [
   { id: 'map', label: 'Mapa', icon: MapIcon },
   { id: 'inventory', label: 'Inventário', icon: Backpack },
@@ -99,7 +112,7 @@ const NAV: readonly NavItem[] = [
   { id: 'social', label: 'Social', icon: Users },
 ];
 
-const isScreen = (id: NavItem['id']): id is Screen => id !== 'clan' && id !== 'social';
+const isScreen = (id: NavItem['id']): id is Screen => id !== 'social';
 
 /** Ícones que piscam uma vez na Jornada Inaugural (FR-016). */
 type Attention = Partial<Readonly<Record<Screen, boolean>>>;

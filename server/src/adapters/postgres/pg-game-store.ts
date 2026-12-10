@@ -4,6 +4,10 @@
  * - `claimDueJob` é um UPDATE condicional: sob concorrência, só uma transação vence;
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
+import type { ClanRank } from '../../domain/clan';
+import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
+import * as clans from './pg-clan-store';
+import type { LedgerEntry } from '../../domain/trade';
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
 import type { ArmorInstance, AttributeId, WeaponInstance } from '../../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
@@ -88,6 +92,7 @@ export class PgGameStore implements GameStore {
     // Solta o busy_job antes: a FK characters → action_jobs não tem cascata (jobs caem em cascata ao apagar o personagem).
     await this.tx.query('UPDATE characters SET busy_job_id = NULL WHERE player_id = $1', [playerId]);
     await this.tx.query('DELETE FROM event_outbox WHERE character_id IN (SELECT id FROM characters WHERE player_id = $1)', [playerId]);
+    await clans.forgetCharactersOf(this.tx, playerId);
     const { rows } = await this.tx.query('DELETE FROM characters WHERE player_id = $1 RETURNING id', [playerId]);
     return rows.length;
   }
@@ -103,7 +108,7 @@ export class PgGameStore implements GameStore {
   /** Personagem, skills e ferramentas num só comando (spec 019: eram três idas e voltas em toda ação). */
   async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
     const { rows } = await this.tx.query<CharacterRow & { skills: Array<[string, number, boolean]>; tools: Array<[string, Quality, number | null]> }>(
-      `SELECT c.id, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.busy_job_id, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
+      `SELECT c.id, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.busy_job_id, c.inventory_weight_current, c.inventory_weight_max, c.coins, ${healthColumns('c.')},
               (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.id), '[]')
                  FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = c.id) AS skills,
               (SELECT COALESCE(json_agg(json_build_array(t.tag, t.quality, t.speed) ORDER BY t.tag, t.quality, t.speed), '[]')
@@ -149,13 +154,68 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build, explore)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13, $14)`,
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build, explore, trade)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13, $14, $15)`,
       [
         job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
         job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null, job.walk ? JSON.stringify(job.walk) : null,
-        job.build ? JSON.stringify(job.build) : null, job.explore ? JSON.stringify(job.explore) : null,
+        job.build ? JSON.stringify(job.build) : null, job.explore ? JSON.stringify(job.explore) : null, job.trade ? JSON.stringify(job.trade) : null,
       ],
+    );
+  }
+
+  membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null> {
+    return clans.membershipOf(this.tx, characterId);
+  }
+
+  lockClan(clanId: string): Promise<LockedClan | null> {
+    return clans.lockClan(this.tx, clanId);
+  }
+
+  insertClan(clan: NewClan): Promise<'OK' | 'NAME_TAKEN' | 'TAG_TAKEN'> {
+    return clans.insertClan(this.tx, clan);
+  }
+
+  async deleteClan(clanId: string): Promise<void> {
+    await this.tx.query('DELETE FROM clans WHERE id = $1', [clanId]);
+  }
+
+  putMember(clanId: string, member: ClanMember): Promise<void> {
+    return clans.putMember(this.tx, clanId, member);
+  }
+
+  async removeMember(characterId: string): Promise<void> {
+    await this.tx.query('DELETE FROM clan_members WHERE character_id = $1', [characterId]);
+  }
+
+  setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {
+    return clans.setClanTexts(this.tx, clanId, texts);
+  }
+
+  characterIdByNameKey(nameKey: string): Promise<string | null> {
+    return clans.characterIdByNameKey(this.tx, nameKey);
+  }
+
+  putInvite(invite: { clanId: string; characterId: string; invitedBy: string; at: number }): Promise<'OK' | 'ALREADY_INVITED'> {
+    return clans.putInvite(this.tx, invite);
+  }
+
+  takeInvite(clanId: string, characterId: string): Promise<boolean> {
+    return clans.takeInvite(this.tx, clanId, characterId);
+  }
+
+  async dropInvitesOf(characterId: string): Promise<void> {
+    await this.tx.query('DELETE FROM clan_invites WHERE character_id = $1', [characterId]);
+  }
+
+  /** Um comando: os lançamentos e o saldo juntos; o CHECK (coins >= 0) recusa o saldo negativo e desfaz a transação. */
+  async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {
+    await this.tx.query(
+      `WITH e AS (SELECT * FROM unnest($2::bigint[], $3::text[], $4::text[], $5::text[]) AS t(delta, source, sink, reason)),
+            c AS (UPDATE characters SET coins = coins + (SELECT sum(delta) FROM e) WHERE id = $1 RETURNING id)
+       INSERT INTO coin_ledger (character_id, delta, source, sink, reason, job_id, occurred_at)
+       SELECT c.id, e.delta, e.source, e.sink, e.reason, $6, ${ms('$7')} FROM c, e`,
+      [characterId, entries.map((e) => e.delta), entries.map((e) => e.source), entries.map((e) => e.sink), entries.map((e) => e.reason), jobId, at],
     );
   }
 

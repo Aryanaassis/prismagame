@@ -11,6 +11,12 @@ import { request, fetchRaw } from '../support/http-client';
 // o 1º teste paga o carregamento a frio de Fastify/ajv/ws e passou de 5 s (medido em 2026-12-07). Orçamento explícito e finito.
 jest.setTimeout(20_000);
 
+const ECONOMY = {
+  feeRate: 0.05,
+  tradeMs: 2_000,
+  restockMs: 3_600_000,
+  merchants: [{ id: 'mercador', name: 'Mercador', at: { q: 1, r: 0 }, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] }],
+};
 const apps: FastifyInstance[] = [];
 afterAll(async () => {
   await Promise.all(apps.map((a) => a.close()));
@@ -86,6 +92,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     prospecting: { object: 'ROCK', into: 'VEIN', baseChance: 0.25, budget: 5000, timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining', gainChance: 0.3, gainAmount: 1 },
     dungeons: { kinds: ['RUIN'], enterMs: 3000, ttlMs: 7_200_000, radius: 8, biome: 'DUNGEON', wallObject: 'DUNGEON_WALL', chestObject: 'DUNGEON_CHEST', exitObject: 'DUNGEON_EXIT', chests: 3, pillarChance: 0.12 },
     terraforming: [{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }],
+    economy: ECONOMY,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -598,6 +605,61 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging' }]);
     const refused = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/terraform`, headers });
     expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_TERRAFORMABLE' }]);
+  });
+
+  it('negociar (spec 020 FR-004): mercadores no catálogo; sem o item, 422; corpo inválido, 400; o estado traz o saldo', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const headers = { authorization: bearer };
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers, payload: { name: 'Aethelred' } })).json();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().economy).toEqual(ECONOMY);
+    const trade = (body: object) => request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/trade`, headers, payload: body });
+    const refused = await trade({ merchantId: 'mercador', side: 'sell', itemId: 'boar-hide', quantity: 1 });
+    expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'MISSING_ITEMS' }]);
+    expect((await trade({ merchantId: 'mercador', side: 'steal', itemId: 'boar-hide', quantity: 1 })).statusCode).toBe(400);
+    expect((await trade({ merchantId: 'mercador', side: 'sell', itemId: 'boar-hide', quantity: 0 })).statusCode).toBe(400);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers })).json().coins).toBe(0);
+  });
+
+  it('clãs (spec 021 FR-004): fundar, convidar, aceitar, gerir, textos, sair; tela de cada um; erros e corpo inválido', async () => {
+    const { app, world } = server();
+    const a = { authorization: (await signedIn(app)).bearer };
+    const b = { authorization: (await signedIn(app, 'b@b.co')).bearer };
+    const { characterId: ana } = (await request(app, { method: 'POST', url: '/v1/characters', headers: a, payload: { name: 'Aethelred' } })).json();
+    const { characterId: bia } = (await request(app, { method: 'POST', url: '/v1/characters', headers: b, payload: { name: 'Brunhilda' } })).json();
+    const clan = (id: string, path: string, headers: Record<string, string>, payload?: object) =>
+      request(app, { method: 'POST', url: `/v1/characters/${id}/clan/${path}`, headers, ...(payload ? { payload } : {}) });
+    const screen = async (id: string, headers: Record<string, string>) => (await request(app, { method: 'GET', url: `/v1/characters/${id}/clan`, headers })).json();
+
+    const poor = await clan(ana, 'found', a, { name: 'Guardiões da Orla', tag: 'orla' });
+    expect([poor.statusCode, poor.json()]).toEqual([422, { error: 'NOT_ENOUGH_COINS' }]);
+    await world.uow.run((s) => s.postLedger(ana, [{ delta: 150, source: 'merchant:m', sink: 'character', reason: 'SELL' }], ana, 0));
+    const founded = await clan(ana, 'found', a, { name: 'Guardiões da Orla', tag: 'orla' });
+    expect(founded.statusCode).toBe(200);
+    const { clanId } = founded.json();
+    expect([(await clan(bia, 'found', b, { name: 'Guardioes', tag: 'ORLA' })).statusCode]).toEqual([422]);
+    expect((await clan(ana, 'invite', a, { name: 'brunhilda' })).statusCode).toBe(200);
+    expect(await screen(bia, b)).toEqual({ clan: null, rank: null, invitations: [{ clanId, name: 'Guardiões da Orla', tag: 'ORLA' }] });
+    expect((await clan(bia, 'accept', b, { clanId })).statusCode).toBe(200);
+    const denied = await clan(bia, 'texts', b, { description: 'x' });
+    expect([denied.statusCode, denied.json()]).toEqual([403, { error: 'NOT_ALLOWED' }]);
+    expect((await clan(ana, 'manage', a, { characterId: bia, action: 'PROMOTE' })).statusCode).toBe(200);
+    expect((await clan(bia, 'texts', b, { motd: 'Caçada às 20 h' })).statusCode).toBe(200);
+    const view = await screen(ana, a);
+    expect(view).toMatchObject({ rank: 'LEADER', clan: { tag: 'ORLA', motd: 'Caçada às 20 h', members: [{ name: 'Aethelred', rank: 'LEADER' }, { name: 'Brunhilda', rank: 'OFFICER' }] } });
+    expect((await clan(ana, 'invite', a, { name: 'ninguém' })).json()).toEqual({ error: 'TARGET_NOT_FOUND' });
+    expect((await clan(ana, 'cancel-invite', a, { characterId: bia })).json()).toEqual({ error: 'NO_INVITE' });
+    expect((await clan(ana, 'decline', a, { clanId })).json()).toEqual({ error: 'NO_INVITE' });
+    const leader = await clan(ana, 'leave', a);
+    expect([leader.statusCode, leader.json()]).toEqual([422, { error: 'LEADER_MUST_TRANSFER' }]);
+    expect((await clan(bia, 'leave', b)).json()).toEqual({ clanId: null });
+    // corpo inválido, outro jogador, sem sessão
+    expect((await clan(ana, 'manage', a, { characterId: bia, action: 'BAN' })).statusCode).toBe(400);
+    expect((await clan(ana, 'found', a, {})).statusCode).toBe(400);
+    expect((await clan(bia, 'leave', a)).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${bia}/clan`, headers: a })).statusCode).toBe(404);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${bia}/clan` })).statusCode).toBe(401);
+    expect((await clan(ana, 'leave', {})).statusCode).toBe(401);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

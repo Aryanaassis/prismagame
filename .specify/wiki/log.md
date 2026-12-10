@@ -374,3 +374,10 @@
 - Cada entrada pela Ruína abre um nível próprio (−100 para baixo), gerado pela semente do job: disco de raio 8, paredes, pilares, 3 baús com minério e seda, aranhas e morcegos. Sair pela saída ou vencer o prazo de 2 h devolve o personagem à entrada e apaga o nível; o inventário sai com ele.
 - No PostgreSQL nativo, abrir leva 8,3 ms e fechar 5,9 ms.
 
+## 2026-12-10 — Spec 020 concluída: moeda e mercador
+
+- O PO pediu foco em terminar o jogo e otimizar depois; a spec 019 fica em andamento. Decisões provisórias na DEC-81. Conteúdo `alpha-13`, migração 025.
+- Saldo por personagem com livro-razão só acrescentado: cada mudança tem fonte, destino, motivo e job, e o saldo é gravado no mesmo comando. Em 2.000 negociações sorteadas, o saldo bate com a soma do livro-razão e nunca fica negativo.
+- O Mercador da Orla, ao lado do nascimento, compra troféus de caça (a fonte de moeda do cânone) e vende ferramentas e armas básicas com estoque por hora. A taxa de 5% vale em toda transação. O estoque usa um contador por item (período × 1024 + vendidos), então a tabela não cresce.
+- Ao vivo, com a conta do PO: martelo e lança, 6 javalis, peles e carne vendidas, Machado de Pedra comprado.
+- Corrigido junto: o rótulo da ação em curso dizia "Coletando" na terraformação e na masmorra. A intermitência da suíte do cliente foi achada: os testes do editor levam de 0,7 a 5,2 s conforme a carga da máquina e estouravam o limite de 5 s. O orçamento desses testes subiu, sem retry.

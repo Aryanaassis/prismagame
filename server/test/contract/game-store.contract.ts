@@ -559,6 +559,122 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       });
     });
 
+    describe('Moeda (spec 020)', () => {
+      const sell = [
+        { delta: 36, source: 'merchant:m', sink: 'character', reason: 'SELL' as const },
+        { delta: -2, source: 'character', sink: 'tax', reason: 'FEE' as const },
+      ];
+
+      it('postLedger muda o saldo pela soma dos lançamentos; o estado mostra o saldo', async () => {
+        await tx((s) => s.postLedger(C1, sell, J1, 1_000));
+        expect((await tx((s) => s.lockCharacter(C1)))?.coins).toBe(34);
+        await tx((s) => s.postLedger(C1, [{ delta: -30, source: 'character', sink: 'merchant:m', reason: 'BUY' }, { delta: -2, source: 'character', sink: 'tax', reason: 'FEE' }], J1, 2_000));
+        expect((await tx((s) => s.lockCharacter(C1)))?.coins).toBe(2);
+      });
+
+      it('postLedger recusa deixar o saldo negativo e nada muda', async () => {
+        await tx((s) => s.postLedger(C1, sell, J1, 1_000));
+        await expect(tx((s) => s.postLedger(C1, [{ delta: -35, source: 'character', sink: 'tax', reason: 'FEE' }], J1, 2_000))).rejects.toThrow();
+        expect((await tx((s) => s.lockCharacter(C1)))?.coins).toBe(34);
+      });
+
+      it('job TRADE guarda a negociação com os preços e a devolve na reivindicação', async () => {
+        const trade = { merchantId: 'm', side: 'buy' as const, itemId: 'primitive-axe', quantity: 1, gross: 60, fee: 3 };
+        await tx((s) => s.insertJob(job({ type: 'TRADE', resourceId: null, trade })));
+        expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'TRADE', resourceId: null, trade, status: 'RESOLVING' }));
+      });
+    });
+
+    describe('Clãs (spec 021)', () => {
+      const K1 = uuid(701);
+      const K2 = uuid(702);
+      const orla = { id: K1, name: 'Guardiões da Orla', nameKey: 'guardiões da orla', nameSkeleton: 'guardiões da orla', tag: 'ORLA', founderId: C1, createdAt: 1_000 };
+      const found = async () => {
+        expect(await tx((s) => s.insertClan(orla))).toBe('OK');
+        await tx((s) => s.putMember(K1, { characterId: C1, rank: 'LEADER', joinedAt: 1_000 }));
+      };
+
+      it('fundar: nome único pela chave e pelo esqueleto, tag única; o fundador é o Líder', async () => {
+        await found();
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, tag: 'OUTRA' }))).toBe('NAME_TAKEN');
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros', nameSkeleton: 'outros' }))).toBe('TAG_TAKEN');
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros-x', nameSkeleton: 'guardiões da orla', tag: 'OUTRA' }))).toBe('NAME_TAKEN');
+        expect(await tx((s) => s.membershipOf(C1))).toEqual({ clanId: K1, rank: 'LEADER' });
+        expect(await tx((s) => s.membershipOf(C2))).toBeNull();
+        expect(await tx((s) => s.lockClan(K1))).toEqual({ id: K1, name: 'Guardiões da Orla', tag: 'ORLA', members: [{ characterId: C1, rank: 'LEADER', joinedAt: 1_000 }], pendingInvites: 0 });
+        expect(await tx((s) => s.lockClan(K2))).toBeNull();
+      });
+
+      it('convites: um por clã e personagem; tirar diz se existia; entrar apaga os outros', async () => {
+        await found();
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros', nameSkeleton: 'outros', tag: 'OUT' }))).toBe('OK');
+        expect(await tx((s) => s.putInvite({ clanId: K1, characterId: C2, invitedBy: C1, at: 2_000 }))).toBe('OK');
+        expect(await tx((s) => s.putInvite({ clanId: K1, characterId: C2, invitedBy: C1, at: 2_001 }))).toBe('ALREADY_INVITED');
+        expect(await tx((s) => s.putInvite({ clanId: K2, characterId: C2, invitedBy: C1, at: 2_000 }))).toBe('OK');
+        expect(await tx((s) => s.putInvite({ clanId: K1, characterId: C3, invitedBy: C1, at: 2_000 }))).toBe('OK');
+        expect((await tx((s) => s.lockClan(K1)))?.pendingInvites).toBe(2);
+        expect(await tx((s) => s.takeInvite(K1, C2))).toBe(true);
+        expect(await tx((s) => s.takeInvite(K1, C2))).toBe(false);
+        await tx((s) => s.dropInvitesOf(C2));
+        expect(await tx((s) => s.takeInvite(K2, C2))).toBe(false);
+        expect((await tx((s) => s.lockClan(K1)))?.pendingInvites).toBe(1);
+      });
+
+      it('membros: entrar, mudar de rank sem perder a data, sair; um só Líder; nunca em dois clãs', async () => {
+        await found();
+        await tx((s) => s.putMember(K1, { characterId: C2, rank: 'MEMBER', joinedAt: 3_000 }));
+        await tx((s) => s.putMember(K1, { characterId: C2, rank: 'OFFICER', joinedAt: 9_999 }));
+        expect((await tx((s) => s.lockClan(K1)))?.members).toEqual([
+          { characterId: C1, rank: 'LEADER', joinedAt: 1_000 },
+          { characterId: C2, rank: 'OFFICER', joinedAt: 3_000 },
+        ]);
+        await expect(tx((s) => s.putMember(K1, { characterId: C2, rank: 'LEADER', joinedAt: 3_000 }))).rejects.toThrow();
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros', nameSkeleton: 'outros', tag: 'OUT' }))).toBe('OK');
+        await expect(tx((s) => s.putMember(K2, { characterId: C2, rank: 'MEMBER', joinedAt: 4_000 }))).rejects.toThrow();
+        await tx((s) => s.removeMember(C2));
+        expect(await tx((s) => s.membershipOf(C2))).toBeNull();
+      });
+
+      it('eliminação de conta: o Oficial mais antigo assume; o clã vazio some; os convites do apagado somem', async () => {
+        await found();
+        await tx((s) => s.putMember(K1, { characterId: C2, rank: 'MEMBER', joinedAt: 2_000 }));
+        await tx((s) => s.putMember(K1, { characterId: C3, rank: 'OFFICER', joinedAt: 3_000 }));
+        await tx((s) => s.deleteCharactersOf(P1));
+        expect(await tx((s) => s.membershipOf(C3))).toEqual({ clanId: K1, rank: 'LEADER' });
+        expect(await tx((s) => s.membershipOf(C2))).toEqual({ clanId: K1, rank: 'MEMBER' });
+        // sem Oficial, o Membro mais antigo; e o clã de um só some com ele
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros', nameSkeleton: 'outros', tag: 'OUT', founderId: C2 }))).toBe('OK');
+        await tx((s) => s.removeMember(C2));
+        await tx((s) => s.putMember(K2, { characterId: C2, rank: 'LEADER', joinedAt: 5_000 }));
+        await tx((s) => s.putInvite({ clanId: K1, characterId: C2, invitedBy: C3, at: 6_000 }));
+        await tx((s) => s.deleteCharactersOf(uuid(902)));
+        expect(await tx((s) => s.lockClan(K2))).toBeNull();
+        expect((await tx((s) => s.lockClan(K1)))?.pendingInvites).toBe(0);
+        await tx((s) => s.deleteCharactersOf(uuid(903)));
+        expect(await tx((s) => s.lockClan(K1))).toBeNull();
+      });
+
+      it('eliminação sem clã não mexe em clã nenhum', async () => {
+        await found();
+        await tx((s) => s.deleteCharactersOf(uuid(902)));
+        expect((await tx((s) => s.lockClan(K1)))?.members).toHaveLength(1);
+      });
+
+      it('textos, nome do personagem pela chave e desfazer o clã com membros e convites', async () => {
+        await found();
+        await tx((s) => s.setClanTexts(K1, { motd: 'Caçada às 20 h' }));
+        await tx((s) => s.setClanTexts(K1, { description: 'Protegemos a orla' }));
+        expect(await tx((s) => s.characterIdByNameKey(characterNameKey(C2)))).toBe(C2);
+        expect(await tx((s) => s.characterIdByNameKey('ninguém'))).toBeNull();
+        await tx((s) => s.putInvite({ clanId: K1, characterId: C2, invitedBy: C1, at: 2_000 }));
+        await tx((s) => s.deleteClan(K1));
+        expect(await tx((s) => s.membershipOf(C1))).toBeNull();
+        expect(await tx((s) => s.lockClan(K1))).toBeNull();
+        expect(await tx((s) => s.insertClan(orla))).toBe('OK');
+        expect(await tx((s) => s.takeInvite(K1, C2))).toBe(false);
+      });
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

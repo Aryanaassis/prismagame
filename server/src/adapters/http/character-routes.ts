@@ -1,3 +1,5 @@
+import { startTrade } from '../../application/trade';
+import type { EconomyRules, TradeRequest } from '../../domain/trade';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
@@ -24,7 +26,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, prospectBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, prospectBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -61,6 +63,8 @@ export interface CharacterRouteDeps {
   readonly terraforming?: readonly Terraform[];
   /** Masmorras (spec 018). */
   readonly dungeons?: DungeonRules;
+  /** Moeda e mercadores (spec 020). */
+  readonly economy?: EconomyRules;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -71,7 +75,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
@@ -189,6 +193,16 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
     const result = await startLeaveDungeon(dungeonDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+  });
+
+  // negociar com um mercador (spec 020 FR-004)
+  app.post<{ Params: CharacterParams; Body: TradeRequest }>('/v1/characters/:characterId/actions/trade', { schema: { params: characterParams, body: tradeBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const input = { ...request.body, playerId: session.playerId, characterId: request.params.characterId };
+    const result = await startTrade({ ...deps.game, ...(deps.economy ? { economy: deps.economy } : {}) }, input);
     if (!result.ok) return denied(reply, result.reason);
     return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
   });

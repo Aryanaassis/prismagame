@@ -2,6 +2,7 @@
  * Pacote de conteúdo do jogo (Manifesto Cap. V; spec 001 FR-014; DEC-09 "parâmetros como conteúdo").
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
+import { type EconomyRules, economyErrors } from './trade';
 import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
@@ -141,6 +142,8 @@ export interface GameContent {
   readonly terraforming?: readonly Terraform[];
   /** Masmorras instanciáveis (spec 018). */
   readonly dungeons?: DungeonRules;
+  /** Moeda e mercadores (spec 020). */
+  readonly economy?: EconomyRules;
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -202,6 +205,7 @@ export function validateContent(c: GameContent): string[] {
     const refs = { kinds: new Set((c.portals?.kinds ?? []).map((k) => k.id)), biomes: new Set(c.biomes.map((b) => b.id)), objects: new Map(c.objects.map((o) => [o.id, o])) };
     errors.push(...dungeonErrors(c.dungeons, refs));
   }
+  if (c.economy) errors.push(...economyErrors(c.economy, items));
   if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');

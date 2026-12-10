@@ -4,6 +4,11 @@ import { useEditor } from '@/hooks/useEditor';
 import type { EditorApi } from '@/lib/game-client/api';
 import type { ApiResult, Catalog } from '@/lib/game-client/protocol';
 
+// Os testes do editor percorrem a tela inteira (formulário, lista, auditoria). Medido em 2026-12-10: 0,7–1,1 s com a
+// máquina livre e até 5,2 s sob carga (servidor ao vivo, antivírus), que estourava o limite padrão de 5 s e deixava a
+// suíte intermitente. O orçamento sobe para 20 s; o teste em si não muda (sem retry, sem mascarar falha de verdade).
+jest.setTimeout(20_000);
+
 const CATALOG: Catalog = {
   items: [
     { id: 'primitive-axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.05 },

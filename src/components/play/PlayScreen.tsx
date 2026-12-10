@@ -5,6 +5,8 @@ import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
 import type { Axial, CharacterState, Portal, Tile } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
+import { merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
+import { ClanScreen } from './ClanScreen';
 import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
@@ -87,6 +89,7 @@ function SidePanes(props: SidePanesProps) {
             onProspect={() => void session.prospect(current.coord)}
             onTerraform={() => void session.terraform()}
             dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
+            trade={merchantOption(current.coord, character, catalog)} onTrade={(request) => void session.trade(request)}
             onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
           />
         ) : (
@@ -96,8 +99,22 @@ function SidePanes(props: SidePanesProps) {
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
         <InventoryScreen character={character} catalog={catalog} now={now} onCraft={(id) => void session.craft(id)} />
       </div>
+      <OtherPanes screen={screen} session={session} character={character} journal={journal} />
+    </aside>
+  );
+}
+
+/** As telas que não dependem do hexágono: Skills, Clã (spec 021), Diário e Conta. */
+function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps, 'screen' | 'session' | 'character' | 'journal'>) {
+  // a tela de Clã relê a cada evento de clã
+  const clanKey = session.events.filter((e) => e.type === 'CLAN_CHANGED').length;
+  return (
+    <>
       <div data-testid="pane-skills" className={paneClass(screen, 'skills')}>
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
+      </div>
+      <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
+        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} act={session.clanAction} reloadKey={clanKey} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />
@@ -108,7 +125,7 @@ function SidePanes(props: SidePanesProps) {
           Sair
         </Button>
       </div>
-    </aside>
+    </>
   );
 }
 
@@ -132,6 +149,7 @@ function World(props: WorldProps) {
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const job = character.activeJob;
   const level = character.level ?? 0;
+  const merchants = useMemo(() => merchantMarks(catalog, level), [catalog, level]);
   const destination = job?.destination && job.destination.level === level ? job.destination : null;
   // andando, a câmera segue o personagem; ao trocar de nível, recentra (spec 009 FR-012)
   const homeKey = destination ? `${character.id}@${character.position.q},${character.position.r}` : `${character.id}@${level}`;
@@ -156,6 +174,7 @@ function World(props: WorldProps) {
         journey={intro ? { target: introTarget(tiles, character.position) } : null}
         destination={destination}
         portals={wisps}
+        merchants={merchants}
       />
       )}
     </section>
@@ -197,6 +216,7 @@ function GameView({ session }: { session: GameSession }) {
         location={locationText(character.position, viewport.tiles, terrainLabel)}
         connected={session.connected}
         health={character.health ? healthText(character.health, now) : null}
+        coins={character.coins}
         progress={jobProgress(character, now)}
         screen={screen}
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}

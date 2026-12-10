@@ -1,5 +1,5 @@
 {
-  "version": "alpha-12",
+  "version": "alpha-13",
   "skills": [
     {
       "id": "woodcutting",
@@ -1453,5 +1453,60 @@
     },
     "inventoryWeightMax": 30000,
     "healthMax": 100
+  },
+  "economy": {
+    "feeRate": 0.05,
+    "tradeMs": 2000,
+    "restockMs": 3600000,
+    "merchants": [
+      {
+        "id": "mercador-da-orla",
+        "name": "Mercador da Orla",
+        "at": {
+          "q": 19,
+          "r": -121
+        },
+        "buys": [
+          {
+            "itemId": "boar-hide",
+            "price": 12
+          },
+          {
+            "itemId": "wolf-pelt",
+            "price": 20
+          },
+          {
+            "itemId": "spider-silk",
+            "price": 3
+          },
+          {
+            "itemId": "raw-meat",
+            "price": 2
+          }
+        ],
+        "sells": [
+          {
+            "itemId": "stone-axe",
+            "price": 60,
+            "stock": 3
+          },
+          {
+            "itemId": "stone-pickaxe",
+            "price": 60,
+            "stock": 3
+          },
+          {
+            "itemId": "stone-spear",
+            "price": 80,
+            "stock": 2
+          },
+          {
+            "itemId": "leather-jerkin",
+            "price": 120,
+            "stock": 1
+          }
+        ]
+      }
+    ]
   }
 }

@@ -568,6 +568,20 @@
       "title": "Eficiencia no limite do hardware como regra permanente do processo",
       "choice": "Todo codigo do servidor e escrito como no limite do hardware ruim (mentalidade dos jogos de 8 bits): nunca tomar RAM nem ciclos de CPU como garantidos; medir antes e depois em todo caminho quente; dados compactos; trabalho proporcional ao que mudou; banco em lotes; orcamento de memoria declarado. AGENTS.md secao 0, regra 6.",
       "rationale": "Ordem do PO em 2026-12-10: incorporar ao processo de desenvolvimento a busca por eficiencia, otimizando cada bit, sempre."
+    },
+    {
+      "id": "DEC-81",
+      "date": "2026-12-10",
+      "title": "Spec 020 (moeda e mercador) com decisoes provisorias sobre o canone do Manifesto IV Art. 3",
+      "choice": "Moeda inteira por personagem com livro-razao (fonte, destino, motivo, job); um mercador fixo em (19,-121); compra trofeus (pele de javali 12, pele de lobo 20, seda 3, carne 2); vende ferramentas e armas basicas com estoque por hora (machado e picareta de pedra 60, lanca 80, gibao 120); taxa de 5% em toda transacao, arredondada para cima, minimo 1; negociacao e job de 2 s.",
+      "rationale": "Fase II do Manifesto VI pede NPCs mercadores como fonte e sumidouro; o canone define a fonte (venda de trofeus a NPCs) e a taxa de 5%. O PO pediu foco em terminar o jogo (2026-12-10); os valores sao provisorios e revisaveis."
+    },
+    {
+      "id": "DEC-82",
+      "date": "2026-12-10",
+      "title": "Spec 021 (clas basicos) com decisoes provisorias sobre o canone dos Manifestos II 1.6, III 2.4 e VI Fase II",
+      "choice": "Fundar custa 100 moedas (sumidouro no livro-razao, motivo CLAN), sem manutencao semanal por ora; nome do cla com as regras do nome de personagem (unico pela chave e pelo esqueleto); tag de 2 a 5 caracteres A-Z/0-9 em maiusculas; convite sem prazo, ate 20 pendentes por cla; aceitar apaga os outros convites; Lider expulsa qualquer um, Oficial so Membros; passar a lideranca rebaixa o Lider antigo a Oficial; comandos sociais instantaneos fora do Action Flow, com evento CLAN_CHANGED e trilha de auditoria.",
+      "rationale": "Fase II pede criacao de clas e gestao de membros; o PO pediu foco em terminar o jogo (2026-12-10). Valores provisorios e revisaveis."
     }
   ]
 }

@@ -90,9 +90,9 @@ async function seedCharacter(tx: SqlTx, c: MemoryWorldSeed['characters'][number]
   );
   await tx.query(
     `INSERT INTO characters (id, player_id, char_name, char_name_key, char_name_skeleton, q_coord, r_coord, is_online, inventory_weight_current, inventory_weight_max,
-                             health_current, health_max, health_updated_at)
-     VALUES ($1, $2, $8::text, lower($8::text), lower($8::text), $3, $4, $5, $6, $7, $9, $10, to_timestamp($11::double precision / 1000))`,
-    [c.id, c.playerId, c.position.q, c.position.r, c.isOnline, weight.rows[0]?.w ?? 0, c.inventoryWeightMax, c.id, c.health.current, c.health.max, c.health.updatedAt],
+                             health_current, health_max, health_updated_at, coins)
+     VALUES ($1, $2, $8::text, lower($8::text), lower($8::text), $3, $4, $5, $6, $7, $9, $10, to_timestamp($11::double precision / 1000), $12)`,
+    [c.id, c.playerId, c.position.q, c.position.r, c.isOnline, weight.rows[0]?.w ?? 0, c.inventoryWeightMax, c.id, c.health.current, c.health.max, c.health.updatedAt, c.coins ?? 0],
   );
   for (const s of c.skills) {
     await tx.query(

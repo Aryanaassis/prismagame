@@ -8,6 +8,8 @@ import type { ActionJob, JobStatus } from '../domain/action-job';
 import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
+import type { LedgerEntry } from '../domain/trade';
+import type { ClanQueries, ClanStore } from './clan-ports';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
@@ -33,6 +35,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly health: HealthSnapshot;
   /** Nível em que está: 0 superfície, −1 caverna (spec 009 FR-008). */
   readonly level: Level;
+  /** Saldo de moedas (spec 020): só muda por `postLedger`. */
+  readonly coins: number;
 }
 
 /** Um hexágono lido para o caminho (spec 009 FR-002): sem trava, nos dois níveis. */
@@ -103,7 +107,8 @@ export interface NewCharacter {
 }
 
 /** ACTION_PROGRESS: um passo da caminhada (spec 009 FR-007). */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+/** CLAN_CHANGED (spec 021): algo mudou no clã; o `jobId` é o id do comando, e o cliente relê a tela de Clã. */
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED';
 
 export interface GameEvent {
   readonly type: GameEventType;
@@ -127,7 +132,7 @@ export interface EventPublisher {
 export type InsertCharacterOutcome = 'OK' | 'NAME_TAKEN' | 'CHARACTER_LIMIT' | 'ACCOUNT_CLOSED';
 
 /** Operações dentro de UMA transação. Leituras com "lock" bloqueiam a linha até o commit. */
-export interface GameStore {
+export interface GameStore extends ClanStore {
   /**
    * Cria o personagem com skills e itens iniciais; o peso atual é calculado pelos itens.
    * Recusa com CHARACTER_LIMIT se o jogador já tem `maxPerPlayer` personagens; a contagem trava o jogador, então
@@ -212,6 +217,11 @@ export interface GameStore {
   itemWeights(itemIds: readonly string[]): Promise<Record<string, number>>;
   /** Tira e põe pilhas e recalcula o peso; lança (e a transação desfaz) se faltar o que tirar. */
   changeInventory(characterId: string, change: InventoryChange): Promise<void>;
+  /**
+   * Lançamentos no livro-razão e o saldo mudado pela soma deles, juntos (spec 020 FR-002; DEC-48). O saldo nunca fica
+   * negativo: um lançamento que o deixaria abaixo de zero lança erro (a transação desfaz tudo).
+   */
+  postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void>;
   /** Grava as skills dadas; a que o personagem ainda não tem é criada (spec 005 FR-009). */
   saveSkills(characterId: string, skills: readonly CharacterSkill[]): Promise<void>;
   /** Trilha de auditoria encadeada (a mesma dos editores), na transação do jogo. */
@@ -274,6 +284,8 @@ export interface CharacterView extends CharacterSummary {
   readonly stacks: readonly InventoryStack[];
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
+  /** Saldo de moedas (spec 020). */
+  readonly coins: number;
   /** Retrato gravado da vida; o caso de uso de leitura regenera com a hora (spec 006 FR-006). */
   readonly health: HealthSnapshot;
   readonly activeJob: ActiveJobView | null;
@@ -342,7 +354,7 @@ export interface CatalogBiome {
 }
 
 /** Consultas sem lock (lado de leitura). Autorização fica na aplicação, não aqui. */
-export interface GameQueries {
+export interface GameQueries extends ClanQueries {
   /** Catálogo público vigente (reflete edições do admin), ordenado por id. */
   catalog(): Promise<Catalog>;
   listCharacters(playerId: string): Promise<CharacterSummary[]>;

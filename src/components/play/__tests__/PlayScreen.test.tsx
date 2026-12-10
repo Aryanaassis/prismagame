@@ -219,7 +219,10 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     expect(screen.getByTestId('pane-skills')).not.toHaveClass('hidden');
     expect(screen.getByTestId('pane-inventory')).toHaveClass('hidden');
-    for (const name of ['Clã (em breve)', 'Social (em breve)']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Social (em breve)' })).toBeDisabled();
+    // spec 021: o Clã funciona
+    fireEvent.click(screen.getByRole('button', { name: 'Clã' }));
+    expect(screen.getByTestId('pane-clan')).not.toHaveClass('hidden');
     // Diário e Conta ficam na barra de status (o Cap. III fixa os 5 ícones da barra inferior)
     for (const [button, pane] of [['Diário', 'pane-journal'], ['Conta', 'pane-account']] as const) {
       fireEvent.click(screen.getByRole('button', { name: button }));
@@ -451,6 +454,25 @@ describe('PlayScreen', () => {
     expect(within(menu).getByText('10 Frutas por passo · 1000 passos')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: /^Reflorestar: / }));
     expect(s.terraform).toHaveBeenCalled();
+  });
+
+  it('mercador (spec 020 FR-005): saldo no topo, tenda no mapa, vender com o líquido da taxa', () => {
+    const merchant = { id: 'orla', name: 'Mercador da Orla', at: EAST, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] };
+    const catalog = {
+      ...CATALOG,
+      items: [...CATALOG.items, { id: 'boar-hide', name: 'Pele de Javali', type: 'RESOURCE', weightGrams: 800, toolTag: null }, { id: 'stone-axe', name: 'Machado de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'axe' }],
+      economy: { feeRate: 0.05, tradeMs: 2_000, restockMs: 3_600_000, merchants: [merchant] },
+    };
+    const s = session({ catalog, character: { ...HERO, inventory: { 'boar-hide': 3 }, coins: 7 } });
+    render(<PlayScreen session={s} />);
+    expect(screen.getByLabelText('7 moedas')).toBeInTheDocument();
+    expect(screen.getByTestId('merchant-stall')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/mercador: Mercador da Orla \(1, 0\)/));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('+34')).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Comprar Machado de Pedra' })).toBeDisabled();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Vender 3 Pele de Javali' }));
+    expect(s.trade).toHaveBeenCalledWith({ merchantId: 'orla', side: 'sell', itemId: 'boar-hide', quantity: 3 });
   });
 
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {

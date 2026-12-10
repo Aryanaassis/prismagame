@@ -1,0 +1,66 @@
+/**
+ * Rotas dos clãs (spec 021 FR-004): a tela de Clã e os comandos. Todas pedem sessão e um personagem do jogador;
+ * `FORBIDDEN` sai como `CHARACTER_NOT_FOUND`, como nas outras rotas de personagem (não revela personagem alheio).
+ */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { AccountDeps } from '../../application/accounts';
+import { type ClanActor, type ClanDeps, type ClanResult, answerInvite, cancelInvite, editClanTexts, foundClan, inviteToClan, leaveClan, manageMember } from '../../application/clans';
+import type { GameQueries } from '../../application/ports';
+import { statusForReason } from './errors';
+import { characterParams } from './schemas';
+import { requireSession } from './session';
+
+export interface ClanRouteDeps {
+  readonly accounts: AccountDeps;
+  readonly game: ClanDeps;
+  readonly queries: GameQueries;
+}
+
+type Params = { characterId: string };
+const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } as const;
+const TEXT = { type: 'string', maxLength: 2000 } as const;
+const body = (properties: Record<string, object>, required: readonly string[]) => ({ type: 'object', additionalProperties: false, required, properties }) as const;
+
+const SCHEMAS = {
+  found: body({ name: { type: 'string', minLength: 1, maxLength: 200 }, tag: { type: 'string', minLength: 1, maxLength: 20 } }, ['name', 'tag']),
+  invite: body({ name: { type: 'string', minLength: 1, maxLength: 200 } }, ['name']),
+  target: body({ characterId: ID }, ['characterId']),
+  clan: body({ clanId: ID }, ['clanId']),
+  manage: body({ characterId: ID, action: { type: 'string', enum: ['KICK', 'PROMOTE', 'DEMOTE', 'TRANSFER'] } }, ['characterId', 'action']),
+  texts: body({ description: TEXT, motd: TEXT }, []),
+};
+
+function reply(res: FastifyReply, result: ClanResult): FastifyReply {
+  if (result.ok) return res.code(200).send({ clanId: result.clanId });
+  const error = result.reason === 'FORBIDDEN' ? 'CHARACTER_NOT_FOUND' : result.reason;
+  return res.code(statusForReason(error)).send({ error });
+}
+
+export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): void {
+  const actor = async (request: FastifyRequest<{ Params: Params }>, res: FastifyReply): Promise<ClanActor | null> => {
+    const session = await requireSession(deps.accounts, request, res);
+    return session ? { playerId: session.playerId, characterId: request.params.characterId } : null;
+  };
+  // um comando: sessão, depois o caso de uso com o corpo validado
+  const command = <B>(path: string, schema: object | null, work: (who: ClanActor, b: B) => Promise<ClanResult>) =>
+    app.post<{ Params: Params; Body: B }>(`/v1/characters/:characterId/clan/${path}`, { schema: { params: characterParams, ...(schema ? { body: schema } : {}) } }, async (request, res) => {
+      const who = await actor(request, res);
+      return who ? reply(res, await work(who, request.body as B)) : res;
+    });
+
+  app.get<{ Params: Params }>('/v1/characters/:characterId/clan', { schema: { params: characterParams } }, async (request, res) => {
+    const who = await actor(request, res);
+    if (!who) return res;
+    const mine = await deps.queries.listCharacters(who.playerId);
+    if (!mine.some((c) => c.id === who.characterId)) return res.code(404).send({ error: 'CHARACTER_NOT_FOUND' });
+    return res.send(await deps.queries.clanScreen(who.characterId));
+  });
+  command<{ name: string; tag: string }>('found', SCHEMAS.found, (who, b) => foundClan(deps.game, { ...who, ...b }));
+  command<{ name: string }>('invite', SCHEMAS.invite, (who, b) => inviteToClan(deps.game, { ...who, targetName: b.name }));
+  command<{ characterId: string }>('cancel-invite', SCHEMAS.target, (who, b) => cancelInvite(deps.game, { ...who, targetCharacterId: b.characterId }));
+  command<{ clanId: string }>('accept', SCHEMAS.clan, (who, b) => answerInvite(deps.game, { ...who, clanId: b.clanId, accept: true }));
+  command<{ clanId: string }>('decline', SCHEMAS.clan, (who, b) => answerInvite(deps.game, { ...who, clanId: b.clanId, accept: false }));
+  command<unknown>('leave', null, (who) => leaveClan(deps.game, who));
+  command<{ characterId: string; action: 'KICK' | 'PROMOTE' | 'DEMOTE' | 'TRANSFER' }>('manage', SCHEMAS.manage, (who, b) => manageMember(deps.game, { ...who, action: b.action, targetCharacterId: b.characterId }));
+  command<{ description?: string; motd?: string }>('texts', SCHEMAS.texts, (who, b) => editClanTexts(deps.game, { ...who, ...b }));
+}

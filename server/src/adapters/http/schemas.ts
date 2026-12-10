@@ -112,6 +112,19 @@ export const exploreBody = {
   properties: { portalId: { type: 'string', minLength: 1, maxLength: 40 } },
 } as const;
 
+/** Negociar com um mercador (spec 020 FR-004). */
+export const tradeBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['merchantId', 'side', 'itemId', 'quantity'],
+  properties: {
+    merchantId: { type: 'string', minLength: 1, maxLength: 40 },
+    side: { type: 'string', enum: ['sell', 'buy'] },
+    itemId: { type: 'string', minLength: 1, maxLength: 40 },
+    quantity: { type: 'integer', minimum: 1, maximum: 1000 },
+  },
+} as const;
+
 /** Escala do mapa agregado (spec 012 FR-003). */
 export const lodMapQuery = {
   type: 'object',

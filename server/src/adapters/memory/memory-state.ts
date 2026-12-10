@@ -2,6 +2,8 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { LedgerEntry } from '../../domain/trade';
+import type { ClanState } from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AttributeId, HealthSnapshot } from '../../domain/combat';
 import type { CreatureContent } from '../../domain/game-content';
@@ -57,6 +59,15 @@ export interface CharacterRow {
   inventoryWeightCurrent: number;
   inventoryWeightMax: number;
   health: HealthSnapshot;
+  /** Saldo de moedas (spec 020). */
+  coins: number;
+}
+
+/** Um lançamento do livro-razão em memória (spec 020 FR-002). */
+export interface LedgerRow extends LedgerEntry {
+  readonly characterId: string;
+  readonly jobId: string;
+  readonly at: number;
 }
 
 export interface TileSeed extends TileState {
@@ -92,6 +103,12 @@ export interface MemoryState {
   worldCounters: Record<string, number>;
   /** Masmorras abertas, pelo nível (spec 018). */
   dungeons: Record<string, DungeonInstance>;
+  /** Livro-razão das moedas, só acrescentado (spec 020). */
+  ledger: LedgerRow[];
+  /** Clãs (spec 021). */
+  clans: ClanState['clans'];
+  clanMembers: ClanState['clanMembers'];
+  clanInvites: ClanState['clanInvites'];
 }
 
 export interface CharacterSeed {
@@ -104,6 +121,8 @@ export interface CharacterSeed {
   readonly inventory: Readonly<Record<string, number>>;
   readonly inventoryWeightMax: number;
   readonly health: HealthSnapshot;
+  /** Saldo inicial (spec 020); sem ele, 0. */
+  readonly coins?: number;
 }
 
 export interface MemoryWorldSeed {
@@ -135,11 +154,11 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };
-    state.characters[c.id] = { ...rest, level: c.level ?? 0, name: c.id, skills: [...c.skills], busyJobId: null, inventoryWeightCurrent: inventoryWeight(inventory, seed.items) };
+    state.characters[c.id] = { ...rest, level: c.level ?? 0, name: c.id, skills: [...c.skills], busyJobId: null, inventoryWeightCurrent: inventoryWeight(inventory, seed.items), coins: c.coins ?? 0 };
   }
   for (const t of seed.tiles) state.tiles[tileKey(t.coord, t.level)] = { ...t, resources: { ...t.resources } };
   for (const r of seed.resources) state.resources[r.id] = r;

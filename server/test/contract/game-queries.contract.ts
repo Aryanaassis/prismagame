@@ -200,5 +200,42 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toEqual({ coord: { q: 1, r: 0 }, terrain: 'HILLS', object: 'STUMP', resources: {}, regrowsAt: 86_400_000 });
       expect(tiles.filter((t) => 'regrowsAt' in t)).toHaveLength(1);
     });
+
+    it('tela de Clã (spec 021 FR-004): o clã com membros por rank e nome, e convites; sem clã, os convites recebidos', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000701';
+      const K2 = '00000000-0000-4000-8000-000000000702';
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rank: null, invitations: [] });
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Guardiões da Orla', nameKey: 'guardiões da orla', nameSkeleton: 'guardiões da orla', tag: 'ORLA', founderId: C2, createdAt: 1_000 });
+        await s.insertClan({ id: K2, name: 'Arqueiros', nameKey: 'arqueiros', nameSkeleton: 'arqueiros', tag: 'ARQ', founderId: C3, createdAt: 1_500 });
+        await s.putMember(K1, { characterId: C2, rank: 'LEADER', joinedAt: 1_000 });
+        await s.putMember(K1, { characterId: C1, rank: 'MEMBER', joinedAt: 2_000 });
+        await s.putMember(K2, { characterId: C3, rank: 'LEADER', joinedAt: 1_500 });
+        await s.setClanTexts(K1, { description: 'Protegemos a orla', motd: 'Caçada às 20 h' });
+        await s.putInvite({ clanId: K2, characterId: C1, invitedBy: C3, at: 3_000 });
+      });
+      const screen = await queries.clanScreen(C1);
+      expect(screen).toEqual({
+        rank: 'MEMBER',
+        invitations: [],
+        clan: {
+          id: K1,
+          name: 'Guardiões da Orla',
+          tag: 'ORLA',
+          description: 'Protegemos a orla',
+          motd: 'Caçada às 20 h',
+          createdAt: 1_000,
+          members: [
+            { characterId: C2, rank: 'LEADER', joinedAt: 1_000, name: C2, isOnline: true, busy: false },
+            { characterId: C1, rank: 'MEMBER', joinedAt: 2_000, name: C1, isOnline: true, busy: false },
+          ],
+          invites: [],
+        },
+      });
+      expect((await queries.clanScreen(C3)).clan?.invites).toEqual([{ characterId: C1, name: C1 }]);
+      await uow.run((s) => s.removeMember(C1));
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rank: null, invitations: [{ clanId: K2, name: 'Arqueiros', tag: 'ARQ' }] });
+    });
   });
 }
