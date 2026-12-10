@@ -17,6 +17,9 @@ import { characterSeed, ManualClock, RecordingScheduler, WOOD } from '../support
 
 const url = process.env.TEST_DATABASE_URL;
 const describeIfDb = url ? describe : describe.skip;
+// com cobertura e a suíte em paralelo, 200 personagens em 20 conexões passam dos 5 s padrão; se o teste estoura,
+// ele segue rodando e o DROP SCHEMA do seguinte trava com ele (deadlock)
+const HEAVY_MS = 60_000;
 
 describeIfDb('PostgreSQL real', () => {
   let pool: Pool;
@@ -64,7 +67,7 @@ describeIfDb('PostgreSQL real', () => {
       (SELECT (resources->>'wood')::int FROM hex_tiles) AS remaining,
       (SELECT COUNT(*)::int FROM action_jobs WHERE status <> 'DONE') AS unfinished`);
     expect(rows[0]).toEqual({ gathered: 400, remaining: 1_000_000 - 400, unfinished: 0 });
-  });
+  }, HEAVY_MS);
 
   it('pgDatabase faz ROLLBACK quando o trabalho lança', async () => {
     const db = await resetDatabase();
@@ -73,7 +76,7 @@ describeIfDb('PostgreSQL real', () => {
       throw new Error('aborta');
     })).rejects.toThrow('aborta');
     expect((await pool.query(`SELECT COUNT(*)::int AS n FROM skills`)).rows[0]).toEqual({ n: 0 });
-  });
+  }, HEAVY_MS);
 });
 
 if (!url) {

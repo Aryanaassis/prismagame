@@ -45,7 +45,8 @@ jobs:
   server:
     name: Servidor autoritativo
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # o mundo de 1 m (spec 008, 1,15 milhão de hexágonos) pesa na suíte e na carga do smoke
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -74,7 +75,8 @@ jobs:
         run: npm run typecheck
         working-directory: server
       - name: Testes + cobertura (inclui PostgreSQL real e concorrência)
-        run: npm run test:coverage
+        # 2 processos: vários gerando o mundo inteiro ao mesmo tempo esgotam a memória do runner
+        run: npm run test:coverage -- --maxWorkers=2
         working-directory: server
       - name: Latência de resolução (SC-005, isolada — mede o servidor, não a disputa de CPU da suíte)
         run: npm run test:latency
@@ -88,8 +90,9 @@ jobs:
       - name: Smoke do processo (composição dev, em memória)
         working-directory: server
         run: |
-          PORT=8137 node dist/main/dev.js > dev.log 2>&1 &
-          for i in $(seq 1 40); do curl -sf http://127.0.0.1:8137/healthz && break; sleep 0.5; done
+          # carregar o mundo de 1 m leva minutos na memória: espera até 6 min pelo healthz
+          PORT=8137 node --max-old-space-size=4096 dist/main/dev.js > dev.log 2>&1 &
+          for i in $(seq 1 360); do curl -sf http://127.0.0.1:8137/healthz && break; sleep 1; done
           node scripts/smoke.mjs http://127.0.0.1:8137 http://localhost:9002 || (cat dev.log; exit 1)
 
   system:

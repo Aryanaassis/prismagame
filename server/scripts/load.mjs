@@ -1,7 +1,7 @@
 /**
  * Teste de carga do ciclo do jogador (spec 001; M360 M05 × POV 19).
  * Cada jogador virtual repete o que o cliente `/play` faz: coletar → esperar o evento pelo WS →
- * reconsultar estado e viewport; quando a coleta é recusada (recurso esgotado etc.), move para um vizinho.
+ * reconsultar estado e viewport; coleta de uma árvore vizinha e, sem nenhuma, dá um passo a um vizinho livre.
  * Cada jogador tem IP próprio via X-Forwarded-For (o servidor só honra isso de proxy confiável — DEC-14).
  *
  * Uso: node scripts/load.mjs [baseUrl] [jogadores] [segundos] [origin]
@@ -70,7 +70,7 @@ function openEvents(player) {
   ws.on('message', (data) => {
     const event = JSON.parse(String(data));
     const waiter = player.waiters.get(event.jobId);
-    if (waiter && event.type !== 'ACTION_STARTED') waiter(event);
+    if (waiter && event.type !== 'ACTION_STARTED' && event.type !== 'ACTION_PROGRESS') waiter(event);
   });
   return new Promise((resolve, reject) => {
     ws.once('open', resolve);
@@ -95,28 +95,35 @@ function awaitJob(player, jobId, completesAt) {
   });
 }
 
-async function act(player, position) {
-  const gather = await call(player, 'POST', `/v1/characters/${player.characterId}/actions/gather`, { resourceId: 'wood', target: position });
-  if (gather.status === 202) {
-    stats.gathers++;
-    return awaitJob(player, gather.json.jobId, gather.json.completesAt);
+// como no /play: coleta de um vizinho com madeira (o objeto ocupa o hexágono; DEC-61); senão, passo a um vizinho livre
+async function act(player, position, tiles) {
+  const near = NEIGHBORS.map(([dq, dr]) => tiles.get(`${position.q + dq},${position.r + dr}`)).filter(Boolean);
+  const tree = near.find((t) => (t.resources?.wood ?? 0) > 0);
+  if (tree) {
+    const gather = await call(player, 'POST', `/v1/characters/${player.characterId}/actions/gather`, { resourceId: 'wood', target: tree.coord });
+    if (gather.status === 202) {
+      stats.gathers++;
+      return awaitJob(player, gather.json.jobId, gather.json.completesAt);
+    }
   }
-  const [dq, dr] = NEIGHBORS[Math.floor(Math.random() * NEIGHBORS.length)];
-  const move = await call(player, 'POST', `/v1/characters/${player.characterId}/actions/move`, { target: { q: position.q + dq, r: position.r + dr } });
+  const free = near.filter((t) => !t.object && !['WATER', 'ARCHIPELAGO'].includes(t.terrain));
+  if (free.length === 0) return null;
+  const step = free[Math.floor(Math.random() * free.length)];
+  const move = await call(player, 'POST', `/v1/characters/${player.characterId}/actions/move`, { target: step.coord });
   if (move.status !== 202) return null;
   stats.moves++;
   return awaitJob(player, move.json.jobId, move.json.completesAt);
 }
 
 async function play(player, until) {
-  let position = { q: 0, r: 0 };
   while (Date.now() < until) {
-    await act(player, position);
-    const [state] = await Promise.all([
+    const [state, view] = await Promise.all([
       call(player, 'GET', `/v1/characters/${player.characterId}`),
       call(player, 'GET', `/v1/characters/${player.characterId}/viewport?radius=6`),
     ]);
-    position = state.json?.position ?? position;
+    const position = state.json?.position;
+    if (!position) return;
+    await act(player, position, new Map((view.json?.tiles ?? []).map((t) => [`${t.coord.q},${t.coord.r}`, t])));
   }
 }
 

@@ -19,6 +19,8 @@ COPY --chown=node:node migrations ./migrations
 COPY --chown=node:node content ./content
 USER node
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+# o primeiro boot grava o mundo de 1 m no banco (~1 min no PostgreSQL nativo; spec 008): 5 min de carência
+ENV NODE_OPTIONS=--max-old-space-size=4096
+HEALTHCHECK --interval=10s --timeout=3s --start-period=300s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 CMD ["node", "dist/main/index.js"]
