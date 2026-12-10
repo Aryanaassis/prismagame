@@ -11,6 +11,7 @@ import type { RecipeDefinition, ResourceDefinition } from '../../domain/content'
 import { chainHash, GENESIS_HASH } from '../../domain/audit-chain';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import type { CharacterSkill } from '../../domain/skills';
 import type { AuditEntry, AuditRecord } from '../../application/admin-ports';
 import type { GameEvent } from '../../application/ports';
@@ -47,6 +48,8 @@ export interface CharacterRow {
   playerId: string;
   name: string;
   position: Axial;
+  /** 0 superfície, −1 caverna (spec 009 FR-008). */
+  level: Level;
   isOnline: boolean;
   busyJobId: string | null;
   skills: CharacterSkill[];
@@ -57,6 +60,8 @@ export interface CharacterRow {
 
 export interface TileSeed extends TileState {
   readonly terrain?: string;
+  /** Sem nível, superfície (spec 009 FR-008). */
+  readonly level?: Level;
 }
 
 export interface MemoryState {
@@ -80,6 +85,7 @@ export interface CharacterSeed {
   readonly id: string;
   readonly playerId: string;
   readonly position: Axial;
+  readonly level?: Level;
   readonly isOnline: boolean;
   readonly skills: readonly CharacterSkill[];
   readonly inventory: Readonly<Record<string, number>>;
@@ -97,8 +103,9 @@ export interface MemoryWorldSeed {
   readonly skills?: readonly string[];
 }
 
-export function tileKey(coord: Axial): string {
-  return `${coord.q},${coord.r}`;
+/** Chave do hexágono no mapa: "q,r" na superfície, "q,r@-1" na caverna. */
+export function tileKey(coord: Axial, level: Level = 0): string {
+  return level === 0 ? `${coord.q},${coord.r}` : `${coord.q},${coord.r}@${level}`;
 }
 
 /** Peso de um inventário por pilha (`stackKey`): a qualidade não muda o peso (DEC-56 Q7). */
@@ -119,9 +126,9 @@ export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };
-    state.characters[c.id] = { ...rest, name: c.id, skills: [...c.skills], busyJobId: null, inventoryWeightCurrent: inventoryWeight(inventory, seed.items) };
+    state.characters[c.id] = { ...rest, level: c.level ?? 0, name: c.id, skills: [...c.skills], busyJobId: null, inventoryWeightCurrent: inventoryWeight(inventory, seed.items) };
   }
-  for (const t of seed.tiles) state.tiles[tileKey(t.coord)] = { ...t, resources: { ...t.resources } };
+  for (const t of seed.tiles) state.tiles[tileKey(t.coord, t.level)] = { ...t, resources: { ...t.resources } };
   for (const r of seed.resources) state.resources[r.id] = r;
   for (const r of seed.recipes ?? []) state.recipes[r.id] = r;
   for (const c of seed.creatures ?? []) state.creatures[c.id] = c;

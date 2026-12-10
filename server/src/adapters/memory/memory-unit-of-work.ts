@@ -4,6 +4,7 @@
  */
 import { MemoryGameQueries } from './memory-queries';
 import type { Axial } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import type { AdminStore, AdminUnitOfWork } from '../../application/admin-ports';
 import type { GameStore, UnitOfWork } from '../../application/ports';
 import { MemoryAdminStore } from './memory-admin-store';
@@ -64,6 +65,13 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
 
   removeTile(coord: Axial): void {
     delete this.state.tiles[tileKey(coord)];
+  }
+
+  /** Põe (ou tira, com null) um objeto num hexágono existente: o mundo mudando sob uma caminhada (spec 009 FR-005). */
+  setTileObject(coord: Axial, object: string | null, level: Level = 0): void {
+    const key = tileKey(coord, level);
+    const tile = this.state.tiles[key];
+    if (tile) this.state.tiles[key] = { ...tile, object };
   }
 
   /** Injeção de falha: a próxima chamada ao método lança, para provar o rollback. */

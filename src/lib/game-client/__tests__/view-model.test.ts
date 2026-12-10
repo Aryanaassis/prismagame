@@ -18,8 +18,10 @@ const CATALOG: Catalog = {
   objects: [
     { id: 'TREE', name: 'Árvore', blocks: true },
     { id: 'BUSH', name: 'Arbusto', blocks: false },
+    { id: 'ENTRANCE', name: 'Entrada de caverna', blocks: false, linksLevels: true },
   ],
   moveTimeMs: 3000,
+  climbTimeMs: 2142,
 };
 
 const HERO: CharacterState = {
@@ -71,23 +73,52 @@ describe('tileActions (menu contextual)', () => {
     expect(tileActions(tile(0, 0, { gem: 1 }), HERO, CATALOG)).toEqual([{ kind: 'gather', resourceId: 'gem', label: 'Coletar gem', target: 'gem', enabled: true }]);
   });
 
-  it('vizinho: mover; longe: nada; ocupado: tudo desabilitado', () => {
-    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Mover para cá · 3,9 s', target: 'Para cá', time: '3,9 s', enabled: true }]);
-    expect(tileActions(tile(2, 0), HERO, CATALOG)).toEqual([]);
+  it('andar: até 40 m, com a distância; mais longe, nada; ocupado em outra ação: desabilitado (spec 009)', () => {
+    expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Ir para cá · 1 m', target: 'Para cá', time: '1 m', enabled: true }]);
+    expect(tileActions(tile(12, -5), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Ir para cá · 12 m', target: 'Para cá', time: '12 m', enabled: true }]);
+    expect(tileActions(tile(41, 0), HERO, CATALOG)).toEqual([]);
     const busy = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
-    expect(tileActions(tile(1, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false });
+    expect(tileActions(tile(5, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
     expect(tileActions(tile(0, 0, { wood: 1 }), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
+  });
+
+  it('andando, dá para mudar de destino; coletar espera a caminhada acabar (spec 009 FR-006)', () => {
+    const walking = { ...HERO, activeJob: { jobId: 'j', type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, completesAt: 9 } };
+    expect(tileActions(tile(5, 0), walking, CATALOG)[0]).toMatchObject({ kind: 'move', enabled: true });
+    expect(tileActions(tile(0, 0, { wood: 1 }), walking, CATALOG)[0]).toMatchObject({ kind: 'gather', enabled: false });
   });
 });
 
-describe('tileActions — movimento por bioma (spec 003)', () => {
-  it('estimativa = moveTimeMs × custo do destino; terreno fora do catálogo usa custo 1, como o servidor', () => {
-    expect(tileActions({ ...tile(1, 0), terrain: 'DESCONHECIDO' }, HERO, CATALOG)[0]).toMatchObject({ label: 'Mover para cá · 3,0 s', enabled: true });
+describe('tileActions — destino que o próprio hexágono impede', () => {
+  it('água: desabilitado com o motivo (spec 002 FR-007)', () => {
+    expect(tileActions({ ...tile(3, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
+      { kind: 'move', label: 'Ir para cá · 3 m', target: 'Para cá', time: '3 m', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
+    ]);
+  });
+});
+
+describe('tileActions — caverna (spec 009 FR-009, FR-010)', () => {
+  const entrance = (q: number, r: number): Tile => ({ ...tile(q, r), object: 'ENTRANCE' });
+
+  it('na entrada: descer, com o tempo do conteúdo; de longe, anda até ela e desce', () => {
+    expect(tileActions(entrance(0, 0), HERO, CATALOG)).toEqual([
+      { kind: 'move', label: 'Descer à caverna · 2,1 s', target: 'Caverna', time: '2,1 s', level: -1, enabled: true },
+    ]);
+    expect(tileActions(entrance(4, 0), HERO, CATALOG).map((a) => a.label)).toEqual(['Ir para cá · 4 m', 'Descer à caverna · 4 m']);
   });
 
-  it('água: desabilitado com o motivo, sem estimativa (spec 002 FR-007)', () => {
-    expect(tileActions({ ...tile(1, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
-      { kind: 'move', label: 'Mover para cá', target: 'Para cá', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
+  it('na caverna: subir pela entrada; coletar ainda não (WRONG_LEVEL)', () => {
+    const below = { ...HERO, level: -1 as const };
+    expect(tileActions(entrance(0, 0), below, CATALOG)[0]).toMatchObject({ label: 'Subir à superfície · 2,1 s', level: 0, enabled: true });
+    expect(tileActions(tile(1, 0, { stone: 3 }), below, CATALOG).map((a) => a.kind)).toEqual(['move']);
+    expect(errorMessage('WRONG_LEVEL')).toBe('Ainda não dá para coletar na caverna.');
+  });
+
+  it('recusas novas do caminho', () => {
+    expect([errorMessage('TOO_FAR'), errorMessage('NO_PATH'), errorMessage('ALREADY_THERE')]).toEqual([
+      'Longe demais: escolha um destino a até 40 m.',
+      'Não há caminho até lá.',
+      'Você já está aqui.',
     ]);
   });
 });
@@ -95,10 +126,10 @@ describe('tileActions — movimento por bioma (spec 003)', () => {
 describe('tileActions — objetos do mundo de 1 m (spec 008)', () => {
   const withObject = (q: number, r: number, object: string, resources: Record<string, number>): Tile => ({ ...tile(q, r, resources), object });
 
-  it('vizinho com árvore: coleta ao lado (alcance de 1 m) e "Mover" bloqueado com o motivo', () => {
+  it('vizinho com árvore: coleta ao lado (alcance de 1 m) e "Ir para cá" bloqueado com o motivo', () => {
     expect(tileActions(withObject(1, 0, 'TREE', { wood: 5 }), HERO, CATALOG)).toEqual([
       { kind: 'gather', resourceId: 'wood', label: 'Coletar Madeira', target: 'Madeira', enabled: true },
-      { kind: 'move', label: 'Mover para cá', target: 'Para cá', enabled: false, hint: 'Há algo sólido no caminho.' },
+      { kind: 'move', label: 'Ir para cá · 1 m', target: 'Para cá', time: '1 m', enabled: false, hint: 'Há algo sólido no caminho.' },
     ]);
   });
 

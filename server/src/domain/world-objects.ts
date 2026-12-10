@@ -29,10 +29,14 @@ export interface CaveParams {
   /** Chão da caverna pelo bioma de cima; o resto usa `defaultFloor`. */
   readonly floorFrom: Readonly<Record<string, string>>;
   readonly defaultFloor: string;
+  /** Objeto das entradas naturais, posto nos dois níveis (spec 009 FR-009). */
+  readonly entranceObject: string;
+  /** Quantas entradas sorteadas no mundo, além da mais próxima do nascimento (spec 009 Q4). */
+  readonly entrances: number;
 }
 
 /** Fluxos de sub-semente próprios das camadas (os de 0 a 103 são do gerador de biomas). */
-const STREAM = { objects: 200, gallery: 201, chamber: 202, vein: 203 } as const;
+const STREAM = { objects: 200, gallery: 201, chamber: 202, vein: 203, entrances: 204 } as const;
 
 /** Número uniforme em [0, 1) por hexágono: hash inteiro da semente com a coordenada (finalizador do MurmurHash3). */
 export function hashUnit(seed: number, q: number, r: number): number {
@@ -78,6 +82,34 @@ export function generateCave(surface: readonly GeneratedHex[], p: CaveParams, se
     const object = open ? null : (vein[i] as number) > 1 - p.veinFraction ? p.veinObject : p.rockObject;
     return { coord, biome: p.floorFrom[biome] ?? p.defaultFloor, object };
   });
+}
+
+export interface EntranceInput {
+  readonly surface: readonly LayeredHex[];
+  /** A caverna gerada sob `surface`, na mesma ordem. */
+  readonly cave: readonly LayeredHex[];
+  readonly objectId: string;
+  readonly count: number;
+  /** A entrada mais próxima deste ponto entra sempre (o nascimento). */
+  readonly near: Axial;
+  readonly isLand: (biome: string) => boolean;
+  readonly seed: number;
+}
+
+/**
+ * Entradas de caverna (spec 009 FR-009): onde a superfície é terra sem objeto e a caverna está aberta, o objeto de
+ * entrada vai para o mesmo (q, r) dos dois níveis. As `count` de menor sorteio fixo, mais a mais próxima de `near`.
+ */
+export function placeEntrances(input: EntranceInput): { surface: LayeredHex[]; cave: LayeredHex[] } {
+  const s = subSeed(input.seed, STREAM.entrances);
+  const candidates = input.surface.flatMap((h, i) =>
+    h.object === null && input.isLand(h.biome) && input.cave[i]?.object === null ? [{ i, draw: hashUnit(s, h.coord.q, h.coord.r), d: hexDistance(h.coord, input.near) }] : [],
+  );
+  const chosen = new Set([...candidates].sort((a, b) => a.draw - b.draw).slice(0, input.count).map((c) => c.i));
+  const nearest = candidates.reduce<(typeof candidates)[number] | null>((best, c) => (best === null || c.d < best.d ? c : best), null);
+  if (nearest) chosen.add(nearest.i);
+  const mark = (hexes: readonly LayeredHex[]) => hexes.map((h, i) => (chosen.has(i) ? { ...h, object: input.objectId } : h));
+  return { surface: mark(input.surface), cave: mark(input.cave) };
 }
 
 /** Clareira (FR-007): nenhum objeto a até `radius` hexágonos do centro. */

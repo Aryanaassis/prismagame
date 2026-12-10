@@ -7,7 +7,10 @@ import { resolveHunt } from '../domain/combat';
 import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
-import type { CharacterRecord, Clock, GameStore, UnitOfWork } from './ports';
+import { arrivalAt } from '../domain/movement';
+import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
+import { scheduleSafely } from './scheduling';
+import { type WalkRules, enterMs } from './start-move';
 
 export interface ResolveJobDeps {
   readonly uow: UnitOfWork;
@@ -17,37 +20,68 @@ export interface ResolveJobDeps {
   readonly craftRng?: (jobId: string) => Rng;
   /** Sorteio da caçada, semeado pelo job (spec 006 FR-003). Injetável nos testes. */
   readonly huntRng?: (jobId: string) => Rng;
+  /** Para ver se o passo da caminhada ainda é passável (spec 009 FR-005); sem ele, só se o hexágono existe. */
+  readonly walk?: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>;
+  /** Agenda o passo seguinte da caminhada rearmada (FR-004); sem ele, o reconciliador cobre. */
+  readonly scheduler?: JobScheduler;
 }
 
 const jobSeededRng = (jobId: string): Rng => seededRng(seedFrom(jobId));
 
 export type ResolveOutcome = 'RESOLVED' | 'CANCELLED' | 'SKIPPED';
 
-export function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<ResolveOutcome> {
-  return deps.uow.run(async (store) => {
+export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<ResolveOutcome> {
+  let rearmedAt: number | null = null;
+  const outcome = await deps.uow.run(async (store): Promise<ResolveOutcome> => {
+    rearmedAt = null;
     const now = deps.clock.now();
     const job = await store.claimDueJob(jobId, now);
     if (!job) return 'SKIPPED';
     const character = await store.lockCharacter(job.characterId);
     if (!character || !character.isOnline) return cancel(store, job, now, 'OFFLINE');
-    if (job.type === 'MOVE') return completeMove(store, job, now);
+    if (job.type === 'MOVE') {
+      const step = await completeStep(store, { job, now, rules: deps.walk });
+      if (typeof step === 'number') rearmedAt = step;
+      return typeof step === 'number' ? 'RESOLVED' : step;
+    }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
     return complete(store, { job, character, now, rng: deps.rng });
   });
+  if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
+  return outcome;
 }
 
-async function completeMove(store: GameStore, job: ActionJob, now: number): Promise<ResolveOutcome> {
-  if (!(await store.lockTile(job.target))) return cancel(store, job, now, 'TARGET_GONE');
-  await store.moveCharacter(job.characterId, job.target);
+/**
+ * Um passo da caminhada (spec 009 FR-004, FR-005): entra no hexágono do passo e, se ainda há caminho, rearma o mesmo
+ * job para o seguinte (devolve a nova hora); senão, conclui. Passo que sumiu ou deixou de ser passável para a
+ * caminhada onde o personagem está.
+ */
+async function completeStep(store: GameStore, input: { job: ActionJob; now: number; rules: ResolveJobDeps['walk'] }): Promise<ResolveOutcome | number> {
+  const { job, now, rules } = input;
+  const level = job.walk?.level ?? 0;
+  const tile = await store.lockTile(job.target, level);
+  if (!tile) return cancel(store, job, now, 'TARGET_GONE');
+  if (rules && enterMs(rules, tile) === null) return cancel(store, job, now, 'PATH_BLOCKED');
+  await store.moveCharacter(job.characterId, job.target, level);
+  const at = { q: job.target.q, r: job.target.r, level };
+  const [next, ...rest] = job.walk?.rest ?? [];
+  if (job.walk && next) {
+    // A hora do passo seguinte conta de agora: depois de um atraso (reinício), a caminhada retoma, não salta.
+    const completesAt = now + next.durationMs;
+    await store.rearmJob(job.id, { target: { q: next.q, r: next.r }, completesAt, walk: { ...job.walk, level: next.level, rest } });
+    const payload = { at, next, completesAt, arrivesAt: arrivalAt(completesAt, rest), to: job.walk.destination };
+    await store.appendEvent({ type: 'ACTION_PROGRESS', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
+    return completesAt;
+  }
   await store.finishJob(job.id, 'DONE');
   await store.setCharacterBusy(job.characterId, null);
-  await store.appendEvent({ type: 'ACTION_COMPLETED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload: { to: job.target } });
+  await store.appendEvent({ type: 'ACTION_COMPLETED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload: { to: at } });
   return 'RESOLVED';
 }
 
 /** Cancelamento sem PvP: a criação devolve os insumos que tirou, na qualidade em que saíram (DEC-56 Q3). */
-async function cancel(store: GameStore, job: ActionJob, now: number, reason: 'OFFLINE' | 'TARGET_GONE'): Promise<ResolveOutcome> {
+async function cancel(store: GameStore, job: ActionJob, now: number, reason: 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED'): Promise<ResolveOutcome> {
   await store.finishJob(job.id, 'CANCELLED');
   await store.setCharacterBusy(job.characterId, null);
   const refunded = job.craft?.consumed ?? null;

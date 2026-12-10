@@ -21,6 +21,8 @@ export interface HexMapProps {
   homeKey?: string;
   /** Primeiro olhar da Jornada Inaugural (FR-016): brilho no personagem e no vizinho com recurso. */
   journey?: { target: Axial | null } | null;
+  /** Destino da caminhada no nível à vista (spec 009 FR-012); null sem caminhada. */
+  destination?: Axial | null;
 }
 
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
@@ -36,7 +38,7 @@ export function tileLabel(tile: Pick<Tile, 'terrain' | 'object'>): string {
 }
 
 export function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null } = props;
+  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null } = props;
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const describe = useCallback(
     (c: Axial) => {
@@ -57,6 +59,7 @@ export function HexMap(props: HexMapProps) {
             ) : null;
           })}
           {/* Camadas por cima de todos os hexes: a seleção e o marcador nunca ficam sob um vizinho. */}
+          {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
           {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
           {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
           {journey ? <JourneyGlow testId="journey-marker" coord={position} center={axialToPixel(position, SIZE)} size={SIZE} /> : null}
@@ -100,4 +103,9 @@ function HexCell(props: HexCellProps) {
       <HexFocusRing center={center} size={SIZE} />
     </g>
   );
+}
+
+/** Destino da caminhada: anel tracejado, por baixo da seleção (spec 009 FR-012). */
+function DestinationMarker({ center, size }: { center: Point; size: number }) {
+  return <polygon data-testid="walk-destination" points={hexPolygon(center, size - 5)} fill="none" stroke="#f5d48a" strokeWidth={2.5} strokeDasharray="6 4" pointerEvents="none" />;
 }

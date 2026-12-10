@@ -73,6 +73,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['STONE', true, { stone: 5 }],
       ['ROCK', true, { stone: 3 }],
       ['VEIN', true, { stone: 2 }],
+      ['ENTRANCE', false, {}],
     ]);
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([

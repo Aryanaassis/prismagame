@@ -17,7 +17,7 @@ import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
-import type { GameContent } from '../domain/game-content';
+import { type GameContent, movementRules, objectRules } from '../domain/game-content';
 import type { Rng } from '../domain/random';
 import { startPeriodic } from './periodic';
 
@@ -58,7 +58,12 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const { uow, clock, ids, rng } = deps;
   await resetPresence({ uow });
 
-  const resolve = (jobId: string) => resolveJob({ uow, clock, rng }, jobId);
+  // A caminhada rearma o job a cada passo e agenda o seguinte (spec 009 FR-004): a resolução precisa do agendador, que
+  // por sua vez chama a resolução. A ligação é tardia, pelo objeto abaixo.
+  const walk = { moveTimeMs: deps.content.moveTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects) };
+  const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler };
+  const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
@@ -72,8 +77,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     queries: deps.queries,
     admin: { admin: deps.admin, clock, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
     moveTimeMs: deps.content.moveTimeMs,
+    climbTimeMs: deps.content.climbTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
-    objects: deps.content.objects.map(({ id, name, blocks }) => ({ id, name, blocks })),
+    objects: deps.content.objects.map(({ id, name, blocks, linksLevels }) => ({ id, name, blocks, linksLevels: linksLevels ?? false })),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
@@ -110,7 +116,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
 
   const stopReconciler = startPeriodic(
     async () => {
-      const report = await reconcileJobs({ uow, clock, rng }, { graceMs: deps.reconcileGraceMs, batchSize: 100 });
+      const report = await reconcileJobs(resolveDeps, { graceMs: deps.reconcileGraceMs, batchSize: 100 });
       if (report.resolved + report.cancelled > 0) log.info({ report }, 'reconciliador resolveu jobs órfãos');
     },
     deps.reconcileIntervalMs,

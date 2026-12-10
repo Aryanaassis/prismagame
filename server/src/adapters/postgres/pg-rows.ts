@@ -1,5 +1,6 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
-import type { ActionJob, ActionType, CraftJobData, HuntJobData, JobStatus } from '../../domain/action-job';
+import type { ActionJob, ActionType, CraftJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
+import type { Level } from '../../domain/walk';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
 import type { CharacterSkill } from '../../domain/skills';
@@ -11,6 +12,7 @@ export interface CharacterRow {
   player_id: string;
   q_coord: number;
   r_coord: number;
+  level: number;
   is_online: boolean;
   busy_job_id: string | null;
   inventory_weight_current: number;
@@ -41,6 +43,7 @@ export interface JobRow {
   completes_ms: string | number;
   craft: CraftJobData | null;
   hunt: HuntJobData | null;
+  walk: WalkJobData | null;
 }
 
 export interface CreatureRow {
@@ -110,7 +113,7 @@ export interface RecipeRow {
 const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
   rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
@@ -142,6 +145,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     id: row.id,
     playerId: row.player_id,
     position: { q: row.q_coord, r: row.r_coord },
+    level: row.level as Level,
     isOnline: row.is_online,
     busyJobId: row.busy_job_id,
     skills,
@@ -164,6 +168,7 @@ export function toJob(row: JobRow): ActionJob {
     completesAt: Number(row.completes_ms),
     ...(row.craft ? { craft: row.craft } : {}),
     ...(row.hunt ? { hunt: row.hunt } : {}),
+    ...(row.walk ? { walk: row.walk } : {}),
   };
 }
 

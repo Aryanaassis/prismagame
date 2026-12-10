@@ -1,7 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
-import { Crosshair, Footprints, Sprout, type LucideIcon } from 'lucide-react';
-import type { Catalog, CharacterState, HuntOptions, Tile } from '@/lib/game-client/protocol';
+import { Crosshair, Footprints, Layers, Sprout, type LucideIcon } from 'lucide-react';
+import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
 import { huntActions } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, tileActions, type TileAction } from '@/lib/game-client/view-model';
@@ -62,7 +62,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 const Time = ({ value }: { value?: string }) => (value ? <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{value}</span> : null);
 
-function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAction[]; onGather(id: string): void; onMove(): void }) {
+function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAction[]; onGather(id: string): void; onMove(level?: Level): void }) {
   const gathers = actions.filter((a) => a.kind === 'gather');
   const moves = actions.filter((a) => a.kind === 'move');
   return (
@@ -74,11 +74,13 @@ function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAct
           ))}
         </Group>
       ) : null}
-      {moves.map((a) => (
-        <Group key="move" title="Mover">
-          <Command action={a} icon={Footprints} meta={<Time value={a.time} />} onRun={onMove} />
+      {moves.length > 0 ? (
+        <Group title="Mover">
+          {moves.map((a) => (
+            <Command key={a.label} action={a} icon={a.level === undefined ? Footprints : Layers} meta={<Time value={a.time} />} onRun={() => onMove(a.level)} />
+          ))}
         </Group>
-      ))}
+      ) : null}
     </>
   );
 }
@@ -114,7 +116,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, onGather, onM
   catalog: Catalog;
   hunts?: HuntOptions | null;
   onGather(resourceId: string): void;
-  onMove(tile: Tile): void;
+  /** Sem nível, o do personagem; com nível, desce ou sobe pela entrada (spec 009). */
+  onMove(tile: Tile, level?: Level): void;
   onHunt?(creatureId: string): void;
 }) {
   const actions = tileActions(tile, character, catalog);
@@ -134,9 +137,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, onGather, onM
         </span>
       </div>
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
-      {character.activeJob && (actions.length > 0 || huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
+      {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
       {actions.length === 0 && !huntable ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
-      <TileCommands actions={actions} onGather={onGather} onMove={() => onMove(tile)} />
+      <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
     </section>
   );

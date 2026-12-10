@@ -1,95 +1,216 @@
 import { resolveJob } from '../../src/application/resolve-job';
 import { startGather } from '../../src/application/start-gather';
 import { startMove } from '../../src/application/start-move';
+import { viewport } from '../../src/application/queries';
+import { hexesInRadius } from '../../src/domain/hex';
 import { buildWorld } from '../support/world';
 
+/**
+ * Um campo de raio 6 (custo 1, passo de 1000 ms) com uma árvore, água, montanha, um arbusto e uma entrada de caverna
+ * em (3, -3). Embaixo, só a galeria da entrada até (5, -3) está aberta; o resto da caverna é rocha.
+ */
+const SPECIAL: Record<string, { terrain?: string; object?: string }> = {
+  '1,0': { object: 'TREE' },
+  '-1,0': { terrain: 'WATER' },
+  '0,-1': { terrain: 'MOUNTAIN' },
+  '-1,1': { object: 'BUSH' },
+  '3,-3': { object: 'ENTRANCE' },
+};
+const OPEN_CAVE = new Set(['3,-3', '4,-3', '5,-3']);
 const TILES = [
-  { coord: { q: 0, r: 0 }, resources: { wood: 100 } },
-  { coord: { q: 1, r: 0 }, resources: { wood: 100 } },
-  { coord: { q: -1, r: 0 }, terrain: 'WATER', resources: {} },
-  { coord: { q: 0, r: -1 }, terrain: 'MOUNTAIN', resources: {} },
-  { coord: { q: 1, r: -1 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } },
-  { coord: { q: -1, r: 1 }, terrain: 'FOREST', object: 'BUSH', resources: { fruit: 3 } },
+  ...hexesInRadius({ q: 0, r: 0 }, 6).map((coord) => ({ coord, resources: {}, ...SPECIAL[`${coord.q},${coord.r}`] })),
+  ...hexesInRadius({ q: 0, r: 0 }, 6).map((coord) => {
+    const key = `${coord.q},${coord.r}`;
+    return { coord, level: -1 as const, terrain: 'CAVE_STONE', object: key === '3,-3' ? 'ENTRANCE' : OPEN_CAVE.has(key) ? null : 'ROCK', resources: {} };
+  }),
 ];
 const OBJECTS = new Map([
-  ['TREE', { blocks: true }],
-  ['BUSH', { blocks: false }],
+  ['TREE', { blocks: true, linksLevels: false }],
+  ['ROCK', { blocks: true, linksLevels: false }],
+  ['BUSH', { blocks: false, linksLevels: false }],
+  ['ENTRANCE', { blocks: false, linksLevels: true }],
 ]);
 const BIOMES = new Map([
   ['WATER', { requiresVessel: true, moveCost: 1 }],
   ['MOUNTAIN', { requiresVessel: false, moveCost: 1.6 }],
 ]);
-const input = { playerId: 'player-of-c1', characterId: 'c1', target: { q: 1, r: 0 } };
+const RULES = { moveTimeMs: 1000, climbTimeMs: 3000, biomes: BIOMES, objects: OBJECTS };
+const input = { playerId: 'player-of-c1', characterId: 'c1', target: { q: 3, r: 0 } };
 
 function world() {
   const w = buildWorld({ tiles: TILES });
-  return { ...w, moveDeps: { ...w.deps, moveTimeMs: 3000, biomes: BIOMES, objects: OBJECTS } };
+  const resolveDeps = { ...w.deps, walk: RULES };
+  return { ...w, moveDeps: { ...w.deps, ...RULES }, resolveDeps, character: () => w.uow.snapshot().characters['c1']! };
 }
 
-describe('Fluxo de Ação — movimento', () => {
-  it('move ao vizinho após o timer; ocupado durante o trajeto', async () => {
+/** Resolve os passos vencidos até a caminhada acabar; devolve as posições por onde passou. */
+async function walkAll(w: ReturnType<typeof world>, jobId = 'job-1'): Promise<string[]> {
+  const trail: string[] = [];
+  for (let i = 0; i < 50 && w.character().busyJobId === jobId; i++) {
+    w.clock.advance(w.uow.snapshot().jobs[jobId]!.completesAt - w.clock.now());
+    await resolveJob(w.resolveDeps, jobId);
+    const c = w.character();
+    trail.push(`${c.position.q},${c.position.r}@${c.level}`);
+  }
+  return trail;
+}
+
+describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
+  it('um job só: a posição avança a cada passo, com eventos de progresso, até a chegada', async () => {
     const w = world();
-    const started = await startMove(w.moveDeps, input);
-    expect(started).toEqual({ ok: true, jobId: 'job-1', completesAt: w.clock.now() + 3000 });
-    expect(w.scheduler.scheduled).toEqual([{ jobId: 'job-1', runAt: w.clock.now() + 3000 }]);
+    const now = w.clock.now();
+    // reto passaria pela árvore em (1, 0): o caminho desvia e leva 4 passos
+    const started = await startMove(w.moveDeps, { ...input, target: { q: 2, r: 0 } });
+    expect(started).toEqual({ ok: true, jobId: 'job-1', completesAt: now + 1000, arrivesAt: now + 3000 });
     expect(await startGather(w.deps, { ...input, resourceId: 'wood', target: { q: 0, r: 0 } })).toEqual({ ok: false, reason: 'BUSY' });
 
-    w.clock.advance(3000);
-    expect(await resolveJob(w.deps, 'job-1')).toBe('RESOLVED');
-    const c = w.uow.snapshot().characters['c1']!;
-    expect(c.position).toEqual({ q: 1, r: 0 });
-    expect(c.busyJobId).toBeNull();
-    expect(w.uow.snapshot().events.map((e) => [e.type, e.payload])).toEqual([
-      ['ACTION_STARTED', { to: { q: 1, r: 0 }, completesAt: w.clock.now() }],
-      ['ACTION_COMPLETED', { to: { q: 1, r: 0 } }],
-    ]);
+    const trail = await walkAll(w);
+    expect(trail).toHaveLength(3);
+    expect(trail.some((p) => p.startsWith('1,0@'))).toBe(false);
+    expect(trail.at(-1)).toBe('2,0@0');
+    expect(w.character().busyJobId).toBeNull();
+    expect(w.uow.snapshot().jobs['job-1']!.status).toBe('DONE');
+    expect(w.uow.snapshot().events.map((e) => e.type)).toEqual(['ACTION_STARTED', 'ACTION_PROGRESS', 'ACTION_PROGRESS', 'ACTION_COMPLETED']);
+    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ to: { q: 2, r: 0, level: 0 } });
+  });
+
+  it('o passo seguinte é agendado pela resolução (FR-004)', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 2 } });
+    w.clock.advance(1000);
+    await resolveJob({ ...w.resolveDeps, scheduler: w.scheduler }, 'job-1');
+    expect(w.scheduler.scheduled.map((s) => s.runAt - w.clock.now())).toEqual([0, 1000]);
+  });
+
+  it('montanha custa mais (spec 003) e o caminho a evita quando a volta é mais curta', async () => {
+    const w = world();
+    expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: -1 } })).toMatchObject({ ok: true, completesAt: w.clock.now() + 1600 });
+    const around = world();
+    await startMove(around.moveDeps, { ...input, target: { q: 1, r: -2 } });
+    expect(await walkAll(around)).not.toContain('0,-1@0');
   });
 
   it.each([
     [{ ...input, playerId: 'intruso' }, 'FORBIDDEN'],
     [{ ...input, characterId: 'x' }, 'CHARACTER_NOT_FOUND'],
-    [{ ...input, target: { q: 2, r: 0 } }, 'NOT_ADJACENT'],
-    [{ ...input, target: { q: 0, r: 1 } }, 'NO_SUCH_TILE'],
-  ])('rejeita %j', async (bad, reason) => {
-    expect(await startMove(world().moveDeps, bad)).toEqual({ ok: false, reason });
-  });
-
-  it('montanha: o job dura moveTimeMs × custo do bioma de destino (spec 003)', async () => {
+    [{ ...input, target: { q: 41, r: 0 } }, 'TOO_FAR'],
+    [{ ...input, target: { q: 7, r: 0 } }, 'NO_SUCH_TILE'],
+    [{ ...input, target: { q: -1, r: 0 } }, 'REQUIRES_VESSEL'],
+    [{ ...input, target: { q: 1, r: 0 } }, 'BLOCKED'],
+    [{ ...input, target: { q: 0, r: 0 } }, 'ALREADY_THERE'],
+    [{ ...input, target: { q: 0, r: 0 }, level: -1 as const }, 'BLOCKED'],
+  ])('recusa %j sem criar job', async (bad, reason) => {
     const w = world();
-    expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: -1 } })).toEqual({ ok: true, jobId: 'job-1', completesAt: w.clock.now() + 4800 });
-  });
-
-  it('objeto sólido: BLOCKED sem criar job; arbusto deixa passar (spec 008 FR-008)', async () => {
-    const w = world();
-    expect(await startMove(w.moveDeps, { ...input, target: { q: 1, r: -1 } })).toEqual({ ok: false, reason: 'BLOCKED' });
+    expect(await startMove(w.moveDeps, bad)).toEqual({ ok: false, reason });
     expect(w.uow.snapshot().events).toEqual([]);
+  });
+
+  it('destino cercado de objetos sólidos: NO_PATH', async () => {
+    const w = world();
+    for (const coord of hexesInRadius({ q: -3, r: 3 }, 1)) if (coord.q !== -3 || coord.r !== 3) w.uow.setTileObject(coord, 'TREE');
+    expect(await startMove(w.moveDeps, { ...input, target: { q: -3, r: 3 } })).toEqual({ ok: false, reason: 'NO_PATH' });
+  });
+
+  it('arbusto não bloqueia (spec 008 FR-008)', async () => {
+    const w = world();
     expect((await startMove(w.moveDeps, { ...input, target: { q: -1, r: 1 } })).ok).toBe(true);
   });
 
-  it('água exige embarcação: REQUIRES_VESSEL sem criar job nem evento (spec 002 FR-007)', async () => {
+  it('mudar o destino no meio: o passo em curso termina e o caminho novo segue dele (FR-006)', async () => {
     const w = world();
-    expect(await startMove(w.moveDeps, { ...input, target: { q: -1, r: 0 } })).toEqual({ ok: false, reason: 'REQUIRES_VESSEL' });
-    expect(w.scheduler.scheduled).toEqual([]);
-    expect(w.uow.snapshot().events).toEqual([]);
-    expect(w.uow.snapshot().characters['c1']!.busyJobId).toBeNull();
+    await startMove(w.moveDeps, { ...input, target: { q: 3, r: 0 } });
+    const step = w.uow.snapshot().jobs['job-1']!;
+    const changed = await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    expect(changed).toMatchObject({ ok: true, jobId: 'job-1', completesAt: step.completesAt });
+    expect(w.uow.snapshot().jobs['job-1']!.target).toEqual(step.target);
+    expect((await walkAll(w)).at(-1)).toBe('0,3@0');
+    // voltar ao passo em curso encerra a caminhada nele
+    const back = world();
+    await startMove(back.moveDeps, { ...input, target: { q: 3, r: 0 } });
+    const first = back.uow.snapshot().jobs['job-1']!.target;
+    await startMove(back.moveDeps, { ...input, target: first });
+    expect(await walkAll(back)).toEqual([`${first.q},${first.r}@0`]);
   });
 
-  it('offline na chegada: cancela e não move', async () => {
+  it('ocupado em outra ação não muda de destino: BUSY', async () => {
+    const gathering = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, resources: { wood: 10 } }, { coord: { q: 1, r: 0 }, resources: {} }] });
+    await startGather(gathering.deps, { ...input, resourceId: 'wood', target: { q: 0, r: 0 } });
+    expect(await startMove({ ...gathering.deps, ...RULES }, { ...input, target: { q: 1, r: 0 } })).toEqual({ ok: false, reason: 'BUSY' });
+  });
+
+  it('mudar o destino enquanto o passo é resolvido: BUSY (o cliente tenta de novo)', async () => {
     const w = world();
-    await startMove(w.moveDeps, input);
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    await w.uow.run((s) => s.claimDueJob('job-1', Number.MAX_SAFE_INTEGER));
+    expect(await startMove(w.moveDeps, { ...input, target: { q: 3, r: 0 } })).toEqual({ ok: false, reason: 'BUSY' });
+  });
+
+  it('job MOVE de antes da caminhada (sem walk): um passo na superfície', async () => {
+    const w = world();
+    await w.uow.run(async (s) => {
+      await s.insertJob({ id: 'old', characterId: 'c1', type: 'MOVE', resourceId: null, target: { q: 0, r: 1 }, status: 'PENDING', createdAt: 0, completesAt: 0 });
+      await s.setCharacterBusy('c1', 'old');
+    });
+    expect(await resolveJob(w.resolveDeps, 'old')).toBe('RESOLVED');
+    expect([w.character().position, w.character().level, w.character().busyJobId]).toEqual([{ q: 0, r: 1 }, 0, null]);
+  });
+
+  it('objeto sólido surge no caminho: para no hexágono atual com PATH_BLOCKED (FR-005)', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    w.clock.advance(1000);
+    await resolveJob(w.resolveDeps, 'job-1');
+    const reached = { ...w.character().position };
+    const next = w.uow.snapshot().jobs['job-1']!.target;
+    w.uow.setTileObject(next, 'TREE');
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('CANCELLED');
+    expect(w.character().position).toEqual(reached);
+    expect(w.character().busyJobId).toBeNull();
+    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'PATH_BLOCKED' });
+  });
+
+  it('o passo que sumiu cancela com TARGET_GONE', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 2 } });
+    w.uow.removeTile(w.uow.snapshot().jobs['job-1']!.target);
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('CANCELLED');
+    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'TARGET_GONE' });
+  });
+
+  it('offline no meio: cancela e fica onde chegou', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    w.clock.advance(1000);
+    await resolveJob(w.resolveDeps, 'job-1');
+    const reached = { ...w.character().position };
     w.uow.setOnline('c1', false);
-    w.clock.advance(3000);
-    expect(await resolveJob(w.deps, 'job-1')).toBe('CANCELLED');
-    expect(w.uow.snapshot().characters['c1']!.position).toEqual({ q: 0, r: 0 });
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('CANCELLED');
+    expect(w.character().position).toEqual(reached);
     expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'OFFLINE' });
   });
 
-  it('destino desaparece (editor removeu o hexágono): cancela com TARGET_GONE', async () => {
+  it('desce pela entrada, anda na caverna e sobe (FR-002, FR-008, FR-009)', async () => {
     const w = world();
-    await startMove(w.moveDeps, input);
-    w.uow.removeTile({ q: 1, r: 0 });
-    w.clock.advance(3000);
-    expect(await resolveJob(w.deps, 'job-1')).toBe('CANCELLED');
-    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'TARGET_GONE' });
+    const down = await startMove(w.moveDeps, { ...input, target: { q: 5, r: -3 }, level: -1 });
+    expect(down.ok).toBe(true);
+    const trail = await walkAll(w);
+    expect(trail).toContain('3,-3@0');
+    expect(trail).toContain('3,-3@-1');
+    expect(trail.at(-1)).toBe('5,-3@-1');
+    const climb = w.uow.snapshot().events.find((e) => e.type === 'ACTION_PROGRESS' && (e.payload['next'] as { level: number }).level === -1);
+    expect(climb?.payload['next']).toEqual({ q: 3, r: -3, level: -1, durationMs: 3000 });
+
+    // na caverna: o viewport mostra a caverna; coletar espera a spec 010
+    const seen = await viewport(w.uow.queries(), { playerId: 'player-of-c1', characterId: 'c1', radius: 1 });
+    expect(seen.ok && [seen.level, seen.tiles.every((t) => t.terrain === 'CAVE_STONE')]).toEqual([-1, true]);
+    expect(await startGather(w.deps, { ...input, resourceId: 'wood', target: { q: 5, r: -3 } })).toEqual({ ok: false, reason: 'WRONG_LEVEL' });
+
+    // sem dizer o nível, o destino é no nível do personagem; subir é pedir a superfície
+    expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: 0 } })).toEqual({ ok: false, reason: 'BLOCKED' });
+    expect((await startMove(w.moveDeps, { ...input, target: { q: 3, r: -2 }, level: 0 })).ok).toBe(true);
+    expect((await walkAll(w, 'job-2')).at(-1)).toBe('3,-2@0');
   });
 });

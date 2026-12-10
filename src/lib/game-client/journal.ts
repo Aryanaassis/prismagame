@@ -26,6 +26,7 @@ export interface JournalEntry {
 const CANCEL_REASONS: Readonly<Record<string, string>> = {
   TARGET_GONE: 'o alvo não existe mais',
   OFFLINE: 'o personagem saiu do jogo',
+  PATH_BLOCKED: 'algo sólido surgiu no caminho',
   WORLD_REGENERATED: 'o mundo foi regenerado',
 };
 
@@ -76,6 +77,8 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
 }
 
 export function journalEntry(event: GameEvent, catalog: Catalog | null): JournalEntry | null {
+  // cada passo da caminhada (spec 009 FR-007) só atualiza o mapa; o diário conta a partida e a chegada
+  if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
   if (event.type === 'ACTION_CANCELLED') {
     const reason = typeof event.payload.reason === 'string' ? CANCEL_REASONS[event.payload.reason] : undefined;
@@ -92,13 +95,14 @@ export function journalEntry(event: GameEvent, catalog: Catalog | null): Journal
 
 /** Guarda o evento no topo (mais novo primeiro), sem repetir `eventId`, limitado a JOURNAL_MAX. */
 export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameEvent[] {
-  if (list.some((e) => e.eventId === event.eventId)) return list as GameEvent[];
+  // os passos da caminhada não ocupam o diário (spec 009 FR-007)
+  if (event.type === 'ACTION_PROGRESS' || list.some((e) => e.eventId === event.eventId)) return list as GameEvent[];
   return [event, ...list].slice(0, JOURNAL_MAX);
 }
 
 /** Rótulo da ação ativa no painel de Ações Ativas. */
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
-  if (job.type === 'MOVE') return `Viajando para ${coordText(job.target)}`;
+  if (job.type === 'MOVE') return `Viajando para ${coordText(job.destination ?? job.target)}${job.destination?.level === -1 ? ' (caverna)' : ''}`;
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();
   const { item } = resourceInfo(job.resourceId, catalog);

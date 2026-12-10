@@ -12,6 +12,7 @@ import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import { type CombatContent, movementRules, objectRules } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
 import { characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
@@ -33,6 +34,8 @@ export interface CharacterRouteDeps {
   readonly combat: CombatContent;
   readonly queries: GameQueries;
   readonly moveTimeMs: number;
+  /** Descer ou subir por uma entrada de caverna (spec 009 Q5). */
+  readonly climbTimeMs: number;
   /** Biomas do conteúdo: catálogo do cliente e regras de movimento (spec 002 FR-007; spec 003). */
   readonly biomes: readonly CatalogBiome[];
   /** Objetos do conteúdo: catálogo do cliente e bloqueio do passo (spec 008 FR-008, FR-010). */
@@ -47,7 +50,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, craftRules }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules }));
 
   app.get('/v1/characters', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
@@ -132,15 +135,18 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     return reply.send({ biome: result.biome, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
   });
 
-  app.post<{ Params: CharacterParams; Body: { target: Axial } }>(
+  app.post<{ Params: CharacterParams; Body: { target: Axial; level?: Level } }>(
     '/v1/characters/:characterId/actions/move',
     { schema: { params: characterParams, body: moveBody } },
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const result = await startMove({ ...deps.game, moveTimeMs: deps.moveTimeMs, biomes: rules, objects }, { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
+      const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects };
+      const { target, level } = request.body;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, target, ...(level === undefined ? {} : { level }) };
+      const result = await startMove({ ...deps.game, ...walk }, input);
       if (!result.ok) return denied(reply, result.reason);
-      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt, arrivesAt: result.arrivesAt });
     },
   );
 

@@ -50,13 +50,14 @@ export async function viewCharacter(queries: GameQueries, playerId: string, char
 export async function viewport(
   queries: GameQueries,
   input: { playerId: string; characterId: string; radius?: number },
-): Promise<{ ok: true; center: CharacterView['position']; radius: number; tiles: TileView[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
   const seen = await ownedCharacter(queries, input.playerId, input.characterId);
   if (!seen.ok) return seen;
-  const center = seen.character.position;
-  return { ok: true, center, radius, tiles: await queries.tilesInRadius(center, radius) };
+  // o nível do personagem: na caverna, vê-se a caverna (spec 009 FR-008)
+  const { position: center, level } = seen.character;
+  return { ok: true, center, level, radius, tiles: await queries.tilesInRadius(center, radius, level) };
 }
 
 /**

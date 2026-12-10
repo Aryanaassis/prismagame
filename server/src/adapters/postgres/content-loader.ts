@@ -6,7 +6,7 @@
  * terreno em silêncio. Com todos os hexes presentes, nem gera: o mundo de 1 × 1 km leva dezenas de segundos.
  * Trocar o mundo é só por `regenerateWorld` (CLI `regenerate-world --confirm`), transacional e auditado.
  */
-import { type GameContent, generateContentCave, generateContentWorld, objectStocks, validateContent, validateWorld } from '../../domain/game-content';
+import { type GameContent, generateContentLevels, objectStocks, validateContent, validateWorld } from '../../domain/game-content';
 import { GENERATOR_VERSION, worldIdentity } from '../../domain/world-gen';
 import type { LayeredHex } from '../../domain/world-objects';
 import type { CraftJobData } from '../../domain/action-job';
@@ -78,14 +78,15 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
     await tx.query('DELETE FROM hex_tiles');
     const tilesAfter = await insertTiles(tx, content, world);
 
-    // Fora do mundo, na água ou sob objeto sólido: volta ao nascimento (spec 002 FR-009; spec 008 FR-007).
+    // Fora do mundo, na água ou sob objeto sólido, no nível onde está: volta ao nascimento, na superfície
+    // (spec 002 FR-009; spec 008 FR-007; spec 009 FR-011).
     const water = content.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id);
     const solid = content.objects.filter((o) => o.blocks).map((o) => o.id);
     const { q, r } = content.characterTemplate.spawn;
     const { rows: relocated } = await tx.query(
-      `UPDATE characters c SET q_coord = $1, r_coord = $2
+      `UPDATE characters c SET q_coord = $1, r_coord = $2, level = 0
         WHERE NOT EXISTS (SELECT 1 FROM hex_tiles t
-                           WHERE t.level = 0 AND t.q_coord = c.q_coord AND t.r_coord = c.r_coord
+                           WHERE t.level = c.level AND t.q_coord = c.q_coord AND t.r_coord = c.r_coord
                              AND t.terrain_type <> ALL($3::text[]) AND (t.object_id IS NULL OR t.object_id <> ALL($4::text[])))
         RETURNING c.id`,
       [q, r, water, solid],
@@ -160,10 +161,10 @@ interface Levels {
 }
 
 function generateLevels(content: GameContent): Levels {
-  const surface = generateContentWorld(content);
-  const violations = validateWorld(content, surface);
+  const levels = generateContentLevels(content);
+  const violations = validateWorld(content, levels.surface);
   if (violations.length > 0) throw new InvalidContentError(violations);
-  return { surface, cave: generateContentCave(content, surface) };
+  return levels;
 }
 
 async function ensureWorld(tx: SqlTx, content: GameContent): Promise<number> {

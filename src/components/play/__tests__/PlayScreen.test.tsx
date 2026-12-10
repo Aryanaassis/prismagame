@@ -106,12 +106,13 @@ describe('PlayScreen', () => {
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 0 });
 
     fireEvent.keyDown(screen.getByLabelText('Planície (1, 0)'), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('button', { name: 'Mover para cá · 3,0 s' }));
-    expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Ir para cá · 1 m' }));
+    expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 }, undefined);
 
     fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: 'x' });
     fireEvent.keyDown(screen.getByLabelText('DESCONHECIDO (3, 0)'), { key: ' ' });
-    expect(screen.getByText('Longe demais para agir aqui.')).toBeInTheDocument();
+    // a 3 m: anda até lá (spec 009)
+    expect(screen.getByRole('button', { name: 'Ir para cá · 3 m' })).toBeEnabled();
 
     fireEvent.click(screen.getByLabelText('Travar Lenhador'));
     expect(s.toggleLock).toHaveBeenCalledWith('woodcutting', true);
@@ -154,6 +155,15 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={session({ character: { ...HERO, activeJob: job } })} />);
     expect(activeOnMap()).toHaveTextContent('Coletando Madeirafaltam 3,0 s');
     expect(activeOnMapPane().getByRole('progressbar', { name: 'Progresso de Coletando Madeira' })).toHaveAttribute('aria-valuenow', '25');
+  });
+
+  it('Ações Ativas numa caminhada (achado da prova da spec 009): barra e tempo até a chegada, não até o fim do passo', () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const job = { jobId: 'w', type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, startedAt: 999_000, completesAt: 999_500, destination: { q: 3, r: 0, level: 0 as const }, arrivesAt: 1_003_000 };
+    render(<PlayScreen session={session({ character: { ...HERO, activeJob: job } })} />);
+    expect(activeOnMap()).toHaveTextContent('faltam 3,0 s');
+    expect(activeOnMapPane().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+    expect(screen.getByTestId('job-strip')).toHaveStyle({ width: '25%' });
   });
 
   it('conclusão vira notificação que some em 4 s e fica no diário; início de ação só no diário', () => {
@@ -223,6 +233,8 @@ describe('PlayScreen', () => {
     // medido em 390×544: com o painel do tamanho do conteúdo, o mapa caía para 28 px durante a caçada
     const world = screen.getByRole('region', { name: 'Mundo' });
     expect(world).toHaveClass('min-h-[45%]', 'lg:min-h-0');
+    // a coluna do celular não cresce com o conteúdo (achado da spec 009: "Caverna de Pedra · Q 22, R −123" levou a 404 px em 390)
+    expect(world.parentElement!.parentElement).toHaveClass('grid-cols-[minmax(0,1fr)]');
     const panel = screen.getByTestId('pane-map').parentElement as HTMLElement;
     // o painel encolhe (sem shrink-0) e rola por dentro; no Mapa ele não cresce além do conteúdo
     expect(panel).not.toHaveClass('shrink-0');
@@ -326,10 +338,34 @@ describe('PlayScreen', () => {
     fireEvent.click(tree);
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
     expect(within(menu).getByText('Árvore')).toBeInTheDocument();
-    expect(within(menu).getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
+    expect(within(menu).getByRole('button', { name: 'Ir para cá · 1 m' })).toBeDisabled();
     expect(within(menu).getByText('Há algo sólido no caminho.')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Coletar Madeira' }));
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
+  });
+
+  it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {
+    const objects = [{ id: 'ENTRANCE', name: 'Entrada de caverna', blocks: false, linksLevels: true }];
+    const tiles = VIEW.tiles.map((t) => (t.coord.q === 1 && t.coord.r === 0 ? { ...t, object: 'ENTRANCE' } : t));
+    const s = session({ catalog: { ...CATALOG, objects, climbTimeMs: 2142 }, viewport: { ...VIEW, tiles } });
+    const { rerender } = render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText('Planície, Entrada de caverna (1, 0)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Descer à caverna · 1 m' }));
+    expect(s.move).toHaveBeenCalledWith({ q: 1, r: 0 }, -1);
+    expect(screen.queryByTestId('walk-destination')).toBeNull();
+    const walking = { ...s.character!, activeJob: { jobId: 'w', type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, startedAt: 0, completesAt: 9, destination: { q: 3, r: 0, level: 0 as const }, arrivesAt: 99 } };
+    rerender(<PlayScreen session={{ ...s, character: walking }} />);
+    expect(screen.getByTestId('walk-destination')).toBeInTheDocument();
+    // destino em outro nível não se marca no mapa à vista
+    const below = { q: 3, r: 0, level: -1 as const };
+    const walkingBelow = { ...walking, activeJob: { ...walking.activeJob, destination: below } };
+    rerender(<PlayScreen session={{ ...s, character: walkingBelow }} />);
+    expect(screen.queryByTestId('walk-destination')).toBeNull();
+    // o mapa diz o nível: na superfície, nada; na caverna, um selo
+    expect(screen.queryByText('Caverna', { selector: '[data-testid="map-level"]' })).toBeNull();
+    const inCave = { ...s.character!, level: -1 as const };
+    rerender(<PlayScreen session={{ ...s, character: inCave }} />);
+    expect(screen.getByTestId('map-level')).toHaveTextContent('Caverna');
   });
 
   it('hexágono selecionado que sai do viewport (após mover) limpa o menu; ação indisponível mostra o motivo', () => {

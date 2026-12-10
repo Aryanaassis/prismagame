@@ -58,7 +58,11 @@ export const moveBody = {
   type: 'object',
   additionalProperties: false,
   required: ['target'],
-  properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
+  properties: {
+    target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
+    // 0 superfície, −1 caverna (spec 009 FR-001)
+    level: { type: 'integer', enum: [0, -1] },
+  },
 } as const;
 
 export const skillLockBody = {

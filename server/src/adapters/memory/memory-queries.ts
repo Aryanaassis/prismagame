@@ -1,6 +1,8 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
 import { type Axial, hexesInRadius } from '../../domain/hex';
+import { walkView } from '../../domain/movement';
+import type { Level } from '../../domain/walk';
 import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
 
 /** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
@@ -42,7 +44,7 @@ export class MemoryGameQueries implements GameQueries {
   async listCharacters(playerId: string): Promise<CharacterSummary[]> {
     return Object.values(this.read().characters)
       .filter((c) => c.playerId === playerId)
-      .map((c) => ({ id: c.id, name: c.name, position: c.position }));
+      .map((c) => ({ id: c.id, name: c.name, position: c.position, level: c.level }));
   }
 
   async getCharacter(characterId: string): Promise<CharacterView | null> {
@@ -55,21 +57,22 @@ export class MemoryGameQueries implements GameQueries {
       name: c.name,
       playerId: c.playerId,
       position: c.position,
+      level: c.level,
       isOnline: c.isOnline,
       skills: c.skills,
       ...inventoryViews(state.inventories[c.id] ?? {}),
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
       health: c.health,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };
   }
 
-  async tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
+  async tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
     // Visita só os hexes do raio (O(raio²)), já na ordem (q, r), em vez de varrer o mundo inteiro.
     const tiles = this.read().tiles;
     return hexesInRadius(center, radius)
-      .map((coord) => tiles[tileKey(coord)])
+      .map((coord) => tiles[tileKey(coord, level)])
       .filter((t) => t !== undefined)
       .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources } }));
   }

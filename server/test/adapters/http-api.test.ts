@@ -61,6 +61,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     queries: world.uow.queries(),
     admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES } },
     moveTimeMs: 3000,
+    climbTimeMs: 9000,
     biomes: BIOMES,
     objects: OBJECTS,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -193,6 +194,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
+      climbTimeMs: 9000,
       biomes: BIOMES,
       objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -215,6 +217,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
+      climbTimeMs: 9000,
       biomes: BIOMES,
       objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -246,6 +249,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
+      climbTimeMs: 9000,
       biomes: BIOMES,
       objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -281,6 +285,7 @@ describe('API HTTP — contas e sessões', () => {
       queries: world.uow.queries(),
       admin: { admin: world.uow, clock: world.clock },
       moveTimeMs: 3000,
+      climbTimeMs: 9000,
       biomes: BIOMES,
       objects: OBJECTS,
       accounts: { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
@@ -413,7 +418,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: owner.bearer }, payload: { name: 'Aethelred' } })).json();
 
     const list = await request(app, { method: 'GET', url: '/v1/characters', headers: { authorization: owner.bearer } });
-    expect(list.json()).toEqual({ characters: [{ id: characterId, name: 'Aethelred', position: { q: 0, r: 0 } }] });
+    expect(list.json()).toEqual({ characters: [{ id: characterId, name: 'Aethelred', position: { q: 0, r: 0 }, level: 0 }] });
     expect((await request(app, { method: 'GET', url: '/v1/characters', headers: { authorization: other.bearer } })).json()).toEqual({ characters: [] });
 
     const view = await request(app, { method: 'GET', url: `/v1/characters/${characterId}`, headers: { authorization: owner.bearer } });
@@ -432,20 +437,24 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport` })).statusCode).toBe(401);
   });
 
-  it('movimento: 202 ao vizinho, 422 se não adjacente, 401 sem sessão', async () => {
+  it('movimento: 202 com a chegada, 422 com o motivo, 400 fora do esquema, 401 sem sessão', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);
     const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
-    const move = (target: { q: number; r: number }, headers: Record<string, string> = { authorization: bearer }) =>
-      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/move`, headers, payload: { target } });
-    expect((await move({ q: 3, r: 0 })).json()).toEqual({ error: 'NOT_ADJACENT' });
+    const move = (target: { q: number; r: number }, headers: Record<string, string> = { authorization: bearer }, level?: number) =>
+      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/move`, headers, payload: level === undefined ? { target } : { target, level } });
+    expect((await move({ q: 3, r: 0 })).json()).toEqual({ error: 'NO_SUCH_TILE' });
     expect((await move({ q: 3, r: 0 })).statusCode).toBe(422);
+    expect((await move({ q: 41, r: 0 })).json()).toEqual({ error: 'TOO_FAR' });
+    expect((await move({ q: 1, r: 0 }, { authorization: bearer }, 5)).statusCode).toBe(400);
     const water = await move({ q: -1, r: 0 });
     expect([water.statusCode, water.json()]).toEqual([422, { error: 'REQUIRES_VESSEL' }]);
     expect((await move({ q: 1, r: 0 }, {})).statusCode).toBe(401);
     const ok = await move({ q: 1, r: 0 });
-    expect(ok.statusCode).toBe(202);
-    expect((await move({ q: 1, r: 0 })).statusCode).toBe(409);
+    expect([ok.statusCode, Object.keys(ok.json()).sort()]).toEqual([202, ['arrivesAt', 'completesAt', 'jobId']]);
+    // andando, pedir o passo em curso mantém a caminhada (spec 009 FR-006)
+    const again = await move({ q: 1, r: 0 });
+    expect([again.statusCode, again.json().jobId]).toEqual([202, ok.json().jobId]);
   });
 
   it('criação (spec 005): 202 com a receita possível, 422 com o motivo, 409 BUSY, 400 fora do esquema', async () => {

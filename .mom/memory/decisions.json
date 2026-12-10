@@ -470,6 +470,13 @@
       "title": "Nascimento a beira de uma Floresta (fecha a Q14 da spec 006)",
       "choice": "O ponto de nascimento da Alfa passa a ficar numa clareira de Floresta, com arvores, arbustos, pedras e caca a poucos metros. No mundo de 1 m a Floresta mais proxima do nascimento antigo (0, 0) ficava a 122 m.",
       "rationale": "Resposta do PO: \"Nascer perto da Floresta\" (2026-12-09)."
+    },
+    {
+      "id": "DEC-67",
+      "date": "2026-12-09",
+      "title": "Spec 009 (andar ate um destino e descer a caverna) com decisoes provisorias",
+      "choice": "Destino a ate 40 m; A* no servidor nos dois niveis; um job MOVE rearmado a cada passo; mudar de destino no meio vale a partir do passo em curso; objeto solido no caminho para a caminhada (PATH_BLOCKED); 60 entradas de caverna mais a mais proxima do nascimento; descer ou subir custa climbTimeMs = 2142 ms; na caverna so andar e criar itens ate as specs 010 e 013.",
+      "rationale": "Provisoria pela DEC-65 (o PO pediu para seguir sem parar); revisavel pelo PO."
     }
   ]
 }

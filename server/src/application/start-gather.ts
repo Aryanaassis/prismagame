@@ -22,7 +22,8 @@ export interface StartGatherInput {
   readonly target: Axial;
 }
 
-export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE';
+/** WRONG_LEVEL: coletar na caverna espera a spec 010 (spec 009 FR-010). */
+export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE' | 'WRONG_LEVEL';
 
 export type StartGatherResult =
   | { ok: true; jobId: string; completesAt: number }
@@ -38,6 +39,7 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
   const character = await store.lockCharacter(input.characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
+  if (character.level !== 0) return { ok: false, reason: 'WRONG_LEVEL' };
   const resource = await store.getResource(input.resourceId);
   if (!resource) return { ok: false, reason: 'UNKNOWN_RESOURCE' };
   const tile = await store.lockTile(input.target);

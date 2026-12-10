@@ -35,11 +35,17 @@ describe('timerScheduler (dev/local)', () => {
   });
 });
 
-it('memorySeedFromContent gera a mesma superfície do loader PostgreSQL (spec 008 FR-011)', () => {
+it('memorySeedFromContent gera os mesmos dois níveis do loader PostgreSQL (spec 009 FR-009)', () => {
   const seed = memorySeedFromContent(MINI_ALPHA);
-  // raio 42 → 3·42·43 + 1 hexes, só a superfície; o nascimento (0,0) é uma clareira em MOUNTAIN (spec 008 FR-007).
-  expect(seed.tiles).toHaveLength(5419);
-  expect(seed.tiles.find((t) => t.coord.q === 0 && t.coord.r === 0)).toEqual({ coord: { q: 0, r: 0 }, terrain: 'MOUNTAIN', object: null, resources: {} });
+  // raio 42 → 3·42·43 + 1 hexes por nível; o nascimento é uma clareira (spec 008 FR-007).
+  expect(seed.tiles).toHaveLength(2 * 5419);
+  const { q, r } = MINI_ALPHA.characterTemplate.spawn;
+  const spawn = seed.tiles.find((t) => t.level === undefined && t.coord.q === q && t.coord.r === r);
+  expect([null, 'ENTRANCE']).toContain(spawn?.object);
+  // cada entrada está nos dois níveis, no mesmo (q, r)
+  const entrances = (level: number | undefined) => seed.tiles.filter((t) => t.level === level && t.object === 'ENTRANCE').map((t) => `${t.coord.q},${t.coord.r}`).sort();
+  expect(entrances(undefined).length).toBeGreaterThan(0);
+  expect(entrances(-1)).toEqual(entrances(undefined));
   const tree = seed.tiles.find((t) => t.object === 'TREE');
   expect(tree?.resources).toEqual({ wood: 5 });
   expect(seed.items['primitive-axe']).toEqual({ weightGrams: 2000, toolTag: 'axe', name: 'Machado Primitivo', type: 'TOOL' });

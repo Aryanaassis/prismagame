@@ -5,7 +5,7 @@ import { createCharacter } from '../../src/application/characters';
 import { setPresence } from '../../src/application/presence';
 import { startCraft } from '../../src/application/start-craft';
 import { startMove } from '../../src/application/start-move';
-import { type GameContent, generateContentWorld, movementRules, objectRules } from '../../src/domain/game-content';
+import { type GameContent, generateContentLevels, generateContentWorld, movementRules, objectRules } from '../../src/domain/game-content';
 import { seededRng } from '../../src/domain/random';
 import { GENERATOR_VERSION } from '../../src/domain/world-gen';
 import { freshDatabase } from '../support/pg-world';
@@ -50,10 +50,16 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
       const climber = '00000000-0000-4000-8000-0000000000f3';
       await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, 'preso@test', 'x')`, [climber]));
       const stuck = await character(db, 'Preso', tree, climber);
+      // na caverna, dentro da rocha do mundo novo: volta ao nascimento, na superfície (spec 009 FR-011)
+      const spelunker = '00000000-0000-4000-8000-0000000000f4';
+      await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, 'caverna@test', 'x')`, [spelunker]));
+      const rock = generateContentLevels(SMALLER).cave.find((h) => h.object === 'ROCK')!.coord;
+      const caver = await character(db, 'Espeleologo', rock, spelunker);
+      await db.transaction((tx) => tx.query('UPDATE characters SET level = -1 WHERE id = $1', [caver]));
       const uow = new PgUnitOfWork(db);
       await setPresence({ uow }, PLAYER, true);
       const deps = { uow, clock: new ManualClock(NOW), ids, scheduler: new RecordingScheduler(), rng: seededRng(1) };
-      const moveDeps = { ...deps, moveTimeMs: ALPHA.moveTimeMs, biomes: movementRules(ALPHA.biomes), objects: objectRules(ALPHA.objects) };
+      const moveDeps = { ...deps, moveTimeMs: ALPHA.moveTimeMs, climbTimeMs: ALPHA.climbTimeMs, biomes: movementRules(ALPHA.biomes), objects: objectRules(ALPHA.objects) };
       const spawn = ALPHA.characterTemplate.spawn;
       const step = newWorld.find((h) => hexDistance(h.coord, spawn) === 1 && h.object === null)!.coord;
       const started = await startMove(moveDeps, { playerId: PLAYER, characterId: worker, target: step });
@@ -77,7 +83,7 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
 
       const summary = await regenerateWorld(db, SMALLER, { operator: 'ops@teste', now: NOW });
 
-      expect(summary).toEqual({ tilesBefore: 10_838, tilesAfter: 5582, jobsCancelled: 2, charactersRelocated: 3 });
+      expect(summary).toEqual({ tilesBefore: 10_838, tilesAfter: 5582, jobsCancelled: 2, charactersRelocated: 4 });
       expect(await inventoryOf(crafter)).toEqual({ 'primitive-axe': 1, stone: 2, wood: 1 });
       expect(await scalar(db, `SELECT payload AS v FROM event_outbox WHERE job_id = $1 AND event_type = 'ACTION_CANCELLED'`, [crafting.jobId])).toEqual({
         reason: 'WORLD_REGENERATED',
@@ -88,13 +94,13 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
       expect(await scalar(db, 'SELECT count(*)::int AS v FROM characters WHERE busy_job_id IS NOT NULL')).toBe(0);
       expect(await scalar(db, `SELECT payload AS v FROM event_outbox WHERE job_id = $1 AND event_type = 'ACTION_CANCELLED'`, [started.jobId])).toEqual({ reason: 'WORLD_REGENERATED' });
       const { q, r } = ALPHA.characterTemplate.spawn;
-      for (const id of [worker, swimmer, lost, stuck]) {
-        expect(await scalar(db, `SELECT json_build_object('q', q_coord, 'r', r_coord) AS v FROM characters WHERE id = $1`, [id])).toEqual({ q, r });
+      for (const id of [worker, swimmer, lost, stuck, caver]) {
+        expect(await scalar(db, `SELECT json_build_object('q', q_coord, 'r', r_coord, 'level', level) AS v FROM characters WHERE id = $1`, [id])).toEqual({ q, r, level: 0 });
       }
 
       const audit = await db.transaction((tx) => tx.query('SELECT operator, generator_version, tiles_before, tiles_after, jobs_cancelled, characters_relocated FROM world_audit'));
       expect(audit.rows).toEqual([
-        { operator: 'ops@teste', generator_version: GENERATOR_VERSION, tiles_before: 10_838, tiles_after: 5582, jobs_cancelled: 2, characters_relocated: 3 },
+        { operator: 'ops@teste', generator_version: GENERATOR_VERSION, tiles_before: 10_838, tiles_after: 5582, jobs_cancelled: 2, characters_relocated: 4 },
       ]);
       await expect(db.transaction((tx) => tx.query('DELETE FROM world_audit'))).rejects.toThrow(/append-only/);
 

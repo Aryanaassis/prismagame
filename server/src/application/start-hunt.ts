@@ -59,7 +59,8 @@ interface HuntScene {
 }
 
 async function sceneOf(store: GameStore, deps: Pick<StartHuntDeps, 'combat'>, character: CharacterRecord, now: number): Promise<HuntScene> {
-  const tile = await store.lockTile(character.position);
+  // o bioma do nível onde está: os da caverna ainda não têm criaturas (spec 009 FR-010; spec 013)
+  const tile = await store.lockTile(character.position, character.level);
   const gear = await store.gearOf(character.id);
   const health = healthAt(character.health, now);
   const skill = (id: string) => findSkill(character.skills, id)?.value ?? 0;

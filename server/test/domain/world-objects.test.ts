@@ -1,5 +1,5 @@
 import { hexDistance, hexesInRadius } from '../../src/domain/hex';
-import { type CaveParams, clearAround, generateCave, hashUnit, placeObjects } from '../../src/domain/world-objects';
+import { type CaveParams, clearAround, generateCave, hashUnit, placeEntrances, placeObjects } from '../../src/domain/world-objects';
 import type { GeneratedHex } from '../../src/domain/world-gen';
 
 const plain = (radius: number, biome = 'FOREST'): GeneratedHex[] => hexesInRadius({ q: 0, r: 0 }, radius).map((coord) => ({ coord, biome }));
@@ -15,6 +15,8 @@ const CAVE: CaveParams = {
   veinObject: 'VEIN',
   floorFrom: { GLACIER: 'CAVE_ICE' },
   defaultFloor: 'CAVE_STONE',
+  entranceObject: 'ENTRANCE',
+  entrances: 5,
 };
 
 describe('número uniforme por hexágono (spec 008 FR-004)', () => {
@@ -115,5 +117,35 @@ describe('clareira de nascimento (spec 008 FR-007)', () => {
     const all = plain(6).map((h) => ({ ...h, object: 'TREE' }));
     const cleared = clearAround(all, { q: 1, r: 1 }, 2);
     for (const h of cleared) expect(h.object).toBe(hexDistance(h.coord, { q: 1, r: 1 }) <= 2 ? null : 'TREE');
+  });
+});
+
+describe('entradas de caverna (spec 009 FR-009)', () => {
+  const surface = placeObjects(plain(20), new Map([['FOREST', { TREE: 0.3 }]]), 7);
+  const cave = generateCave(surface, { ...CAVE, galleryFraction: 0.3 }, 7);
+  const input = { surface, cave, objectId: 'ENTRANCE', count: 5, near: { q: 0, r: 0 }, isLand: (b: string) => b === 'FOREST', seed: 7 };
+
+  it('o mesmo (q, r) recebe a entrada nos dois níveis, só onde a superfície é terra livre e a caverna está aberta', () => {
+    const out = placeEntrances(input);
+    const up = out.surface.flatMap((h, i) => (h.object === 'ENTRANCE' ? [i] : []));
+    const down = out.cave.flatMap((h, i) => (h.object === 'ENTRANCE' ? [i] : []));
+    expect(up).toEqual(down);
+    expect(up.length).toBeGreaterThanOrEqual(5);
+    expect(up.length).toBeLessThanOrEqual(6);
+    for (const i of up) expect([surface[i]!.object, cave[i]!.object]).toEqual([null, null]);
+  });
+
+  it('a mais próxima do nascimento entra sempre, e o sorteio é fixo pela semente', () => {
+    const out = placeEntrances({ ...input, count: 0 });
+    const nearest = out.surface.filter((h) => h.object === 'ENTRANCE');
+    expect(nearest).toHaveLength(1);
+    const candidates = surface.filter((h, i) => h.object === null && cave[i]!.object === null);
+    expect(hexDistance(nearest[0]!.coord, { q: 0, r: 0 })).toBe(Math.min(...candidates.map((h) => hexDistance(h.coord, { q: 0, r: 0 }))));
+    expect(placeEntrances(input)).toEqual(placeEntrances(input));
+  });
+
+  it('sem lugar válido, nenhuma entrada', () => {
+    const out = placeEntrances({ ...input, isLand: () => false });
+    expect(out.surface.some((h) => h.object === 'ENTRANCE')).toBe(false);
   });
 });

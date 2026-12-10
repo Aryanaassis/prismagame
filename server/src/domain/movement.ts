@@ -1,30 +1,53 @@
 /**
- * Movimento entre hexágonos como ação com timer (Manifesto Cap. II Art. 3; spec 001 FR-012).
- * Só para um vizinho imediato; o tempo vem do conteúdo (DEC-09), nunca de constante de código:
- * moveTimeMs × custo do bioma de destino (spec 003; DEC-29).
+ * Movimento como ação com timer (Manifesto Cap. II Art. 3; spec 001 FR-012): andar até um destino (spec 009).
+ * O tempo vem do conteúdo (DEC-09), nunca de constante de código: moveTimeMs × custo do bioma (spec 003; DEC-29).
  */
-import { type Axial, isAdjacent } from './hex';
+import type { ActionJob } from './action-job';
+import { hexDistance } from './hex';
+import { type Place, WALK_RADIUS, type WalkStep, samePlace } from './walk';
 
-/** REQUIRES_VESSEL: destino de travessia WATER (spec 002 FR-007) até existir o sistema de embarcações (DEC-22). */
-/** BLOCKED: destino com objeto sólido — árvore, pedra, rocha, veio, parede (spec 008 FR-008). */
-export type MoveRejection = 'BUSY' | 'NOT_ADJACENT' | 'NO_SUCH_TILE' | 'REQUIRES_VESSEL' | 'BLOCKED';
+/**
+ * REQUIRES_VESSEL: destino de travessia WATER (spec 002 FR-007) até existir o sistema de embarcações (DEC-22).
+ * BLOCKED: destino com objeto sólido (spec 008 FR-008). TOO_FAR, NO_PATH, ALREADY_THERE: spec 009 FR-003.
+ */
+export type MoveRejection = 'BUSY' | 'NO_SUCH_TILE' | 'REQUIRES_VESSEL' | 'BLOCKED' | 'TOO_FAR' | 'NO_PATH' | 'ALREADY_THERE';
 
-export interface MoveStartInput {
-  readonly character: { readonly position: Axial; readonly busyJobId: string | null };
-  readonly target: Axial;
-  readonly targetExists: boolean;
-  readonly targetRequiresVessel: boolean;
-  readonly targetBlocked: boolean;
-  /** Multiplicador do bioma de destino (1 para terreno sem custo conhecido). */
-  readonly targetMoveCost: number;
-  readonly moveTimeMs: number;
+/** O personagem: livre, andando (pode mudar o destino, FR-006) ou ocupado em outra ação. */
+export type MoverState = 'IDLE' | 'WALKING' | 'BUSY';
+
+export interface WalkStartInput {
+  readonly state: MoverState;
+  /** De onde o caminho parte: a posição, ou o passo em curso de quem já anda. */
+  readonly from: Place;
+  readonly destination: Place;
+  readonly destinationTile: { readonly exists: boolean; readonly requiresVessel: boolean; readonly blocked: boolean };
 }
 
-export function validateMoveStart(input: MoveStartInput): { ok: true; durationMs: number } | { ok: false; reason: MoveRejection } {
-  if (input.character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
-  if (!isAdjacent(input.character.position, input.target)) return { ok: false, reason: 'NOT_ADJACENT' };
-  if (!input.targetExists) return { ok: false, reason: 'NO_SUCH_TILE' };
-  if (input.targetRequiresVessel) return { ok: false, reason: 'REQUIRES_VESSEL' };
-  if (input.targetBlocked) return { ok: false, reason: 'BLOCKED' };
-  return { ok: true, durationMs: Math.round(input.moveTimeMs * input.targetMoveCost) };
+/** `stay`: quem anda mudou o destino para o passo em curso; nada a calcular. Senão, falta o caminho (`planned`). */
+export type WalkStartResult = { ok: true; stay: boolean } | { ok: false; reason: MoveRejection };
+
+export function validateWalkStart(input: WalkStartInput): WalkStartResult {
+  if (input.state === 'BUSY') return { ok: false, reason: 'BUSY' };
+  if (input.state === 'IDLE' && samePlace(input.from, input.destination)) return { ok: false, reason: 'ALREADY_THERE' };
+  if (hexDistance(input.from, input.destination) > WALK_RADIUS) return { ok: false, reason: 'TOO_FAR' };
+  const tile = input.destinationTile;
+  if (!tile.exists) return { ok: false, reason: 'NO_SUCH_TILE' };
+  if (tile.requiresVessel) return { ok: false, reason: 'REQUIRES_VESSEL' };
+  if (tile.blocked) return { ok: false, reason: 'BLOCKED' };
+  return { ok: true, stay: samePlace(input.from, input.destination) };
+}
+
+/** O caminho calculado (depois das recusas baratas, que não leem o mundo): sem ele, NO_PATH. */
+export function planned(path: readonly WalkStep[] | null): { ok: true; path: readonly WalkStep[] } | { ok: false; reason: 'NO_PATH' } {
+  return path ? { ok: true, path } : { ok: false, reason: 'NO_PATH' };
+}
+
+/** Quando o caminho termina, somados os passos a partir de `start`. */
+export function arrivalAt(start: number, path: readonly WalkStep[]): number {
+  return path.reduce((t, step) => t + step.durationMs, start);
+}
+
+/** Destino e chegada da caminhada (spec 009 FR-012); null nas outras ações. */
+export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null } {
+  return job.walk ? { destination: job.walk.destination, arrivesAt: arrivalAt(job.completesAt, job.walk.rest) } : { destination: null, arrivesAt: null };
 }

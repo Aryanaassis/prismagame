@@ -2,12 +2,12 @@
  * Lógica de apresentação pura (testável sem DOM). Dicas ao jogador — o servidor continua decidindo.
  */
 import { hexDistance } from './hex-layout';
-import type { Axial, Catalog, CharacterState, Tile } from './protocol';
+import type { Axial, Catalog, CharacterState, Level, Tile } from './protocol';
 
 /** `label` é o nome acessível completo; `target` e `time` alimentam a lista de comandos (spec 007 FR-002). */
 export type TileAction =
   | { kind: 'gather'; resourceId: string; label: string; target: string; enabled: boolean; hint?: string }
-  | { kind: 'move'; label: string; target: string; time?: string; enabled: boolean; hint?: string };
+  | { kind: 'move'; label: string; target: string; time?: string; enabled: boolean; hint?: string; level?: Level };
 
 /** 100 (armazenado) → "10.0" (exibição). */
 export function formatSkill(value: number): string {
@@ -47,6 +47,10 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   MISSING_SKILL: 'Você não tem a habilidade necessária.',
   OVERWEIGHT: 'Seu inventário está pesado demais.',
   NOT_ADJACENT: 'Só é possível mover para um hexágono vizinho.',
+  TOO_FAR: 'Longe demais: escolha um destino a até 40 m.',
+  NO_PATH: 'Não há caminho até lá.',
+  ALREADY_THERE: 'Você já está aqui.',
+  WRONG_LEVEL: 'Ainda não dá para coletar na caverna.',
   NO_SUCH_TILE: 'Esse hexágono não existe.',
   REQUIRES_VESSEL: 'É preciso uma embarcação para entrar na água.',
   SKILL_TOO_LOW: 'Sua habilidade ainda é baixa para esta receita.',
@@ -81,33 +85,61 @@ export function errorMessage(code: string): string {
 
 /**
  * Ações do menu contextual de um hexágono, com o motivo quando indisponível. A coleta alcança 1 m: o próprio
- * hexágono ou um vizinho, já que árvore e pedra não se pisam (spec 008 FR-012); no vizinho, o passo vem por último.
+ * hexágono ou um vizinho, já que árvore e pedra não se pisam (spec 008 FR-012). Andar vale até 40 m, e numa entrada
+ * de caverna troca-se de nível (spec 009); os passos vêm depois da coleta.
  */
 export function tileActions(tile: Tile, character: CharacterState, catalog: Catalog): TileAction[] {
   const distance = hexDistance(tile.coord, character.position);
-  if (distance > 1) return [];
-  const busy = character.activeJob !== null;
+  if (distance > WALK_RADIUS) return [];
+  const job = character.activeJob;
+  // andando, dá para mudar de destino (spec 009 FR-006); em outra ação, não
+  const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0 };
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
-  const gathers = Object.entries(tile.resources)
-    .filter(([, stock]) => stock > 0)
-    .map(([resourceId]) => gatherAction(resourceId, { busy, tools, catalog, character }));
-  return distance === 1 ? [...gathers, moveAction(tile, busy, catalog)] : gathers;
+  // coletar só na superfície até a spec 010; na caverna, o servidor recusa com WRONG_LEVEL
+  const gathers =
+    distance <= 1 && ctx.level === 0
+      ? Object.entries(tile.resources)
+          .filter(([, stock]) => stock > 0)
+          .map(([resourceId]) => gatherAction(resourceId, { busy: job !== null, tools, catalog, character }))
+      : [];
+  const walk = distance >= 1 ? [walkAction(tile, ctx)] : [];
+  const climb = linksLevels(tile, catalog) ? [climbAction(ctx)] : [];
+  return [...gathers, ...walk, ...climb];
 }
+
+/** Até onde vai um `move` (spec 009 Q1); o servidor decide, isto só evita oferecer o impossível. */
+export const WALK_RADIUS = 40;
 
 const MOVE_TARGET = 'Para cá';
 
-/** Mover a um vizinho, com a duração estimada pelo custo do bioma de destino (spec 003). O servidor decide. */
-function moveAction(tile: Tile, busy: boolean, catalog: Catalog): TileAction {
-  const biome = catalog.biomes.find((b) => b.id === tile.terrain);
-  if (biome?.traversal === 'WATER') return { kind: 'move', label: 'Mover para cá', target: MOVE_TARGET, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
+interface MoveContext {
+  readonly busy: boolean;
+  readonly distance: number;
+  readonly catalog: Catalog;
+  readonly level: Level;
+}
+
+const linksLevels = (tile: Tile, catalog: Catalog) => Boolean(tile.object && catalog.objects?.find((o) => o.id === tile.object)?.linksLevels);
+const meters = (n: number) => `${n} m`;
+
+/** Ir até o hexágono (spec 009): o servidor acha o caminho e desvia; aqui só a distância e o que o próprio destino impede. */
+function walkAction(tile: Tile, ctx: MoveContext): TileAction {
+  const biome = ctx.catalog.biomes.find((b) => b.id === tile.terrain);
+  const time = meters(ctx.distance);
+  const base = { kind: 'move' as const, label: `Ir para cá · ${time}`, target: MOVE_TARGET, time };
+  if (biome?.traversal === 'WATER') return { ...base, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
   // Objeto sólido (spec 008 FR-008); objeto fora do catálogo não bloqueia, a mesma regra do servidor.
-  if (tile.object && catalog.objects?.find((o) => o.id === tile.object)?.blocks) {
-    return { kind: 'move', label: 'Mover para cá', target: MOVE_TARGET, enabled: false, hint: ERROR_MESSAGES.BLOCKED };
-  }
-  // Terreno fora do catálogo: custo 1, a mesma regra do servidor.
-  const time = formatSeconds(Math.round(catalog.moveTimeMs * (biome?.moveCost ?? 1)));
-  const base = { kind: 'move' as const, label: `Mover para cá · ${time}`, target: MOVE_TARGET, time };
-  return busy ? { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...base, enabled: true };
+  if (tile.object && ctx.catalog.objects?.find((o) => o.id === tile.object)?.blocks) return { ...base, enabled: false, hint: ERROR_MESSAGES.BLOCKED };
+  return ctx.busy ? { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...base, enabled: true };
+}
+
+/** Descer ou subir pela entrada de caverna (spec 009 FR-009); de longe, anda até ela e troca de nível. */
+function climbAction(ctx: MoveContext): TileAction {
+  const down = ctx.level === 0;
+  const time = ctx.distance === 0 && ctx.catalog.climbTimeMs ? formatSeconds(ctx.catalog.climbTimeMs) : meters(ctx.distance);
+  const target = down ? 'Caverna' : 'Superfície';
+  const base = { kind: 'move' as const, label: `${down ? 'Descer à caverna' : 'Subir à superfície'} · ${time}`, target, time, level: down ? (-1 as const) : (0 as const) };
+  return ctx.busy ? { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...base, enabled: true };
 }
 
 /** 4800 → "4,8 s". */
@@ -127,6 +159,11 @@ function gatherAction(
   if (resource?.requiredToolTag && !ctx.tools.has(resource.requiredToolTag)) return { ...base, enabled: false, hint: ERROR_MESSAGES.MISSING_TOOL };
   if (resource && !ctx.character.skills.some((s) => s.skillId === resource.requiredSkillId)) return { ...base, enabled: false, hint: ERROR_MESSAGES.MISSING_SKILL };
   return { ...base, enabled: true };
+}
+
+/** Quando a ação termina: numa caminhada, a chegada (spec 009); nas outras, o fim do job. */
+export function jobEndsAt(job: { readonly completesAt: number; readonly arrivesAt?: number | null }): number {
+  return job.arrivesAt ?? job.completesAt;
 }
 
 /** Progresso da ação atual em [0, 1], com base no horário de conclusão calculado pelo servidor. */

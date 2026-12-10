@@ -291,3 +291,10 @@
 - Spec 008 aprovada (DEC-64) e concluída: mundo de raio 620 em dois níveis (2.310.122 hexágonos), objetos por bioma, caverna, passo de 714 ms, bloqueio por objeto sólido, coleta com alcance de 1 m. Carga em 103,5 s e viewport em 35 ms (PGlite). Ciclo da Alfa provado ao vivo, incluindo 122 m a pé até a Floresta. Corrigida a lentidão do adaptador em memória (cópia sob escrita dos hexágonos). Dois achados para o PO: nascimento longe da caça e texturas que parecem objetos.
 
 - DEC-65: specs 009 a 013 seguem sem parada; as recomendações viram decisões provisórias. DEC-66: nascimento numa clareira de Floresta, (21, −122); fecha a Q14 da spec 006.
+
+## 2026-12-09 — Spec 009 concluída: andar até um destino e descer à caverna
+
+- Caminhada de até 40 m num único `move`: A* no servidor nos dois níveis, um job `MOVE` rearmado a cada passo, `ACTION_PROGRESS` por passo, mudar de destino a partir do passo em curso, `PATH_BLOCKED` quando um sólido aparece. 61 entradas de caverna (60 sorteadas + a mais próxima do nascimento); `characters.level` (migração 017).
+- SC-001: A* de 40 m com mediana de 3,8 ms (máx. 14,7) no PGlite; a leitura da área leva 63 ms à parte.
+- Prova ao vivo: 30 m em um `move` (32 passos, 8 árvores contornadas, nenhum passo em sólido); descer, coleta recusada com `WRONG_LEVEL`, andar na caverna e subir, pela API e pela tela em 390 × 844.
+- Achados ao vivo, corrigidos com teste antes: a tela ficava com 404 px em 390 na caverna (coluna da grade sem mínimo 0); a faixa de andamento da caminhada media só até o fim do passo e dizia "concluindo…" no primeiro passo. Selo "Caverna" no mapa (FR-012).

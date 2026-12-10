@@ -8,7 +8,7 @@ import { Hourglass } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { NOTIFY_MS, jobLabel, type JournalEntry, type JournalTone } from '@/lib/game-client/journal';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
-import { actionProgress, formatSeconds } from '@/lib/game-client/view-model';
+import { actionProgress, formatSeconds, jobEndsAt } from '@/lib/game-client/view-model';
 import { Ornament } from './Cockpit';
 
 /** Ações Ativas numa linha (spec 007 FR-004); sem ação não ocupa espaço: o menu do hexágono já diz o que dá para fazer. */
@@ -16,9 +16,10 @@ export function ActiveActions({ character, catalog, now }: { character: Characte
   const job = character.activeJob;
   if (!job) return null;
   const label = jobLabel(job, catalog);
-  const remaining = job.completesAt - now;
+  const endsAt = jobEndsAt(job);
+  const remaining = endsAt - now;
   // Sem startedAt (servidor antigo), não há como desenhar a barra: só o tempo restante.
-  const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, job.completesAt, now) * 100);
+  const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, endsAt, now) * 100);
   return (
     <section aria-label="Ações Ativas" className="shrink-0 space-y-1 rounded-md border bg-card px-3 py-1.5">
       <p className="flex items-center gap-2 text-sm">

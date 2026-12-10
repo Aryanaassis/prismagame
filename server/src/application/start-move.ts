@@ -1,71 +1,153 @@
 /**
- * Caso de uso: iniciar movimento a um hexágono vizinho (Manifesto Cap. II Art. 3; FR-012).
- * Mesmo Fluxo de Ação da coleta: valida → persiste job + ocupado na mesma transação → agenda gatilho.
+ * Caso de uso: andar até um destino (Manifesto Cap. II Art. 3; spec 009 FR-001 a FR-006).
+ * Mesmo Fluxo de Ação da coleta: valida → persiste job + ocupado na mesma transação → agenda gatilho. O job é o
+ * passo em curso; o resto do caminho vai junto e a resolução rearma o mesmo job a cada passo.
  */
-import type { ActionJob } from '../domain/action-job';
+import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
-import { type MoveRejection, validateMoveStart } from '../domain/movement';
-import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
+import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
+import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
+import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
 
-export interface StartMoveDeps {
+/** As regras de quem anda: tempos do conteúdo e o que cada bioma e objeto permitem. */
+export interface WalkRules {
+  readonly moveTimeMs: number;
+  /** Descer ou subir por uma entrada de caverna (spec 009 Q5). */
+  readonly climbTimeMs: number;
+  /** Regras de movimento por bioma do conteúdo: embarcação (spec 002) e custo (spec 003). */
+  readonly biomes: ReadonlyMap<string, MovementRule>;
+  /** O que cada objeto impede ou liga (spec 008 FR-008; spec 009 FR-009); objeto fora do conteúdo não faz nada. */
+  readonly objects: ReadonlyMap<string, ObjectRule>;
+}
+
+export interface StartMoveDeps extends WalkRules {
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly scheduler: JobScheduler;
-  readonly moveTimeMs: number;
-  /** Regras de movimento por bioma do conteúdo: embarcação (spec 002) e custo (spec 003). */
-  readonly biomes: ReadonlyMap<string, MovementRule>;
-  /** O que cada objeto impede (spec 008 FR-008); objeto fora do conteúdo não bloqueia. */
-  readonly objects: ReadonlyMap<string, ObjectRule>;
 }
 
 export interface StartMoveInput {
   readonly playerId: string;
   readonly characterId: string;
   readonly target: Axial;
+  /** Nível do destino; sem ele, o do personagem. */
+  readonly level?: Level;
 }
 
-export type StartMoveResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: MoveRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
+export type StartMoveResult =
+  | { ok: true; jobId: string; completesAt: number; arrivesAt: number }
+  | { ok: false; reason: MoveRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
 
 export async function startMove(deps: StartMoveDeps, input: StartMoveInput): Promise<StartMoveResult> {
-  const result = await deps.uow.run((store) => createMoveJob(store, deps, input));
-  if (result.ok) await scheduleSafely(deps.scheduler, result.jobId, result.completesAt);
-  return result;
+  const result = await deps.uow.run((store) => planWalk(store, deps, input));
+  if (result.ok && result.schedule) await scheduleSafely(deps.scheduler, result.jobId, result.completesAt);
+  if (!result.ok) return result;
+  return { ok: true, jobId: result.jobId, completesAt: result.completesAt, arrivesAt: result.arrivesAt };
 }
 
-async function createMoveJob(store: GameStore, deps: StartMoveDeps, input: StartMoveInput): Promise<StartMoveResult> {
+/** Passável e quanto custa entrar: água e objeto sólido não se atravessam (FR-002). */
+export function enterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>, tile: { readonly terrain?: string; readonly object?: string | null } | null | undefined): number | null {
+  if (!tile) return null;
+  const biome = rules.biomes.get(tile.terrain ?? '');
+  if (biome?.requiresVessel) return null;
+  if (tile.object && rules.objects.get(tile.object)?.blocks) return null;
+  // Terreno fora do conteúdo (ex.: pintado por editor antigo): custo 1.
+  return Math.round(rules.moveTimeMs * (biome?.moveCost ?? 1));
+}
+
+/** O grafo do caminho sobre os hexágonos lidos (FR-002). */
+export function walkGraph(rules: WalkRules, area: readonly AreaTile[]): WalkGraph {
+  const tiles = new Map(area.map((t) => [placeKey(t), t]));
+  const costs = [...rules.biomes.values()].filter((b) => !b.requiresVessel).map((b) => b.moveCost);
+  return {
+    enterMs: (p) => enterMs(rules, tiles.get(placeKey(p))),
+    linksLevels: (p) => {
+      const object = tiles.get(placeKey(p))?.object;
+      return object ? rules.objects.get(object)?.linksLevels ?? false : false;
+    },
+    climbTimeMs: rules.climbTimeMs,
+    minStepMs: Math.round(rules.moveTimeMs * Math.min(1, ...costs)),
+  };
+}
+
+/** Os níveis que o caminho pode usar: o da partida e o do destino (descer para subir de novo não encurta nada). */
+function levelsOf(from: Place, to: Place): Level[] {
+  return from.level === to.level ? [from.level] : [from.level, to.level];
+}
+
+type Planned =
+  | { ok: true; jobId: string; completesAt: number; arrivesAt: number; schedule: boolean }
+  | { ok: false; reason: MoveRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
+
+async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveInput): Promise<Planned> {
   const character = await store.lockCharacter(input.characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
-  const tile = await store.lockTile(input.target);
-  // Terreno fora do conteúdo (ex.: pintado por editor antigo): sem embarcação e custo 1.
-  const rule = tile?.terrain === undefined ? undefined : deps.biomes.get(tile.terrain);
-  const validation = validateMoveStart({
-    character,
-    target: input.target,
-    targetExists: tile !== null,
-    targetRequiresVessel: rule?.requiresVessel ?? false,
-    targetBlocked: tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false,
-    targetMoveCost: rule?.moveCost ?? 1,
-    moveTimeMs: deps.moveTimeMs,
+  const walking = await walkingJob(store, character);
+  const state: MoverState = character.busyJobId === null ? 'IDLE' : walking ? 'WALKING' : 'BUSY';
+  const from: Place = walking ? { ...walking.target, level: walking.walk?.level ?? 0 } : { ...character.position, level: character.level };
+  const destination: Place = { q: input.target.q, r: input.target.r, level: input.level ?? character.level };
+  const tile = state === 'BUSY' ? null : await store.lockTile(destination, destination.level);
+  const validation = validateWalkStart({
+    state,
+    from,
+    destination,
+    destinationTile: {
+      exists: tile !== null,
+      requiresVessel: tile ? deps.biomes.get(tile.terrain ?? '')?.requiresVessel ?? false : false,
+      blocked: tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false,
+    },
   });
   if (!validation.ok) return validation;
+  const route = validation.stay ? planned([]) : planned(findPath(walkGraph(deps, await store.readArea(from, WALK_RADIUS, levelsOf(from, destination))), from, destination));
+  if (!route.ok) return route;
+  const path = route.path;
+  if (walking) return redirect(store, walking, { path, destination });
+  return begin(store, deps, { character, path, destination });
+}
 
+/** O job de quem anda; null se está livre ou ocupado em outra ação. */
+async function walkingJob(store: GameStore, character: CharacterRecord): Promise<ActionJob | null> {
+  if (character.busyJobId === null) return null;
+  const job = await store.findJob(character.busyJobId);
+  return job?.type === 'MOVE' ? job : null;
+}
+
+async function redirect(store: GameStore, job: ActionJob, plan: { path: readonly WalkStep[]; destination: Place }): Promise<Planned> {
+  const walk: WalkJobData = { level: job.walk?.level ?? 0, rest: plan.path, destination: plan.destination };
+  if (!(await store.redirectWalk(job.id, walk))) return { ok: false, reason: 'BUSY' };
+  return { ok: true, jobId: job.id, completesAt: job.completesAt, arrivesAt: arrivalAt(job.completesAt, plan.path), schedule: false };
+}
+
+async function begin(store: GameStore, deps: StartMoveDeps, plan: { character: CharacterRecord; path: readonly WalkStep[]; destination: Place }): Promise<Planned> {
+  const [first, ...rest] = plan.path;
+  // validateWalkStart só devolve caminho vazio para quem já anda; aqui há sempre um primeiro passo.
+  if (!first) return { ok: false, reason: 'ALREADY_THERE' };
   const now = deps.clock.now();
   const job: ActionJob = {
     id: deps.ids.newId(),
-    characterId: character.id,
+    characterId: plan.character.id,
     type: 'MOVE',
     resourceId: null,
-    target: input.target,
+    target: { q: first.q, r: first.r },
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + first.durationMs,
+    walk: { level: first.level, rest, destination: plan.destination },
   };
+  const arrivesAt = arrivalAt(now, plan.path);
   await store.insertJob(job);
-  await store.setCharacterBusy(character.id, job.id);
-  await store.appendEvent({ type: 'ACTION_STARTED', characterId: character.id, jobId: job.id, occurredAt: now, payload: { to: input.target, completesAt: job.completesAt } });
-  return { ok: true, jobId: job.id, completesAt: job.completesAt };
+  await store.setCharacterBusy(plan.character.id, job.id);
+  await store.appendEvent({
+    type: 'ACTION_STARTED',
+    characterId: plan.character.id,
+    jobId: job.id,
+    occurredAt: now,
+    payload: { to: plan.destination, next: first, completesAt: job.completesAt, arrivesAt },
+  });
+  return { ok: true, jobId: job.id, completesAt: job.completesAt, arrivesAt, schedule: true };
 }
+

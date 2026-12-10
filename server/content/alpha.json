@@ -632,6 +632,13 @@
       "stock": {
         "stone": 2
       }
+    },
+    {
+      "id": "ENTRANCE",
+      "name": "Entrada de caverna",
+      "blocks": false,
+      "stock": {},
+      "linksLevels": true
     }
   ],
   "worldRadius": 620,
@@ -1012,9 +1019,12 @@
       "JUNGLE": "CAVE_FUNGUS",
       "MANGROVE": "CAVE_FUNGUS"
     },
-    "defaultFloor": "CAVE_STONE"
+    "defaultFloor": "CAVE_STONE",
+    "entranceObject": "ENTRANCE",
+    "entrances": 60
   },
   "moveTimeMs": 714,
+  "climbTimeMs": 2142,
   "characterTemplate": {
     "spawn": {
       "q": 21,

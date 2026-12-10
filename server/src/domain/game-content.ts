@@ -8,7 +8,7 @@ import { hexDistance } from './hex';
 import { isToolSpeed } from './quality';
 import { SKILL_TOTAL_CAP } from './skills';
 import { generateWorld, validateRules, type WorldGenParams } from './world-gen';
-import { type CaveParams, clearAround, generateCave, type LayeredHex, type ObjectDensities, placeObjects } from './world-objects';
+import { type CaveParams, clearAround, generateCave, type LayeredHex, type ObjectDensities, placeEntrances, placeObjects } from './world-objects';
 
 export interface SkillContent {
   readonly id: string;
@@ -88,6 +88,8 @@ export interface ObjectContent {
   readonly blocks: boolean;
   /** Estoque inicial por recurso (provisório, DEC-64). */
   readonly stock: Readonly<Record<string, number>>;
+  /** Liga os dois níveis no mesmo (q, r): a entrada de caverna (spec 009 FR-009). */
+  readonly linksLevels?: boolean;
 }
 
 /** Parâmetros do gerador (spec 002); o raio vem de `worldRadius`. */
@@ -113,6 +115,8 @@ export interface GameContent {
   readonly cave: CaveParams;
   /** Tempo para atravessar a um hexágono vizinho (spec 001 FR-012; parâmetro sem fórmula canônica — Q10). */
   readonly moveTimeMs: number;
+  /** Tempo de descer ou subir por uma entrada de caverna (spec 009 FR-002, Q5). */
+  readonly climbTimeMs: number;
   readonly characterTemplate: CharacterTemplate;
 }
 
@@ -163,6 +167,7 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...caveErrors(c, objects));
   if (!isPositiveInt(c.worldRadius)) errors.push('worldRadius inválido');
   if (!isPositiveInt(c.moveTimeMs)) errors.push('moveTimeMs inválido');
+  if (!isPositiveInt(c.climbTimeMs)) errors.push('climbTimeMs inválido');
   errors.push(...validateTemplate(c, skills, items));
   errors.push(...c.recipes.flatMap((r) => recipeErrors(r, skills, items, toolTags)));
   errors.push(...combatErrors(c, skills, items));
@@ -211,6 +216,8 @@ function caveErrors(c: GameContent, objects: ReadonlySet<string>): string[] {
     ...(['galleryFrequency', 'chamberFrequency', 'veinFrequency'] as const).map((k): [boolean, string] => [!isPositive(p[k]), `${k} deve ser > 0`]),
     [!objects.has(p.rockObject), `objeto inexistente ${p.rockObject}`],
     [!objects.has(p.veinObject), `objeto inexistente ${p.veinObject}`],
+    [!c.objects.some((o) => o.id === p.entranceObject && o.linksLevels && !o.blocks), `entrada ${p.entranceObject} precisa ser objeto que liga os níveis e não bloqueia`],
+    [!(Number.isInteger(p.entrances) && p.entrances >= 0), 'entrances deve ser inteiro >= 0'],
     [!caveFloors.has(p.defaultFloor), `chão padrão ${p.defaultFloor} não é bioma de caverna`],
     ...Object.entries(p.floorFrom ?? {}).flatMap(([from, to]): [boolean, string][] => [
       [!surface.has(from), `floorFrom: bioma de superfície inexistente ${from}`],
@@ -427,6 +434,24 @@ export function generateContentCave(c: GameContent, surface: readonly LayeredHex
   return generateCave(surface, c.cave, c.world.seed);
 }
 
+/**
+ * Os dois níveis do conteúdo (spec 009 FR-009): superfície, caverna e as entradas que os ligam. É o mundo que o
+ * PostgreSQL grava e a memória carrega.
+ */
+export function generateContentLevels(c: GameContent): { surface: LayeredHex[]; cave: LayeredHex[] } {
+  const surface = generateContentWorld(c);
+  const land = new Set(c.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id));
+  return placeEntrances({
+    surface,
+    cave: generateContentCave(c, surface),
+    objectId: c.cave.entranceObject,
+    count: c.cave.entrances,
+    near: c.characterTemplate.spawn,
+    isLand: (biome) => land.has(biome),
+    seed: c.world.seed,
+  });
+}
+
 /** Estado inicial de um objeto no hexágono: o estoque do catálogo (spec 008 FR-002). Sem objeto, nada. */
 export function objectStocks(c: GameContent): (objectId: string | null) => Record<string, number> {
   const stock = new Map(c.objects.map((o) => [o.id, o.stock]));
@@ -445,11 +470,12 @@ export function validateWorld(c: GameContent, world: readonly LayeredHex[]): str
 
 export interface ObjectRule {
   readonly blocks: boolean;
+  readonly linksLevels: boolean;
 }
 
 /** O que cada objeto impede (spec 008 FR-008). */
-export function objectRules(objects: readonly Pick<ObjectContent, 'id' | 'blocks'>[]): ReadonlyMap<string, ObjectRule> {
-  return new Map(objects.map((o) => [o.id, { blocks: o.blocks }]));
+export function objectRules(objects: readonly Pick<ObjectContent, 'id' | 'blocks' | 'linksLevels'>[]): ReadonlyMap<string, ObjectRule> {
+  return new Map(objects.map((o) => [o.id, { blocks: o.blocks, linksLevels: o.linksLevels ?? false }]));
 }
 
 export interface MovementRule {

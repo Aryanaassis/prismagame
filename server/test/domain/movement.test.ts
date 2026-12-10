@@ -1,40 +1,93 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-import { type GameContent, movementRules } from '../../src/domain/game-content';
-import { validateMoveStart } from '../../src/domain/movement';
+import { hexDistance } from '../../src/domain/hex';
+import { arrivalAt, planned, validateWalkStart, type WalkStartInput } from '../../src/domain/movement';
+import { findPath, type Place, WALK_RADIUS, type WalkGraph, placeKey } from '../../src/domain/walk';
 
-const idle = { position: { q: 0, r: 0 }, busyJobId: null };
+const at = (q: number, r: number, level: 0 | -1 = 0): Place => ({ q, r, level });
 
-describe('movimento (Cap. II Art. 3; spec 001 FR-012)', () => {
-  it('vizinho existente: aceita com a duração do conteúdo', () => {
-    expect(validateMoveStart({ character: idle, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: false, targetBlocked: false, targetMoveCost: 1, moveTimeMs: 3000 })).toEqual({ ok: true, durationMs: 3000 });
+/** Grafo de teste: tudo é terra de custo 1 (passo de 1000 ms), salvo os hexágonos listados. */
+function graph(options: { walls?: Place[]; slow?: Place[]; links?: Place[]; climbTimeMs?: number } = {}): WalkGraph {
+  const walls = new Set((options.walls ?? []).map(placeKey));
+  const slow = new Set((options.slow ?? []).map(placeKey));
+  const links = new Set((options.links ?? []).map(placeKey));
+  return {
+    enterMs: (p) => (walls.has(placeKey(p)) ? null : slow.has(placeKey(p)) ? 3000 : 1000),
+    linksLevels: (p) => links.has(placeKey(p)),
+    climbTimeMs: options.climbTimeMs ?? 2000,
+    minStepMs: 1000,
+  };
+}
+
+describe('caminho até um destino (spec 009 FR-002)', () => {
+  it('em campo aberto, o caminho tem tantos passos quanto a distância, cada um com seu tempo', () => {
+    const path = findPath(graph(), at(0, 0), at(5, -2))!;
+    expect(path).toHaveLength(5);
+    expect(path.at(-1)).toEqual({ ...at(5, -2), durationMs: 1000 });
+    path.forEach((step, i) => expect(hexDistance(step, i === 0 ? at(0, 0) : path[i - 1]!)).toBe(1));
   });
 
-  it('duração pelo custo do bioma de destino, arredondada ao ms (spec 003 FR-002)', () => {
-    const go = (targetMoveCost: number, moveTimeMs = 3000) => validateMoveStart({ character: idle, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: false, targetBlocked: false, targetMoveCost, moveTimeMs });
-    expect(go(1.6)).toEqual({ ok: true, durationMs: 4800 });
-    expect(go(1.3)).toEqual({ ok: true, durationMs: 3900 });
-    expect(go(1.5, 1001)).toEqual({ ok: true, durationMs: 1502 });
+  it('desvia de objeto sólido e da água no caminho reto', () => {
+    const walls = [at(1, 0), at(2, 0), at(3, 0)];
+    const path = findPath(graph({ walls }), at(0, 0), at(4, 0))!;
+    expect(path.some((s) => walls.some((w) => w.q === s.q && w.r === s.r))).toBe(false);
+    expect(path.at(-1)).toMatchObject(at(4, 0));
   });
 
-  it('SC-001: os 30 biomas do conteúdo — terra dura round(3000 × custo); água é recusada', () => {
-    const alpha: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
-    for (const [id, rule] of movementRules(alpha.biomes)) {
-      const result = validateMoveStart({ character: idle, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: rule.requiresVessel, targetBlocked: false, targetMoveCost: rule.moveCost, moveTimeMs: 3000 });
-      expect([id, result]).toEqual([id, rule.requiresVessel ? { ok: false, reason: 'REQUIRES_VESSEL' } : { ok: true, durationMs: Math.round(3000 * rule.moveCost) }]);
-    }
+  it('prefere o terreno rápido quando o lento custa mais que a volta (spec 003)', () => {
+    // reto: 3 passos lentos (9 s); a volta por cima: 4 passos rápidos (4 s)
+    const path = findPath(graph({ slow: [at(1, 0), at(2, 0)] }), at(0, 0), at(3, 0))!;
+    expect(path.reduce((t, s) => t + s.durationMs, 0)).toBe(4000);
   });
 
-  it.each([
-    ['ocupado', { character: { ...idle, busyJobId: 'j' }, target: { q: 1, r: 0 }, targetExists: true }, 'BUSY'],
-    ['mesmo hexágono', { character: idle, target: { q: 0, r: 0 }, targetExists: true }, 'NOT_ADJACENT'],
-    ['a dois passos', { character: idle, target: { q: 2, r: 0 }, targetExists: true }, 'NOT_ADJACENT'],
-    ['fora do mapa', { character: idle, target: { q: 0, r: 1 }, targetExists: false }, 'NO_SUCH_TILE'],
-    ['água sem embarcação (spec 002 FR-007; DEC-22)', { character: idle, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: true }, 'REQUIRES_VESSEL'],
-    ['objeto sólido no destino (spec 008 FR-008)', { character: idle, target: { q: 1, r: 0 }, targetExists: true, targetBlocked: true }, 'BLOCKED'],
-    ['água vence o objeto sólido', { character: idle, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: true, targetBlocked: true }, 'REQUIRES_VESSEL'],
-    ['ocupado vence a água', { character: { ...idle, busyJobId: 'j' }, target: { q: 1, r: 0 }, targetExists: true, targetRequiresVessel: true }, 'BUSY'],
-  ])('%s', (_n, input, reason) => {
-    expect(validateMoveStart({ targetRequiresVessel: false, targetBlocked: false, targetMoveCost: 1, ...input, moveTimeMs: 3000 })).toEqual({ ok: false, reason });
+  it('cercado ou longe demais: sem caminho', () => {
+    const ring = [at(1, 0), at(1, -1), at(0, -1), at(-1, 0), at(-1, 1), at(0, 1)];
+    expect(findPath(graph({ walls: ring }), at(0, 0), at(3, 0))).toBeNull();
+    expect(findPath(graph(), at(0, 0), at(WALK_RADIUS + 1, 0))).toBeNull();
+  });
+
+  it('pela entrada de caverna, desce ao mesmo (q, r) do outro nível ao custo de subir ou descer', () => {
+    const path = findPath(graph({ links: [at(2, 0), at(2, 0, -1)], climbTimeMs: 2500 }), at(0, 0), at(4, 0, -1))!;
+    expect(path.map((s) => [s.q, s.r, s.level, s.durationMs])).toEqual([
+      [1, 0, 0, 1000],
+      [2, 0, 0, 1000],
+      [2, 0, -1, 2500],
+      [3, 0, -1, 1000],
+      [4, 0, -1, 1000],
+    ]);
+  });
+
+  it('sem entrada dos dois lados (ou com rocha embaixo), não se troca de nível', () => {
+    expect(findPath(graph({ links: [at(2, 0)] }), at(0, 0), at(4, 0, -1))).toBeNull();
+    expect(findPath(graph({ links: [at(2, 0), at(2, 0, -1)], walls: [at(2, 0, -1)] }), at(0, 0), at(4, 0, -1))).toBeNull();
+  });
+});
+
+describe('início da caminhada (spec 009 FR-003, FR-006)', () => {
+  const free = { exists: true, requiresVessel: false, blocked: false };
+  const base: WalkStartInput = { state: 'IDLE', from: at(0, 0), destination: at(3, 0), destinationTile: free };
+
+  it('aceita e pede o caminho; a chegada soma os passos', () => {
+    expect(validateWalkStart(base)).toEqual({ ok: true, stay: false });
+    const path = findPath(graph(), at(0, 0), at(3, 0))!;
+    expect(planned(path)).toEqual({ ok: true, path });
+    expect(arrivalAt(10_000, path)).toBe(13_000);
+  });
+
+  it('sem caminho: NO_PATH', () => {
+    expect(planned(null)).toEqual({ ok: false, reason: 'NO_PATH' });
+  });
+
+  it.each<[string, Partial<WalkStartInput>, string]>([
+    ['ocupado em outra ação', { state: 'BUSY' }, 'BUSY'],
+    ['já está lá', { destination: at(0, 0) }, 'ALREADY_THERE'],
+    ['longe demais', { destination: at(WALK_RADIUS + 1, 0) }, 'TOO_FAR'],
+    ['fora do mundo', { destinationTile: { ...free, exists: false } }, 'NO_SUCH_TILE'],
+    ['água', { destinationTile: { ...free, requiresVessel: true } }, 'REQUIRES_VESSEL'],
+    ['objeto sólido', { destinationTile: { ...free, blocked: true } }, 'BLOCKED'],
+  ])('%s: %s', (_label, change, reason) => {
+    expect(validateWalkStart({ ...base, ...change })).toEqual({ ok: false, reason });
+  });
+
+  it('andando, mudar o destino para o passo em curso encerra a caminhada nele', () => {
+    expect(validateWalkStart({ ...base, state: 'WALKING', destination: at(0, 0) })).toEqual({ ok: true, stay: true });
   });
 });

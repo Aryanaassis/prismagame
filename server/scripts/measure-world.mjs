@@ -1,6 +1,6 @@
 /**
  * Medição do mundo de 1 m (spec 008 SC-001 a SC-003): carga num banco vazio, pico de memória, tamanho de
- * hex_tiles e latência do viewport de raio 20. Roda no PGlite (PostgreSQL em WASM, o mesmo dos testes), já que
+ * hex_tiles e latência do viewport de raio 20. E o caminho de 40 m (spec 009 SC-001): ler a área e rodar o A*. Roda no PGlite (PostgreSQL em WASM, o mesmo dos testes), já que
  * esta máquina não tem PostgreSQL nativo; o número do banco nativo fica para o primeiro ambiente com banco.
  *
  * Uso: node scripts/measure-world.mjs [conteúdo.json]   (depois de `npm run build`)
@@ -10,6 +10,10 @@ import { PGlite } from '@electric-sql/pglite';
 import { migrate } from '../dist/adapters/postgres/migrate.js';
 import { loadContent } from '../dist/adapters/postgres/content-loader.js';
 import { PgGameQueries } from '../dist/adapters/postgres/pg-game-queries.js';
+import { PgGameStore } from '../dist/adapters/postgres/pg-game-store.js';
+import { walkGraph } from '../dist/application/start-move.js';
+import { movementRules, objectRules } from '../dist/domain/game-content.js';
+import { findPath, WALK_RADIUS } from '../dist/domain/walk.js';
 
 const file = process.argv[2] ?? new URL('../content/alpha.json', import.meta.url);
 const content = JSON.parse(readFileSync(file, 'utf8'));
@@ -41,6 +45,26 @@ for (let i = 0; i < 20; i++) {
 }
 times.sort((a, b) => a - b);
 
+// Caminho de 40 m a partir do nascimento, para 20 destinos ao acaso (sorteio fixo) que sejam terra livre.
+const rules = { moveTimeMs: content.moveTimeMs, climbTimeMs: content.climbTimeMs, biomes: movementRules(content.biomes), objects: objectRules(content.objects) };
+const spawn = { ...content.characterTemplate.spawn, level: 0 };
+const walk = { read: [], plan: [], found: 0, steps: [] };
+let seed = 7;
+const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+while (walk.read.length < 20) {
+  const started = performance.now();
+  const area = await db.transaction((tx) => new PgGameStore(tx).readArea(spawn, WALK_RADIUS, [0]));
+  const read = performance.now() - started;
+  const free = area.filter((t) => t.level === 0 && rules.objects.get(t.object ?? '')?.blocks !== true && !rules.biomes.get(t.terrain)?.requiresVessel);
+  const target = free[Math.floor(rand() * free.length)];
+  const planning = performance.now();
+  const path = findPath(walkGraph(rules, area), spawn, target);
+  walk.plan.push(performance.now() - planning);
+  walk.read.push(read);
+  if (path) { walk.found++; walk.steps.push(path.length); }
+}
+for (const list of [walk.read, walk.plan]) list.sort((a, b) => a - b);
+
 const t1 = performance.now();
 const again = await loadContent(db, content);
 const reloadSeconds = (performance.now() - t1) / 1000;
@@ -57,6 +81,13 @@ console.log(JSON.stringify({
   hexTilesHeap: mb(size.rows[0].heap),
   viewportMedianMs: Number(times[10].toFixed(1)),
   viewportMaxMs: Number(times[19].toFixed(1)),
+  walk40m: {
+    areaReadMedianMs: Number(walk.read[10].toFixed(1)),
+    aStarMedianMs: Number(walk.plan[10].toFixed(1)),
+    aStarMaxMs: Number(walk.plan[19].toFixed(1)),
+    pathsFound: `${walk.found}/20`,
+    longestPath: Math.max(...walk.steps),
+  },
   reload: { tilesInserted: again.tilesInserted, seconds: Number(reloadSeconds.toFixed(1)) },
 }, null, 2));
 await pg.close();

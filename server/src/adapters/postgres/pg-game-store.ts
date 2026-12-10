@@ -14,7 +14,8 @@ import type { AuditEntry } from '../../application/admin-ports';
 import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
-import type { CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { Level } from '../../domain/walk';
+import type { AreaTile, CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
@@ -89,8 +90,8 @@ export class PgGameStore implements GameStore {
     return rows.length;
   }
 
-  async moveCharacter(characterId: string, to: Axial): Promise<void> {
-    await this.tx.query('UPDATE characters SET q_coord = $2, r_coord = $3 WHERE id = $1', [characterId, to.q, to.r]);
+  async moveCharacter(characterId: string, to: Axial, level: Level = 0): Promise<void> {
+    await this.tx.query('UPDATE characters SET q_coord = $2, r_coord = $3, level = $4 WHERE id = $1', [characterId, to.q, to.r, level]);
   }
 
   async markAllOffline(): Promise<void> {
@@ -99,7 +100,7 @@ export class PgGameStore implements GameStore {
 
   async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
     const { rows } = await this.tx.query<CharacterRow>(
-      `SELECT id, player_id, q_coord, r_coord, is_online, busy_job_id, inventory_weight_current, inventory_weight_max, ${healthColumns()}
+      `SELECT id, player_id, q_coord, r_coord, level, is_online, busy_job_id, inventory_weight_current, inventory_weight_max, ${healthColumns()}
          FROM characters WHERE id = $1 FOR UPDATE`,
       [characterId],
     );
@@ -108,14 +109,25 @@ export class PgGameStore implements GameStore {
     return toCharacter(row, await this.skillsOf(characterId), await this.toolsOf(characterId));
   }
 
-  async lockTile(coord: Axial): Promise<TileState | null> {
-    // Superfície (nível 0): todo personagem está nela até a spec 009 (spec 008 FR-007).
+  async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
     const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
-      'SELECT terrain_type, object_id, resources FROM hex_tiles WHERE level = 0 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
-      [coord.q, coord.r],
+      'SELECT terrain_type, object_id, resources FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
+      [coord.q, coord.r, level],
     );
     const row = rows[0];
     return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources } : null;
+  }
+
+  async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
+    // Caixa delimitadora (usa a PK) + distância hexagonal exata, nos níveis pedidos; sem trava (só planeja o caminho).
+    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null }>(
+      `SELECT level, q_coord, r_coord, terrain_type, object_id FROM hex_tiles
+        WHERE level = ANY($4::smallint[]) AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
+          AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
+          AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
+      [center.q, center.r, radius, [...levels]],
+    );
+    return rows.map((r) => ({ q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id }));
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
@@ -125,11 +137,11 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11)`,
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12)`,
       [
         job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
-        job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null,
+        job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null, job.walk ? JSON.stringify(job.walk) : null,
       ],
     );
   }
@@ -152,6 +164,30 @@ export class PgGameStore implements GameStore {
       [jobId, now],
     );
     return rows[0] ? toJob(rows[0]) : null;
+  }
+
+  async findJob(jobId: string): Promise<ActionJob | null> {
+    const { rows } = await this.tx.query<JobRow>(`SELECT ${JOB_COLUMNS} FROM action_jobs WHERE id = $1`, [jobId]);
+    return rows[0] ? toJob(rows[0]) : null;
+  }
+
+  async rearmJob(jobId: string, next: Pick<ActionJob, 'target' | 'completesAt' | 'walk'>): Promise<void> {
+    const { rows } = await this.tx.query(
+      `UPDATE action_jobs SET status = 'PENDING', q_coord = $2, r_coord = $3, completes_at = ${ms('$4')}, walk = $5
+        WHERE id = $1 AND status = 'RESOLVING' RETURNING id`,
+      [jobId, next.target.q, next.target.r, next.completesAt, next.walk ? JSON.stringify(next.walk) : null],
+    );
+    if (rows.length === 0) throw new Error(`só se rearma job em resolução: ${jobId}`);
+  }
+
+  async redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean> {
+    // SKIP LOCKED: se a resolução do passo trava o job agora, não espera (evita o impasse com a trava do personagem).
+    const { rows } = await this.tx.query(
+      `UPDATE action_jobs SET walk = $2
+        WHERE id = (SELECT id FROM action_jobs WHERE id = $1 AND status = 'PENDING' FOR UPDATE SKIP LOCKED) RETURNING id`,
+      [jobId, JSON.stringify(walk)],
+    );
+    return rows.length > 0;
   }
 
   async finishJob(jobId: string, status: 'DONE' | 'CANCELLED'): Promise<void> {

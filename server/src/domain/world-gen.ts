@@ -9,7 +9,7 @@ import { type Axial, hexDistance, hexesInRadius } from './hex';
 import { createNoise2D, fbm, type Noise2D, rankNormalize } from './world-noise';
 
 /** Muda sempre que o algoritmo muda: fica gravado com o mundo e impede misturar mundos (FR-008). */
-export const GENERATOR_VERSION = 'noise-rank-v2-layers';
+export const GENERATOR_VERSION = 'noise-rank-v3-entrances';
 
 export const FIELD_NAMES = ['elevation', 'moisture', 'temperature', 'weirdness', 'river'] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];

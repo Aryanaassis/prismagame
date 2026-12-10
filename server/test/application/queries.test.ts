@@ -12,7 +12,7 @@ describe('casos de uso de leitura (autorização)', () => {
   const q = () => buildWorld().uow.queries();
 
   it('lista os meus personagens', async () => {
-    expect(await listMyCharacters(q(), 'player-of-c1')).toEqual([{ id: 'c1', name: 'c1', position: { q: 0, r: 0 } }]);
+    expect(await listMyCharacters(q(), 'player-of-c1')).toEqual([{ id: 'c1', name: 'c1', position: { q: 0, r: 0 }, level: 0 }]);
   });
 
   it('só o dono vê o estado do personagem', async () => {

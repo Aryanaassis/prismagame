@@ -15,10 +15,20 @@ export interface CharacterSkill {
   readonly isLocked: boolean;
 }
 
+/** 0 superfície, −1 caverna (spec 009). */
+export type Level = 0 | -1;
+
+/** Um hexágono num nível. */
+export interface Place extends Axial {
+  readonly level: Level;
+}
+
 export interface CharacterSummary {
   readonly id: string;
   readonly name: string;
   readonly position: Axial;
+  /** Nível onde está (spec 009). Ausente em servidores anteriores: superfície. */
+  readonly level?: Level;
 }
 
 export interface ActiveJob {
@@ -33,6 +43,9 @@ export interface ActiveJob {
   /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
   readonly startedAt?: number;
   readonly completesAt: number;
+  /** Caminhada (spec 009): o destino e a chegada; null nas outras ações. `target` é o passo em curso. */
+  readonly destination?: Place | null;
+  readonly arrivesAt?: number | null;
 }
 
 export type Quality = 'COMMON' | 'EXCELLENT' | 'MASTERWORK';
@@ -122,6 +135,8 @@ export interface Tile {
 
 export interface Viewport {
   readonly center: Axial;
+  /** Nível dos hexágonos (spec 009): o do personagem. Ausente em servidores anteriores: superfície. */
+  readonly level?: Level;
   readonly radius: number;
   readonly tiles: readonly Tile[];
 }
@@ -185,6 +200,8 @@ export interface CatalogObject {
   readonly id: string;
   readonly name: string;
   readonly blocks: boolean;
+  /** Entrada de caverna: liga os dois níveis (spec 009). */
+  readonly linksLevels?: boolean;
 }
 
 export interface Catalog {
@@ -195,6 +212,8 @@ export interface Catalog {
   readonly objects?: readonly CatalogObject[];
   /** Tempo base de um passo; a duração efetiva é a calculada pelo servidor. */
   readonly moveTimeMs: number;
+  /** Descer ou subir por uma entrada de caverna (spec 009). Ausente em servidores anteriores. */
+  readonly climbTimeMs?: number;
   /** Receitas e regras de criação (spec 005). Opcionais: servidores anteriores à Forja não mandam. */
   readonly recipes?: readonly CatalogRecipe[];
   readonly craftRules?: CraftRules;
@@ -202,7 +221,7 @@ export interface Catalog {
   readonly creatures?: readonly CatalogCreature[];
 }
 
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
 
 export interface GameEvent {
   readonly eventId: number;

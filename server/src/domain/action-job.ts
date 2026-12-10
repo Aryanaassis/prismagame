@@ -3,13 +3,16 @@
  * Ref: Manifesto Cap. II Art. 2 ("Criação do Job", "Execução", "Resolução"); docs/central-system.md §5.
  *
  *   PENDING ──claim──▶ RESOLVING ──▶ DONE
- *      └──────────────────────────▶ CANCELLED
+ *      ▲                   │
+ *      └──── rearma ───────┘        (caminhada, um passo por vez: spec 009 FR-004)
+ *   PENDING ou RESOLVING ──────────▶ CANCELLED
  */
 import type { HunterFighter } from './combat';
 import type { RecipeDefinition } from './content';
 import type { CreatureContent } from './game-content';
 import type { InventoryStack } from './craft';
 import type { Axial } from './hex';
+import type { Level, Place, WalkStep } from './walk';
 
 export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
@@ -28,6 +31,16 @@ export interface ActionJob {
   readonly craft?: CraftJobData;
   /** Só no HUNT: a criatura e o caçador da hora do início (spec 006 FR-003, FR-014); a resolução só simula. */
   readonly hunt?: HuntJobData;
+  /** Só no MOVE (spec 009 FR-004): o nível do passo em curso e o resto do caminho. Sem ele, um passo na superfície. */
+  readonly walk?: WalkJobData;
+}
+
+export interface WalkJobData {
+  /** Nível do `target` (o passo em curso). */
+  readonly level: Level;
+  /** Passos depois do em curso, com a duração de cada um. */
+  readonly rest: readonly WalkStep[];
+  readonly destination: Place;
 }
 
 export interface HuntJobData {
@@ -41,9 +54,10 @@ export interface CraftJobData {
   readonly consumed: readonly InventoryStack[];
 }
 
+// RESOLVING → PENDING: a caminhada rearmada para o passo seguinte (spec 009 FR-004).
 const ALLOWED: Readonly<Record<JobStatus, readonly JobStatus[]>> = {
   PENDING: ['RESOLVING', 'CANCELLED'],
-  RESOLVING: ['DONE', 'CANCELLED'],
+  RESOLVING: ['DONE', 'CANCELLED', 'PENDING'],
   DONE: [],
   CANCELLED: [],
 };

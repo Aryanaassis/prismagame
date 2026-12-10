@@ -117,3 +117,26 @@ describe('diário e notificações (spec 004 FR-011)', () => {
     expect(jobLabel({ jobId: 'j', type: 'CRAFT', resourceId: null, recipeId: 'nova', target: { q: 0, r: 0 }, completesAt: 1 }, catalog)).toBe('Criando nova');
   });
 });
+
+describe('caminhada no diário (spec 009 FR-007, FR-012)', () => {
+  const event = (eventId: number, type: GameEvent['type'], payload: GameEvent['payload']): GameEvent => ({ eventId, type, characterId: 'c', jobId: 'j', occurredAt: eventId, payload });
+
+  it('os passos não entram no diário nem notificam; partida e chegada, sim', () => {
+    const step = event(2, 'ACTION_PROGRESS', { at: { q: 1, r: 0, level: 0 }, to: { q: 3, r: 0, level: 0 } });
+    expect(journalEntry(step, null)).toBeNull();
+    const list = appendEvent([], event(1, 'ACTION_STARTED', { to: { q: 3, r: 0, level: 0 } }));
+    expect(appendEvent(list, step)).toBe(list);
+    expect(journalEntry(event(3, 'ACTION_COMPLETED', { to: { q: 3, r: 0, level: 0 } }), null)?.text).toBe('Chegou a Q 3, R 0');
+  });
+
+  it('caminhada interrompida por algo sólido', () => {
+    expect(journalEntry(event(4, 'ACTION_CANCELLED', { reason: 'PATH_BLOCKED' }), null)?.text).toBe('Ação cancelada: algo sólido surgiu no caminho');
+  });
+
+  it('rótulo da ação: o destino, não o passo; na caverna, avisa', () => {
+    const job = { jobId: 'j', type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, completesAt: 9 };
+    expect(jobLabel({ ...job, destination: { q: 3, r: -2, level: 0 } }, null)).toBe('Viajando para Q 3, R −2');
+    expect(jobLabel({ ...job, destination: { q: 3, r: -2, level: -1 } }, null)).toBe('Viajando para Q 3, R −2 (caverna)');
+    expect(jobLabel(job, null)).toBe('Viajando para Q 1, R 0');
+  });
+});

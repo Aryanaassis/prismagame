@@ -5,9 +5,10 @@ import type { InventoryStack } from '../../domain/craft';
 import type { CreatureContent } from '../../domain/game-content';
 import { depleteObject, type TileState } from '../../domain/gather';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
-import type { Axial } from '../../domain/hex';
+import { type Axial, hexesInRadius } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
-import type { CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { AreaTile, CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
 import { type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
@@ -32,6 +33,7 @@ export class MemoryGameStore implements GameStore {
       playerId: c.playerId,
       name: c.name,
       position: c.position,
+      level: 0,
       isOnline: c.isOnline,
       busyJobId: null,
       skills: [...c.skills],
@@ -67,9 +69,11 @@ export class MemoryGameStore implements GameStore {
     return ids.length;
   }
 
-  async moveCharacter(characterId: string, to: Axial): Promise<void> {
+  async moveCharacter(characterId: string, to: Axial, level: Level = 0): Promise<void> {
     this.beforeCall('moveCharacter');
-    this.requireCharacter(characterId).position = to;
+    const row = this.requireCharacter(characterId);
+    row.position = { q: to.q, r: to.r };
+    row.level = level;
   }
 
   async markAllOffline(): Promise<void> {
@@ -85,10 +89,22 @@ export class MemoryGameStore implements GameStore {
     return { ...record, tools: this.toolsOf(characterId) };
   }
 
-  async lockTile(coord: Axial): Promise<TileState | null> {
+  async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
     this.beforeCall('lockTile');
-    const tile = this.state.tiles[tileKey(coord)];
-    return tile ? { ...tile, object: tile.object ?? null } : null;
+    const tile = this.state.tiles[tileKey(coord, level)];
+    if (!tile) return null;
+    const { level: _level, ...state } = tile;
+    return { ...state, object: tile.object ?? null };
+  }
+
+  async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
+    this.beforeCall('readArea');
+    return levels.flatMap((level) =>
+      hexesInRadius(center, radius).flatMap((coord) => {
+        const t = this.state.tiles[tileKey(coord, level)];
+        return t ? [{ q: coord.q, r: coord.r, level, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null }] : [];
+      }),
+    );
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
@@ -120,6 +136,27 @@ export class MemoryGameStore implements GameStore {
     const claimed: ActionJob = { ...job, status: 'RESOLVING' };
     this.state.jobs[jobId] = claimed;
     return claimed;
+  }
+
+  async findJob(jobId: string): Promise<ActionJob | null> {
+    this.beforeCall('findJob');
+    return this.state.jobs[jobId] ?? null;
+  }
+
+  async rearmJob(jobId: string, next: Pick<ActionJob, 'target' | 'completesAt' | 'walk'>): Promise<void> {
+    this.beforeCall('rearmJob');
+    const job = this.state.jobs[jobId];
+    if (!job || job.status !== 'RESOLVING') throw new Error(`só se rearma job em resolução: ${jobId}`);
+    this.state.jobs[jobId] = { ...job, ...next, status: 'PENDING' };
+  }
+
+  async redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean> {
+    this.beforeCall('redirectWalk');
+    // a memória serializa as transações: nada resolve o job ao mesmo tempo
+    const job = this.state.jobs[jobId];
+    if (!job || job.status !== 'PENDING') return false;
+    this.state.jobs[jobId] = { ...job, walk };
+    return true;
   }
 
   async finishJob(jobId: string, status: 'DONE' | 'CANCELLED'): Promise<void> {

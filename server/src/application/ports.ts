@@ -9,6 +9,7 @@ import type { InventoryStack } from '../domain/craft';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
+import type { Level, Place } from '../domain/walk';
 import type { CharacterSkill } from '../domain/skills';
 import type { AuditEntry } from './admin-ports';
 
@@ -27,6 +28,14 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly isOnline: boolean;
   /** Vida gravada (spec 006 FR-006); a atual sai de `healthAt` com a hora. */
   readonly health: HealthSnapshot;
+  /** Nível em que está: 0 superfície, −1 caverna (spec 009 FR-008). */
+  readonly level: Level;
+}
+
+/** Um hexágono lido para o caminho (spec 009 FR-002): sem trava, nos dois níveis. */
+export interface AreaTile extends Place {
+  readonly terrain: string;
+  readonly object: string | null;
 }
 
 export interface GatherApplication {
@@ -62,7 +71,8 @@ export interface NewCharacter {
   readonly isOnline: boolean;
 }
 
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
+/** ACTION_PROGRESS: um passo da caminhada (spec 009 FR-007). */
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';
 
 export interface GameEvent {
   readonly type: GameEventType;
@@ -96,7 +106,8 @@ export interface GameStore {
   setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void>;
   /** Presença (Cap. II: "vivo e online?"): marca todos os personagens do jogador. */
   setPlayerOnline(playerId: string, isOnline: boolean): Promise<void>;
-  moveCharacter(characterId: string, to: Axial): Promise<void>;
+  /** Põe o personagem no hexágono, no nível dado (padrão: superfície). */
+  moveCharacter(characterId: string, to: Axial, level?: Level): Promise<void>;
   /** Boot: nenhuma conexão sobrevive a um reinício; zera presença órfã. */
   markAllOffline(): Promise<void>;
   /**
@@ -107,7 +118,10 @@ export interface GameStore {
    */
   deleteCharactersOf(playerId: string): Promise<number>;
   lockCharacter(characterId: string): Promise<CharacterRecord | null>;
-  lockTile(coord: Axial): Promise<TileState | null>;
+  /** O hexágono no nível dado (padrão: superfície, spec 009 FR-008). */
+  lockTile(coord: Axial, level?: Level): Promise<TileState | null>;
+  /** Hexágonos dos níveis pedidos a até `radius` de `center`, sem trava (caminho, spec 009 FR-002). */
+  readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]>;
   getResource(resourceId: string): Promise<ResourceDefinition | null>;
   insertJob(job: ActionJob): Promise<void>;
   setCharacterBusy(characterId: string, jobId: string | null): Promise<void>;
@@ -115,7 +129,18 @@ export interface GameStore {
   setHealth(characterId: string, current: number, updatedAt: number): Promise<void>;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
+  /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */
+  findJob(jobId: string): Promise<ActionJob | null>;
   finishJob(jobId: string, status: Extract<JobStatus, 'DONE' | 'CANCELLED'>): Promise<void>;
+  /**
+   * Rearma a caminhada para o passo seguinte (spec 009 FR-004): RESOLVING → PENDING com o novo alvo, hora e resto.
+   */
+  rearmJob(jobId: string, next: Pick<ActionJob, 'target' | 'completesAt' | 'walk'>): Promise<void>;
+  /**
+   * Troca o resto da caminhada (mudar de destino, FR-006), só se o job está PENDING e ninguém o resolve agora.
+   * false: o passo está sendo resolvido neste instante (o cliente tenta de novo).
+   */
+  redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean>;
   applyGather(application: GatherApplication): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
   /** Criatura vigente do conteúdo (spec 006 FR-001); desconhecida é null. */
@@ -157,6 +182,8 @@ export interface CharacterSummary {
   readonly id: string;
   readonly name: string;
   readonly position: Axial;
+  /** 0 superfície, −1 caverna (spec 009 FR-008). */
+  readonly level: Level;
 }
 
 export interface ActiveJobView {
@@ -171,6 +198,9 @@ export interface ActiveJobView {
   /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
   readonly startedAt: number;
   readonly completesAt: number;
+  /** Caminhada (spec 009 FR-012): o destino e a chegada; null nas outras ações. */
+  readonly destination: Place | null;
+  readonly arrivesAt: number | null;
 }
 
 export interface CharacterView extends CharacterSummary {
@@ -235,6 +265,8 @@ export interface CatalogObject {
   readonly id: string;
   readonly name: string;
   readonly blocks: boolean;
+  /** Entrada de caverna: liga os dois níveis (spec 009 FR-009). */
+  readonly linksLevels?: boolean;
 }
 
 export interface CatalogBiome {
@@ -250,6 +282,6 @@ export interface GameQueries {
   catalog(): Promise<Catalog>;
   listCharacters(playerId: string): Promise<CharacterSummary[]>;
   getCharacter(characterId: string): Promise<CharacterView | null>;
-  /** Hexágonos existentes a até `radius` passos de `center`, ordenados por (q, r). */
-  tilesInRadius(center: Axial, radius: number): Promise<TileView[]>;
+  /** Hexágonos existentes do nível a até `radius` passos de `center`, ordenados por (q, r). */
+  tilesInRadius(center: Axial, radius: number, level?: Level): Promise<TileView[]>;
 }

@@ -41,6 +41,14 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <path d={`M${-0.35 * s},${0.1 * s} L${-0.05 * s},${-0.1 * s} L${0.3 * s},${0.05 * s}`} stroke={ORE} strokeWidth={2.5} fill="none" />
     </>
   ),
+  // boca escura com borda de pedra e degraus: dá para pisar (spec 009 FR-009)
+  ENTRANCE: (s) => (
+    <>
+      <ellipse rx={0.5 * s} ry={0.34 * s} fill={STONE} stroke={STONE_DARK} strokeWidth={1.5} />
+      <ellipse rx={0.36 * s} ry={0.22 * s} cy={0.03 * s} fill="#121010" />
+      <path d={`M${-0.16 * s},${-0.06 * s} H${0.16 * s} M${-0.12 * s},${0.04 * s} H${0.12 * s} M${-0.08 * s},${0.13 * s} H${0.08 * s}`} stroke="#3d3935" strokeWidth={1.5} />
+    </>
+  ),
 };
 
 /** Objeto fora da tabela: um losango neutro, para o hexágono não parecer vazio. */

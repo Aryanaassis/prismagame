@@ -26,7 +26,13 @@ const SEED: MemoryWorldSeed = {
     characterSeed(C2, { playerId: uuid(902) }),
     characterSeed(C3, { playerId: uuid(903) }),
   ],
-  tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } }],
+  tiles: [
+    { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 10 } },
+    // a caverna embaixo (spec 009): o mesmo (q, r) em outro nível; e um hexágono fora do raio 1
+    { coord: { q: 0, r: 0 }, level: -1, terrain: 'CAVE_STONE', object: 'ENTRANCE', resources: {} },
+    { coord: { q: 1, r: 0 }, level: -1, terrain: 'CAVE_STONE', object: 'ROCK', resources: { stone: 3 } },
+    { coord: { q: 3, r: 0 }, terrain: 'PLAINS', resources: {} },
+  ],
   resources: [WOOD],
   items: { 'primitive-axe': { weightGrams: 2000, toolTag: 'axe' }, wood: { weightGrams: 1000 } },
   recipes: [ROUGH_AXE],
@@ -131,9 +137,39 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect((await tx((s) => s.lockCharacter(C1)))?.isOnline).toBe(false);
     });
 
-    it('moveCharacter atualiza a posição', async () => {
+    it('moveCharacter atualiza a posição; sem nível, é a superfície', async () => {
       await tx((s) => s.moveCharacter(C1, { q: 1, r: -1 }));
-      expect((await tx((s) => s.lockCharacter(C1)))?.position).toEqual({ q: 1, r: -1 });
+      expect(await tx((s) => s.lockCharacter(C1))).toMatchObject({ position: { q: 1, r: -1 }, level: 0 });
+      await tx((s) => s.moveCharacter(C1, { q: 0, r: 0 }, -1));
+      expect(await tx((s) => s.lockCharacter(C1))).toMatchObject({ position: { q: 0, r: 0 }, level: -1 });
+    });
+
+    it('níveis (spec 009 FR-008): lockTile lê o nível pedido; readArea traz os níveis pedidos no raio, sem trava', async () => {
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }, -1))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'ENTRANCE', resources: {} });
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.terrain).toBe('FOREST');
+      expect(await tx((s) => s.lockTile({ q: 3, r: 0 }, -1))).toBeNull();
+      expect(await tx((s) => s.readArea({ q: 0, r: 0 }, 1, [0]))).toEqual([{ q: 0, r: 0, level: 0, terrain: 'FOREST', object: null }]);
+      const area = await tx((s) => s.readArea({ q: 0, r: 0 }, 1, [0, -1]));
+      expect([...area].sort((a, b) => a.level - b.level || a.q - b.q)).toEqual([
+        { q: 0, r: 0, level: -1, terrain: 'CAVE_STONE', object: 'ENTRANCE' },
+        { q: 1, r: 0, level: -1, terrain: 'CAVE_STONE', object: 'ROCK' },
+        { q: 0, r: 0, level: 0, terrain: 'FOREST', object: null },
+      ]);
+    });
+
+    it('caminhada (spec 009 FR-004, FR-006): o job guarda o resto; rearma de RESOLVING para PENDING; muda de destino só PENDING', async () => {
+      const walk = { level: 0 as const, rest: [{ q: 2, r: 0, level: 0 as const, durationMs: 700 }], destination: { q: 2, r: 0, level: 0 as const } };
+      await tx((s) => s.insertJob(job({ id: uuid(801), type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, walk })));
+      expect(await tx((s) => s.findJob(uuid(801)))).toMatchObject({ status: 'PENDING', walk });
+      expect(await tx((s) => s.findJob(uuid(899)))).toBeNull();
+      const longer = { ...walk, rest: [...walk.rest, { q: 3, r: 0, level: 0 as const, durationMs: 700 }], destination: { q: 3, r: 0, level: 0 as const } };
+      expect(await tx((s) => s.redirectWalk(uuid(801), longer))).toBe(true);
+      await tx((s) => s.claimDueJob(uuid(801), 99_999_999));
+      expect(await tx((s) => s.redirectWalk(uuid(801), walk))).toBe(false);
+      const next = { target: { q: 2, r: 0 }, completesAt: 5_000, walk: { ...longer, rest: longer.rest.slice(1) } };
+      await tx((s) => s.rearmJob(uuid(801), next));
+      expect(await tx((s) => s.findJob(uuid(801)))).toMatchObject({ status: 'PENDING', ...next });
+      await expect(tx((s) => s.rearmJob(uuid(801), next))).rejects.toThrow();
     });
 
     it('job de movimento persiste sem recurso', async () => {

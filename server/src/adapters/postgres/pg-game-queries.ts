@@ -2,6 +2,9 @@
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
+import type { WalkJobData } from '../../domain/action-job';
+import { arrivalAt } from '../../domain/movement';
+import type { Level } from '../../domain/walk';
 import type { SqlDatabase } from './sql';
 import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
 import type { AttributeId } from '../../domain/combat';
@@ -25,6 +28,7 @@ interface CharacterViewRow {
   player_id: string;
   q_coord: number;
   r_coord: number;
+  level: number;
   is_online: boolean;
   inventory_weight_current: number;
   inventory_weight_max: number;
@@ -40,6 +44,7 @@ interface CharacterViewRow {
   job_r: number | null;
   started_ms: string | null;
   completes_ms: string | null;
+  walk: WalkJobData | null;
 }
 
 export class PgGameQueries implements GameQueries {
@@ -79,19 +84,19 @@ export class PgGameQueries implements GameQueries {
 
   listCharacters(playerId: string): Promise<CharacterSummary[]> {
     return this.db.transaction(async (tx) => {
-      const { rows } = await tx.query<{ id: string; char_name: string; q_coord: number; r_coord: number }>(
-        'SELECT id, char_name, q_coord, r_coord FROM characters WHERE player_id = $1 ORDER BY created_at, id',
+      const { rows } = await tx.query<{ id: string; char_name: string; q_coord: number; r_coord: number; level: number }>(
+        'SELECT id, char_name, q_coord, r_coord, level FROM characters WHERE player_id = $1 ORDER BY created_at, id',
         [playerId],
       );
-      return rows.map((r) => ({ id: r.id, name: r.char_name, position: { q: r.q_coord, r: r.r_coord } }));
+      return rows.map((r) => ({ id: r.id, name: r.char_name, position: { q: r.q_coord, r: r.r_coord }, level: r.level as Level }));
     });
   }
 
   getCharacter(characterId: string): Promise<CharacterView | null> {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
-        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
-                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.q_coord AS job_q, j.r_coord AS job_r,
+        `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
@@ -114,17 +119,16 @@ export class PgGameQueries implements GameQueries {
     });
   }
 
-  tilesInRadius(center: Axial, radius: number): Promise<TileView[]> {
+  tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
     return this.db.transaction(async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
-      // Superfície (nível 0), a única com personagens até a spec 009 (spec 008 FR-009).
       const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
         `SELECT q_coord, r_coord, terrain_type, object_id, resources FROM hex_tiles
-          WHERE level = 0 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
+          WHERE level = $4 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
-        [center.q, center.r, radius],
+        [center.q, center.r, radius, level],
       );
       return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, terrain: r.terrain_type, object: r.object_id, resources: r.resources }));
     });
@@ -141,12 +145,13 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
   return {
     id: c.id,
     name: c.char_name,
     playerId: c.player_id,
     position: { q: c.q_coord, r: c.r_coord },
+    level: c.level as Level,
     isOnline: c.is_online,
     skills: skills.map((s): CharacterSkill => ({ skillId: s.skill_name, value: s.value, isLocked: s.is_locked })),
     inventory: totals,
@@ -156,4 +161,9 @@ function toView(
     health: toHealth(c),
     activeJob,
   };
+}
+
+/** Destino e chegada da caminhada (spec 009 FR-012). */
+function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null } {
+  return c.walk ? { destination: c.walk.destination, arrivesAt: arrivalAt(Number(c.completes_ms), c.walk.rest) } : { destination: null, arrivesAt: null };
 }

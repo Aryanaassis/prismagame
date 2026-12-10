@@ -82,14 +82,14 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         await s.insertJob({ id: J1, characterId: C1, type: 'HUNT', resourceId: null, target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 10, completesAt: 20, hunt });
         await s.setCharacterBusy(C1, J1);
       });
-      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'HUNT', resourceId: null, recipeId: null, creatureId: 'wild-boar', target: { q: 0, r: 0 }, startedAt: 10, completesAt: 20 });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'HUNT', resourceId: null, recipeId: null, creatureId: 'wild-boar', target: { q: 0, r: 0 }, startedAt: 10, completesAt: 20, destination: null, arrivesAt: null });
     });
 
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);
       expect(mine.map((c) => c.id).sort()).toEqual([C1, C2]);
-      expect(mine.find((c) => c.id === C1)).toEqual({ id: C1, name: expect.any(String), position: { q: 1, r: -1 } });
+      expect(mine.find((c) => c.id === C1)).toEqual({ id: C1, name: expect.any(String), position: { q: 1, r: -1 }, level: 0 });
       expect(await queries.listCharacters('00000000-0000-4000-8000-000000000999')).toEqual([]);
     });
 
@@ -99,6 +99,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         id: C1,
         playerId: P1,
         position: { q: 1, r: -1 },
+        level: 0,
         isOnline: true,
         skills: [{ skillId: 'woodcutting', value: 100, isLocked: false }],
         inventory: { 'primitive-axe': 1, wood: 3 },
@@ -114,7 +115,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
         await s.insertJob({ id: J1, characterId: C1, type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, status: 'PENDING', createdAt: 1_000, completesAt: 7_000 });
         await s.setCharacterBusy(C1, J1);
       });
-      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', recipeId: null, creatureId: null, target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000 });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'GATHER', resourceId: 'wood', recipeId: null, creatureId: null, target: { q: 0, r: 0 }, startedAt: 1_000, completesAt: 7_000, destination: null, arrivesAt: null });
       // job CRAFT: o cliente vê qual receita está em criação (spec 005 FR-011)
       const J2 = '00000000-0000-4000-8000-0000000000f2';
       await uow.run(async (s) => {

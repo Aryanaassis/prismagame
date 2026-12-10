@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -186,7 +186,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
   return {
     gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
-    move: (target: Axial) => command((id) => api.move(id, target)),
+    move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };

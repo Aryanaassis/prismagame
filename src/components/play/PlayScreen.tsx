@@ -14,7 +14,7 @@ import { introTarget } from '@/lib/game-client/journey';
 import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
 import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
 import { HexMap, terrainLabel } from './HexMap';
-import { actionProgress, locationText } from '@/lib/game-client/view-model';
+import { actionProgress, jobEndsAt, locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
 
@@ -70,7 +70,7 @@ function SidePanes(props: SidePanesProps) {
             catalog={catalog}
             hunts={session.hunts}
             onGather={(id) => void session.gather(id, current.coord)}
-            onMove={(t) => void session.move(t.coord)}
+            onMove={(t, level) => void session.move(t.coord, level)}
             onHunt={(id) => void session.hunt(id)}
           />
         ) : (
@@ -109,18 +109,29 @@ interface WorldProps {
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
   const { onMap, character, tiles, selected, onSelect, intro } = props;
+  const job = character.activeJob;
+  const level = character.level ?? 0;
+  const destination = job?.destination && job.destination.level === level ? job.destination : null;
+  // andando, a câmera segue o personagem; ao trocar de nível, recentra (spec 009 FR-012)
+  const homeKey = destination ? `${character.id}@${character.position.q},${character.position.r}` : `${character.id}@${level}`;
   return (
     <section
       aria-label="Mundo"
-      className={`${onMap ? 'flex' : 'hidden'} min-h-[45%] flex-1 rounded-lg lg:min-h-0 border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
+      className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg lg:min-h-0 border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
     >
+      {level === -1 ? (
+        <span data-testid="map-level" className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 font-headline text-xs text-amber-100">
+          Caverna
+        </span>
+      ) : null}
       <HexMap
         tiles={tiles}
         position={character.position}
         selected={selected}
         onSelect={onSelect}
-        homeKey={character.id}
+        homeKey={homeKey}
         journey={intro ? { target: introTarget(tiles, character.position) } : null}
+        destination={destination}
       />
     </section>
   );
@@ -130,7 +141,7 @@ function World(props: WorldProps) {
 function jobProgress(character: CharacterState, now: number): number | null {
   const job = character.activeJob;
   if (!job || job.startedAt === undefined) return null;
-  return actionProgress(job.startedAt, job.completesAt, now);
+  return actionProgress(job.startedAt, jobEndsAt(job), now);
 }
 
 /** O hexágono selecionado como está agora no viewport; null se saiu dele (depois de mover). */
@@ -151,7 +162,7 @@ function GameView({ session }: { session: GameSession }) {
   // Tela única (DEC-55): celular = coluna (status, conteúdo, barra); desktop = grade com o mapa à esquerda e o painel
   // de uma tela por vez à direita. `lg:contents` faz do mapa e do painel células da grade no desktop.
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_360px]">
       <StatusBar
         name={character.name}
         location={locationText(character.position, viewport.tiles, terrainLabel)}
