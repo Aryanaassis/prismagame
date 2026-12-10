@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { ClanScreen } from '../ClanScreen';
 import type { ClanScreenData } from '@/lib/game-client/protocol';
 
-const NONE: ClanScreenData = { clan: null, rank: null, invitations: [{ clanId: 'k2', name: 'Arqueiros', tag: 'ARQ' }] };
+const NONE: ClanScreenData = { clan: null, rankId: null, invitations: [{ clanId: 'k2', name: 'Arqueiros', tag: 'ARQ' }] };
 const ORLA: ClanScreenData = {
-  rank: 'LEADER',
+  rankId: 0,
   invitations: [],
   clan: {
     id: 'k1',
@@ -13,9 +13,15 @@ const ORLA: ClanScreenData = {
     description: 'Protegemos a orla',
     motd: '',
     createdAt: 0,
+    ranks: [
+      { id: 0, name: 'Líder', perms: 511 },
+      { id: 1, name: 'Oficial', perms: 15 },
+      { id: 2, name: 'Membro', perms: 0 },
+    ],
+    defaultRank: 2,
     members: [
-      { characterId: 'eu', name: 'Aventureira', rank: 'LEADER', joinedAt: 0, isOnline: true, busy: false },
-      { characterId: 'b', name: 'Bruna', rank: 'MEMBER', joinedAt: 0, isOnline: false, busy: false },
+      { characterId: 'eu', name: 'Aventureira', rankId: 0, joinedAt: 0, isOnline: true, busy: false },
+      { characterId: 'b', name: 'Bruna', rankId: 2, joinedAt: 0, isOnline: false, busy: false },
     ],
     invites: [{ characterId: 'c', name: 'Caio' }],
   },
@@ -62,9 +68,19 @@ describe('ClanScreen (spec 021 FR-005)', () => {
     });
     const list = screen.getByRole('list', { name: 'Membros' });
     expect(within(list).getByText('Offline · desde 01/01/1970')).toBeInTheDocument();
-    expect(within(list).queryByRole('button', { name: /Aventureira/ })).toBeNull();
-    fireEvent.click(within(list).getByRole('button', { name: 'Promover Bruna' }));
-    expect(run).toHaveBeenCalledWith('manage', { characterId: 'b', action: 'PROMOTE' });
+    // clicar no membro abre o menu flutuante no ponto do clique
+    fireEvent.click(within(list).getByRole('button', { name: 'Membro Aventureira' }), { clientX: 50, clientY: 60 });
+    expect(screen.getByText('Nenhuma ação para você aqui.')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(within(list).getByRole('button', { name: 'Membro Bruna' }), { clientX: 50, clientY: 60 });
+    const menu = screen.getByRole('menu', { name: 'Bruna' });
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Tornar Oficial', 'Expulsar', 'Passar liderança']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Tornar Oficial' }));
+    expect(run).toHaveBeenCalledWith('manage', { characterId: 'b', action: 'SET_RANK', rankId: 1 });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(within(list).getByRole('button', { name: 'Membro Bruna' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Expulsar' }));
+    expect(run).toHaveBeenCalledWith('manage', { characterId: 'b', action: 'KICK' });
     fireEvent.change(screen.getByLabelText('Nome do personagem'), { target: { value: 'Caio' } });
     fireEvent.click(screen.getByRole('button', { name: 'Convidar' }));
     await waitFor(() => expect(run).toHaveBeenCalledWith('invite', { name: 'Caio' }));
@@ -73,7 +89,7 @@ describe('ClanScreen (spec 021 FR-005)', () => {
   });
 
   it('Membro sozinho: sem editar, sem convidar; sair desfaz; carregando antes da resposta', async () => {
-    const solo: ClanScreenData = { ...ORLA, rank: 'MEMBER', clan: { ...ORLA.clan!, motd: 'Oi', members: [ORLA.clan!.members[0]!] } };
+    const solo: ClanScreenData = { ...ORLA, rankId: 2, clan: { ...ORLA.clan!, motd: 'Oi', members: [ORLA.clan!.members[0]!] } };
     const { view } = setup(solo);
     expect(screen.getByText('Carregando o clã…')).toBeInTheDocument();
     await screen.findByText('Oi');
@@ -83,6 +99,41 @@ describe('ClanScreen (spec 021 FR-005)', () => {
       fireEvent.mouseDown(screen.getByRole('tab', { name: 'Membros (1)' }));
     });
     expect(screen.queryByLabelText('Nome do personagem')).toBeNull();
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ranks' }));
+    });
+    expect(screen.getByText('Só quem tem “Gerir ranks” muda a hierarquia.')).toBeInTheDocument();
     view.unmount();
+  });
+
+  it('Ranks (spec 022): o Líder renomeia, marca permissões, reordena, cria e apaga, e salva a lista de baixo', async () => {
+    const { act: run } = setup(ORLA);
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Ranks' }));
+    });
+    expect(within(screen.getByRole('list', { name: 'Hierarquia' })).getByText('Líder · tudo')).toBeInTheDocument();
+    const oficial = screen.getByRole('group', { name: 'Rank Oficial' });
+    fireEvent.change(within(oficial).getByLabelText('Nome do rank'), { target: { value: 'Capitão' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Capitão' })).getByLabelText('Diplomacia'));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo rank' }));
+    fireEvent.change(within(screen.getByRole('group', { name: 'Rank Novo rank' })).getByLabelText('Nome do rank'), { target: { value: 'Recrutador' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Recrutador' })).getByLabelText('Convidar'));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Recrutador' })).getByRole('button', { name: 'Subir' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Capitão' })).getByRole('button', { name: 'Subir' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Membro' })).getByRole('button', { name: 'Descer' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Capitão' })).getByLabelText('Expulsar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo rank' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Rank Novo rank' })).getByRole('button', { name: 'Apagar rank' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ranks' }));
+    await waitFor(() =>
+      expect(run).toHaveBeenCalledWith('ranks', {
+        ranks: [
+          { id: 1, name: 'Capitão', perms: 75 },
+          { name: 'Recrutador', perms: 1 },
+          { id: 2, name: 'Membro', perms: 0 },
+        ],
+      }),
+    );
   });
 });

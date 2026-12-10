@@ -4,7 +4,8 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
-import { type ClanActor, type ClanDeps, type ClanResult, answerInvite, cancelInvite, editClanTexts, foundClan, inviteToClan, leaveClan, manageMember } from '../../application/clans';
+import type { MemberAction, RankInput } from '../../domain/clan';
+import { type ClanActor, type ClanDeps, type ClanResult, answerInvite, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember } from '../../application/clans';
 import type { GameQueries } from '../../application/ports';
 import { statusForReason } from './errors';
 import { characterParams } from './schemas';
@@ -19,6 +20,7 @@ export interface ClanRouteDeps {
 type Params = { characterId: string };
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } as const;
 const TEXT = { type: 'string', maxLength: 2000 } as const;
+const RANK_ID = { type: 'integer', minimum: 0, maximum: 32767 } as const;
 const body = (properties: Record<string, object>, required: readonly string[]) => ({ type: 'object', additionalProperties: false, required, properties }) as const;
 
 const SCHEMAS = {
@@ -26,7 +28,17 @@ const SCHEMAS = {
   invite: body({ name: { type: 'string', minLength: 1, maxLength: 200 } }, ['name']),
   target: body({ characterId: ID }, ['characterId']),
   clan: body({ clanId: ID }, ['clanId']),
-  manage: body({ characterId: ID, action: { type: 'string', enum: ['KICK', 'PROMOTE', 'DEMOTE', 'TRANSFER'] } }, ['characterId', 'action']),
+  manage: body({ characterId: ID, action: { type: 'string', enum: ['KICK', 'SET_RANK', 'TRANSFER'] }, rankId: RANK_ID }, ['characterId', 'action']),
+  ranks: body(
+    {
+      ranks: {
+        type: 'array',
+        maxItems: 10,
+        items: body({ id: RANK_ID, name: { type: 'string', maxLength: 100 }, perms: { type: 'integer', minimum: 0, maximum: 65535 } }, ['name', 'perms']),
+      },
+    },
+    ['ranks'],
+  ),
   texts: body({ description: TEXT, motd: TEXT }, []),
 };
 
@@ -61,6 +73,9 @@ export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): v
   command<{ clanId: string }>('accept', SCHEMAS.clan, (who, b) => answerInvite(deps.game, { ...who, clanId: b.clanId, accept: true }));
   command<{ clanId: string }>('decline', SCHEMAS.clan, (who, b) => answerInvite(deps.game, { ...who, clanId: b.clanId, accept: false }));
   command<unknown>('leave', null, (who) => leaveClan(deps.game, who));
-  command<{ characterId: string; action: 'KICK' | 'PROMOTE' | 'DEMOTE' | 'TRANSFER' }>('manage', SCHEMAS.manage, (who, b) => manageMember(deps.game, { ...who, action: b.action, targetCharacterId: b.characterId }));
+  command<{ characterId: string; action: MemberAction; rankId?: number }>('manage', SCHEMAS.manage, (who, b) =>
+    manageMember(deps.game, { ...who, action: b.action, targetCharacterId: b.characterId, ...(b.rankId === undefined ? {} : { rankId: b.rankId }) }),
+  );
+  command<{ ranks: RankInput[] }>('ranks', SCHEMAS.ranks, (who, b) => editRanks(deps.game, { ...who, ranks: b.ranks }));
   command<{ description?: string; motd?: string }>('texts', SCHEMAS.texts, (who, b) => editClanTexts(deps.game, { ...who, ...b }));
 }

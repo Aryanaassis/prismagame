@@ -80,6 +80,26 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Você ainda não tem personagens.')).toBeInTheDocument();
   });
 
+  it('desktop (direção do PO): o menu do hexágono flutua junto do mouse; Esc fecha e devolve ao painel', () => {
+    const media = { matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() };
+    window.matchMedia = jest.fn(() => media) as unknown as typeof window.matchMedia;
+    try {
+      const s = session();
+      render(<PlayScreen session={s} />);
+      fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'), { clientX: 300, clientY: 200 });
+      const panel = screen.getByRole('dialog', { name: 'Ações do hexágono' });
+      expect(panel).toHaveStyle({ left: '308px', top: '200px' });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Coletar Madeira' }));
+      expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 0 });
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Ações do hexágono' })).toBeNull();
+      // fechado o flutuante, o menu continua no painel ao lado
+      expect(screen.getByRole('button', { name: 'Coletar Madeira' })).toBeInTheDocument();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
   it('jogo: mapa, inventário com nomes e peso, skills e menu contextual', () => {
     const s = session();
     render(<PlayScreen session={s} />);

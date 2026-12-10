@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
@@ -7,6 +7,7 @@ import type { Axial, CharacterState, Portal, Tile } from '@/lib/game-client/prot
 import { exploreOption, portalName } from '@/lib/game-client/portals';
 import { merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
 import { ClanScreen } from './ClanScreen';
+import { FloatingPanel, type MenuPoint } from './FloatingMenu';
 import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
@@ -53,6 +54,9 @@ interface SidePanesProps {
   journal: readonly JournalEntry[];
   now: number;
   overview: Overview;
+  /** Desktop: onde o hexágono foi clicado; o menu dele flutua ali (direção do PO). Null: o menu fica no painel. */
+  menuAt: MenuPoint | null;
+  onCloseMenu(): void;
 }
 
 type Overview = ReturnType<typeof useOverview>;
@@ -64,36 +68,22 @@ type Overview = ReturnType<typeof useOverview>;
  * para 28 px durante a caçada. Em celular alto e no desktop o painel cabe inteiro e não rola.
  */
 function SidePanes(props: SidePanesProps) {
-  const { screen, session, character, current, journal, now, overview } = props;
+  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu } = props;
   const { catalog } = session;
   const onMap = screen === 'map';
+  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} /> : null;
   return (
     <aside className={`flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
       <div data-testid="pane-map" className={paneClass(screen, 'map')}>
         <ActiveActions character={character} catalog={catalog} now={now} />
         {overview.scale !== 'local' ? (
           <CellPanel scale={overview.scale} cell={overview.cell} catalog={catalog} />
-        ) : current && catalog ? (
-          <TileMenu
-            tile={current}
-            character={character}
-            catalog={catalog}
-            hunts={session.hunts}
-            now={now}
-            onGather={(id) => void session.gather(id, current.coord)}
-            onMove={(t, level) => void session.move(t.coord, level)}
-            onHunt={(id) => void session.hunt(id)}
-            onBuild={(id) => void session.build(id, current.coord)}
-            explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
-            onExplore={(id) => void session.explore(id)}
-            onProspect={() => void session.prospect(current.coord)}
-            onTerraform={() => void session.terraform()}
-            dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
-            trade={merchantOption(current.coord, character, catalog)} onTrade={(request) => void session.trade(request)}
-            onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
-          />
+        ) : tileMenu && menuAt && onMap ? (
+          <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-[340px] overflow-y-auto">
+            {tileMenu}
+          </FloatingPanel>
         ) : (
-          <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
+          tileMenu ?? <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
         )}
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
@@ -102,6 +92,59 @@ function SidePanes(props: SidePanesProps) {
       <OtherPanes screen={screen} session={session} character={character} journal={journal} />
     </aside>
   );
+}
+
+/** O menu do hexágono selecionado, com as ações ligadas à sessão. */
+function TileActions({ session, character, current, now }: { session: GameSession; character: CharacterState; current: Tile; now: number }) {
+  const { catalog } = session;
+  if (!catalog) return null;
+  return (
+    <TileMenu
+      tile={current}
+      character={character}
+      catalog={catalog}
+      hunts={session.hunts}
+      now={now}
+      onGather={(id) => void session.gather(id, current.coord)}
+      onMove={(t, level) => void session.move(t.coord, level)}
+      onHunt={(id) => void session.hunt(id)}
+      onBuild={(id) => void session.build(id, current.coord)}
+      explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
+      onExplore={(id) => void session.explore(id)}
+      onProspect={() => void session.prospect(current.coord)}
+      onTerraform={() => void session.terraform()}
+      dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
+      trade={merchantOption(current.coord, character, catalog)}
+      onTrade={(request) => void session.trade(request)}
+      onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
+    />
+  );
+}
+
+/** Desktop (≥1024 px, o `lg` da grade): lá o menu do hexágono flutua junto do mouse; no celular fica no painel. */
+function useDesktop(): boolean {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setDesktop(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  return desktop;
+}
+
+/** Selecionar um hexágono; no desktop, guarda o ponto do clique para o menu flutuar ali. */
+function useTileMenu(setSelected: (tile: Tile) => void) {
+  const [at, setAt] = useState<MenuPoint | null>(null);
+  const desktop = useDesktop();
+  const close = useCallback(() => setAt(null), []);
+  const select = (tile: Tile, point?: MenuPoint) => {
+    setSelected(tile);
+    setAt(desktop && point ? point : null);
+  };
+  return { at, close, select };
 }
 
 /** As telas que não dependem do hexágono: Skills, Clã (spec 021), Diário e Conta. */
@@ -134,7 +177,7 @@ interface WorldProps {
   character: CharacterState;
   tiles: readonly Tile[];
   selected: Axial | null;
-  onSelect(tile: Tile): void;
+  onSelect(tile: Tile, at?: MenuPoint): void;
   /** Primeiro olhar da Jornada Inaugural (FR-016). */
   intro: boolean;
   overview: Overview;
@@ -199,6 +242,7 @@ const NO_CHARACTER = { position: { q: 0, r: 0 }, level: 0 } as CharacterState;
 
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
+  const menu = useTileMenu(setSelected);
   const [screen, setScreen] = useState<Screen>('map');
   const now = useNow();
   const { character, viewport, catalog, events } = session;
@@ -222,8 +266,8 @@ function GameView({ session }: { session: GameSession }) {
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
       <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} />
-        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} />
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} />
       </div>
       <BottomNav screen={screen} onChange={setScreen} attention={journey} />
       <Notifications entries={journal} />

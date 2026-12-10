@@ -1,10 +1,8 @@
 /**
- * Clãs básicos (spec 021; Manifesto II 1.6, III 2.4, VI Fase II): nome e tag únicos, um clã por personagem, três ranks
- * e a tabela de quem pode o quê. Regras puras; os casos de uso só leem o banco e aplicam.
+ * Clãs (spec 021; spec 022; Manifesto II 1.6, III 2.4, VI Fase II): nome e tag únicos, um clã por personagem, ranks
+ * próprios com permissões finas e a hierarquia. Regras puras; os casos de uso só leem o banco e aplicam.
  */
 import { characterNameKey, characterNameSkeleton, normalizeCharacterName, validateCharacterName } from './identity';
-
-export type ClanRank = 'LEADER' | 'OFFICER' | 'MEMBER';
 
 export interface ClanRules {
   /** Taxa de fundação: sumidouro de moeda (DEC-82). */
@@ -31,7 +29,9 @@ export type ClanRejection =
   | 'ALREADY_INVITED'
   | 'TOO_MANY_INVITES'
   | 'NO_INVITE'
-  | 'LEADER_MUST_TRANSFER';
+  | 'LEADER_MUST_TRANSFER'
+  | 'INVALID_RANKS'
+  | 'TOO_MANY_RANKS';
 
 export interface ClanIdentity {
   readonly name: string;
@@ -57,32 +57,123 @@ export function clanText(raw: string, max: number): string | null {
   return [...text].length <= max ? text : null;
 }
 
-export type ClanAction = 'INVITE' | 'KICK' | 'PROMOTE' | 'DEMOTE' | 'TRANSFER' | 'EDIT_DESCRIPTION' | 'EDIT_MOTD';
+/**
+ * Spec 022 (DEC-83): cada clã define até 10 ranks com nome livre e permissões finas. A ordem da lista é a hierarquia
+ * (o índice 0 manda mais). O rank 0 é o do Fundador (o Líder): tem tudo, não muda e não sai do topo. As permissões
+ * cabem num inteiro (um bit cada), gravado assim no banco e no protocolo.
+ */
+export const CLAN_PERMISSIONS = ['INVITE', 'ACCEPT_APPLICATIONS', 'KICK', 'EDIT_MOTD', 'EDIT_TEXTS', 'CIRCULAR', 'DIPLOMACY', 'MANAGE_RANKS', 'TREASURY'] as const;
+export type ClanPermission = (typeof CLAN_PERMISSIONS)[number];
+export const permissionBit = (p: ClanPermission): number => 1 << CLAN_PERMISSIONS.indexOf(p);
+export const ALL_PERMISSIONS = (1 << CLAN_PERMISSIONS.length) - 1;
+export const bitsOf = (...ps: readonly ClanPermission[]): number => ps.reduce((acc, p) => acc | permissionBit(p), 0);
+
+export const FOUNDER_RANK = 0;
+export const MAX_RANKS = 10;
+const RANK_NAME_MAX = 30;
+
+export interface ClanRankDef {
+  readonly id: number;
+  readonly name: string;
+  readonly perms: number;
+}
+
+/** Os ranks de um clã: a lista ordenada e o rank de quem entra. */
+export interface ClanRanks {
+  readonly ranks: readonly ClanRankDef[];
+  readonly defaultRank: number;
+}
+
+/** Os três ranks da spec 021, ponto de partida de todo clã novo (e da migração dos antigos). */
+export const DEFAULT_RANKS: ClanRanks = {
+  ranks: [
+    { id: FOUNDER_RANK, name: 'Líder', perms: ALL_PERMISSIONS },
+    { id: 1, name: 'Oficial', perms: bitsOf('INVITE', 'ACCEPT_APPLICATIONS', 'KICK', 'EDIT_MOTD') },
+    { id: 2, name: 'Membro', perms: 0 },
+  ],
+  defaultRank: 2,
+};
+
+/** A posição do rank na hierarquia (0 = topo); o rank que não existe fica abaixo de todos. */
+export function rankPosition(ranks: ClanRanks, rankId: number): number {
+  const at = ranks.ranks.findIndex((r) => r.id === rankId);
+  return at < 0 ? ranks.ranks.length : at;
+}
+
+/** As permissões de quem tem o rank (o Fundador tem todas, aconteça o que acontecer). */
+export function permsOf(ranks: ClanRanks, rankId: number): number {
+  if (rankId === FOUNDER_RANK) return ALL_PERMISSIONS;
+  return ranks.ranks.find((r) => r.id === rankId)?.perms ?? 0;
+}
+
+export const hasPermission = (ranks: ClanRanks, rankId: number, p: ClanPermission): boolean => (permsOf(ranks, rankId) & permissionBit(p)) !== 0;
+
+const above = (ranks: ClanRanks, a: number, b: number) => rankPosition(ranks, a) < rankPosition(ranks, b);
+
+export type MemberAction = 'KICK' | 'SET_RANK' | 'TRANSFER';
 
 /**
- * FR-001: quem pode o quê. `target` é o rank do alvo (só nas ações sobre um membro); ninguém age sobre si mesmo.
- * Líder: tudo. Oficial: convida, expulsa Membros e edita a Mensagem do Dia. Membro: nada.
+ * FR-001: quem age sobre um membro. Expulsar pede a permissão e estar acima do alvo; mudar o rank pede "gerir ranks",
+ * estar acima do alvo e dar um rank abaixo do seu (nunca o do Fundador); passar a liderança é só do Fundador.
  */
-export function mayAct(action: ClanAction, actor: ClanRank, target: ClanRank | null = null): boolean {
+export function mayManage(ranks: ClanRanks, actor: number, action: MemberAction, target: number, newRank: number | null = null): boolean {
   switch (action) {
-    case 'INVITE':
-    case 'EDIT_MOTD':
-      return actor !== 'MEMBER';
-    case 'EDIT_DESCRIPTION':
-      return actor === 'LEADER';
     case 'KICK':
-      return (actor === 'LEADER' && target !== null && target !== 'LEADER') || (actor === 'OFFICER' && target === 'MEMBER');
-    case 'PROMOTE':
-      return actor === 'LEADER' && target === 'MEMBER';
-    case 'DEMOTE':
-      return actor === 'LEADER' && target === 'OFFICER';
+      return hasPermission(ranks, actor, 'KICK') && above(ranks, actor, target);
+    case 'SET_RANK':
+      return (
+        hasPermission(ranks, actor, 'MANAGE_RANKS') &&
+        above(ranks, actor, target) &&
+        newRank !== null &&
+        newRank !== target &&
+        newRank !== FOUNDER_RANK &&
+        ranks.ranks.some((r) => r.id === newRank) &&
+        above(ranks, actor, newRank)
+      );
     case 'TRANSFER':
-      return actor === 'LEADER' && target !== null && target !== 'LEADER';
+      return actor === FOUNDER_RANK && target !== FOUNDER_RANK;
   }
 }
 
+export interface RankInput {
+  /** O id de um rank que já existe; sem id, é um rank novo. */
+  readonly id?: number;
+  readonly name: string;
+  readonly perms: number;
+}
+
+export type RankEditRejection = 'NOT_ALLOWED' | 'INVALID_RANKS' | 'TOO_MANY_RANKS';
+
+/**
+ * Editar os ranks: quem tem "gerir ranks" manda a lista inteira dos ranks abaixo do seu, na ordem nova. Os de cima (o seu
+ * incluso) ficam como estão; ninguém dá permissão que não tem; nomes de 1 a 30 caracteres, sem repetir; o rank padrão
+ * não sai. Devolve a lista nova e os ranks apagados (os membros deles vão para o padrão).
+ */
+export function planRanks(current: ClanRanks, actor: number, below: readonly RankInput[]): { ranks: ClanRanks; removed: number[] } | RankEditRejection {
+  if (!hasPermission(current, actor, 'MANAGE_RANKS')) return 'NOT_ALLOWED';
+  const keep = current.ranks.slice(0, rankPosition(current, actor) + 1);
+  if (keep.length + below.length > MAX_RANKS) return 'TOO_MANY_RANKS';
+  const mine = permsOf(current, actor);
+  const editable = new Set(current.ranks.slice(keep.length).map((r) => r.id));
+  let nextId = Math.max(...current.ranks.map((r) => r.id)) + 1;
+  const made: ClanRankDef[] = [];
+  for (const input of below) {
+    const name = input.name.trim();
+    const badId = input.id !== undefined && !editable.has(input.id);
+    const badName = [...name].length === 0 || [...name].length > RANK_NAME_MAX;
+    const badPerms = !Number.isInteger(input.perms) || input.perms < 0 || (input.perms & ~mine) !== 0;
+    if (badId || badName || badPerms) return 'INVALID_RANKS';
+    made.push({ id: input.id ?? nextId++, name, perms: input.perms });
+  }
+  const ranks = [...keep, ...made];
+  const names = new Set(ranks.map((r) => r.name.toLocaleLowerCase('pt-BR')));
+  const ids = new Set(ranks.map((r) => r.id));
+  if (names.size !== ranks.length || ids.size !== ranks.length || !ids.has(current.defaultRank)) return 'INVALID_RANKS';
+  return { ranks: { ranks, defaultRank: current.defaultRank }, removed: current.ranks.filter((r) => !ids.has(r.id)).map((r) => r.id) };
+}
+
 /** Sair: qualquer um, menos o Líder com outros membros (passa a liderança antes). O último a sair desfaz o clã. */
-export function leaveOutcome(rank: ClanRank, members: number): 'LEAVE' | 'DISSOLVE' | 'LEADER_MUST_TRANSFER' {
+export function leaveOutcome(rank: number, members: number): 'LEAVE' | 'DISSOLVE' | 'LEADER_MUST_TRANSFER' {
   if (members <= 1) return 'DISSOLVE';
-  return rank === 'LEADER' ? 'LEADER_MUST_TRANSFER' : 'LEAVE';
+  return rank === FOUNDER_RANK ? 'LEADER_MUST_TRANSFER' : 'LEAVE';
 }

@@ -1,9 +1,9 @@
 /**
- * Clãs em memória (spec 021): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
+ * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
 import type { ClanMember, ClanScreen, LockedClan, NewClan } from '../../application/clan-ports';
-import type { ClanRank } from '../../domain/clan';
+import { type ClanRanks, FOUNDER_RANK, rankPosition } from '../../domain/clan';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
 
@@ -17,11 +17,12 @@ export interface ClanRow {
   description: string;
   motd: string;
   readonly createdAt: number;
+  ranks: ClanRanks;
 }
 
 export interface MemberRow {
   readonly clanId: string;
-  readonly rank: ClanRank;
+  readonly rankId: number;
   readonly joinedAt: number;
 }
 
@@ -41,9 +42,9 @@ export interface ClanState {
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
 
-export function membershipOf(state: MemoryState, characterId: string): { clanId: string; rank: ClanRank } | null {
+export function membershipOf(state: MemoryState, characterId: string): { clanId: string; rankId: number } | null {
   const row = state.clanMembers[characterId];
-  return row ? { clanId: row.clanId, rank: row.rank } : null;
+  return row ? { clanId: row.clanId, rankId: row.rankId } : null;
 }
 
 export function lockClan(state: MemoryState, clanId: string): LockedClan | null {
@@ -51,16 +52,17 @@ export function lockClan(state: MemoryState, clanId: string): LockedClan | null 
   if (!clan) return null;
   const members: ClanMember[] = Object.entries(state.clanMembers)
     .filter(([, m]) => m.clanId === clanId)
-    .map(([characterId, m]) => ({ characterId, rank: m.rank, joinedAt: m.joinedAt }));
+    .map(([characterId, m]) => ({ characterId, rankId: m.rankId, joinedAt: m.joinedAt }))
+    .sort((a, b) => a.joinedAt - b.joinedAt || a.characterId.localeCompare(b.characterId));
   const pendingInvites = Object.values(state.clanInvites).filter((i) => i.clanId === clanId).length;
-  return { id: clan.id, name: clan.name, tag: clan.tag, members, pendingInvites };
+  return { id: clan.id, name: clan.name, tag: clan.tag, ranks: clan.ranks, members, pendingInvites };
 }
 
 export function insertClan(state: MemoryState, clan: NewClan): 'OK' | 'NAME_TAKEN' | 'TAG_TAKEN' {
   const all = Object.values(state.clans);
   if (all.some((c) => c.nameKey === clan.nameKey || c.nameSkeleton === clan.nameSkeleton)) return 'NAME_TAKEN';
   if (all.some((c) => c.tag === clan.tag)) return 'TAG_TAKEN';
-  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', createdAt: clan.createdAt };
+  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', createdAt: clan.createdAt, ranks: clan.ranks };
   return 'OK';
 }
 
@@ -75,9 +77,17 @@ export function putMember(state: MemoryState, clanId: string, member: ClanMember
   if (!state.characters[member.characterId]) throw new Error(`personagem inexistente: ${member.characterId}`);
   const current = state.clanMembers[member.characterId];
   if (current && current.clanId !== clanId) throw new Error(`já está noutro clã: ${member.characterId}`);
-  const otherLeader = Object.entries(state.clanMembers).some(([id, m]) => m.clanId === clanId && m.rank === 'LEADER' && id !== member.characterId);
-  if (member.rank === 'LEADER' && otherLeader) throw new Error(`o clã já tem Líder: ${clanId}`);
-  state.clanMembers[member.characterId] = { clanId, rank: member.rank, joinedAt: current?.joinedAt ?? member.joinedAt };
+  const otherLeader = Object.entries(state.clanMembers).some(([id, m]) => m.clanId === clanId && m.rankId === FOUNDER_RANK && id !== member.characterId);
+  if (member.rankId === FOUNDER_RANK && otherLeader) throw new Error(`o clã já tem Líder: ${clanId}`);
+  state.clanMembers[member.characterId] = { clanId, rankId: member.rankId, joinedAt: current?.joinedAt ?? member.joinedAt };
+}
+
+export function setRanks(state: MemoryState, clanId: string, ranks: ClanRanks, removed: readonly number[]): void {
+  const clan = state.clans[clanId];
+  if (!clan) return;
+  clan.ranks = ranks;
+  const gone = new Set(removed);
+  for (const [id, m] of Object.entries(state.clanMembers)) if (m.clanId === clanId && gone.has(m.rankId)) state.clanMembers[id] = { ...m, rankId: ranks.defaultRank };
 }
 
 export function setClanTexts(state: MemoryState, clanId: string, texts: { readonly description?: string; readonly motd?: string }): void {
@@ -126,14 +136,13 @@ export function forgetCharacters(state: MemoryState, ids: readonly string[]): vo
   for (const clanId of orphaned) {
     const members = Object.entries(state.clanMembers).filter(([, m]) => m.clanId === clanId);
     if (members.length === 0) deleteClan(state, clanId);
-    else if (!members.some(([, m]) => m.rank === 'LEADER')) {
-      const [heirId, heir] = members.sort(([a, x], [b, y]) => Number(y.rank === 'OFFICER') - Number(x.rank === 'OFFICER') || x.joinedAt - y.joinedAt || a.localeCompare(b))[0]!;
-      state.clanMembers[heirId] = { ...heir, rank: 'LEADER' };
+    else if (!members.some(([, m]) => m.rankId === FOUNDER_RANK)) {
+      const ranks = state.clans[clanId]!.ranks;
+      const [heirId, heir] = members.sort(([a, x], [b, y]) => rankPosition(ranks, x.rankId) - rankPosition(ranks, y.rankId) || x.joinedAt - y.joinedAt || a.localeCompare(b))[0]!;
+      state.clanMembers[heirId] = { ...heir, rankId: FOUNDER_RANK };
     }
   }
 }
-
-const RANK_ORDER: Readonly<Record<ClanRank, number>> = { LEADER: 0, OFFICER: 1, MEMBER: 2 };
 
 /** A tela de Clã (spec 021 FR-004) sobre o estado confirmado. */
 export function clanScreen(state: MemoryState, characterId: string): ClanScreen {
@@ -144,17 +153,17 @@ export function clanScreen(state: MemoryState, characterId: string): ClanScreen 
       .filter((i) => i.characterId === characterId)
       .flatMap((i) => (state.clans[i.clanId] ? [{ clanId: i.clanId, name: state.clans[i.clanId]!.name, tag: state.clans[i.clanId]!.tag }] : []))
       .sort((a, b) => a.name.localeCompare(b.name));
-    return { clan: null, rank: null, invitations };
+    return { clan: null, rankId: null, invitations };
   }
   const name = (id: string) => state.characters[id]?.name ?? id;
   const members = Object.entries(state.clanMembers)
     .filter(([, m]) => m.clanId === clan.id)
-    .map(([id, m]) => ({ characterId: id, rank: m.rank, joinedAt: m.joinedAt, name: name(id), isOnline: state.characters[id]?.isOnline ?? false, busy: (state.characters[id]?.busyJobId ?? null) !== null }))
-    .sort((a, b) => RANK_ORDER[a.rank] - RANK_ORDER[b.rank] || a.name.localeCompare(b.name));
+    .map(([id, m]) => ({ characterId: id, rankId: m.rankId, joinedAt: m.joinedAt, name: name(id), isOnline: state.characters[id]?.isOnline ?? false, busy: (state.characters[id]?.busyJobId ?? null) !== null }))
+    .sort((a, b) => rankPosition(clan.ranks, a.rankId) - rankPosition(clan.ranks, b.rankId) || a.name.localeCompare(b.name));
   const invites = Object.values(state.clanInvites)
     .filter((i) => i.clanId === clan.id)
     .map((i) => ({ characterId: i.characterId, name: name(i.characterId) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, members, invites };
-  return { clan: view, rank: membership.rank, invitations: [] };
+  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites };
+  return { clan: view, rankId: membership.rankId, invitations: [] };
 }

@@ -1,5 +1,6 @@
 /** Clãs (spec 021 FR-003, SC-001): fundar, convidar, aceitar, recusar, gerir, sair e desfazer; recusas e trilha. */
-import { answerInvite, cancelInvite, editClanTexts, foundClan, inviteToClan, leaveClan, manageMember } from '../../src/application/clans';
+import { type MemberAction, type RankInput, bitsOf } from '../../src/domain/clan';
+import { answerInvite, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember } from '../../src/application/clans';
 import { buildWorld, characterSeed } from '../support/world';
 
 function world(coins = 120) {
@@ -11,7 +12,7 @@ function world(coins = 120) {
 }
 type W = ReturnType<typeof world>;
 const as = (id: string) => ({ playerId: `player-of-${id}`, characterId: id });
-const rankOf = async (w: W, id: string) => (await w.uow.run((s) => s.membershipOf(id)))?.rank ?? null;
+const rankOf = async (w: W, id: string) => (await w.uow.run((s) => s.membershipOf(id)))?.rankId ?? null;
 
 async function founded(w: W): Promise<string> {
   const r = await foundClan(w.deps, { ...as('c1'), name: 'Guardiões da Orla', tag: 'orla' });
@@ -28,7 +29,7 @@ describe('clãs (spec 021)', () => {
   it('fundar: o fundador é o Líder, paga 100 moedas no livro-razão, e a trilha registra', async () => {
     const w = world();
     const clanId = await founded(w);
-    expect(await rankOf(w, 'c1')).toBe('LEADER');
+    expect(await rankOf(w, 'c1')).toBe(0);
     expect((await w.uow.run((s) => s.lockCharacter('c1')))?.coins).toBe(20);
     const state = w.uow.snapshot();
     expect(state.ledger.at(-1)).toMatchObject({ characterId: 'c1', delta: -100, source: 'character', sink: `clan:${clanId}`, reason: 'CLAN' });
@@ -56,7 +57,7 @@ describe('clãs (spec 021)', () => {
     if (!other.ok || !other.clanId) throw new Error();
     expect((await inviteToClan(w.deps, { ...as('c3'), targetName: 'c2' })).ok).toBe(true);
     await joined(w, clanId, 'c2');
-    expect(await rankOf(w, 'c2')).toBe('MEMBER');
+    expect(await rankOf(w, 'c2')).toBe(2);
     expect(await answerInvite(w.deps, { ...as('c2'), clanId: other.clanId, accept: true })).toEqual({ ok: false, reason: 'ALREADY_IN_CLAN' });
     expect(await w.uow.run((s) => s.takeInvite(other.clanId!, 'c2'))).toBe(false);
     const avisados = w.uow.snapshot().events.filter((e) => e.type === 'CLAN_CHANGED' && e.payload.change === 'JOINED').map((e) => e.characterId);
@@ -92,24 +93,25 @@ describe('clãs (spec 021)', () => {
     expect(await cancelInvite(w.deps, { ...as('c4'), targetCharacterId: 'c2' })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
   });
 
-  it('gerir: promover, rebaixar, expulsar e passar a liderança pela tabela; trilha de cada um', async () => {
+  it('gerir: dar rank, expulsar e passar a liderança pelas permissões e pela hierarquia; trilha de cada um', async () => {
     const w = world();
     const clanId = await founded(w);
     await joined(w, clanId, 'c2');
     await joined(w, clanId, 'c3');
-    const act = (by: string, action: 'KICK' | 'PROMOTE' | 'DEMOTE' | 'TRANSFER', target: string) => manageMember(w.deps, { ...as(by), action, targetCharacterId: target });
-    expect(await act('c1', 'PROMOTE', 'c2')).toEqual({ ok: true, clanId });
-    expect(await rankOf(w, 'c2')).toBe('OFFICER');
+    const act = (by: string, action: MemberAction, target: string, rankId?: number) => manageMember(w.deps, { ...as(by), action, targetCharacterId: target, ...(rankId === undefined ? {} : { rankId }) });
+    expect(await act('c1', 'SET_RANK', 'c2', 1)).toEqual({ ok: true, clanId });
+    expect(await rankOf(w, 'c2')).toBe(1);
     expect(await act('c2', 'KICK', 'c1')).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
-    expect(await act('c2', 'PROMOTE', 'c3')).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await act('c2', 'SET_RANK', 'c3', 2)).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
     expect(await act('c2', 'KICK', 'c2')).toEqual({ ok: false, reason: 'TARGET_NOT_FOUND' });
     expect(await act('c2', 'KICK', 'c4')).toEqual({ ok: false, reason: 'TARGET_NOT_FOUND' });
     expect(await act('c2', 'KICK', 'c3')).toEqual({ ok: true, clanId });
     expect(await rankOf(w, 'c3')).toBeNull();
-    expect(await act('c1', 'DEMOTE', 'c2')).toEqual({ ok: true, clanId });
-    expect(await rankOf(w, 'c2')).toBe('MEMBER');
+    expect(await act('c1', 'SET_RANK', 'c2', 2)).toEqual({ ok: true, clanId });
+    expect(await rankOf(w, 'c2')).toBe(2);
+    // passar a liderança: trocam de lugar
     expect(await act('c1', 'TRANSFER', 'c2')).toEqual({ ok: true, clanId });
-    expect([await rankOf(w, 'c1'), await rankOf(w, 'c2')]).toEqual(['OFFICER', 'LEADER']);
+    expect([await rankOf(w, 'c1'), await rankOf(w, 'c2')]).toEqual([2, 0]);
     expect(await act('c4', 'KICK', 'c2')).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
     expect(w.uow.snapshot().audit.filter((a) => a.target === clanId).map((a) => a.action)).toEqual(['CLAN_FOUND', 'CLAN_JOIN', 'CLAN_JOIN', 'CLAN_RANK', 'CLAN_KICK', 'CLAN_RANK', 'CLAN_TRANSFER']);
   });
@@ -133,7 +135,7 @@ describe('clãs (spec 021)', () => {
     const clanId = await founded(w);
     await joined(w, clanId, 'c2');
     await joined(w, clanId, 'c3');
-    await manageMember(w.deps, { ...as('c1'), action: 'PROMOTE', targetCharacterId: 'c2' });
+    await manageMember(w.deps, { ...as('c1'), action: 'SET_RANK', targetCharacterId: 'c2', rankId: 1 });
     expect(await editClanTexts(w.deps, { ...as('c1'), description: '  Protegemos a orla ', motd: 'Caçada às 20 h' })).toEqual({ ok: true, clanId });
     expect(await editClanTexts(w.deps, { ...as('c2'), motd: 'Amanhã às 9 h' })).toEqual({ ok: true, clanId });
     expect(await editClanTexts(w.deps, { ...as('c2'), description: 'Outra' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
@@ -142,5 +144,24 @@ describe('clãs (spec 021)', () => {
     expect(await editClanTexts(w.deps, { ...as('c1'), description: 'x'.repeat(501) })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
     expect(await editClanTexts(w.deps, { ...as('c4'), motd: 'Oi' })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
     expect(w.uow.snapshot().clans[clanId]).toMatchObject({ description: 'Protegemos a orla', motd: 'Amanhã às 9 h' });
+  });
+
+  it('spec 022: o Líder cria o rank "Recrutador" que só convida; ele convida mas não expulsa; apagar o rank devolve ao padrão', async () => {
+    const w = world();
+    const clanId = await founded(w);
+    await joined(w, clanId, 'c2');
+    await joined(w, clanId, 'c3');
+    const ranks = (by: string, list: RankInput[]) => editRanks(w.deps, { ...as(by), ranks: list });
+    const recrutador = { name: 'Recrutador', perms: bitsOf('INVITE') };
+    expect(await ranks('c2', [recrutador])).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await ranks('c1', [{ id: 1, name: 'Oficial', perms: 0 }, recrutador])).toEqual({ ok: false, reason: 'INVALID_RANKS' });
+    expect(await ranks('c1', [{ id: 1, name: 'Oficial', perms: bitsOf('KICK') }, recrutador, { id: 2, name: 'Membro', perms: 0 }])).toEqual({ ok: true, clanId });
+    expect(await manageMember(w.deps, { ...as('c1'), action: 'SET_RANK', targetCharacterId: 'c2', rankId: 3 })).toEqual({ ok: true, clanId });
+    expect(await inviteToClan(w.deps, { ...as('c2'), targetName: 'c4' })).toEqual({ ok: true, clanId });
+    expect(await manageMember(w.deps, { ...as('c2'), action: 'KICK', targetCharacterId: 'c3' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await ranks('c1', [{ id: 1, name: 'Oficial', perms: bitsOf('KICK') }, { id: 2, name: 'Membro', perms: 0 }])).toEqual({ ok: true, clanId });
+    expect(await rankOf(w, 'c2')).toBe(2);
+    expect(await ranks('c4', [])).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+    expect(w.uow.snapshot().audit.filter((a) => a.action === 'CLAN_RANKS')).toHaveLength(2);
   });
 });

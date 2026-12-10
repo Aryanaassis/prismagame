@@ -19,7 +19,8 @@ export type AuditAction =
   | 'CLAN_KICK'
   | 'CLAN_RANK'
   | 'CLAN_TRANSFER'
-  | 'CLAN_DISSOLVE';
+  | 'CLAN_DISSOLVE'
+  | 'CLAN_RANKS';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;

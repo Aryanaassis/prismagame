@@ -323,12 +323,17 @@ export interface Catalog {
 /** CLAN_CHANGED (spec 021): algo mudou no clã; a tela de Clã relê. */
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED';
 
-export type ClanRank = 'LEADER' | 'OFFICER' | 'MEMBER';
+/** Um rank do clã (spec 022): a ordem da lista é a hierarquia; `perms` é a máscara de bits de CLAN_PERMISSIONS. */
+export interface ClanRankDef {
+  readonly id: number;
+  readonly name: string;
+  readonly perms: number;
+}
 
 export interface ClanMemberView {
   readonly characterId: string;
   readonly name: string;
-  readonly rank: ClanRank;
+  readonly rankId: number;
   readonly joinedAt: number;
   readonly isOnline: boolean;
   readonly busy: boolean;
@@ -343,14 +348,16 @@ export interface ClanScreenData {
     readonly description: string;
     readonly motd: string;
     readonly createdAt: number;
+    readonly ranks: readonly ClanRankDef[];
+    readonly defaultRank: number;
     readonly members: readonly ClanMemberView[];
     readonly invites: readonly { readonly characterId: string; readonly name: string }[];
   } | null;
-  readonly rank: ClanRank | null;
+  readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
 }
 
-export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts';
+export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks';
 
 export interface GameEvent {
   readonly eventId: number;

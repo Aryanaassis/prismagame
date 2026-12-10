@@ -582,6 +582,20 @@
       "title": "Spec 021 (clas basicos) com decisoes provisorias sobre o canone dos Manifestos II 1.6, III 2.4 e VI Fase II",
       "choice": "Fundar custa 100 moedas (sumidouro no livro-razao, motivo CLAN), sem manutencao semanal por ora; nome do cla com as regras do nome de personagem (unico pela chave e pelo esqueleto); tag de 2 a 5 caracteres A-Z/0-9 em maiusculas; convite sem prazo, ate 20 pendentes por cla; aceitar apaga os outros convites; Lider expulsa qualquer um, Oficial so Membros; passar a lideranca rebaixa o Lider antigo a Oficial; comandos sociais instantaneos fora do Action Flow, com evento CLAN_CHANGED e trilha de auditoria.",
       "rationale": "Fase II pede criacao de clas e gestao de membros; o PO pediu foco em terminar o jogo (2026-12-10). Valores provisorios e revisaveis."
+    },
+    {
+      "id": "DEC-83",
+      "date": "2026-12-10",
+      "title": "Clas como aliancas no estilo dos classicos de estrategia por navegador (pedido do PO: 'tipo OGame + Tribal Wars'); spec 022",
+      "choice": "Mecanicas do genero, nao copia: ranks proprios (ate 10) com permissoes finas e hierarquia; recrutamento aberto/fechado com candidatura; pagina publica e texto interno; circulares; diplomacia (Alianca e Pacto com aceite, Hostil unilateral, sem efeito de combate ate o PvP); tag e cor da relacao no mapa; pontos (skills/10 + 5 por construcao de pe) e ranking por processo do servidor; tesouraria no livro-razao e manutencao semanal de 20 por membro (Manifesto IV 3.2), com atraso bloqueando recrutamento. Guerra com Torres de Controle fica para a Fase III.",
+      "rationale": "Pedido explicito do PO em 2026-12-10. Numeros e cores provisorios e revisaveis."
+    },
+    {
+      "id": "DEC-84",
+      "date": "2026-12-10",
+      "title": "Sem viagem instantanea; comercio regional (decisao do PO)",
+      "choice": "Nao havera fast-travel nem portais de viagem: toda viagem custa tempo, a pe, de montaria ou de veiculo. Item so muda de lugar carregado por alguem. Mercados sao locais e seguem a disponibilidade de recursos de cada regiao; commodities especificas de cada regiao obrigam reinos, clas e cidades a negociar entre si. Desenho na spec 023 (DRAFT).",
+      "rationale": "Pedido explicito do PO em 2026-12-10. Coerente com o Manifesto I (sistemas geram necessidades; demanda sobe o preco). Os portais vagantes da spec 014 nao transportam (sao locais de exploracao) e a masmorra da spec 018 abre no lugar; o nome 'portal' fica em aberto (spec 023 Q1)."
     }
   ]
 }

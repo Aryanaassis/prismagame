@@ -1,4 +1,5 @@
 'use client';
+import type { MenuPoint } from './FloatingMenu';
 import { useCallback, useMemo } from 'react';
 import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layout';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
@@ -16,7 +17,8 @@ export interface HexMapProps {
   tiles: readonly Tile[];
   position: Axial;
   selected: Axial | null;
-  onSelect(tile: Tile): void;
+  /** `at`: onde o clique aconteceu, para o menu flutuante do desktop; sem ponto pelo teclado. */
+  onSelect(tile: Tile, at?: MenuPoint): void;
   /** Recentra a câmera quando muda (outro personagem). */
   homeKey?: string;
   /** Primeiro olhar da Jornada Inaugural (FR-016): brilho no personagem e no vizinho com recurso. */
@@ -95,7 +97,7 @@ interface HexCellProps {
   here: boolean;
   selected: boolean;
   near: boolean;
-  onSelect(tile: Tile): void;
+  onSelect(tile: Tile, at?: MenuPoint): void;
 }
 
 function HexCell(props: HexCellProps) {
@@ -110,7 +112,7 @@ function HexCell(props: HexCellProps) {
       aria-selected={selected}
       tabIndex={0}
       className="hex-cell cursor-pointer"
-      onClick={() => onSelect(tile)}
+      onClick={(e) => onSelect(tile, { x: e.clientX, y: e.clientY })}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(tile)}
     >
       {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta

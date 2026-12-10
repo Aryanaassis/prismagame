@@ -1,5 +1,5 @@
 import type { LedgerEntry } from '../../domain/trade';
-import type { ClanRank } from '../../domain/clan';
+import type { ClanRanks } from '../../domain/clan';
 import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -346,7 +346,7 @@ export class MemoryGameStore implements GameStore {
     return weights;
   }
 
-  async membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null> {
+  async membershipOf(characterId: string): Promise<{ clanId: string; rankId: number } | null> {
     this.beforeCall('membershipOf');
     return clans.membershipOf(this.state, characterId);
   }
@@ -374,6 +374,11 @@ export class MemoryGameStore implements GameStore {
   async removeMember(characterId: string): Promise<void> {
     this.beforeCall('removeMember');
     delete this.state.clanMembers[characterId];
+  }
+
+  async setRanks(clanId: string, ranks: ClanRanks, removed: readonly number[]): Promise<void> {
+    this.beforeCall('setRanks');
+    clans.setRanks(this.state, clanId, ranks, removed);
   }
 
   async setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {

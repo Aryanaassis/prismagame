@@ -1,4 +1,5 @@
 /** Suíte de contrato da porta GameQueries (lado de leitura): memória e PostgreSQL DEVEM concordar. */
+import { DEFAULT_RANKS } from '../../src/domain/clan';
 import type { GameQueries, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { BOAR, characterSeed, ROUGH_AXE, WOOD } from '../support/world';
@@ -205,19 +206,19 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';
       const K2 = '00000000-0000-4000-8000-000000000702';
-      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rank: null, invitations: [] });
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [] });
       await uow.run(async (s) => {
-        await s.insertClan({ id: K1, name: 'Guardiões da Orla', nameKey: 'guardiões da orla', nameSkeleton: 'guardiões da orla', tag: 'ORLA', founderId: C2, createdAt: 1_000 });
-        await s.insertClan({ id: K2, name: 'Arqueiros', nameKey: 'arqueiros', nameSkeleton: 'arqueiros', tag: 'ARQ', founderId: C3, createdAt: 1_500 });
-        await s.putMember(K1, { characterId: C2, rank: 'LEADER', joinedAt: 1_000 });
-        await s.putMember(K1, { characterId: C1, rank: 'MEMBER', joinedAt: 2_000 });
-        await s.putMember(K2, { characterId: C3, rank: 'LEADER', joinedAt: 1_500 });
+        await s.insertClan({ id: K1, name: 'Guardiões da Orla', nameKey: 'guardiões da orla', nameSkeleton: 'guardiões da orla', tag: 'ORLA', founderId: C2, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.insertClan({ id: K2, name: 'Arqueiros', nameKey: 'arqueiros', nameSkeleton: 'arqueiros', tag: 'ARQ', founderId: C3, createdAt: 1_500, ranks: DEFAULT_RANKS });
+        await s.putMember(K1, { characterId: C2, rankId: 0, joinedAt: 1_000 });
+        await s.putMember(K1, { characterId: C1, rankId: 2, joinedAt: 2_000 });
+        await s.putMember(K2, { characterId: C3, rankId: 0, joinedAt: 1_500 });
         await s.setClanTexts(K1, { description: 'Protegemos a orla', motd: 'Caçada às 20 h' });
         await s.putInvite({ clanId: K2, characterId: C1, invitedBy: C3, at: 3_000 });
       });
       const screen = await queries.clanScreen(C1);
       expect(screen).toEqual({
-        rank: 'MEMBER',
+        rankId: 2,
         invitations: [],
         clan: {
           id: K1,
@@ -226,16 +227,18 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
           description: 'Protegemos a orla',
           motd: 'Caçada às 20 h',
           createdAt: 1_000,
+          ranks: DEFAULT_RANKS.ranks,
+          defaultRank: 2,
           members: [
-            { characterId: C2, rank: 'LEADER', joinedAt: 1_000, name: C2, isOnline: true, busy: false },
-            { characterId: C1, rank: 'MEMBER', joinedAt: 2_000, name: C1, isOnline: true, busy: false },
+            { characterId: C2, rankId: 0, joinedAt: 1_000, name: C2, isOnline: true, busy: false },
+            { characterId: C1, rankId: 2, joinedAt: 2_000, name: C1, isOnline: true, busy: false },
           ],
           invites: [],
         },
       });
       expect((await queries.clanScreen(C3)).clan?.invites).toEqual([{ characterId: C1, name: C1 }]);
       await uow.run((s) => s.removeMember(C1));
-      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rank: null, invitations: [{ clanId: K2, name: 'Arqueiros', tag: 'ARQ' }] });
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [{ clanId: K2, name: 'Arqueiros', tag: 'ARQ' }] });
     });
   });
 }

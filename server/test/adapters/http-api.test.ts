@@ -639,14 +639,20 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const { clanId } = founded.json();
     expect([(await clan(bia, 'found', b, { name: 'Guardioes', tag: 'ORLA' })).statusCode]).toEqual([422]);
     expect((await clan(ana, 'invite', a, { name: 'brunhilda' })).statusCode).toBe(200);
-    expect(await screen(bia, b)).toEqual({ clan: null, rank: null, invitations: [{ clanId, name: 'Guardiões da Orla', tag: 'ORLA' }] });
+    expect(await screen(bia, b)).toEqual({ clan: null, rankId: null, invitations: [{ clanId, name: 'Guardiões da Orla', tag: 'ORLA' }] });
     expect((await clan(bia, 'accept', b, { clanId })).statusCode).toBe(200);
     const denied = await clan(bia, 'texts', b, { description: 'x' });
     expect([denied.statusCode, denied.json()]).toEqual([403, { error: 'NOT_ALLOWED' }]);
-    expect((await clan(ana, 'manage', a, { characterId: bia, action: 'PROMOTE' })).statusCode).toBe(200);
+    expect((await clan(ana, 'manage', a, { characterId: bia, action: 'SET_RANK', rankId: 1 })).statusCode).toBe(200);
     expect((await clan(bia, 'texts', b, { motd: 'Caçada às 20 h' })).statusCode).toBe(200);
     const view = await screen(ana, a);
-    expect(view).toMatchObject({ rank: 'LEADER', clan: { tag: 'ORLA', motd: 'Caçada às 20 h', members: [{ name: 'Aethelred', rank: 'LEADER' }, { name: 'Brunhilda', rank: 'OFFICER' }] } });
+    expect(view).toMatchObject({ rankId: 0, clan: { tag: 'ORLA', motd: 'Caçada às 20 h', defaultRank: 2, members: [{ name: 'Aethelred', rankId: 0 }, { name: 'Brunhilda', rankId: 1 }] } });
+    // spec 022: ranks próprios pelo HTTP; a recusa do domínio vira 422
+    expect((await clan(ana, 'ranks', a, { ranks: [{ id: 1, name: 'Capitão', perms: 15 }, { name: 'Recrutador', perms: 1 }, { id: 2, name: 'Membro', perms: 0 }] })).statusCode).toBe(200);
+    expect((await screen(ana, a)).clan.ranks.map((r: { name: string }) => r.name)).toEqual(['Líder', 'Capitão', 'Recrutador', 'Membro']);
+    const badRanks = await clan(ana, 'ranks', a, { ranks: [{ id: 1, name: 'Capitão', perms: 15 }] });
+    expect([badRanks.statusCode, badRanks.json()]).toEqual([422, { error: 'INVALID_RANKS' }]);
+    expect((await clan(ana, 'ranks', a, { ranks: [{ name: 'X', perms: -1 }] })).statusCode).toBe(400);
     expect((await clan(ana, 'invite', a, { name: 'ninguém' })).json()).toEqual({ error: 'TARGET_NOT_FOUND' });
     expect((await clan(ana, 'cancel-invite', a, { characterId: bia })).json()).toEqual({ error: 'NO_INVITE' });
     expect((await clan(ana, 'decline', a, { clanId })).json()).toEqual({ error: 'NO_INVITE' });

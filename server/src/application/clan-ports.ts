@@ -1,12 +1,13 @@
 /**
- * Portas dos clãs (spec 021 FR-002, FR-004). A escrita roda dentro da transação do jogo (o `GameStore` estende
+ * Portas dos clãs (spec 021 FR-002, FR-004; spec 022). A escrita roda dentro da transação do jogo (o `GameStore` estende
  * `ClanStore`): a fundação paga no mesmo livro-razão das moedas. A leitura (`ClanQueries`) monta a tela.
  */
-import type { ClanIdentity, ClanRank } from '../domain/clan';
+import type { ClanIdentity, ClanRankDef, ClanRanks } from '../domain/clan';
 
 export interface ClanMember {
   readonly characterId: string;
-  readonly rank: ClanRank;
+  /** O id do rank na lista do clã (spec 022); 0 é o Fundador. */
+  readonly rankId: number;
   readonly joinedAt: number;
 }
 
@@ -15,6 +16,7 @@ export interface LockedClan {
   readonly id: string;
   readonly name: string;
   readonly tag: string;
+  readonly ranks: ClanRanks;
   readonly members: readonly ClanMember[];
   readonly pendingInvites: number;
 }
@@ -23,11 +25,12 @@ export interface NewClan extends ClanIdentity {
   readonly id: string;
   readonly founderId: string;
   readonly createdAt: number;
+  readonly ranks: ClanRanks;
 }
 
 export interface ClanStore {
   /** O clã e o rank do personagem, com trava na linha dele; null sem clã. */
-  membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null>;
+  membershipOf(characterId: string): Promise<{ clanId: string; rankId: number } | null>;
   /** O clã com trava, os membros e os convites pendentes; null se não existe. */
   lockClan(clanId: string): Promise<LockedClan | null>;
   /** Grava o clã; a unicidade de nome (chave, esqueleto) e tag é conferida aqui, até na corrida. */
@@ -37,6 +40,8 @@ export interface ClanStore {
   /** Põe o membro no clã com o rank, ou muda o rank de quem já está. */
   putMember(clanId: string, member: ClanMember): Promise<void>;
   removeMember(characterId: string): Promise<void>;
+  /** Grava a lista de ranks; os membros dos ranks `removed` passam ao rank padrão (spec 022). */
+  setRanks(clanId: string, ranks: ClanRanks, removed: readonly number[]): Promise<void>;
   setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void>;
   /** O personagem com este nome (pela chave de unicidade); null se não há. */
   characterIdByNameKey(nameKey: string): Promise<string | null>;
@@ -60,7 +65,10 @@ export interface ClanView {
   readonly description: string;
   readonly motd: string;
   readonly createdAt: number;
-  /** Ordenados por rank (Líder, Oficiais, Membros) e nome. */
+  /** A hierarquia, do topo para baixo, e o rank de quem entra. */
+  readonly ranks: readonly ClanRankDef[];
+  readonly defaultRank: number;
+  /** Ordenados pela posição do rank e pelo nome. */
   readonly members: readonly ClanMemberView[];
   /** Convites pendentes do clã (só líderes e oficiais os veem na tela). */
   readonly invites: readonly { readonly characterId: string; readonly name: string }[];
@@ -69,7 +77,7 @@ export interface ClanView {
 /** O que a tela de Clã mostra: o clã do personagem, ou os convites que ele recebeu. */
 export interface ClanScreen {
   readonly clan: ClanView | null;
-  readonly rank: ClanRank | null;
+  readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
 }
 

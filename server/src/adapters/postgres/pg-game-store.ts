@@ -4,7 +4,7 @@
  * - `claimDueJob` é um UPDATE condicional: sob concorrência, só uma transação vence;
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
-import type { ClanRank } from '../../domain/clan';
+import type { ClanRanks } from '../../domain/clan';
 import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
 import type { LedgerEntry } from '../../domain/trade';
@@ -164,7 +164,7 @@ export class PgGameStore implements GameStore {
     );
   }
 
-  membershipOf(characterId: string): Promise<{ clanId: string; rank: ClanRank } | null> {
+  membershipOf(characterId: string): Promise<{ clanId: string; rankId: number } | null> {
     return clans.membershipOf(this.tx, characterId);
   }
 
@@ -186,6 +186,10 @@ export class PgGameStore implements GameStore {
 
   async removeMember(characterId: string): Promise<void> {
     await this.tx.query('DELETE FROM clan_members WHERE character_id = $1', [characterId]);
+  }
+
+  setRanks(clanId: string, ranks: ClanRanks, removed: readonly number[]): Promise<void> {
+    return clans.setRanks(this.tx, clanId, ranks, removed);
   }
 
   setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {

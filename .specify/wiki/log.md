@@ -381,3 +381,10 @@
 - O Mercador da Orla, ao lado do nascimento, compra troféus de caça (a fonte de moeda do cânone) e vende ferramentas e armas básicas com estoque por hora. A taxa de 5% vale em toda transação. O estoque usa um contador por item (período × 1024 + vendidos), então a tabela não cresce.
 - Ao vivo, com a conta do PO: martelo e lança, 6 javalis, peles e carne vendidas, Machado de Pedra comprado.
 - Corrigido junto: o rótulo da ação em curso dizia "Coletando" na terraformação e na masmorra. A intermitência da suíte do cliente foi achada: os testes do editor levam de 0,7 a 5,2 s conforme a carga da máquina e estouravam o limite de 5 s. O orçamento desses testes subiu, sem retry.
+
+## 2026-12-10 — Spec 021 concluída no código; spec 022 (clãs como alianças) começou; menus flutuantes; sem viagem instantânea
+
+- O PO pediu clãs no estilo das alianças dos clássicos de estratégia por navegador (DEC-83, spec 022). Incremento I1 entregue: até 10 ranks por clã, com nome livre e permissões finas num inteiro (um bit cada). A ordem da lista é a hierarquia, e só se age sobre quem está abaixo. Migração 027: os três ranks da spec 021 viraram ids 0, 1 e 2.
+- Direção do PO para a interface: no PC, as ações abrem num menu flutuante junto do mouse. Entregue na lista de membros do clã e no menu do hexágono no desktop (≥1024 px); no celular, o menu continua no painel.
+- Decisão do PO (DEC-84): nenhuma viagem instantânea (só a pé, montaria ou veículo), mercados locais e commodities regionais. Spec 023 em rascunho, com perguntas ao PO. Os portais vagantes da spec 014 não transportam ninguém.
+- Achado na prova ao vivo: ação de personagem sem conexão em tempo real é cancelada com OFFLINE, como desenhado. Os scripts de prova agora abrem o WebSocket.
