@@ -1,3 +1,4 @@
+import { DEFAULT_CLIMATE } from '../../src/domain/world-climate';
 import { hexDistance } from '../../src/domain/hex';
 import {
   type BiomeRule,
@@ -127,7 +128,8 @@ describe('gerador de mundo (FR-002/FR-003/FR-004)', () => {
 
   it('peso de latitude: com peso 1 a temperatura só depende da latitude (norte frio, sul quente)', () => {
     const rules: BiomeRule[] = [{ biome: 'COLD', when: { temperature: [0, 0.5] } }, { biome: 'HOT' }];
-    const world = generateWorld(params({ radius: 10, temperatureLatitudeWeight: 1, rules }));
+    // sem o frio da altitude (spec 024), a latitude manda sozinha
+    const world = generateWorld(params({ radius: 10, temperatureLatitudeWeight: 1, climate: { ...DEFAULT_CLIMATE, lapseRate: 0 }, rules }));
     for (const h of world) {
       if (h.coord.r < -1) expect(h.biome).toBe('COLD');
       if (h.coord.r > 1) expect(h.biome).toBe('HOT');

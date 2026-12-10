@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { GameContent } from '../../src/domain/game-content';
+import { DEFAULT_CLIMATE } from '../../src/domain/world-climate';
 
 /** Conteúdo da Alfa como está no disco: mundo de 1 × 1 km (raio 620, spec 008). */
 export const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8'));
@@ -12,6 +13,7 @@ export const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', 
 export function alphaAt(radius: number, base: GameContent = ALPHA): GameContent {
   const k = base.worldRadius / radius;
   const w = base.world;
+  const climate = w.climate ?? DEFAULT_CLIMATE;
   const { q, r } = base.characterTemplate.spawn;
   return {
     ...base,
@@ -24,6 +26,8 @@ export function alphaAt(radius: number, base: GameContent = ALPHA): GameContent 
       temperatureFrequency: w.temperatureFrequency * k,
       weirdnessFrequency: w.weirdnessFrequency * k,
       riverFrequency: w.riverFrequency * k,
+      // spec 024: a chuva por hex e as cordilheiras também mudam de escala
+      climate: { ...climate, rainBase: climate.rainBase * k, ranges: { ...climate.ranges, frequency: climate.ranges.frequency * k } },
     },
   };
 }

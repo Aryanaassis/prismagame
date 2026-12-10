@@ -79,13 +79,24 @@ export function fbm(layers: readonly Noise2D[], x: number, y: number, params: Fb
  * Posto normalizado: o i-ésimo menor valor vira i/(n−1). Assim um limiar x separa exatamente a fração x da
  * amostra, qualquer que seja a distribuição do ruído. Empates são desfeitos pela posição (estável).
  */
-export function rankNormalize(values: readonly number[]): number[] {
+export function rankNormalize(values: ArrayLike<number>): number[] {
   const n = values.length;
-  if (n <= 1) return values.map(() => 0);
-  const order = values.map((_, i) => i).sort((a, b) => (values[a] as number) - (values[b] as number) || a - b);
-  const ranks = new Array<number>(n);
-  order.forEach((index, position) => {
-    ranks[index] = position / (n - 1);
-  });
+  const ranks = new Array<number>(n).fill(0);
+  if (n <= 1) return ranks;
+  // ordenação nativa de Float64Array (sem comparador) e busca binária: o mesmo resultado de ordenar os índices por
+  // (valor, índice), em ~1/10 do tempo e sem lixo (medido no mundo inteiro, spec 024: 10,5 s → menos de 1 s)
+  const sorted = Float64Array.from(values).sort();
+  const taken = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = values[i] as number;
+    let lo = 0;
+    let hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if ((sorted[mid] as number) < v) lo = mid + 1;
+      else hi = mid;
+    }
+    ranks[i] = (lo + (taken[lo] as number)++) / (n - 1);
+  }
   return ranks;
 }

@@ -1,15 +1,17 @@
 /**
- * Gerador procedural do mundo (spec 002). Puro: (parâmetros, semente) → bioma de cada hex do hexágono de raio R.
+ * Gerador procedural do mundo (spec 002; geografia com lógica, spec 024). Puro: (parâmetros, semente) → bioma de
+ * cada hex do hexágono de raio R. O relevo vem do ruído; o clima e os rios vêm do relevo (world-climate.ts).
  *
  * Cada campo (elevação, umidade, temperatura, estranheza, rio) é normalizado por posto, então os limiares das
  * regras são frações de área ("os 33% mais baixos são água"), e não valores de ruído. Foi por classificar ruído
  * bruto que o gerador da tentativa anterior só produzia 14 dos 30 biomas (arqueologia 01 §3.1).
  */
-import { type Axial, hexDistance, hexesInRadius } from './hex';
+import { type Axial, hexDistance } from './hex';
+import { type ClimateParams, DEFAULT_CLIMATE, type Drainage, type HexGrid, type Rainfall, accumulate, drainage, hexGrid, smoothLand, windSweep } from './world-climate';
 import { createNoise2D, fbm, type Noise2D, rankNormalize } from './world-noise';
 
 /** Muda sempre que o algoritmo muda: fica gravado com o mundo e impede misturar mundos (FR-008). */
-export const GENERATOR_VERSION = 'noise-rank-v3-entrances';
+export const GENERATOR_VERSION = 'geo-v4-climate';
 
 export const FIELD_NAMES = ['elevation', 'moisture', 'temperature', 'weirdness', 'river'] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
@@ -47,6 +49,8 @@ export interface WorldGenParams {
   readonly weirdnessFrequency: number;
   readonly riverFrequency: number;
   readonly rules: readonly BiomeRule[];
+  /** Spec 024: clima, rios e cordilheiras com causa; sem, os valores padrão. */
+  readonly climate?: ClimateParams;
 }
 
 export interface GeneratedHex {
@@ -71,54 +75,124 @@ export const subSeed = (seed: number, stream: number) => (seed ^ Math.imul(strea
 export const toPlane = ({ q, r }: Axial) => ({ x: q + r / 2, y: (r * Math.sqrt(3)) / 2 });
 
 export function generateWorld(p: WorldGenParams): GeneratedHex[] {
+  const { grid, fields } = generateFields(p);
+  // um objeto de campos só, reaproveitado: montar um por hex custava 11 s dos 30 s do mundo inteiro (medido, spec 024)
+  const values: Record<FieldName, number> = { elevation: 0, moisture: 0, temperature: 0, weirdness: 0, river: 0 };
+  return grid.coords.map((coord, i) => {
+    for (const f of FIELD_NAMES) values[f] = fields[f][i] as number;
+    return { coord, biome: classify(values, p.rules) };
+  });
+}
+
+/** Os campos ranqueados de cada hex, com a drenagem e o fluxo (para testar as propriedades da spec 024). */
+export interface WorldFields {
+  readonly grid: HexGrid;
+  readonly fields: Readonly<Record<FieldName, readonly number[]>>;
+  readonly isLand: Uint8Array;
+  readonly drain: Drainage;
+  readonly flow: Float64Array;
+}
+
+function checkParams(p: WorldGenParams): void {
   if (!Number.isInteger(p.radius) || p.radius < 1) throw new RangeError('raio do mundo deve ser inteiro ≥ 1');
   if (!Number.isInteger(p.elevation.octaves) || p.elevation.octaves < 1) throw new RangeError('oitavas devem ser inteiro ≥ 1');
   const latitudeWeight = p.temperatureLatitudeWeight ?? 0;
   if (!(latitudeWeight >= 0 && latitudeWeight <= 1)) throw new RangeError('peso de latitude deve estar em [0, 1]');
   const seaLevel = p.seaLevel ?? 0;
   if (!(seaLevel >= 0 && seaLevel < 1)) throw new RangeError('nível do mar deve estar em [0, 1)');
+}
 
+/** Relevo: fbm com máscara de ilha, mais as cordilheiras (ruído em crista: alto só ao longo de linhas). */
+function rawElevation(p: WorldGenParams, grid: HexGrid, climate: ClimateParams): number[] {
   const layers: Noise2D[] = Array.from({ length: p.elevation.octaves }, (_, i) => createNoise2D(subSeed(p.seed, i)));
-  const moisture = createNoise2D(subSeed(p.seed, 100));
-  const temperature = createNoise2D(subSeed(p.seed, 101));
-  const weirdness = createNoise2D(subSeed(p.seed, 102));
-  const river = createNoise2D(subSeed(p.seed, 103));
+  const ridges = createNoise2D(subSeed(p.seed, 104));
   const { octaves: _octaves, islandPower, ...fbmParams } = p.elevation;
-
-  const coords = hexesInRadius({ q: 0, r: 0 }, p.radius);
-  const raw: Record<FieldName, number[]> = { elevation: [], moisture: [], temperature: [], weirdness: [], river: [] };
-  for (const coord of coords) {
+  const { frequency, weight } = climate.ranges;
+  return grid.coords.map((coord) => {
     const { x, y } = toPlane(coord);
     const mask = 1 - Math.pow(hexDistance(coord, { q: 0, r: 0 }) / p.radius, islandPower);
-    raw.elevation.push(fbm(layers, x, y, fbmParams) * mask);
-    raw.moisture.push(moisture(x * p.moistureFrequency, y * p.moistureFrequency));
-    // Latitude em [0, 1] (norte → sul): garante terra fria e quente, já que a ilha cruza todas as latitudes.
-    const latitude = (coord.r + p.radius) / (2 * p.radius);
-    raw.temperature.push(latitudeWeight * latitude + (1 - latitudeWeight) * temperature(x * p.temperatureFrequency, y * p.temperatureFrequency));
-    raw.weirdness.push(weirdness(x * p.weirdnessFrequency, y * p.weirdnessFrequency));
-    // Ruído "em crista": perto de 0 só ao longo de linhas estreitas, como leitos de rio.
-    raw.river.push(Math.abs(2 * river(x * p.riverFrequency, y * p.riverFrequency) - 1));
-  }
-
-  const elevation = rankNormalize(raw.elevation);
-  const isLand = elevation.map((e) => e >= seaLevel);
-  const ranked = { elevation } as Record<FieldName, number[]>;
-  for (const field of FIELD_NAMES) if (field !== 'elevation') ranked[field] = rankWithin(raw[field], isLand);
-  return coords.map((coord, i) => {
-    const fields = Object.fromEntries(FIELD_NAMES.map((f) => [f, ranked[f][i] as number])) as Fields;
-    return { coord, biome: classify(fields, p.rules) };
+    const crest = (1 - Math.abs(2 * ridges(x * frequency, y * frequency) - 1)) ** 2;
+    return (fbm(layers, x, y, fbmParams) + weight * crest) * mask;
   });
 }
 
+/**
+ * Temperatura: latitude (norte frio, sul quente) e ruído, menos o frio da altitude. A altitude entra ao quadrado: perto
+ * do mar quase não pesa (o mar modera a costa) e no alto pesa muito. Em linha reta, a costa inteira virava a faixa
+ * mais quente do mundo e um anel de deserto (pré-visualização da spec 024).
+ */
+function rawTemperature(p: WorldGenParams, grid: HexGrid, elevation: readonly number[], climate: ClimateParams): number[] {
+  const noise = createNoise2D(subSeed(p.seed, 101));
+  const latitudeWeight = p.temperatureLatitudeWeight ?? 0;
+  const sea = p.seaLevel ?? 0;
+  return grid.coords.map((coord, i) => {
+    const { x, y } = toPlane(coord);
+    const latitude = (coord.r + p.radius) / (2 * p.radius);
+    const height = Math.max(0, ((elevation[i] as number) - sea) / (1 - sea)) ** 2;
+    return latitudeWeight * latitude + (1 - latitudeWeight) * noise(x * p.temperatureFrequency, y * p.temperatureFrequency) - climate.lapseRate * height;
+  });
+}
+
+/**
+ * Umidade: a do vento (suavizada e posta em posto, para os picos de chuva da encosta não achatarem o resto), mais a
+ * margem dos rios e um pouco de ruído local. Medido na spec 024: somados em escala bruta, rio e ruído apagavam a sombra
+ * de chuva em 3 de 6 sementes.
+ */
+function rawMoisture(p: WorldGenParams, grid: HexGrid, isLand: Uint8Array, wind: Rainfall, flow: Float64Array, climate: ClimateParams): number[] {
+  let maxFlow = 0;
+  for (let i = 0; i < flow.length; i++) if (isLand[i] && (flow[i] as number) > maxFlow) maxFlow = flow[i] as number;
+  const scale = Math.log1p(maxFlow) || 1;
+  const air = rankWithin(Array.from(smoothLand(grid, wind.moisture, isLand, 6)), Array.from(isLand, (v) => v === 1));
+  const noise = createNoise2D(subSeed(p.seed, 100));
+  return grid.coords.map((coord, i) => {
+    const { x, y } = toPlane(coord);
+    const river = Math.log1p(flow[i] as number) / scale;
+    return (1 - climate.moistureNoise) * (air[i] as number) + climate.moistureNoise * noise(x * p.moistureFrequency, y * p.moistureFrequency) + climate.riparian * river;
+  });
+}
+
+export function generateFields(p: WorldGenParams): WorldFields {
+  checkParams(p);
+  const climate = p.climate ?? DEFAULT_CLIMATE;
+  const seaLevel = p.seaLevel ?? 0;
+  const grid = hexGrid(p.radius);
+  const elevation = rankNormalize(rawElevation(p, grid, climate));
+  const isLand = Uint8Array.from(elevation, (e) => (e >= seaLevel ? 1 : 0));
+  const wind = windSweep(grid, elevation, isLand, seaLevel, climate);
+  const drain = drainage(grid, elevation, isLand);
+  const flow = accumulate(drain, Float64Array.from(wind.rain, (r, i) => (isLand[i] ? r + climate.rainBase : 0)));
+  const weirdness = createNoise2D(subSeed(p.seed, 102));
+  const raw: Record<Exclude<FieldName, 'elevation'>, number[]> = {
+    moisture: rawMoisture(p, grid, isLand, wind, flow, climate),
+    temperature: rawTemperature(p, grid, elevation, climate),
+    weirdness: grid.coords.map((c) => {
+      const { x, y } = toPlane(c);
+      return weirdness(x * p.weirdnessFrequency, y * p.weirdnessFrequency);
+    }),
+    // rio: o posto baixo é o fluxo alto (o limiar [0, x) pega a fração x de terra com mais água)
+    river: Array.from(flow, (f) => -f),
+  };
+  const landFlags = Array.from(isLand, (v) => v === 1);
+  const fields = { elevation } as Record<FieldName, number[]>;
+  for (const field of FIELD_NAMES) if (field !== 'elevation') fields[field] = rankWithin(raw[field], landFlags);
+  return { grid, fields, isLand, drain, flow };
+}
+
 /** Posto normalizado calculado separadamente dentro de cada partição (terra e mar). */
-function rankWithin(values: readonly number[], partition: readonly boolean[]): number[] {
+function rankWithin(values: ArrayLike<number>, partition: ArrayLike<boolean | number>): number[] {
   const result = new Array<number>(values.length);
   for (const side of [true, false]) {
-    const indexes = values.map((_, i) => i).filter((i) => partition[i] === side);
-    const ranks = rankNormalize(indexes.map((i) => values[i] as number));
-    indexes.forEach((index, k) => {
-      result[index] = ranks[k] as number;
-    });
+    let count = 0;
+    for (let i = 0; i < values.length; i++) if (Boolean(partition[i]) === side) count += 1;
+    const indexes = new Int32Array(count);
+    const picked = new Float64Array(count);
+    for (let i = 0, k = 0; i < values.length; i++) {
+      if (Boolean(partition[i]) !== side) continue;
+      indexes[k] = i;
+      picked[k++] = values[i] as number;
+    }
+    const ranks = rankNormalize(picked);
+    for (let k = 0; k < count; k++) result[indexes[k] as number] = ranks[k] as number;
   }
   return result;
 }

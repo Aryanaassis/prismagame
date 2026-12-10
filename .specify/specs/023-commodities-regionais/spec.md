@@ -5,6 +5,8 @@
 
 ## Contexto
 
+- **Depende da spec 024 (geografia com lógica):** sem regiões com causa geográfica, a commodity regional é sorteio.
+
 - Hoje o Mercador da Orla tem tabela fixa, e o mundo gerado tem biomas, mas nenhum produto é exclusivo de uma região.
 - A direção do PO: viajar sempre custa tempo, e o comércio entre regiões é o motor social. Para isso, cada região precisa de algo que as outras não têm, e o preço de cada mercado precisa refletir o que existe (e falta) em volta dele.
 
@@ -58,7 +60,7 @@ Scenario: Nada viaja sozinho
 
 ## Perguntas abertas (decisão do PO)
 
-- **Q1:** os "portais vagantes" da spec 014 não transportam ninguém: são lugares, achados a pé, que se exploram em busca de loot. Basta renomeá-los (ex.: "Rastros" ou "Sítios") para não confundir com portal de viagem? E a entrada da masmorra (spec 018) abre a instância ali mesmo, sob a Ruína: está certo assim?
+- ~~Q1~~ **Respondida pelo PO em 2026-12-10 (DEC-85):** os portais para masmorras e exploração ficam como estão; são outra coisa, não viagem rápida.
 - **Q2:** quantas commodities na Alfa (6 é a proposta) e com que raridade?
 - **Q3:** o mercado de jogadores (ordens de compra e venda) também é local por povoado? (Proposta: sim, pela regra 3.)
 - **Q4:** cidades e reinos cobram imposto de importação (o prefeito ajusta a taxa, Manifesto IV)?

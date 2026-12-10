@@ -388,3 +388,9 @@
 - Direção do PO para a interface: no PC, as ações abrem num menu flutuante junto do mouse. Entregue na lista de membros do clã e no menu do hexágono no desktop (≥1024 px); no celular, o menu continua no painel.
 - Decisão do PO (DEC-84): nenhuma viagem instantânea (só a pé, montaria ou veículo), mercados locais e commodities regionais. Spec 023 em rascunho, com perguntas ao PO. Os portais vagantes da spec 014 não transportam ninguém.
 - Achado na prova ao vivo: ação de personagem sem conexão em tempo real é cancelada com OFFLINE, como desenhado. Os scripts de prova agora abrem o WebSocket.
+
+## 2026-12-10 — Spec 024 (geografia com lógica): clima por causa, rios que descem, mundo novo
+
+- O PO pediu biomas com lógica para o comércio regional funcionar (spec 024; DEC-85 permite recriar o mundo). O gerador agora calcula causas em vez de sortear: a drenagem enche as depressões e todo hex de terra escoa até o mar; o vento de oeste ou de leste, conforme a latitude, carrega umidade do mar; a serra força a chuva e deixa sombra seca atrás; a altitude esfria; a beira do rio é mais úmida. As propriedades valem nas 20 sementes da prova.
+- A pré-visualização (`server/scripts/world-preview.mjs`) desenha uma semente como PNG com as cores do cliente. Ela mostrou três defeitos que os testes não pegavam: faixas retas de clima onde o vento trocava de lado, rios em linha reta na planície e um anel de deserto na costa. As causas eram vento binário, desempate por índice e altitude esfriando em linha reta. As três foram corrigidas.
+- Medido no mundo inteiro: 26,0 s / 542 MB → 15,3 s / 286 MB. O perfil apontou a normalização por posto, que ordenava com comparador. Os 30 biomas aparecem. O nascimento e o mercador foram para uma floresta nova em (−11, −220).

@@ -596,6 +596,13 @@
       "title": "Sem viagem instantanea; comercio regional (decisao do PO)",
       "choice": "Nao havera fast-travel nem portais de viagem: toda viagem custa tempo, a pe, de montaria ou de veiculo. Item so muda de lugar carregado por alguem. Mercados sao locais e seguem a disponibilidade de recursos de cada regiao; commodities especificas de cada regiao obrigam reinos, clas e cidades a negociar entre si. Desenho na spec 023 (DRAFT).",
       "rationale": "Pedido explicito do PO em 2026-12-10. Coerente com o Manifesto I (sistemas geram necessidades; demanda sobe o preco). Os portais vagantes da spec 014 nao transportam (sao locais de exploracao) e a masmorra da spec 018 abre no lugar; o nome 'portal' fica em aberto (spec 023 Q1)."
+    },
+    {
+      "id": "DEC-85",
+      "date": "2026-12-10",
+      "title": "Mundo novo do zero; portais de masmorra ficam (respostas do PO)",
+      "choice": "1) O gerador com geografia logica (spec 024) pode recriar o mundo do zero: estamos em desenvolvimento. 2) Nao ha fast-travel, mas os portais para dungeons (e os portais vagantes de exploracao) sao outra coisa e ficam como estao.",
+      "rationale": "Respostas do PO em 2026-12-10 as perguntas Q1 da spec 024 e Q1 da spec 023."
     }
   ]
 }
