@@ -1,116 +1,391 @@
-# Handoff — estado do projeto em 2026-12-10
+# Handoff: roteiro para retomar o Prismma Eternal
 
-> Para quem retomar o trabalho (pessoa ou agente). Leia antes [`AGENTS.md`](../../AGENTS.md) e `.gaunlet/AGENTS.md`. Diário completo em [`log.md`](log.md); decisões em [`.mom/memory/decisions.json`](../../.mom/memory/decisions.json) (última: DEC-86).
+> **Atualizado em:** 2026-12-10, depois do commit `267e699`.
+> **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
+> **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
-## Onde estamos
+---
 
-- **Último commit:** `e2e028f` feat(mundo): placas tectônicas, deriva e relevo erodido (spec 025), já no GitHub (`main`).
-- **Portões no último commit:**
-  - suíte do servidor: 1039 testes passaram, 1 pulado;
-  - cobertura: 99,71% das linhas e 93,52% dos ramos (mínimos: 95% e 90%);
-  - Gauntlet: PASS, 0 regressões;
-  - ratchet de tipos: 64 erros, igual ao baseline.
-- **Mundo ao vivo** (banco `prismma_live`): regenerado com a spec 025, gerador `geo-v5-plates`, conteúdo `alpha-16`.
-  - 2.310.122 hexes.
-  - Nascimento na floresta em (20, 16); Mercador da Orla em (20, 18).
-  - O PO joga com a "Aventureira" (`po@prismma.local`). Não roteirizar o personagem do PO.
+## 0. Regras de ouro (não quebre nenhuma)
 
-## Specs: estado
+1. **Pare e pergunte ao PO** (o dono do produto, o usuário) só quando a decisão for dele: gosto, prioridade, regra de jogo nova sem spec. No resto, decida, registre a decisão provisória (seção 5) e siga. A autonomia vem das DEC-65 e DEC-73 a DEC-76.
+2. **TDD:** escreva o teste, veja-o **falhar**, depois escreva o código.
+3. **Uma coisa de cada vez:** termine um passo (portões verdes) antes de começar o próximo.
+4. **Nunca** versione `download.zip`, `Downloads/` nem `previas/`. **Nunca** mexa nas chaves Pixellab/Brave: quem as rotaciona é o PO.
+5. **Nunca** escreva dados pessoais (e-mail, nomes de contas reais) em arquivos versionados: o repositório é público.
+6. **Nunca** mexa em `D:\PRISMMA`, `_DEF` ou `_FIREBASE`: são outro projeto.
+7. **Nunca** controle o personagem do PO ("Aventureira", `po@prismma.local`). Para testes ao vivo, use contas próprias de teste.
+8. **Jogo:**
+   - sem viagem instantânea: nada de fast-travel nem de portais de viagem (DEC-84); os portais de masmorra continuam (DEC-85);
+   - no PC, as ações abrem num menu flutuante junto do mouse;
+   - mecânicas de gênero podem; copiar um jogo existente (nomes, arte, textos), não.
+9. **Desempenho:** features primeiro, mas meça antes e depois em todo caminho quente (DEC-79/80).
+10. **Processos:** pare só os processos que você mesmo iniciou.
+11. **Respostas ao PO:** em português, curtas e sem jargão.
 
-| Spec | Estado | Próximo passo |
-|---|---|---|
-| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | I1 concluído; **I2 em andamento** | Retomar o stash (abaixo); depois I3 a I6 |
-| [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | DRAFT; perguntas abertas com o PO | Esperar o PO; depende da 024 (já feita) |
-| [024 geografia com lógica](../specs/024-geografia-logica/spec.md) | Concluída (commit `b6e2e7f`) | — |
-| [025 placas tectônicas](../specs/025-placas-tectonicas/spec.md) | Concluída (commit `e2e028f`) | Ver "pendências do mundo" |
-| [019 carga realista](../specs/019-carga-realista/spec.md) | Pausada (DEC-79/80: features antes da otimização) | Retomar depois das features |
+---
 
-### Spec 022 I2: trabalho guardado em `stash@{0}`
+## 1. Ritual de início (faça sempre, ~5 min)
 
-O stash "spec 022 I2 em andamento (recrutamento)" mexe em 3 arquivos e traz uma migração nova. Restaurar com `git stash pop`.
-
-**Já feito no stash:**
-- `clan.ts`: rejeições `CLAN_NOT_FOUND`, `RECRUITMENT_CLOSED`, `ALREADY_APPLIED` e `NO_APPLICATION`; `APPLICATION_MAX = 200`.
-- `errors.ts`: `ALREADY_APPLIED` responde 409 e `CLAN_NOT_FOUND` responde 404.
-- `clan-ports.ts`:
-  - `recruiting`, `ClanTexts.internalText` e `ClanApplication`;
-  - `putApplication`, `takeApplication`, `dropApplicationOf` e `setRecruiting`;
-  - `ClanView` com `recruiting`, `internalText` e `applications`;
-  - `ClanPublic`, `CLAN_PAGE_SIZE = 20`, `ClanScreen.application`, `publicClan` e `listClans`.
-- `migrations/028_clan_recruitment.sql`.
-
-**Falta:**
-- adaptadores de memória e de PostgreSQL;
-- casos de uso, rotas HTTP e testes (contrato nos dois adaptadores);
-- cliente: aba Candidaturas e página pública;
-- portões e prova ao vivo.
-
-**A prova ao vivo dos clãs está travada:** a conta de teste `teste-cla` não tem moedas (perde as lutas de caça). Para testar, é preciso outra fonte de moedas.
-
-### Pendências do mundo (spec 025)
-
-- **Semente 42:** fica com um continente só. As outras 5 sementes medidas têm 3 a 4 continentes. O critério SC-001 aceita 5 de 6.
-- **Lagos:** não existem como bioma; ficaram fora do escopo.
-- **Arte pintada do mapa no cliente:** esforço à parte. As imagens de referência do PO são só inspiração; não copiar.
-- **Tempo de geração:** o mundo inteiro leva ~25 s (eram 15 s na spec 024). É uma vez por mundo.
-
-## Como rodar (Windows, sem Node global nem Docker)
-
-**Node portátil**, no Git Bash:
+Os comandos são para o **Git Bash**. A raiz do projeto é `D:\Prismma Game 2`.
 
 ```bash
+# 1. Node portátil (não há Node global nem Docker na máquina)
 export PATH="$(cygpath "$LOCALAPPDATA")/Programs/node-portable/node-v22.23.5-win-x64:$PATH"
+node --version            # esperado: v22.x
+
+# 2. Estado do git
+cd "/d/Prismma Game 2"
+git -c "safe.directory=D:/Prismma Game 2" status --short     # esperado: só "?? previas/" (e nada mais)
+git -c "safe.directory=D:/Prismma Game 2" log --oneline -3   # esperado: o commit deste handoff no topo (ou mais novo)
+git -c "safe.directory=D:/Prismma Game 2" stash list         # esperado: stash@{0}: On main: spec 022 I2 em andamento (recrutamento)
+
+# 3. Servidor do jogo
+curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   # 404 = no ar; 000 = fora
 ```
 
-**PostgreSQL 16 portátil**, porta 55432. Bancos: `prismma_live` (jogo) e `prismma_test` (testes).
+**Se algo não bater:**
+- **O `status` mostra arquivos modificados que você não conhece:** não apague nada; pergunte ao PO.
+- **O servidor está fora:** suba-o (seção 6.2).
+- **O banco não responde:** é o PostgreSQL 16 portátil, na porta 55432. Veja a memória do agente "PostgreSQL portátil" ou pergunte ao PO.
 
-**Portões** (comandos em `server/`, exceto onde indicado):
+---
 
-| Portão | Comando |
+## 2. Onde estamos
+
+- **Commits mais recentes:**
+  - `e2e028f`: mundo por placas tectônicas, spec 025;
+  - `267e699`: primeira versão deste handoff.
+- **Portões no `e2e028f`:**
+  - suíte do servidor: 1039 testes passaram, 1 pulado;
+  - cobertura: 99,71% das linhas e 93,52% dos ramos;
+  - Gauntlet: PASS;
+  - ratchet de tipos: 64 erros, igual ao baseline.
+- **Mundo ao vivo** (banco `prismma_live`):
+  - gerador `geo-v5-plates`, conteúdo `alpha-16`, 2.310.122 hexes;
+  - nascimento em (20, 16); Mercador da Orla em (20, 18).
+
+| Spec | Estado |
 |---|---|
-| Testes | `npm test -- <arquivos>` |
-| Cobertura | `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test npm run test:coverage -- --maxWorkers=2` |
-| Tipos | `node ../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` |
-| Build | `rm -rf dist && node ../node_modules/typescript/bin/tsc -p tsconfig.build.json` |
-| Gauntlet (na raiz) | `node ferramentas/gauntlet.mjs --tudo` |
-| Ratchet de tipos (na raiz) | `node ferramentas/tsc-ratchet.mjs` (baseline 64) |
+| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | I1 ✅ · **I2 pela metade, no stash** · I3 a I6 por fazer |
+| [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | DRAFT; **espera o PO** (perguntas abertas) |
+| [024 geografia](../specs/024-geografia-logica/spec.md) · [025 placas](../specs/025-placas-tectonicas/spec.md) | ✅ concluídas |
+| [019 carga realista](../specs/019-carga-realista/spec.md) | Pausada até as features ficarem prontas (DEC-79/80) |
 
-**Jogo ao vivo** (o PO pede que fique sempre aberto e logado):
-- **Servidor (porta 8080):**
+---
+
+## 3. Fila de trabalho (faça nesta ordem)
+
+| # | Tarefa | Seção |
+|---|---|---|
+| 1 | Terminar a spec 022 **I2** (recrutamento, página pública, texto interno) | 4.1 |
+| 2 | Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas) | 4.2 |
+| 3 | Spec 022 **I3**: circulares | 4.3 |
+| 4 | Spec 022 **I4**: tesouraria e manutenção | 4.3 |
+| 5 | Spec 022 **I5**: diplomacia e o clã no mapa | 4.3 |
+| 6 | Spec 022 **I6**: pontos e ranking | 4.3 |
+| 7 | Spec 023: só depois de o PO responder as perguntas abertas | 4.4 |
+| 8 | Retomar a spec 019 (otimização) | 4.5 |
+
+**Fim de cada tarefa:**
+1. Marque o `[x]` em `.specify/specs/022-clas-alianca/tasks.md`.
+2. Registre no diário (seção 5).
+3. Faça o commit e o push (seção 6.4).
+4. Atualize este handoff: seção 2 e fila.
+
+---
+
+## 4. Passo a passo
+
+### 4.1 Spec 022 I2: recrutamento, página pública, texto interno
+
+**Objetivo**, pelas seções Escopo 2 e 3 de [`spec.md`](../specs/022-clas-alianca/spec.md):
+- o clã fica aberto ou fechado para candidaturas;
+- um personagem sem clã manda **uma** candidatura (texto de até 200 caracteres);
+- quem tem a permissão `ACCEPT_APPLICATIONS` aceita ou recusa;
+- qualquer um vê a página pública do clã;
+- só os membros leem o texto interno.
+
+**Modelo a copiar:** o fluxo de **convite** da spec 021/022 I1 já faz quase o mesmo, em cada camada. Para cada passo abaixo, abra o arquivo, ache a função de convite citada e escreva a de candidatura do mesmo jeito.
+
+#### Passo 1: restaurar o trabalho guardado
+
+```bash
+cd "/d/Prismma Game 2"
+git -c "safe.directory=D:/Prismma Game 2" stash pop
+```
+
+O stash devolve 3 arquivos modificados e 1 arquivo novo:
+- `server/src/domain/clan.ts`:
+  - rejeições novas: `CLAN_NOT_FOUND`, `RECRUITMENT_CLOSED`, `ALREADY_APPLIED` e `NO_APPLICATION`;
+  - `APPLICATION_MAX = 200`.
+- `server/src/adapters/http/errors.ts`: `ALREADY_APPLIED` responde 409 e `CLAN_NOT_FOUND` responde 404.
+- `server/src/application/clan-ports.ts`:
+  - tipos: `ClanTexts`, `ClanApplication`, `ClanPublic`, `CLAN_PAGE_SIZE = 20`;
+  - novos métodos do `ClanStore`: `setRecruiting`, `putApplication`, `takeApplication` e `dropApplicationOf`;
+  - campos novos: em `LockedClan`, `recruiting`; em `ClanView`, `recruiting`, `internalText` e `applications`; em `ClanScreen`, `application`;
+  - novos métodos de `ClanQueries`: `publicClan` e `listClans`.
+- `server/migrations/028_clan_recruitment.sql`, arquivo novo:
+  - colunas `clans.recruiting` e `clans.internal_text`;
+  - tabela `clan_applications`, com a chave no personagem (uma candidatura por personagem).
+
+Leia esses 4 arquivos inteiros antes de continuar.
+
+**Se o `stash pop` der conflito:** pare, rode `git stash list` para confirmar que o stash continua lá (um pop com conflito não apaga o stash) e peça ajuda ao PO.
+
+**Depois do stash pop, a compilação vai quebrar:** os adaptadores ainda não implementam os métodos novos. É esperado, e os passos 2 a 5 consertam isso.
+
+#### Passo 2: adaptador em memória
+
+Arquivo: `server/src/adapters/memory/memory-clans.ts`. O modelo é `putInvite` e `takeInvite` (por volta da linha 104).
+
+1. No `MemoryState`, crie `clanApplications: Record<string, ClanApplicationRow>`, com o id do personagem como chave. Inicialize o campo onde `clanInvites` é inicializado: procure `clanInvites` em `memory-store.ts`.
+2. Implemente `putApplication`, que devolve `'ALREADY_APPLIED'` se a chave já existe. Implemente também `takeApplication`, `dropApplicationOf` e `setRecruiting`.
+3. Em `lockClan`, devolva `recruiting`. Em `clanScreen`, preencha `recruiting`, `internalText` e `applications` (das mais antigas para as mais novas). Para quem não tem clã, preencha `application`.
+4. Implemente `publicClan` e `listClans`: os que recrutam primeiro, depois por número de membros (decrescente) e pelo nome. Ligue as duas em `memory-queries.ts`, do mesmo jeito que `clanScreen`.
+5. Ao **entrar** num clã, a candidatura do personagem tem de sumir. Faça como os convites: procure onde `dropInvitesOf` é chamado.
+6. Ao **desfazer** o clã, as candidaturas para ele também somem. Procure o `delete state.clanInvites[...]` (por volta da linha 72).
+
+#### Passo 3: adaptador PostgreSQL
+
+Arquivo: `server/src/adapters/postgres/pg-clan-store.ts`. Os modelos são `putInvite` (linha 77) e `clanScreen` (linha 113).
+- **`putApplication`:** `INSERT ... ON CONFLICT DO NOTHING RETURNING`. Sem linha devolvida, responda `'ALREADY_APPLIED'`.
+- **Ligações:** ligue os métodos novos em `pg-game-store.ts` e as consultas em `pg-game-queries.ts`, do mesmo jeito que `clanScreen`.
+- **Migração:** a 028 roda sozinha ao subir o servidor ou os testes. Confirme que o runner pega os arquivos por número: veja como a `027_clan_ranks.sql` foi aplicada.
+
+#### Passo 4: testes de contrato
+
+Os testes de contrato rodam nos **dois** adaptadores, memória e PGlite.
+- **Em `server/test/contract/game-store.contract.ts`**, no bloco `describe('Clãs (specs 021 e 022)'` (linha 589), copie o teste `'convites: um por clã e personagem…'` (linha 609) e crie `'candidaturas: uma por personagem; tirar diz se existia; entrar num clã apaga a candidatura'`.
+- **Em `server/test/contract/game-queries.contract.ts`**, teste:
+  - `publicClan`: o que existe e o `null`;
+  - `listClans`: a ordem e a paginação de 20;
+  - `clanScreen`: com candidaturas e com `application`.
+
+Rode:
+
+```bash
+cd "/d/Prismma Game 2/server"
+npm test -- test/contract
+```
+
+Os testes novos passam nos dois adaptadores.
+
+#### Passo 5: casos de uso
+
+Arquivo: `server/src/application/clans.ts`. O modelo é `inviteToClan` e `answerInvite`, nas linhas 97 e 126. Use sempre o helper `run(deps, input, ...)`: ele dá a transação, os eventos `CLAN_CHANGED` e a trilha.
+
+| Caso de uso | Regras e recusas, nesta ordem |
+|---|---|
+| `applyToClan(actor, {clanId, message})` | já em clã → `ALREADY_IN_CLAN`; clã não existe → `CLAN_NOT_FOUND`; fechado → `RECRUITMENT_CLOSED`; texto vazio ou com mais de 200 caracteres → recusa de texto (use a mesma de `editClanTexts`); já tem candidatura → `ALREADY_APPLIED` |
+| `withdrawApplication(actor)` | sem candidatura → `NO_APPLICATION` |
+| `answerApplication(actor, {characterId, accept})` | sem `ACCEPT_APPLICATIONS` → `NOT_ALLOWED`; sem a candidatura → `NO_APPLICATION`. Se aceitar, entra no **rank padrão**, os convites e as candidaturas dele somem, e quem se candidatou é avisado |
+| `setRecruitment(actor, {open})` | só com a permissão `EDIT_TEXTS` |
+| `editClanTexts` (já existe) | aceita `internalText`, com a mesma permissão e o mesmo tamanho da descrição |
+
+**Decisão provisória:** "abrir/fechar" usa `EDIT_TEXTS`. Registre-a na DEC nova (seção 5).
+
+**Testes:** em `server/test/application/clan-flow.test.ts`, copie o estilo do teste da linha 149, "spec 022: o Líder cria o rank Recrutador…". Cubra:
+- o cenário "Rank com permissão fina" da spec: o Recrutador aceita a candidatura e não consegue expulsar;
+- o cenário "Candidatura em clã fechado": a recusa é `RECRUITMENT_CLOSED`;
+- cada recusa da tabela acima.
+
+#### Passo 6: rotas HTTP
+
+Arquivo: `server/src/adapters/http/clan-routes.ts`.
+- **Comandos:** use o helper da linha 58, que monta `POST /v1/characters/:characterId/clan/<path>`. Rotas novas: `apply`, `withdraw`, `application` (para responder) e `recruitment`.
+- **Leitura pública**, sem ser dono do personagem, mas autenticado como as outras:
+  - `GET /v1/clans/:clanId`: 404 se não existe;
+  - `GET /v1/clans?page=0`.
+- **Teste:** em `server/test/adapters/http-api.test.ts`, perto da linha 630, use os helpers `clan(...)` e `screen(...)`. Faça um fluxo completo: abrir o clã, candidatar-se, ver a candidatura, aceitar e ver o novo membro. Inclua os códigos 404, 409 e 422.
+
+#### Passo 7: cliente (Next.js, na raiz)
+
+| Arquivo | O que fazer |
+|---|---|
+| `src/lib/game-client/protocol.ts` (linha 344) | espelhar os campos novos de `ClanScreen`/`ClanView` e `ClanPublic` |
+| `src/lib/game-client/api.ts` (linha 100) | `publicClan(id)` e `listClans(page)`; os comandos já passam por `clanAction` |
+| `src/lib/game-client/clan-view.ts` | o rótulo das ações e o texto do diário (`CLAN_CHANGE_TEXT`) para candidatura |
+| `src/components/play/ClanScreen.tsx` | aba **Candidaturas** (lista, com Aceitar e Recusar no menu flutuante `FloatingMenu`); o interruptor Aberto/Fechado; o campo do texto interno; sem clã, a lista de clãs e o botão "Candidatar-se" |
+| Testes em `src/components/play/__tests__/ClanScreen.test.tsx` e `src/lib/game-client/__tests__/clan-view.test.ts` | cobrir o que for novo |
+
+#### Passo 8: portões
+
+Feche os passos 1 a 7 antes de começar este. Todos os portões têm de dar verde.
+
+```bash
+# servidor
+cd "/d/Prismma Game 2/server"
+node ../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit
+TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test npm run test:coverage -- --maxWorkers=2
+#   esperado: 0 falhas; linhas ≥ 95% e ramos ≥ 90% (estavam em 99,71 / 93,52)
+
+# raiz
+cd "/d/Prismma Game 2"
+npx jest src/components/play src/lib/game-client     # testes do cliente
+node ferramentas/gauntlet.mjs --tudo                  # esperado: VEREDITO: PASS
+node ferramentas/tsc-ratchet.mjs                      # esperado: 64 (não pode subir)
+node ferramentas/validate.mjs                         # esperado: VEREDITO: PASS
+npx next build                                        # esperado: build sem erro
+```
+
+**Se o Gauntlet reprovar:** função com mais de 50 linhas, complexidade acima de 12 ou aninhamento acima de 5. Quebre a função em funções menores; não mexa no baseline.
+
+#### Passo 9: prova ao vivo
+
+1. Rebuilde o servidor e reinicie-o (seção 6.2). A migração 028 roda ao subir.
+2. Com **duas contas de teste** (nunca a do PO): uma funda o clã e o abre; a outra se candidata; a primeira aceita.
+3. Tire a foto da janela (seção 6.3).
+4. **Se não houver moedas para fundar o clã:** faça a seção 4.2 antes.
+
+**Pronto quando:**
+- os portões estão verdes;
+- a prova ao vivo foi feita, ou a pendência foi registrada;
+- `tasks.md` está com `[x] I2`;
+- o diário foi atualizado;
+- o commit `feat(clas): recrutamento, página pública e texto interno (spec 022 I2)` foi enviado.
+
+### 4.2 Destravar a prova ao vivo dos clãs
+
+- **Problema:** fundar um clã custa 100 moedas. A conta de teste `teste-cla` tem 0, porque perde as caçadas.
+- **Onde se ganha moeda:** só vendendo ao Mercador da Orla (`server/content/alpha.json`, `economy.merchants`):
+  - pele de javali: 12;
+  - pelego de lobo: 20;
+  - seda de aranha: 3;
+  - carne crua: 2.
+- **Caminho recomendado:** um comando só de desenvolvimento, `server/src/main/grant-coins.ts`, no modelo de `grant-role.ts`.
+  - Ele credita moedas **pelo livro-razão** (spec 020), com motivo próprio (ex.: `DEV_GRANT`) e registro na trilha. Assim a conservação da moeda continua valendo.
+  - Teste que ele recusa rodar sem `--confirm` e que o livro-razão fecha.
+  - Registre uma DEC provisória: "moeda de desenvolvimento, só por CLI do operador".
+- **Alternativa sem código novo:** equipar a conta de teste (lança e gibão de couro) e caçar coelhos ou javalis perto do nascimento. É lento e incerto.
+
+### 4.3 Spec 022 I3 a I6
+
+Para **cada** incremento, use o mesmo roteiro da 4.1:
+1. Leia a parte da spec (Escopo, Acceptance Scenarios, FR e SC).
+2. Faça a migração nova, com o próximo número livre em `server/migrations/`.
+3. Escreva o domínio puro, com testes.
+4. Escreva os adaptadores de memória e PostgreSQL, com contrato.
+5. Escreva os casos de uso, as rotas e o cliente.
+6. Rode os portões e faça a prova ao vivo.
+
+| Incremento | Escopo na spec | Atenção especial |
+|---|---|---|
+| I3 Circulares | Escopo 4 | guardar as 50 últimas; permissão `CIRCULAR`; aparece no diário |
+| I4 Tesouraria | Escopo 8 | **todo** movimento pelo livro-razão; SC-003: teste de propriedade com 2.000 movimentos sorteados; atraso → recusa `CLAN_IN_ARREARS`; a manutenção roda num processo do servidor (`server/src/main/periodic.ts`), idempotente por semana |
+| I5 Diplomacia e mapa | Escopo 5 e 6; FR-006 | Aliança e Pacto (propõe e aceita), Hostil (um lado só); a tag e a cor da relação no viewport de cada personagem visível |
+| I6 Pontos e ranking | Escopo 7; FR-004; SC-004 | processo a cada 10 min; **medir** 10.000 personagens em menos de 1 s no PostgreSQL nativo e registrar o número |
+
+Ao fechar o I6, marque os SC-001 a SC-006 da spec 022, mude o Status para concluída e atualize a lista de specs em `AGENTS.md`, seção 7.
+
+### 4.4 Spec 023: commodities regionais
+
+**Não implemente** antes de o PO responder às perguntas abertas da spec. Se ele não tiver respondido:
+1. mande as perguntas a ele, curtas e numeradas;
+2. siga para a 4.5.
+
+### 4.5 Spec 019: otimização
+
+Retome pelo `tasks.md` da spec 019. A regra da DEC-79:
+1. medir com carga realista;
+2. otimizar em TypeScript;
+3. portar só os trechos quentes provados;
+4. reescrever só se o orçamento continuar estourado por CPU.
+
+Registre sempre as medidas de antes e de depois.
+
+---
+
+## 5. Registrar decisões e o diário
+
+- **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
+  - A próxima decisão é a **DEC-87**.
+  - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
+  - Use uma decisão para tudo o que você decidir no lugar do PO.
+- **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
+- **Specs:** spec nova vai em `.specify/specs/NNN-nome/spec.md`, com as seções obrigatórias User Stories, Acceptance Scenarios e Functional Requirements. O `node ferramentas/validate.mjs` confere a estrutura.
+
+---
+
+## 6. Operação
+
+### 6.1 Processos que ficam rodando
+
+O PO quer o jogo **sempre aberto e logado**, para acompanhar as mudanças.
+
+| O quê | Porta | Como subir (Git Bash, com o Node portátil no PATH) |
+|---|---|---|
+| Servidor do jogo | 8080 | seção 6.2 |
+| Cliente (Next) | 9002 | na raiz: `node node_modules/next/dist/bin/next dev -p 9002`, em segundo plano |
+| Janela visível do jogo | 9444 (controle) | na raiz: `node ferramentas/celular.mjs --largura 1280 --altura 800`, em segundo plano |
+
+### 6.2 Parar e subir o servidor do jogo
+
+```bash
+S="<uma pasta temporária sua>"        # ex.: a pasta de rascunho da sessão
+cd "/d/Prismma Game 2/server"
+
+# parar: cria o arquivo de parada e espera a porta cair
+touch "$S/live-stop"
+
+# rebuild (sempre depois de mudar o servidor)
+rm -rf dist && node ../node_modules/typescript/bin/tsc -p tsconfig.build.json
+
+# subir (em segundo plano)
+rm -f "$S/live-stop"
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_live PORT=8080 \
+  MEASURE_STOP_FILE="$(cygpath -w "$S/live-stop")" \
+  node --max-old-space-size=4096 scripts/serve-measure.mjs > "$S/live-server.log" 2>&1
+```
+
+Confira com `curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/`: a resposta esperada é **404**, que significa servidor no ar.
+
+### 6.3 Foto da janela do jogo
+
+```bash
+curl -s -X POST http://127.0.0.1:9444/foto --data '{"arquivo":"C:/caminho/absoluto/foto.png"}'
+```
+
+**Atenção:** no fim da última sessão o `/foto` **travava** sem responder.
+1. Se travar de novo, pare o processo da janela (só se foi você quem o iniciou).
+2. Suba-o de novo (6.1) e faça login com uma conta de teste.
+3. Avise o PO, porque isso fecha a janela que ele vê.
+
+### 6.4 Commit e push
+
+- **Autor:** use o nome e o e-mail que o PO já configurou para os commits deste projeto. Copie-os de um commit anterior com `git log -1 --format='%an <%ae>'` e passe-os com `-c user.name=... -c user.email=...`. Não escreva o e-mail em nenhum arquivo do repositório.
+- **Mensagem:** em português, no padrão Conventional Commits, terminada pela linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Comandos:**
+
+```bash
+cd "/d/Prismma Game 2"
+git -c "safe.directory=D:/Prismma Game 2" add <arquivos específicos>     # nunca "git add -A": previas/ não entra
+git -c "safe.directory=D:/Prismma Game 2" -c user.name="<nome>" -c user.email="<e-mail>" commit -F <arquivo-da-mensagem>
+timeout 120 git -c "safe.directory=D:/Prismma Game 2" -c credential.interactive=never push origin main
+```
+
+O push direto na `main` está autorizado pelo PO.
+
+### 6.5 Mundo: regenerar e ver a prévia
+
+- **Prévia em PNG** (não muda nada no jogo):
   ```bash
-  DATABASE_URL=.../prismma_live PORT=8080 MEASURE_STOP_FILE=<arquivo> node --max-old-space-size=4096 scripts/serve-measure.mjs
+  cd "/d/Prismma Game 2/server"
+  node scripts/world-preview.mjs --out "../previas/<nome>.png" [--crop q,r,raio --scale 4]
   ```
-  Para parar, crie o arquivo de parada.
-- **Cliente:** `next dev -p 9002`, na raiz.
-- **Janela visível:** `node ferramentas/celular.mjs --largura 1280 --altura 800`. Controle na porta 9444; `POST /foto {"arquivo": "<caminho absoluto>"}`.
-  - **Atenção:** na última sessão o `/foto` travou (não respondia). Ao retomar, verifique se a janela responde e reabra-a se for preciso.
+- **Regenerar o mundo ao vivo:** leva ~4 min e apaga o mundo atual (a DEC-85 permite, porque estamos em desenvolvimento).
+  1. Pare o servidor.
+  2. Rode:
+     ```bash
+     DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_live node --max-old-space-size=6144 dist/main/regenerate-world.js --confirm --operator <quem>
+     ```
+  3. Suba o servidor de novo.
+- **Ao mudar o gerador ou `alpha.json`**, o nascimento pode deixar de ser floresta. O teste `game-content.test.ts` acusa isso. Escolha um hex de FLORESTA com árvores e pedras por perto e ponha o mercador 2 hexes ao lado.
 
-**Regenerar o mundo ao vivo:** pare o servidor antes. Leva ~4 min.
+### 6.6 Pendências conhecidas do mundo (spec 025)
 
-```bash
-DATABASE_URL=.../prismma_live node --max-old-space-size=6144 dist/main/regenerate-world.js --confirm --operator <quem>
-```
-
-**Prévia do mundo em PNG:**
-
-```bash
-node scripts/world-preview.mjs --out <arquivo.png> [--crop q,r,raio --scale 4]
-```
-
-As prévias ficam em `previas/`, que não vai para o git.
-
-## Regras que valem sempre
-
-- **Commits:**
-  - em português, no padrão Conventional Commits;
-  - `git -c safe.directory=...` em cada comando;
-  - autor "Isaac Oliveira";
-  - rodapé `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **Nunca versionar** `download.zip` nem `Downloads/`.
-- **Chaves Pixellab/Brave expostas:** quem rotaciona é o PO; não mexer nelas.
-- **Fora do escopo:** `D:\PRISMMA`, `_DEF` e `_FIREBASE` são outro projeto.
-- **Sem viagem instantânea:** sem fast-travel nem portais de viagem (DEC-84). Os portais de masmorra continuam (DEC-85).
-- **Interface no PC:** ações em menu flutuante junto do mouse.
-- **Desempenho:** features primeiro, mas cada caminho quente é medido antes e depois (DEC-79/80).
-- **Originalidade:** mecânicas de gênero sim; cópia de jogo existente não (nomes, arte, textos).
-- **Autonomia:** DEC-65 e DEC-73 a DEC-76 permitem escrever, implementar e provar specs com decisões provisórias registradas. Parar só no que só o PO decide.
+Nenhuma é urgente:
+- **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
+- **Lagos:** não existem como bioma próprio.
+- **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.
+- **Geração do mundo inteiro:** leva ~25 s, uma vez por mundo.
