@@ -554,6 +554,20 @@
       "title": "Spec 018 (masmorras) com decisoes provisorias sobre a DEC-77",
       "choice": "Ruina leva a masmorra; instancia do personagem; 2 h de prazo; o inventario sai com o personagem e o mundo de dentro some; disco de raio 8, paredes na borda, 12% de pilares, 3 baus; nivel -100 - (contador mod 30000).",
       "rationale": "PO decidiu o essencial (DEC-77) e autorizou seguir ('autorizo tudo, prossiga', 2026-12-10); o resto e provisorio e revisavel."
+    },
+    {
+      "id": "DEC-79",
+      "date": "2026-12-10",
+      "title": "Estrategia de desempenho do servidor (PO)",
+      "choice": "1) medir com carga realista: centenas de jogadores, perfil de CPU e memoria, orcamentos por rota; 2) otimizar dentro do TypeScript (layout de dados, indices, cache de viewport, lotes no banco); 3) portar para Rust (WASM ou N-API) so os trechos quentes que a medicao provar (A*, geracao do mundo, talvez a flora), trocando a peca atras da porta hexagonal com os testes de contrato valendo; 4) reescrita completa so se um orcamento continuar estourado por CPU depois disso.",
+      "rationale": "Ordem do PO em 2026-12-10. Reescrever hoje custaria meses e jogaria fora ~900 testes e o fluxo de prova sem ganho que o jogador perceba."
+    },
+    {
+      "id": "DEC-80",
+      "date": "2026-12-10",
+      "title": "Eficiencia no limite do hardware como regra permanente do processo",
+      "choice": "Todo codigo do servidor e escrito como no limite do hardware ruim (mentalidade dos jogos de 8 bits): nunca tomar RAM nem ciclos de CPU como garantidos; medir antes e depois em todo caminho quente; dados compactos; trabalho proporcional ao que mudou; banco em lotes; orcamento de memoria declarado. AGENTS.md secao 0, regra 6.",
+      "rationale": "Ordem do PO em 2026-12-10: incorporar ao processo de desenvolvimento a busca por eficiencia, otimizando cada bit, sempre."
     }
   ]
 }

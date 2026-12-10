@@ -32,6 +32,13 @@
    - **conservação de moeda:** todo saldo muda por lançamento com fonte e destino;
    - **mundo vivo:** surgimento, renascimento e estoque são processos do servidor, nunca sorteio feito só na geração.
 5. **Tela única** (DEC-55): toda tela cabe inteira no viewport, no celular e no desktop. A página nunca rola; quando o conteúdo não cabe, a tela se divide (abas, barra inferior). Rolagem só em listas de tamanho não limitado (itens do inventário, diário, tabelas do editor), dentro de uma área fixa.
+6. **Cada bit e cada ciclo contam** (DEC-80, ordem do PO em 2026-12-10). O servidor é escrito como se rodasse no limite do hardware ruim, com a mentalidade de quem fazia jogos em 8 bits com 32 KB de RAM. RAM e CPU nunca são dados como garantidos. Isto vale para todo código novo, não só para specs de desempenho:
+   - **Medir antes e depois:** toda mudança em caminho quente (rota de jogo, resolução de job, processo periódico, geração) traz o número antes e depois (tempo, alocação, RSS) na spec ou no commit. Sem número, não é otimização; com piora, não entra.
+   - **Dados compactos:** arrays tipados e estruturas planas em vez de objetos por hexágono; chaves numéricas empacotadas em vez de strings (`"q,r"`); nada de cópia, `map`/`filter` encadeados ou objetos temporários no laço quente.
+   - **Trabalho proporcional ao que mudou:** índices, deltas e lotes; nunca varrer o mundo inteiro, nunca uma consulta por hexágono, nunca recalcular o que pode ser guardado ou derivado na hora.
+   - **Banco enxuto:** uma ida e volta por ação sempre que der, `INSERT`/`UPDATE` em lote, colunas mínimas no `SELECT`, índices que cubram a consulta.
+   - **Memória tem orçamento:** o processo do servidor e cada estrutura grande (mundo, viewport, filas) têm um teto em MB declarado e conferido; vazamento é defeito.
+   - **Ordem da DEC-79:** medir → otimizar em TypeScript → portar para Rust (WASM ou N-API) só o trecho quente que a medição provar → reescrita só se um orçamento continuar estourado por CPU.
 
 ---
 
