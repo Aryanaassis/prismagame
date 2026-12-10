@@ -6,7 +6,7 @@ import type { Axial, Catalog, CharacterState, Level, Tile } from './protocol';
 
 /** `label` é o nome acessível completo; `target` e `time` alimentam a lista de comandos (spec 007 FR-002). */
 export type TileAction =
-  | { kind: 'gather'; resourceId: string; label: string; target: string; enabled: boolean; hint?: string }
+  | { kind: 'gather'; resourceId: string; label: string; target: string; verb?: string; enabled: boolean; hint?: string }
   | { kind: 'move'; label: string; target: string; time?: string; enabled: boolean; hint?: string; level?: Level };
 
 /** 100 (armazenado) → "10.0" (exibição). */
@@ -50,7 +50,6 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   TOO_FAR: 'Longe demais: escolha um destino a até 40 m.',
   NO_PATH: 'Não há caminho até lá.',
   ALREADY_THERE: 'Você já está aqui.',
-  WRONG_LEVEL: 'Ainda não dá para coletar na caverna.',
   NO_SUCH_TILE: 'Esse hexágono não existe.',
   REQUIRES_VESSEL: 'É preciso uma embarcação para entrar na água.',
   SKILL_TOO_LOW: 'Sua habilidade ainda é baixa para esta receita.',
@@ -95,12 +94,12 @@ export function tileActions(tile: Tile, character: CharacterState, catalog: Cata
   // andando, dá para mudar de destino (spec 009 FR-006); em outra ação, não
   const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0 };
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
-  // coletar só na superfície até a spec 010; na caverna, o servidor recusa com WRONG_LEVEL
+  // coleta no nível do personagem: na caverna, minera-se a rocha ao lado (spec 010 FR-001)
   const gathers =
-    distance <= 1 && ctx.level === 0
+    distance <= 1
       ? Object.entries(tile.resources)
           .filter(([, stock]) => stock > 0)
-          .map(([resourceId]) => gatherAction(resourceId, { busy: job !== null, tools, catalog, character }))
+          .map(([resourceId]) => gatherAction(resourceId, { busy: job !== null, tools, catalog, character, object: tile.object ?? null }))
       : [];
   const walk = distance >= 1 ? [walkAction(tile, ctx)] : [];
   const climb = linksLevels(tile, catalog) ? [climbAction(ctx)] : [];
@@ -149,16 +148,29 @@ export function formatSeconds(ms: number): string {
 
 function gatherAction(
   resourceId: string,
-  ctx: { busy: boolean; tools: Set<string>; catalog: Catalog; character: CharacterState },
+  ctx: { busy: boolean; tools: Set<string>; catalog: Catalog; character: CharacterState; object: string | null },
 ): TileAction {
   const resource = ctx.catalog.resources.find((r) => r.id === resourceId);
   const itemName = ctx.catalog.items.find((i) => i.id === resource?.itemId)?.name ?? resourceId;
-  const label = `Coletar ${itemName}`;
-  const base = { kind: 'gather' as const, resourceId, label, target: itemName };
+  // o verbo do objeto (spec 010 FR-005): "Cortar Árvore"; sem verbo, "Coletar Madeira"
+  const object = ctx.object === null ? undefined : ctx.catalog.objects?.find((o) => o.id === ctx.object);
+  const label = object?.verb ? `${object.verb} ${object.name}` : `Coletar ${itemName}`;
+  const base = { kind: 'gather' as const, resourceId, label, target: itemName, ...(object?.verb ? { verb: object.verb } : {}) };
   if (ctx.busy) return { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY };
   if (resource?.requiredToolTag && !ctx.tools.has(resource.requiredToolTag)) return { ...base, enabled: false, hint: ERROR_MESSAGES.MISSING_TOOL };
   if (resource && !ctx.character.skills.some((s) => s.skillId === resource.requiredSkillId)) return { ...base, enabled: false, hint: ERROR_MESSAGES.MISSING_SKILL };
   return { ...base, enabled: true };
+}
+
+const HOUR_MS = 3_600_000;
+
+/** "Rebrota em ~24 h" no toco e no arbusto colhido (spec 010 FR-008); null se o objeto não espera renascer. */
+export function regrowText(tile: Tile, now: number): string | null {
+  if (tile.regrowsAt === undefined) return null;
+  const left = tile.regrowsAt - now;
+  if (left >= HOUR_MS) return `Rebrota em ~${Math.round(left / HOUR_MS)} h`;
+  if (left > 60_000) return `Rebrota em ~${Math.ceil(left / 60_000)} min`;
+  return 'Rebrota em instantes';
 }
 
 /** Quando a ação termina: numa caminhada, a chegada (spec 009); nas outras, o fim do job. */

@@ -131,6 +131,8 @@ export interface Tile {
   /** No máximo um objeto sobre o chão (spec 008); `resources` é o estoque dele. Ausente em servidores anteriores. */
   readonly object?: string | null;
   readonly resources: Readonly<Record<string, number>>;
+  /** Hora em que o objeto renasce (spec 010 FR-007); só no hexágono que espera renascer. */
+  readonly regrowsAt?: number;
 }
 
 export interface Viewport {
@@ -202,6 +204,8 @@ export interface CatalogObject {
   readonly blocks: boolean;
   /** Entrada de caverna: liga os dois níveis (spec 009). */
   readonly linksLevels?: boolean;
+  /** Verbo da coleta no menu, no infinitivo: Cortar, Colher, Quebrar, Minerar (spec 010 FR-005). */
+  readonly verb?: string;
 }
 
 export interface Catalog {

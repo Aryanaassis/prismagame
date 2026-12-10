@@ -477,6 +477,20 @@
       "title": "Spec 009 (andar ate um destino e descer a caverna) com decisoes provisorias",
       "choice": "Destino a ate 40 m; A* no servidor nos dois niveis; um job MOVE rearmado a cada passo; mudar de destino no meio vale a partir do passo em curso; objeto solido no caminho para a caminhada (PATH_BLOCKED); 60 entradas de caverna mais a mais proxima do nascimento; descer ou subir custa climbTimeMs = 2142 ms; na caverna so andar e criar itens ate as specs 010 e 013.",
       "rationale": "Provisoria pela DEC-65 (o PO pediu para seguir sem parar); revisavel pelo PO."
+    },
+    {
+      "id": "DEC-68",
+      "date": "2026-12-10",
+      "title": "Spec 010 (coleta por objeto e renascimento) com decisoes provisorias",
+      "choice": "Coleta no nivel do personagem (minerar na caverna); objeto esgotado vira depletedInto ou some; Arvore vira Toco que volta a Arvore em 24 h; Arbusto vira Arbusto colhido que volta em 8 h; pedra, rocha e veio nao voltam ate a spec de prospeccao (DEC-31); rebrota de uma vez, nao logistica, por processo do servidor a cada 10 s em lotes de 500; adia 60 s se ha personagem no hexagono e o objeto bloqueia; verbo da acao no conteudo.",
+      "rationale": "Provisoria pela DEC-65 (o PO pediu para seguir sem parar); revisavel pelo PO."
+    },
+    {
+      "id": "DEC-69",
+      "date": "2026-12-10",
+      "title": "Portais vagantes: entradas de dungeons, esconderijos e pontos de interesse so em regioes selvagens",
+      "choice": "Entradas de dungeons, esconderijos e pontos de interesse surgem como portais vagantes (mecanica de genero inspirada nos fogos-fatuos de Albion Online, sem nada do conteudo dele). So aparecem e vagueiam por regioes naturais e selvagens, sem influencia dos jogadores. Se a regiao for degradada, povoada ou industrializada, os portais desaparecem e so voltam se um dia ela for restaurada ou terraformada de novo.",
+      "rationale": "Pedido do PO (2026-12-10), anotado para spec futura. Depende de uma medida de 'influencia dos jogadores' por regiao: celula de Regiao da spec 012 (LoD), degradacao por uso (DEC-34, sucessao) e construcoes (spec 011). Entra depois da 013 na sequencia, com spec propria."
     }
   ]
 }

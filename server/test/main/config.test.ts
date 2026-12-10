@@ -7,7 +7,7 @@ describe('configuração (fail-fast)', () => {
     const result = loadConfig(BASE);
     expect(result).toEqual({
       ok: true,
-      config: expect.objectContaining({ host: '0.0.0.0', port: 8080, secureCookies: true, production: false, allowedOrigins: ['http://localhost:9002'] }),
+      config: expect.objectContaining({ host: '0.0.0.0', port: 8080, secureCookies: true, production: false, allowedOrigins: ['http://localhost:9002'], regrowIntervalMs: 10_000 }),
     });
   });
 

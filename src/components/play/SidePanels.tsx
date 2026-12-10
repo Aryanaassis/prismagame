@@ -4,7 +4,7 @@ import { Crosshair, Footprints, Layers, Sprout, type LucideIcon } from 'lucide-r
 import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
 import { huntActions } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
-import { ERROR_MESSAGES, tileActions, type TileAction } from '@/lib/game-client/view-model';
+import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
 import { terrainLabel } from './HexMap';
 import { Ornament } from './Cockpit';
@@ -68,7 +68,7 @@ function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAct
   return (
     <>
       {gathers.length > 0 ? (
-        <Group title="Coletar">
+        <Group title={gathers[0]?.verb ?? 'Coletar'}>
           {gathers.map((a) => (
             <Command key={a.resourceId} action={a} icon={Sprout} onRun={() => onGather(a.resourceId)} />
           ))}
@@ -110,8 +110,10 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, onGather, onMove, onHunt = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), onGather, onMove, onHunt = () => undefined }: {
   tile: Tile;
+  /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
+  now?: number;
   character: CharacterState;
   catalog: Catalog;
   hunts?: HuntOptions | null;
@@ -136,6 +138,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, onGather, onM
           ({tile.coord.q}, {tile.coord.r}){here ? ' · você está aqui' : ''}
         </span>
       </div>
+      {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
       {actions.length === 0 && !huntable ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}

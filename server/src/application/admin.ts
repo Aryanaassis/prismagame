@@ -2,6 +2,7 @@
  * Casos de uso dos editores (FR-013): só o papel admin; toda edição bem-sucedida grava, na MESMA
  * transação, um registro de auditoria com o estado anterior e o novo (não-repúdio).
  */
+import { type ObjectBook, placed } from '../domain/object-life';
 import type { RecipeDefinition } from '../domain/content';
 import { type CreatureContent, creatureErrors, type ReachGraph, recipeErrors } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
@@ -18,6 +19,8 @@ export interface AdminDeps {
   readonly clock: Clock;
   /** Sem ele, os editores não checam a alcançabilidade com caçada e o de criaturas não conhece biomas. */
   readonly content?: AdminContent;
+  /** Ciclo de vida dos objetos: a edição de hexágono recalcula a hora de rebrota (spec 010 FR-007). */
+  readonly objects?: ObjectBook;
 }
 
 export interface Actor {
@@ -36,7 +39,9 @@ export async function editTile(deps: AdminDeps, actor: Actor, coord: Axial, edit
     const details = validateTileEdit(edit, new Set(await store.resourceIds()));
     if (details.length > 0) return { ok: false, reason: 'INVALID_EDIT', details } as const;
     const before = await store.getTile(coord);
-    const after = { coord, terrain: edit.terrain, object: edit.object ?? null, resources: edit.resources };
+    const object = edit.object ?? null;
+    const { regrowsAt } = placed(object, deps.objects ?? new Map(), deps.clock.now());
+    const after = { coord, terrain: edit.terrain, object, resources: edit.resources, ...(regrowsAt === null ? {} : { regrowsAt }) };
     await store.upsertTile(after);
     await store.appendAudit({ actorPlayerId: actor.playerId, action: 'TILE_UPSERT', target: key(coord), before, after, occurredAt: deps.clock.now() });
     return { ok: true } as const;

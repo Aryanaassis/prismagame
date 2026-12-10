@@ -27,6 +27,8 @@ export interface AdminTile {
   readonly terrain: string;
   readonly object: string | null;
   readonly resources: Readonly<Record<string, number>>;
+  /** Hora de rebrota do objeto (spec 010 FR-007); ausente ou nula: não renasce. */
+  readonly regrowsAt?: number | null;
 }
 
 export interface AdminItem {

@@ -30,12 +30,6 @@ export interface TileState {
 /** Alcance da coleta (spec 008 FR-012): o próprio hexágono ou um vizinho, já que objetos sólidos não se pisam. */
 export const GATHER_REACH = 1;
 
-/** Objeto esgotado sai do hexágono e fica só o chão (spec 008). Sem objeto, o estoque fica como está. */
-export function depleteObject<T extends TileState>(tile: T): T {
-  if (!tile.object || Object.values(tile.resources).some((n) => n > 0)) return tile;
-  return { ...tile, object: null, resources: {} };
-}
-
 export interface GatherContext {
   readonly character: GatherCharacterState;
   readonly tile: TileState;

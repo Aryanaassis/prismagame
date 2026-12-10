@@ -29,11 +29,15 @@ export class MemoryAdminStore implements AdminStore {
   }
 
   async upsertTile(tile: AdminTile): Promise<void> {
-    this.state.tiles[tileKey(tile.coord)] = { coord: tile.coord, terrain: tile.terrain, object: tile.object, resources: { ...tile.resources } };
+    const key = tileKey(tile.coord);
+    this.state.tiles[key] = { coord: tile.coord, terrain: tile.terrain, object: tile.object, resources: { ...tile.resources } };
+    if (tile.regrowsAt === undefined || tile.regrowsAt === null) delete this.state.regrowing[key];
+    else this.state.regrowing[key] = { at: tile.regrowsAt, coord: { q: tile.coord.q, r: tile.coord.r }, level: 0 };
   }
 
   async deleteTile(coord: Axial): Promise<void> {
     delete this.state.tiles[tileKey(coord)];
+    delete this.state.regrowing[tileKey(coord)];
   }
 
   async countCharactersAt(coord: Axial): Promise<number> {

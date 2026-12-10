@@ -298,3 +298,15 @@
 - SC-001: A* de 40 m com mediana de 3,8 ms (máx. 14,7) no PGlite; a leitura da área leva 63 ms à parte.
 - Prova ao vivo: 30 m em um `move` (32 passos, 8 árvores contornadas, nenhum passo em sólido); descer, coleta recusada com `WRONG_LEVEL`, andar na caverna e subir, pela API e pela tela em 390 × 844.
 - Achados ao vivo, corrigidos com teste antes: a tela ficava com 404 px em 390 na caverna (coluna da grade sem mínimo 0); a faixa de andamento da caminhada media só até o fim do passo e dizia "concluindo…" no primeiro passo. Selo "Caverna" no mapa (FR-012).
+
+## 2026-12-10 — Anotado do PO: portais vagantes (DEC-69)
+
+- Entradas de dungeons, esconderijos e pontos de interesse como portais vagantes, só em regiões selvagens e sem influência dos jogadores. Região degradada, povoada ou industrializada perde os portais; restaurada ou terraformada, eles voltam.
+- Depende da célula de Região (spec 012), da degradação por uso (DEC-34) e das construções (spec 011). Vira spec própria depois da 013.
+
+## 2026-12-10 — Spec 010 concluída: coleta por objeto e renascimento
+
+- A coleta lê o hexágono no nível do personagem: na caverna, minera-se a rocha ao lado e o hexágono abre. O domínio decide o objeto depois da coleta (Árvore → Toco, Arbusto → Arbusto colhido, Pedra, Rocha e Veio somem); a loja só confere o estoque e grava.
+- Renascimento por processo do servidor a cada 10 s, em lotes de 500 com índice parcial (`hex_tiles.regrows_at`, migração 018); adiado se a árvore prenderia alguém. Toco volta a Árvore em 24 h; Arbusto colhido, em 8 h (DEC-35). Pedra e minério esperam a spec de prospecção (DEC-31).
+- Verbo no conteúdo (Cortar, Colher, Quebrar, Minerar), no menu e no diário ("Cortou Árvore: +1 Madeira"); "Rebrota em ~N h" no menu; o editor recalcula a hora ao trocar o objeto.
+- Achados: lote de 500 a 216 ms com um UPDATE por hexágono (agora 20 ms, num comando só); o mapa não via o renascimento (agora relê na hora); o verbo não aparecia no grupo do menu.

@@ -9,10 +9,17 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   STONE: 'Pedra',
   ROCK: 'Rocha',
   VEIN: 'Veio',
+  STUMP: 'Toco',
+  BUSH_BARE: 'Arbusto colhido',
   ENTRANCE: 'Entrada de caverna',
 };
 
 /** Nome do objeto; um objeto desconhecido (conteúdo mais novo que o cliente) mostra o próprio id. */
 export function objectName(id: string): string {
   return OBJECT_NAMES[id] ?? id;
+}
+
+/** Pretérito do verbo regular (spec 010 FR-008): Cortar → Cortou, Colher → Colheu, Polir → Poliu. */
+export function pastTense(verb: string): string {
+  return verb.replace(/ar$/, 'ou').replace(/er$/, 'eu').replace(/ir$/, 'iu');
 }

@@ -50,13 +50,16 @@ const job = (overrides: Partial<ActionJob> = {}): ActionJob => ({
   ...overrides,
 });
 
-const gather = (quantity: number) => ({
+/** Coleta de madeira no hexágono (0, 0) com 10; `after` é o estado que o domínio calculou (spec 010 FR-002). */
+const gather = (quantity: number, after: { object: string | null; resources: Record<string, number>; regrowsAt: number | null } = { object: null, resources: { wood: 10 - quantity }, regrowsAt: null }) => ({
   characterId: C1,
   tile: { q: 0, r: 0 },
+  level: 0 as const,
   resource: WOOD,
   quantity,
   weightAddedGrams: quantity * 1000,
   skills: [{ skillId: 'woodcutting', value: 101, isLocked: false }],
+  after,
 });
 
 export function describeGameStoreContract(name: string, factory: StoreFactory): void {
@@ -238,12 +241,55 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(c?.tools).toHaveLength(2);
     });
 
-    it('objeto esgotado sai do hexágono e fica só o chão (spec 008)', async () => {
+    it('applyGather grava o objeto que o domínio calculou: a árvore esgotada vira toco com hora de rebrota (spec 010 FR-002)', async () => {
       uow = await factory({ ...SEED, tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 10 } }] });
-      await tx((s) => s.applyGather(gather(3)));
+      await tx((s) => s.applyGather(gather(3, { object: 'TREE', resources: { wood: 7 }, regrowsAt: null })));
       expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 7 } });
-      await tx((s) => s.applyGather(gather(7)));
-      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: null, resources: {} });
+      await tx((s) => s.applyGather(gather(7, { object: 'STUMP', resources: {}, regrowsAt: 5000 })));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {} });
+      expect(await tx((s) => s.lockDueRegrowths(4999, 10))).toEqual([]);
+      expect(await tx((s) => s.lockDueRegrowths(5000, 10))).toEqual([{ coord: { q: 0, r: 0 }, level: 0, object: 'STUMP', occupied: true }]);
+    });
+
+    it('applyGather no nível do personagem: minerar a rocha da caverna (spec 010 FR-001)', async () => {
+      const mine = { ...gather(3, { object: null, resources: {}, regrowsAt: null }), tile: { q: 1, r: 0 }, level: -1 as const, resource: { ...WOOD, id: 'stone', itemId: 'wood' } };
+      await tx((s) => s.applyGather(mine));
+      expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, -1))).toEqual({ coord: { q: 1, r: 0 }, terrain: 'CAVE_STONE', object: null, resources: {} });
+      expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, 0))).toBeNull();
+    });
+
+    it('renascimento (spec 010 FR-003, FR-004): vencidos pela ordem da hora, com limite, e se há alguém no hexágono', async () => {
+      await tx(async (s) => {
+        await s.writeTileObject({ q: 3, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: 300 });
+        await s.writeTileObject({ q: 0, r: 0 }, -1, { object: 'STUMP', resources: {}, regrowsAt: 200 });
+        await s.writeTileObject({ q: 0, r: 0 }, 0, { object: 'BUSH_BARE', resources: {}, regrowsAt: 900 });
+      });
+      // C1 está em (0, 0) na superfície; na caverna embaixo não há ninguém
+      expect(await tx((s) => s.lockDueRegrowths(1000, 2))).toEqual([
+        { coord: { q: 0, r: 0 }, level: -1, object: 'STUMP', occupied: false },
+        { coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', occupied: false },
+      ]);
+      await tx((s) => s.writeTileObject({ q: 0, r: 0 }, -1, { object: 'TREE', resources: { wood: 5 }, regrowsAt: null }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }, -1))).toEqual({ coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'TREE', resources: { wood: 5 } });
+      expect((await tx((s) => s.lockDueRegrowths(1000, 10))).map((d) => d.object)).toEqual(['STUMP', 'BUSH_BARE']);
+      expect((await tx((s) => s.lockDueRegrowths(1000, 10)))[1]).toMatchObject({ occupied: true });
+      await expect(tx((s) => s.writeTileObject({ q: 9, r: 9 }, 0, { object: null, resources: {}, regrowsAt: null }))).rejects.toThrow();
+    });
+
+    it('writeTileObjects grava o lote num comando só; hexágono inexistente no lote lança e nada muda', async () => {
+      await tx((s) =>
+        s.writeTileObjects([
+          { coord: { q: 3, r: 0 }, level: 0, state: { object: 'STUMP', resources: {}, regrowsAt: 10 } },
+          { coord: { q: 1, r: 0 }, level: -1, state: { object: 'TREE', resources: { wood: 5 }, regrowsAt: null } },
+        ]),
+      );
+      expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, -1))).toMatchObject({ object: 'TREE', resources: { wood: 5 } });
+      expect(await tx((s) => s.lockDueRegrowths(10, 10))).toEqual([{ coord: { q: 3, r: 0 }, level: 0, object: 'STUMP', occupied: false }]);
+      await expect(
+        tx((s) => s.writeTileObjects([{ coord: { q: 3, r: 0 }, level: 0, state: { object: null, resources: {}, regrowsAt: null } }, { coord: { q: 9, r: 9 }, level: 0, state: { object: null, resources: {}, regrowsAt: null } }])),
+      ).rejects.toThrow();
+      expect(await tx((s) => s.lockTile({ q: 3, r: 0 }))).toMatchObject({ object: 'STUMP' });
+      await tx((s) => s.writeTileObjects([]));
     });
 
     it('applyGather com quantidade 0 não cria item', async () => {

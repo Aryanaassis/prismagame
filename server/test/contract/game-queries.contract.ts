@@ -140,5 +140,13 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect((await queries.tilesInRadius({ q: 0, r: 0 }, 2)).length).toBe(5);
       expect(await queries.tilesInRadius({ q: 50, r: 50 }, 3)).toEqual([]);
     });
+
+    it('viewport: o hexágono que espera renascer traz a hora (spec 010 FR-007)', async () => {
+      const { queries, uow } = await factory(SEED);
+      await uow.run((s) => s.writeTileObject({ q: 1, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: 86_400_000 }));
+      const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      expect(tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toEqual({ coord: { q: 1, r: 0 }, terrain: 'HILLS', object: 'STUMP', resources: {}, regrowsAt: 86_400_000 });
+      expect(tiles.filter((t) => 'regrowsAt' in t)).toHaveLength(1);
+    });
   });
 }

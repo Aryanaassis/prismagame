@@ -57,6 +57,23 @@ function useRefreshWhenReady(hunts: HuntOptions | null, refresh: () => Promise<v
   }, [hunts, refresh]);
 }
 
+/** Intervalo do processo de renascimento no servidor (spec 010, DEC-68 Q6): o objeto volta até esse tempo depois da hora. */
+const REGROW_PROCESS_MS = 10_000;
+
+/**
+ * Renascimento à vista (spec 010): o servidor não manda evento quando o objeto volta, então o cliente lê o viewport de
+ * novo quando vence o mais próximo, com a folga do processo. A nova leitura traz as próximas horas e reagenda.
+ */
+function useRefreshOnRegrowth(viewport: Viewport | null, refresh: () => Promise<void>) {
+  useEffect(() => {
+    const times = (viewport?.tiles ?? []).flatMap((t) => (t.regrowsAt === undefined ? [] : [t.regrowsAt]));
+    if (times.length === 0) return;
+    const wait = Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS) + REGROW_PROCESS_MS;
+    const timer = setTimeout(() => void refresh(), wait);
+    return () => clearTimeout(timer);
+  }, [viewport, refresh]);
+}
+
 /** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
 function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -87,6 +104,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   }, []);
 
   useRefreshWhenReady(hunts, refreshWorld);
+  useRefreshOnRegrowth(viewport, refreshWorld);
 
   return { catalog, character, viewport, hunts, refreshWorld, ensureCatalog, clear };
 }

@@ -73,8 +73,23 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['STONE', true, { stone: 5 }],
       ['ROCK', true, { stone: 3 }],
       ['VEIN', true, { stone: 2 }],
+      ['STUMP', false, {}],
+      ['BUSH_BARE', false, {}],
       ['ENTRANCE', false, {}],
     ]);
+    // spec 010 FR-006 (DEC-68): verbo, esgotamento e renascimento
+    const life = Object.fromEntries(ALPHA.objects.map((o) => [o.id, [o.verb, o.depletedInto, o.regrowth?.into, o.regrowth?.afterMs]]));
+    const h = 3_600_000;
+    expect(life).toEqual({
+      TREE: ['Cortar', 'STUMP', undefined, undefined],
+      BUSH: ['Colher', 'BUSH_BARE', undefined, undefined],
+      STONE: ['Quebrar', undefined, undefined, undefined],
+      ROCK: ['Minerar', undefined, undefined, undefined],
+      VEIN: ['Minerar', undefined, undefined, undefined],
+      STUMP: [undefined, undefined, 'TREE', 24 * h],
+      BUSH_BARE: [undefined, undefined, 'BUSH', 8 * h],
+      ENTRANCE: [undefined, undefined, undefined, undefined],
+    });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
       { TREE: 0.35, BUSH: 0.1 },
@@ -196,6 +211,7 @@ describe('validateContent detecta violações', () => {
     ['camada desconhecida', { biomes: firstBiome({ layer: 'SKY' }) }, /camada desconhecida SKY/],
     ['objeto duplicado', { objects: [...ALPHA.objects, ALPHA.objects[0]!] }, /objeto duplicado: TREE/],
     ['objeto com recurso inexistente', { objects: [{ ...ALPHA.objects[0]!, stock: { nada: 1 } }] }, /objeto TREE: recurso inexistente nada/],
+    ['objeto que esgota em objeto inexistente (spec 010)', { objects: [...ALPHA.objects.filter((o) => o.id !== 'TREE'), { ...ALPHA.objects.find((o) => o.id === 'TREE')!, depletedInto: 'NADA' }] }, /objeto TREE: depletedInto inexistente NADA/],
     ['objeto com estoque negativo', { objects: [{ ...ALPHA.objects[0]!, stock: { wood: -1 } }] }, /objeto TREE: estoque inválido de wood/],
     ['objeto sem nome', { objects: [{ ...ALPHA.objects[0]!, name: ' ' }] }, /objeto TREE: sem nome/],
     ['objeto sem blocks', { objects: [{ ...ALPHA.objects[0]!, blocks: 'sim' as never }] }, /objeto TREE: blocks/],

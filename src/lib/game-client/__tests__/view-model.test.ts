@@ -1,4 +1,4 @@
-import { actionProgress, errorMessage, formatCoord, formatKg, formatSkill, locationText, skillLabel, tileActions } from '../view-model';
+import { actionProgress, errorMessage, formatCoord, formatKg, formatSkill, locationText, regrowText, skillLabel, tileActions } from '../view-model';
 import type { Catalog, CharacterState, Tile } from '../protocol';
 
 const CATALOG: Catalog = {
@@ -107,11 +107,10 @@ describe('tileActions — caverna (spec 009 FR-009, FR-010)', () => {
     expect(tileActions(entrance(4, 0), HERO, CATALOG).map((a) => a.label)).toEqual(['Ir para cá · 4 m', 'Descer à caverna · 4 m']);
   });
 
-  it('na caverna: subir pela entrada; coletar ainda não (WRONG_LEVEL)', () => {
+  it('na caverna: subir pela entrada e minerar ao lado (spec 010 FR-001)', () => {
     const below = { ...HERO, level: -1 as const };
     expect(tileActions(entrance(0, 0), below, CATALOG)[0]).toMatchObject({ label: 'Subir à superfície · 2,1 s', level: 0, enabled: true });
-    expect(tileActions(tile(1, 0, { stone: 3 }), below, CATALOG).map((a) => a.kind)).toEqual(['move']);
-    expect(errorMessage('WRONG_LEVEL')).toBe('Ainda não dá para coletar na caverna.');
+    expect(tileActions(tile(1, 0, { wood: 3 }), below, CATALOG).map((a) => a.kind)).toEqual(['gather', 'move']);
   });
 
   it('recusas novas do caminho', () => {
@@ -179,5 +178,23 @@ describe('local na barra de status (Cap. III 2.1: "Montanha · Q 3, R −2")', (
   });
   it('fora do viewport carregado, só as coordenadas', () => {
     expect(locationText({ q: 0, r: 0 }, tiles, (t) => t)).toBe('Q 0, R 0');
+  });
+});
+
+describe('coleta por objeto (spec 010 FR-005, FR-008)', () => {
+  const verbs: Catalog = { ...CATALOG, objects: [{ id: 'TREE', name: 'Árvore', blocks: true, verb: 'Cortar' }, { id: 'BUSH', name: 'Arbusto', blocks: false }] };
+
+  it('o verbo do objeto no nome da ação; sem verbo, "Coletar"', () => {
+    expect(tileActions({ ...tile(1, 0, { wood: 5 }), object: 'TREE' }, HERO, verbs)[0]).toEqual({ kind: 'gather', resourceId: 'wood', label: 'Cortar Árvore', target: 'Madeira', verb: 'Cortar', enabled: true });
+    expect(tileActions({ ...tile(1, 0, { fruit: 3 }), object: 'BUSH' }, HERO, verbs)[0]).toMatchObject({ label: 'Coletar Frutas' });
+  });
+
+  it('rebrota: em horas, em minutos, em instantes; nada sem hora', () => {
+    const at = (ms: number): Tile => ({ ...tile(1, 0, {}), object: 'STUMP', regrowsAt: 1_000 + ms });
+    expect(regrowText(at(24 * 3_600_000), 1_000)).toBe('Rebrota em ~24 h');
+    expect(regrowText(at(90 * 60_000), 1_000)).toBe('Rebrota em ~2 h');
+    expect(regrowText(at(30 * 60_000), 1_000)).toBe('Rebrota em ~30 min');
+    expect(regrowText(at(20_000), 1_000)).toBe('Rebrota em instantes');
+    expect(regrowText(tile(1, 0, {}), 1_000)).toBeNull();
   });
 });

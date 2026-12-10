@@ -16,6 +16,8 @@ export interface AppConfig {
   readonly reconcileGraceMs: number;
   readonly reconcileIntervalMs: number;
   readonly outboxIntervalMs: number;
+  /** Processo de renascimento dos objetos (spec 010 FR-003; DEC-68 Q6). */
+  readonly regrowIntervalMs: number;
 }
 
 export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; errors: string[] };
@@ -59,6 +61,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ConfigResult {
     reconcileGraceMs: intVar(env, 'RECONCILE_GRACE_MS', 5_000, errors),
     reconcileIntervalMs: intVar(env, 'RECONCILE_INTERVAL_MS', 2_000, errors),
     outboxIntervalMs: intVar(env, 'OUTBOX_INTERVAL_MS', 200, errors),
+    regrowIntervalMs: intVar(env, 'REGROW_INTERVAL_MS', 10_000, errors),
   };
   return errors.length > 0 ? { ok: false, errors } : { ok: true, config };
 }

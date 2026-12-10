@@ -18,6 +18,12 @@ const HERO: CharacterState = {
 const ok = <T,>(data: T) => Promise.resolve({ ok: true as const, data });
 const fail = (status: number, error: string) => Promise.resolve({ ok: false as const, status, error });
 
+/** Renascimento (spec 010): dois tocos, um vence em 20 s e outro muito depois; e a árvore de volta. */
+const STUMP = { coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {}, regrowsAt: 1_020_000 };
+const LATE_STUMP = { ...STUMP, coord: { q: 2, r: 0 }, regrowsAt: 1_900_000 };
+const STUMPS_VIEW = { center: { q: 0, r: 0 }, radius: 6, tiles: [STUMP, LATE_STUMP] };
+const TREE_VIEW = { center: { q: 0, r: 0 }, radius: 6, tiles: [{ ...STUMP, object: 'TREE', resources: { wood: 5 }, regrowsAt: undefined }] };
+
 function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
   return {
     register: jest.fn(() => ok({ playerId: 'p' })),
@@ -280,6 +286,33 @@ describe('useGame', () => {
         jest.advanceTimersByTime(60_000);
       });
       expect(hunts).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('renascimento à vista (spec 010): lê o viewport de novo quando vence, com a folga do processo do servidor', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    try {
+      const viewport = jest.fn().mockImplementationOnce(() => ok(STUMPS_VIEW)).mockImplementation(() => ok(TREE_VIEW));
+      const { result } = setup(fakeApi({ viewport }));
+      await waitFor(() => expect(result.current.phase).toBe('choosing'));
+      await act(() => result.current.select('c1'));
+      const before = viewport.mock.calls.length;
+      // vence em 20 s; o processo roda a cada 10 s: a leitura vem até 30 s depois, não antes da hora
+      await act(async () => {
+        jest.advanceTimersByTime(20_000);
+      });
+      expect(viewport).toHaveBeenCalledTimes(before);
+      await act(async () => {
+        jest.advanceTimersByTime(11_000);
+      });
+      expect(viewport).toHaveBeenCalledTimes(before + 1);
+      expect(result.current.viewport?.tiles[0]?.object).toBe('TREE');
+      await act(async () => {
+        jest.advanceTimersByTime(120_000);
+      });
+      expect(viewport).toHaveBeenCalledTimes(before + 1);
     } finally {
       jest.useRealTimers();
     }

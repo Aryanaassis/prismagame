@@ -1,4 +1,5 @@
 import { editItem, editTile, readAudit, removeTile, verifyAudit, type Actor } from '../../src/application/admin';
+import { objectBook } from '../../src/domain/object-life';
 import { buildWorld } from '../support/world';
 
 const ADMIN: Actor = { playerId: 'adm', role: 'admin' };
@@ -40,6 +41,18 @@ describe('Editor Cartográfico', () => {
     expect(await editTile(w.admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } })).toEqual({ ok: true });
     expect(await w.uow.runAdmin((s) => s.getTile({ q: 1, r: 0 }))).toEqual({ coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } });
     expect(await editTile(w.admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'árvore', resources: {} })).toMatchObject({ ok: false, reason: 'INVALID_EDIT' });
+  });
+
+  it('trocar o objeto recalcula a hora de rebrota (spec 010 FR-007): toco ganha a hora, árvore perde', async () => {
+    const w = world();
+    const objects = objectBook([{ id: 'TREE', blocks: true, stock: { wood: 5 } }, { id: 'STUMP', blocks: false, stock: {}, regrowth: { into: 'TREE', afterMs: 1000 } }]);
+    const admin = { ...w.admin, objects };
+    expect(await editTile(admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'STUMP', resources: {} })).toEqual({ ok: true });
+    expect(w.uow.snapshot().regrowing['1,0']?.at).toBe(w.clock.now() + 1000);
+    const audit = await readAudit(admin, ADMIN, 1);
+    expect(audit.ok && audit.entries[0]?.after).toEqual({ coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {}, regrowsAt: w.clock.now() + 1000 });
+    expect(await editTile(admin, ADMIN, { q: 1, r: 0 }, { terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } })).toEqual({ ok: true });
+    expect(w.uow.snapshot().regrowing).toEqual({});
   });
 
   it('jogador comum é barrado em toda operação de editor', async () => {

@@ -2,6 +2,7 @@
  * Portas da camada de aplicação (Clean Architecture: a aplicação define, os adaptadores implementam).
  * Ref: docs/central-system.md §4–§5.
  */
+import type { TileObjectState } from '../domain/object-life';
 import type { ActionJob, JobStatus } from '../domain/action-job';
 import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
@@ -41,10 +42,28 @@ export interface AreaTile extends Place {
 export interface GatherApplication {
   readonly characterId: string;
   readonly tile: Axial;
+  /** Nível do hexágono (spec 010 FR-001); ausente, superfície. */
+  readonly level?: Level;
   readonly resource: ResourceDefinition;
   readonly quantity: number;
   readonly weightAddedGrams: number;
   readonly skills: readonly CharacterSkill[];
+  /** O objeto do hexágono depois da coleta, calculado pelo domínio (spec 010 FR-002); a loja confere o estoque e grava. */
+  readonly after: TileObjectState;
+}
+
+export interface TileObjectWrite {
+  readonly coord: Axial;
+  readonly level: Level;
+  readonly state: TileObjectState;
+}
+
+/** Um hexágono com renascimento vencido (spec 010 FR-003); `occupied`: há personagem nele (FR-004). */
+export interface DueRegrowth {
+  readonly coord: Axial;
+  readonly level: Level;
+  readonly object: string | null;
+  readonly occupied: boolean;
 }
 
 /** Troca no inventário (pilhas por qualidade); o peso atual é recalculado pelo adaptador. */
@@ -142,6 +161,12 @@ export interface GameStore {
    */
   redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean>;
   applyGather(application: GatherApplication): Promise<void>;
+  /** Até `limit` hexágonos com renascimento vencido em `now`, pela ordem da hora, travados (spec 010 FR-003). */
+  lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]>;
+  /** Troca o objeto, o estoque e a hora de rebrota do hexágono; inexistente lança. */
+  writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void>;
+  /** O mesmo, em lote num comando só (processo de renascimento, SC-003); algum inexistente lança e nada muda. */
+  writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
   /** Criatura vigente do conteúdo (spec 006 FR-001); desconhecida é null. */
   getCreature(creatureId: string): Promise<CreatureContent | null>;
@@ -225,6 +250,8 @@ export interface TileView {
   /** No máximo um objeto sobre o chão; `resources` é o estoque dele (spec 008 FR-002). */
   readonly object: string | null;
   readonly resources: Readonly<Record<string, number>>;
+  /** Hora em que o objeto renasce; só no hexágono que espera renascer (spec 010 FR-007). */
+  readonly regrowsAt?: number;
 }
 
 export interface CatalogItem {
@@ -267,6 +294,8 @@ export interface CatalogObject {
   readonly blocks: boolean;
   /** Entrada de caverna: liga os dois níveis (spec 009 FR-009). */
   readonly linksLevels?: boolean;
+  /** Verbo da coleta no menu (spec 010 FR-005). */
+  readonly verb?: string;
 }
 
 export interface CatalogBiome {

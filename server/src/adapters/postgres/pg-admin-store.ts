@@ -118,9 +118,10 @@ export class PgAdminStore implements AdminStore {
 
   async upsertTile(tile: AdminTile): Promise<void> {
     await this.tx.query(
-      `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources) VALUES (0, $1, $2, $3, $4, $5)
-       ON CONFLICT (level, q_coord, r_coord) DO UPDATE SET terrain_type = EXCLUDED.terrain_type, object_id = EXCLUDED.object_id, resources = EXCLUDED.resources`,
-      [tile.coord.q, tile.coord.r, tile.terrain, tile.object, JSON.stringify(tile.resources)],
+      `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources, regrows_at) VALUES (0, $1, $2, $3, $4, $5, $6)
+       ON CONFLICT (level, q_coord, r_coord) DO UPDATE
+         SET terrain_type = EXCLUDED.terrain_type, object_id = EXCLUDED.object_id, resources = EXCLUDED.resources, regrows_at = EXCLUDED.regrows_at`,
+      [tile.coord.q, tile.coord.r, tile.terrain, tile.object, JSON.stringify(tile.resources), tile.regrowsAt ?? null],
     );
   }
 

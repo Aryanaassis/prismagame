@@ -203,10 +203,10 @@ describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
     const climb = w.uow.snapshot().events.find((e) => e.type === 'ACTION_PROGRESS' && (e.payload['next'] as { level: number }).level === -1);
     expect(climb?.payload['next']).toEqual({ q: 3, r: -3, level: -1, durationMs: 3000 });
 
-    // na caverna: o viewport mostra a caverna; coletar espera a spec 010
+    // na caverna: o viewport mostra a caverna; a coleta lê o hexágono da caverna, sem a madeira de cima (spec 010 FR-001)
     const seen = await viewport(w.uow.queries(), { playerId: 'player-of-c1', characterId: 'c1', radius: 1 });
     expect(seen.ok && [seen.level, seen.tiles.every((t) => t.terrain === 'CAVE_STONE')]).toEqual([-1, true]);
-    expect(await startGather(w.deps, { ...input, resourceId: 'wood', target: { q: 5, r: -3 } })).toEqual({ ok: false, reason: 'WRONG_LEVEL' });
+    expect(await startGather(w.deps, { ...input, resourceId: 'wood', target: { q: 5, r: -3 } })).toEqual({ ok: false, reason: 'RESOURCE_UNAVAILABLE' });
 
     // sem dizer o nível, o destino é no nível do personagem; subir é pedir a superfície
     expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: 0 } })).toEqual({ ok: false, reason: 'BLOCKED' });

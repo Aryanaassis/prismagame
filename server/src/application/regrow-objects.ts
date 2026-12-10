@@ -1,0 +1,40 @@
+/**
+ * Caso de uso: renascimento dos objetos (spec 010 FR-003, FR-004; DEC-48 regra 3, mundo vivo). Roda periodicamente no
+ * servidor: troca os objetos vencidos pelo `into` do conteúdo, cheio, numa transação por lote.
+ */
+import { type ObjectBook, type TileObjectState, placed } from '../domain/object-life';
+import type { Clock, DueRegrowth, UnitOfWork } from './ports';
+
+export interface RegrowDeps {
+  readonly uow: UnitOfWork;
+  readonly clock: Clock;
+  readonly objects: ObjectBook;
+  /** Adiamento quando o objeto que volta bloquearia um personagem no hexágono (DEC-68 Q5). */
+  readonly retryMs?: number;
+  /** Hexágonos por lote (DEC-68 Q6). */
+  readonly batchSize?: number;
+}
+
+export const REGROW_RETRY_MS = 60_000;
+export const REGROW_BATCH = 500;
+
+export async function regrowObjects(deps: RegrowDeps): Promise<{ regrown: number; postponed: number }> {
+  return deps.uow.run(async (store) => {
+    const now = deps.clock.now();
+    const due = await store.lockDueRegrowths(now, deps.batchSize ?? REGROW_BATCH);
+    const writes = due.map((d) => ({ coord: d.coord, level: d.level, ...nextState(d, deps, now) }));
+    await store.writeTileObjects(writes.map(({ coord, level, state }) => ({ coord, level, state })));
+    return { regrown: writes.filter((w) => w.outcome === 'regrown').length, postponed: writes.filter((w) => w.outcome === 'postponed').length };
+  });
+}
+
+/** O que acontece com um hexágono vencido: renasce, é adiado (alguém ficaria preso) ou só perde a hora. */
+function nextState(due: DueRegrowth, deps: RegrowDeps, now: number): { state: TileObjectState; outcome: 'regrown' | 'postponed' | 'cleared' } {
+  const into = (due.object === null ? undefined : deps.objects.get(due.object))?.regrowth?.into;
+  // o conteúdo mudou e o objeto não renasce mais: só perde a hora (efeito declarado, DEC-48 regra 3)
+  if (into === undefined) return { state: { ...placed(due.object, deps.objects, now), regrowsAt: null }, outcome: 'cleared' };
+  if (due.occupied && deps.objects.get(into)?.blocks) {
+    return { state: { ...placed(due.object, deps.objects, now), regrowsAt: now + (deps.retryMs ?? REGROW_RETRY_MS) }, outcome: 'postponed' };
+  }
+  return { state: placed(into, deps.objects, now), outcome: 'regrown' };
+}

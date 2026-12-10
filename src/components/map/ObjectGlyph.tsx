@@ -33,6 +33,21 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <circle r={0.05 * s} cx={0.14 * s} cy={0.1 * s} fill="#b3363f" />
     </>
   ),
+  // o que fica depois da coleta (spec 010): dá para pisar, e volta com o tempo
+  STUMP: (s) => (
+    <>
+      <ellipse rx={0.24 * s} ry={0.1 * s} cy={0.16 * s} fill="#3e2818" />
+      <rect x={-0.2 * s} y={-0.06 * s} width={0.4 * s} height={0.22 * s} fill={TRUNK} />
+      <ellipse rx={0.2 * s} ry={0.08 * s} cy={-0.06 * s} fill="#b08a5a" stroke={TRUNK} strokeWidth={1} />
+    </>
+  ),
+  BUSH_BARE: (s) => (
+    <>
+      <circle r={0.2 * s} cx={-0.18 * s} cy={0.08 * s} fill="#6b7f4a" />
+      <circle r={0.22 * s} cx={0.15 * s} cy={0.06 * s} fill="#6b7f4a" />
+      <circle r={0.2 * s} cy={-0.12 * s} fill="#6b7f4a" />
+    </>
+  ),
   STONE: (s) => <polygon points={boulder(0.8 * s)} fill={STONE} stroke={STONE_DARK} strokeWidth={1.5} />,
   ROCK: (s) => <polygon points={boulder(1.25 * s)} fill={ROCK} stroke="#2f2b28" strokeWidth={1.5} />,
   VEIN: (s) => (

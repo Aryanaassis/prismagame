@@ -69,6 +69,7 @@ function SidePanes(props: SidePanesProps) {
             character={character}
             catalog={catalog}
             hunts={session.hunts}
+            now={now}
             onGather={(id) => void session.gather(id, current.coord)}
             onMove={(t, level) => void session.move(t.coord, level)}
             onHunt={(id) => void session.hunt(id)}

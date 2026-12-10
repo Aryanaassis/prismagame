@@ -2,6 +2,7 @@
  * Pacote de conteúdo do jogo (Manifesto Cap. V; spec 001 FR-014; DEC-09 "parâmetros como conteúdo").
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
+import { type Regrowth, regrowthErrors } from './object-life';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
@@ -90,6 +91,12 @@ export interface ObjectContent {
   readonly stock: Readonly<Record<string, number>>;
   /** Liga os dois níveis no mesmo (q, r): a entrada de caverna (spec 009 FR-009). */
   readonly linksLevels?: boolean;
+  /** Verbo da coleta no menu (spec 010 FR-005). */
+  readonly verb?: string;
+  /** Em que vira quando o estoque acaba; ausente: sai do hexágono (spec 010 FR-002). */
+  readonly depletedInto?: string;
+  /** Renascimento por processo do servidor (spec 010 FR-003). */
+  readonly regrowth?: Regrowth;
 }
 
 /** Parâmetros do gerador (spec 002); o raio vem de `worldRadius`. */
@@ -162,6 +169,7 @@ export function validateContent(c: GameContent): string[] {
     errors.push(...biomeObjectErrors(b, objects));
   }
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
+  errors.push(...regrowthErrors(c.objects));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');
   errors.push(...validateRules(c.world?.rules ?? [], surfaceBiomes(c).map((b) => b.id)));
   errors.push(...caveErrors(c, objects));

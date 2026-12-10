@@ -8,6 +8,7 @@ import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
 import { arrivalAt } from '../domain/movement';
+import { type ObjectBook, afterTaking } from '../domain/object-life';
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
 import { type WalkRules, enterMs } from './start-move';
@@ -24,7 +25,11 @@ export interface ResolveJobDeps {
   readonly walk?: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>;
   /** Agenda o passo seguinte da caminhada rearmada (FR-004); sem ele, o reconciliador cobre. */
   readonly scheduler?: JobScheduler;
+  /** Ciclo de vida dos objetos (spec 010 FR-002); sem ele, o objeto esgotado sai, como na spec 008. */
+  readonly objects?: ObjectBook;
 }
+
+const NO_OBJECTS: ObjectBook = new Map();
 
 const jobSeededRng = (jobId: string): Rng => seededRng(seedFrom(jobId));
 
@@ -46,7 +51,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
-    return complete(store, { job, character, now, rng: deps.rng });
+    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS);
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
   return outcome;
@@ -98,13 +103,15 @@ interface CompletionInput {
   readonly rng: Rng;
 }
 
-async function complete(store: GameStore, { job, character, now, rng }: CompletionInput): Promise<ResolveOutcome> {
+async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook): Promise<ResolveOutcome> {
   const context = await loadContext(store, job, character);
   if (!context) return cancel(store, job, now, 'TARGET_GONE');
   const outcome = resolveGather(context, rng);
   await store.applyGather({
     characterId: character.id,
     tile: job.target,
+    level: character.level,
+    after: afterTaking(context.tile, { resourceId: context.resource.id, quantity: outcome.quantity }, objects, now),
     resource: context.resource,
     quantity: outcome.quantity,
     weightAddedGrams: outcome.weightAddedGrams,
@@ -117,14 +124,20 @@ async function complete(store: GameStore, { job, character, now, rng }: Completi
     characterId: character.id,
     jobId: job.id,
     occurredAt: now,
-    payload: { resourceId: context.resource.id, itemId: context.resource.itemId, quantity: outcome.quantity, skillGain: outcome.skillGain },
+    payload: {
+      resourceId: context.resource.id,
+      objectId: context.tile.object ?? null,
+      itemId: context.resource.itemId,
+      quantity: outcome.quantity,
+      skillGain: outcome.skillGain,
+    },
   });
   return 'RESOLVED';
 }
 
 async function loadContext(store: GameStore, job: ActionJob, character: CharacterRecord): Promise<GatherContext | null> {
   const resource = job.resourceId === null ? null : await store.getResource(job.resourceId);
-  const tile = await store.lockTile(job.target);
+  const tile = await store.lockTile(job.target, character.level);
   if (!resource || !tile) return null;
   return { character, tile, resource, target: job.target };
 }

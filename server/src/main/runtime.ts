@@ -15,6 +15,8 @@ import { resetPresence, setPresence } from '../application/presence';
 import type { AdminUnitOfWork } from '../application/admin-ports';
 import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
 import { reconcileJobs } from '../application/reconcile-jobs';
+import { regrowObjects } from '../application/regrow-objects';
+import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
 import { type GameContent, movementRules, objectRules } from '../domain/game-content';
@@ -44,6 +46,8 @@ export interface RuntimeDeps {
   readonly reconcileGraceMs: number;
   readonly reconcileIntervalMs: number;
   readonly outboxIntervalMs: number;
+  /** Renascimento dos objetos (spec 010 FR-003); padrão 10 s (DEC-68 Q6). */
+  readonly regrowIntervalMs?: number;
   readonly logger: boolean;
 }
 
@@ -62,7 +66,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   // por sua vez chama a resolução. A ligação é tardia, pelo objeto abaixo.
   const walk = { moveTimeMs: deps.content.moveTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects) };
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler };
+  const objects = objectBook(deps.content.objects);
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -75,11 +80,11 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const app = buildHttpServer({
     game,
     queries: deps.queries,
-    admin: { admin: deps.admin, clock, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
+    admin: { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
     moveTimeMs: deps.content.moveTimeMs,
     climbTimeMs: deps.content.climbTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
-    objects: deps.content.objects.map(({ id, name, blocks, linksLevels }) => ({ id, name, blocks, linksLevels: linksLevels ?? false })),
+    objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}) })),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
@@ -128,11 +133,20 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     (error) => log.error({ err: error }, 'relay do outbox falhou'),
   );
 
+  const stopRegrowth = startPeriodic(
+    async () => {
+      const report = await regrowObjects({ uow, clock, objects });
+      if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
+    },
+    deps.regrowIntervalMs ?? 10_000,
+    (error) => log.error({ err: error }, 'renascimento de objetos falhou'),
+  );
+
   return {
     app,
     resolve,
     async stop() {
-      await Promise.allSettled([stopReconciler(), stopRelay()]);
+      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth()]);
       await gateway.close();
       await app.close();
     },

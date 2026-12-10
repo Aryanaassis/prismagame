@@ -58,6 +58,7 @@ async function main(): Promise<void> {
     reconcileGraceMs: config.reconcileGraceMs,
     reconcileIntervalMs: config.reconcileIntervalMs,
     outboxIntervalMs: config.outboxIntervalMs,
+    regrowIntervalMs: config.regrowIntervalMs,
     logger: true,
   });
   const log = runtime.app.log;

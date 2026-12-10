@@ -599,7 +599,9 @@
       "blocks": true,
       "stock": {
         "wood": 5
-      }
+      },
+      "verb": "Cortar",
+      "depletedInto": "STUMP"
     },
     {
       "id": "BUSH",
@@ -607,7 +609,9 @@
       "blocks": false,
       "stock": {
         "fruit": 3
-      }
+      },
+      "verb": "Colher",
+      "depletedInto": "BUSH_BARE"
     },
     {
       "id": "STONE",
@@ -615,7 +619,8 @@
       "blocks": true,
       "stock": {
         "stone": 5
-      }
+      },
+      "verb": "Quebrar"
     },
     {
       "id": "ROCK",
@@ -623,7 +628,8 @@
       "blocks": true,
       "stock": {
         "stone": 3
-      }
+      },
+      "verb": "Minerar"
     },
     {
       "id": "VEIN",
@@ -631,6 +637,27 @@
       "blocks": true,
       "stock": {
         "stone": 2
+      },
+      "verb": "Minerar"
+    },
+    {
+      "id": "STUMP",
+      "name": "Toco",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "TREE",
+        "afterMs": 86400000
+      }
+    },
+    {
+      "id": "BUSH_BARE",
+      "name": "Arbusto colhido",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "BUSH",
+        "afterMs": 28800000
       }
     },
     {

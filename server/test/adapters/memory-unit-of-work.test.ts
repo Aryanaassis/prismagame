@@ -24,7 +24,7 @@ describe('camada de escrita dos hexes (spec 008: mundo de 1,15 milhão de hexes)
     const w = buildWorld();
     const before = w.uow.snapshot().tiles;
     await expect(w.uow.run(async (s) => {
-      await s.applyGather({ characterId: 'c1', tile: { q: 0, r: 0 }, resource: (await s.getResource('wood'))!, quantity: 1, weightAddedGrams: 1000, skills: [] });
+      await s.applyGather({ characterId: 'c1', tile: { q: 0, r: 0 }, resource: (await s.getResource('wood'))!, quantity: 1, weightAddedGrams: 1000, skills: [], after: { object: null, resources: {}, regrowsAt: null } });
       throw new Error('desiste');
     })).rejects.toThrow('desiste');
     expect(w.uow.snapshot().tiles).toEqual(before);

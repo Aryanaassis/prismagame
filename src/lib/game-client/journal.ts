@@ -5,6 +5,7 @@
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
 import { qualityLabel } from './craft-view';
 import { creatureName, huntCompletedText } from './hunt-view';
+import { pastTense } from './objects';
 import { formatCoord, skillLabel } from './view-model';
 
 /** Entradas guardadas na sessão. PROVISÓRIO (spec 004 Q3). */
@@ -48,6 +49,12 @@ function gainText(skillGain: unknown, skill: string | null): string {
   return ` · ${skillLabel(skill)} +${(skillGain / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}`;
 }
 
+/** O objeto coletado, se o catálogo lhe dá um verbo (spec 010 FR-008). */
+function objectWithVerb(objectId: unknown, catalog: Catalog | null): { readonly name: string; readonly verb: string } | null {
+  const object = catalog?.objects?.find((o) => o.id === objectId);
+  return object?.verb ? { name: object.name, verb: object.verb } : null;
+}
+
 const recipeOf = (recipeId: unknown, catalog: Catalog | null) => catalog?.recipes?.find((r) => r.id === recipeId);
 
 /** Criação concluída (spec 005 FR-011): o item com a qualidade, ou o aviso de falha; a skill sobe nos dois casos. */
@@ -65,7 +72,9 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
   if (typeof payload.recipeId === 'string') return craftedText(payload, catalog);
   const name = itemName(payload.itemId, catalog);
   if (payload.quantity === 0) return { tone: 'info', text: `A coleta de ${name} não rendeu nada` };
-  return { tone: 'success', text: `+${payload.quantity} ${name}${gainText(payload.skillGain, resourceInfo(payload.resourceId, catalog).skill)}` };
+  const object = objectWithVerb(payload.objectId, catalog);
+  const done = object ? `${pastTense(object.verb)} ${object.name}: ` : '';
+  return { tone: 'success', text: `${done}+${payload.quantity} ${name}${gainText(payload.skillGain, resourceInfo(payload.resourceId, catalog).skill)}` };
 }
 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
@@ -73,6 +82,8 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
+  const object = objectWithVerb(payload.objectId, catalog);
+  if (object) return `Começou: ${object.verb.toLowerCase()} ${object.name}`;
   return `Começou: coletar ${resourceInfo(payload.resourceId, catalog).item ?? payload.resourceId}`;
 }
 

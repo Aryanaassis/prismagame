@@ -70,10 +70,13 @@ export class MemoryGameQueries implements GameQueries {
 
   async tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
     // Visita só os hexes do raio (O(raio²)), já na ordem (q, r), em vez de varrer o mundo inteiro.
-    const tiles = this.read().tiles;
+    const { tiles, regrowing } = this.read();
     return hexesInRadius(center, radius)
-      .map((coord) => tiles[tileKey(coord, level)])
-      .filter((t) => t !== undefined)
-      .map((t) => ({ coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources } }));
+      .map((coord) => [tileKey(coord, level), tiles[tileKey(coord, level)]] as const)
+      .filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined)
+      .map(([key, t]) => {
+        const at = regrowing[key]?.at;
+        return { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources }, ...(at === undefined ? {} : { regrowsAt: at }) };
+      });
   }
 }

@@ -140,3 +140,18 @@ describe('caminhada no diário (spec 009 FR-007, FR-012)', () => {
     expect(jobLabel(job, null)).toBe('Viajando para Q 1, R 0');
   });
 });
+
+describe('coleta por objeto no diário (spec 010 FR-008)', () => {
+  const withVerbs = { ...catalog, objects: [{ id: 'TREE', name: 'Árvore', blocks: true, verb: 'Cortar' }, { id: 'BUSH', name: 'Arbusto', blocks: false, verb: 'Colher' }, { id: 'ROCK', name: 'Rocha', blocks: true }] } as Catalog;
+
+  it('o verbo do objeto conjugado: começou a cortar, cortou, colheu', () => {
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { resourceId: 'wood-node', objectId: 'TREE', completesAt: 9 } }), withVerbs)?.text).toBe('Começou: cortar Árvore');
+    expect(journalEntry(event({ payload: { resourceId: 'wood-node', objectId: 'TREE', itemId: 'wood', quantity: 2 } }), withVerbs)?.text).toBe('Cortou Árvore: +2 Madeira');
+    expect(journalEntry(event({ payload: { resourceId: 'wood-node', objectId: 'BUSH', itemId: 'wood', quantity: 1 } }), withVerbs)?.text).toBe('Colheu Arbusto: +1 Madeira');
+  });
+
+  it('objeto sem verbo ou sem objeto: o texto de antes', () => {
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { resourceId: 'wood-node', objectId: 'ROCK', completesAt: 9 } }), withVerbs)?.text).toBe('Começou: coletar Madeira');
+    expect(journalEntry(event({ payload: { resourceId: 'wood-node', objectId: null, itemId: 'wood', quantity: 1 } }), withVerbs)?.text).toBe('+1 Madeira');
+  });
+});

@@ -3,12 +3,13 @@ import type { RecipeDefinition, ResourceDefinition } from '../../domain/content'
 import type { ArmorInstance, WeaponInstance } from '../../domain/combat';
 import type { InventoryStack } from '../../domain/craft';
 import type { CreatureContent } from '../../domain/game-content';
-import { depleteObject, type TileState } from '../../domain/gather';
+import type { TileState } from '../../domain/gather';
+import type { TileObjectState } from '../../domain/object-life';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
-import type { AreaTile, CharacterRecord, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { AreaTile, CharacterRecord, DueRegrowth, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
 import { type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
@@ -169,18 +170,50 @@ export class MemoryGameStore implements GameStore {
 
   async applyGather(application: GatherApplication): Promise<void> {
     this.beforeCall('applyGather');
-    const { characterId, resource, quantity } = application;
-    const tile = this.state.tiles[tileKey(application.tile)];
-    if (!tile) throw new Error(`tile inexistente: ${tileKey(application.tile)}`);
-    const remaining = (tile.resources[resource.id] ?? 0) - quantity;
-    if (remaining < 0) throw new Error('recurso do tile ficaria negativo');
-    this.state.tiles[tileKey(application.tile)] = depleteObject({ ...tile, resources: { ...tile.resources, [resource.id]: remaining } });
+    const { characterId, resource, quantity, level = 0 } = application;
+    const tile = this.state.tiles[tileKey(application.tile, level)];
+    if (!tile) throw new Error(`tile inexistente: ${tileKey(application.tile, level)}`);
+    if ((tile.resources[resource.id] ?? 0) < quantity) throw new Error('recurso do tile ficaria negativo');
+    await this.writeTileObject(application.tile, level, application.after);
     const inventory = this.state.inventories[characterId] ?? {};
     if (quantity > 0) inventory[resource.itemId] = (inventory[resource.itemId] ?? 0) + quantity;
     this.state.inventories[characterId] = inventory;
     const character = this.requireCharacter(characterId);
     character.inventoryWeightCurrent += application.weightAddedGrams;
     character.skills = [...application.skills];
+  }
+
+  async lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]> {
+    this.beforeCall('lockDueRegrowths');
+    const characters = Object.values(this.state.characters);
+    return Object.entries(this.state.regrowing)
+      .filter(([, r]) => r.at <= now)
+      .sort(([, a], [, b]) => a.at - b.at || a.level - b.level || a.coord.q - b.coord.q || a.coord.r - b.coord.r)
+      .slice(0, limit)
+      .map(([key, r]) => ({
+        coord: { ...r.coord },
+        level: r.level,
+        object: this.state.tiles[key]?.object ?? null,
+        occupied: characters.some((c) => c.level === r.level && c.position.q === r.coord.q && c.position.r === r.coord.r),
+      }));
+  }
+
+  async writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void> {
+    this.beforeCall('writeTileObjects');
+    // confere tudo antes de gravar: lote com hexágono inexistente não muda nada
+    const missing = writes.find((w) => !this.state.tiles[tileKey(w.coord, w.level)]);
+    if (missing) throw new Error(`hexágono inexistente no lote: ${tileKey(missing.coord, missing.level)}`);
+    for (const w of writes) await this.writeTileObject(w.coord, w.level, w.state);
+  }
+
+  async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {
+    this.beforeCall('writeTileObject');
+    const key = tileKey(coord, level);
+    const tile = this.state.tiles[key];
+    if (!tile) throw new Error(`hexágono inexistente: ${key}`);
+    this.state.tiles[key] = { ...tile, object: state.object, resources: { ...state.resources } };
+    if (state.regrowsAt === null) delete this.state.regrowing[key];
+    else this.state.regrowing[key] = { at: state.regrowsAt, coord: { q: coord.q, r: coord.r }, level };
   }
 
   async getRecipe(recipeId: string): Promise<RecipeDefinition | null> {

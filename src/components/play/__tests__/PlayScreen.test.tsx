@@ -344,6 +344,27 @@ describe('PlayScreen', () => {
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
   });
 
+  it('coleta por objeto (spec 010 FR-008): verbo no menu, toco desenhado e a hora da rebrota', () => {
+    jest.useFakeTimers().setSystemTime(1_000_000);
+    const objects = [{ id: 'TREE', name: 'Árvore', blocks: true, verb: 'Cortar' }, { id: 'STUMP', name: 'Toco', blocks: false }];
+    const stump = { coord: { q: 1, r: 0 }, terrain: 'FOREST', object: 'STUMP', resources: {}, regrowsAt: 1_000_000 + 24 * 3_600_000 };
+    const tree = { coord: { q: 0, r: 1 }, terrain: 'FOREST', object: 'TREE', resources: { wood: 5 } };
+    const tiles = [...VIEW.tiles.filter((t) => !(t.coord.q === 1 && t.coord.r === 0)), stump, tree];
+    const s = session({ catalog: { ...CATALOG, objects }, viewport: { ...VIEW, tiles } });
+    render(<PlayScreen session={s} />);
+    const stumpHex = screen.getByLabelText('Floresta, Toco (1, 0)');
+    expect(stumpHex.querySelector('[data-object="STUMP"] *')).not.toBeNull();
+    fireEvent.click(stumpHex);
+    expect(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByText('Rebrota em ~24 h')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Floresta, Árvore (0, 1)'));
+    // o grupo do menu leva o verbo do objeto; a linha, o que sai dele
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('Cortar')).toBeInTheDocument();
+    expect(within(menu).queryByText('Coletar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cortar Árvore' }));
+    expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
+  });
+
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {
     const objects = [{ id: 'ENTRANCE', name: 'Entrada de caverna', blocks: false, linksLevels: true }];
     const tiles = VIEW.tiles.map((t) => (t.coord.q === 1 && t.coord.r === 0 ? { ...t, object: 'ENTRANCE' } : t));

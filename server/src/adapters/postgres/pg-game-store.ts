@@ -15,7 +15,8 @@ import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
-import type { AreaTile, CharacterRecord, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { TileObjectState } from '../../domain/object-life';
+import type { AreaTile, CharacterRecord, DueRegrowth, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
@@ -330,23 +331,53 @@ export class PgGameStore implements GameStore {
     await this.tx.query(`UPDATE event_outbox SET published_at = ${ms('$2')} WHERE id = ANY($1::bigint[])`, [eventIds, now]);
   }
 
-  private async takeFromTile({ tile, resource, quantity }: GatherApplication): Promise<void> {
+  /** Confere o estoque na linha travada e grava o objeto que o domínio calculou (spec 010 FR-002). */
+  private async takeFromTile({ tile, level = 0, resource, quantity, after }: GatherApplication): Promise<void> {
     const { rows } = await this.tx.query(
-      `UPDATE hex_tiles
-          SET resources = jsonb_set(resources, ARRAY[$3::text], to_jsonb(COALESCE((resources->>$3)::int, 0) - $4))
-        WHERE level = 0 AND q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$3)::int, 0) >= $4
+      `UPDATE hex_tiles SET object_id = $5, resources = $6, regrows_at = $7
+        WHERE level = $3 AND q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$4)::int, 0) >= $8
         RETURNING q_coord`,
-      [tile.q, tile.r, resource.id, quantity],
+      [tile.q, tile.r, level, resource.id, after.object, JSON.stringify(after.resources), after.regrowsAt, quantity],
     );
     if (rows.length === 0) throw new Error(`tile inexistente ou recurso insuficiente em ${tile.q},${tile.r}`);
-    // Objeto esgotado sai do hexágono e fica só o chão (spec 008).
-    await this.tx.query(
-      `UPDATE hex_tiles SET object_id = NULL, resources = '{}'::jsonb
-        WHERE level = 0 AND q_coord = $1 AND r_coord = $2 AND object_id IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM jsonb_each_text(resources) e WHERE e.value::numeric > 0)`,
-      [tile.q, tile.r],
-    );
   }
+
+  async lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]> {
+    const { rows } = await this.tx.query<{ q_coord: number; r_coord: number; level: number; object_id: string | null; occupied: boolean }>(
+      `SELECT t.q_coord, t.r_coord, t.level, t.object_id,
+              EXISTS (SELECT 1 FROM characters c WHERE c.q_coord = t.q_coord AND c.r_coord = t.r_coord AND c.level = t.level) AS occupied
+         FROM hex_tiles t
+        WHERE t.regrows_at IS NOT NULL AND t.regrows_at <= $1
+        ORDER BY t.regrows_at, t.level, t.q_coord, t.r_coord
+        LIMIT $2
+        FOR UPDATE OF t SKIP LOCKED`,
+      [now, limit],
+    );
+    return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, level: r.level as Level, object: r.object_id, occupied: r.occupied }));
+  }
+
+  async writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void> {
+    if (writes.length === 0) return;
+    const rows = writes.map((w) => ({ level: w.level, q: w.coord.q, r: w.coord.r, object: w.state.object, resources: w.state.resources, regrows_at: w.state.regrowsAt }));
+    const { rows: updated } = await this.tx.query(
+      `UPDATE hex_tiles t SET object_id = x.object, resources = x.resources, regrows_at = x.regrows_at
+         FROM jsonb_to_recordset($1::jsonb) AS x(level smallint, q int, r int, object text, resources jsonb, regrows_at bigint)
+        WHERE t.level = x.level AND t.q_coord = x.q AND t.r_coord = x.r
+        RETURNING t.q_coord`,
+      [JSON.stringify(rows)],
+    );
+    // a transação desfaz o lote inteiro quando algum hexágono não existe
+    if (updated.length !== writes.length) throw new Error(`hexágono inexistente no lote: ${writes.length - updated.length} de ${writes.length}`);
+  }
+
+  async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {
+    const { rows } = await this.tx.query(
+      'UPDATE hex_tiles SET object_id = $4, resources = $5, regrows_at = $6 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
+      [coord.q, coord.r, level, state.object, JSON.stringify(state.resources), state.regrowsAt],
+    );
+    if (rows.length === 0) throw new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
+  }
+
 
   private async addToInventory({ characterId, resource, quantity }: GatherApplication): Promise<void> {
     await this.tx.query(
