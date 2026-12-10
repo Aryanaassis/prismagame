@@ -81,6 +81,8 @@ export interface MemoryState {
   closedPlayers: Record<string, true>;
   /** Hexágonos que esperam renascer, pela chave de `tileKey` (spec 010 FR-003): o índice parcial da memória. */
   regrowing: Record<string, { readonly at: number; readonly coord: Axial; readonly level: Level }>;
+  /** Última exploração por personagem e portal, pela chave `personagem|portal` (spec 014 FR-006). */
+  portalVisits: Record<string, number>;
 }
 
 export interface CharacterSeed {
@@ -124,7 +126,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {}, regrowing: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

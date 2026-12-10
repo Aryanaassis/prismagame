@@ -4,6 +4,7 @@
  */
 import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors } from './object-life';
+import { type PortalRules, portalErrors } from './portals';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
 import { hexDistance } from './hex';
@@ -127,6 +128,8 @@ export interface GameContent {
   readonly structures: readonly StructureContent[];
   /** Bancada: o objeto e quanto acelera a criação a até 1 m (spec 011 FR-005, DEC-70 Q3). */
   readonly workbench: WorkbenchRule;
+  /** Portais vagantes (spec 014 FR-001); ausente, o mundo não tem portais. */
+  readonly portals?: PortalRules;
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -182,6 +185,7 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   errors.push(...regrowthErrors(c.objects));
   errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
+  if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');
   errors.push(...validateRules(c.world?.rules ?? [], surfaceBiomes(c).map((b) => b.id)));
   errors.push(...caveErrors(c, objects));

@@ -48,6 +48,16 @@ beforeEach(() => {
   revoked.players = [];
 });
 
+/** Portais (spec 014): toda célula tem lugar; a de (0, 0) é selvagem (3 de 4 hexágonos são terra). */
+const PORTALS = {
+  rules: {
+    density: 1, legMs: 300_000, exploreMs: 5000, revisitMs: 86_400_000, wildMax: 4, landMin: 0.6,
+    traces: { objects: [], biomes: [] },
+    kinds: [{ id: 'HIDEOUT', name: 'Esconderijo', weight: 1, loot: [{ itemId: 'wood', chance: 1, quantity: 1 }] }],
+  },
+  isLand: (terrain: string) => terrain !== 'WATER',
+};
+
 function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof buildWorld>; identity: MemoryIdentityUnitOfWork } {
   const world = buildWorld({
     characters: [],
@@ -72,6 +82,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     objects: OBJECTS,
     structures: [POST, WALL],
     workbench: WORKBENCH,
+    portals: PORTALS,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -530,6 +541,25 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     // spec 011 FR-007: o menu Construir lê do servidor o que se constrói e a bancada
     expect(res.json().structures).toEqual([POST, WALL]);
     expect(res.json().workbench).toEqual(WORKBENCH);
+  });
+
+  it('portais (spec 014 FR-005, FR-006): no viewport, no mapa de Região, no catálogo; explorar 202, de novo 409', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const headers = { authorization: bearer };
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers, payload: { name: 'Aethelred' } })).json();
+    const view = (await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=3`, headers })).json();
+    expect(view.portals).toEqual([expect.objectContaining({ id: 'P0.0', kind: 'HIDEOUT', movesAt: expect.any(Number) })]);
+    const map = (await request(app, { method: 'GET', url: `/v1/characters/${characterId}/map?scale=region`, headers })).json();
+    expect(map.cells[0]).toMatchObject({ i: 0, j: 0, portal: 'HIDEOUT' });
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().portals).toEqual({ exploreMs: 5000, kinds: [{ id: 'HIDEOUT', name: 'Esconderijo' }] });
+    const explore = (body: unknown) => request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/explore`, headers, payload: body as object });
+    expect((await explore({ portalId: 'P9.9' })).json()).toEqual({ error: 'NO_PORTAL' });
+    const started = await explore({ portalId: 'P0.0' });
+    expect(started.statusCode).toBe(202);
+    expect(started.json()).toEqual({ jobId: expect.any(String), completesAt: expect.any(Number) });
+    expect((await explore({ portalId: 'P0.0' })).statusCode).toBe(409);
+    expect((await explore({ portal: 'P0.0' })).statusCode).toBe(400);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

@@ -60,6 +60,13 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(recipe('leather-jerkin')).toMatchObject({ inputs: { 'boar-hide': 3 }, requiredToolTag: null });
   });
 
+  it('portais vagantes (spec 014 FR-001, DEC-73): 6% das células, trecho de 5 min, até 4 marcas, Esconderijo e Ruína', () => {
+    expect(ALPHA.portals).toMatchObject({ density: 0.06, legMs: 300_000, exploreMs: 5000, revisitMs: 86_400_000, wildMax: 4, landMin: 0.6 });
+    expect(ALPHA.portals?.traces).toEqual({ objects: ['STUMP', 'BUSH_BARE', 'WALL_WOOD', 'WORKBENCH', 'PASSAGE'], biomes: ['FLOOR_WOOD'] });
+    expect(ALPHA.portals?.kinds.map((k) => [k.id, k.weight])).toEqual([['HIDEOUT', 3], ['RUIN', 2]]);
+    expect(validateContent({ ...ALPHA, portals: { ...ALPHA.portals!, kinds: [] } })).toContain('portais: nenhum tipo');
+  });
+
   it('alcançabilidade da caçada (DEC-48, FR-010): toda criatura é vencível a partir do personagem novo', () => {
     expect(unreachableCreatures(ALPHA)).toEqual([]);
   });

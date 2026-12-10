@@ -61,6 +61,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   TOO_WOUNDED: 'Você está ferido demais para caçar.',
   CREATURE_NOT_HERE: 'Essa criatura não vive neste lugar.',
   UNKNOWN_CREATURE: 'Esta criatura não existe mais.',
+  NO_PORTAL: 'O portal não está mais aqui.',
+  ALREADY_EXPLORED: 'Você já explorou este portal hoje.',
   INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
   EMAIL_TAKEN: 'Este e-mail já está em uso.',
   NAME_TAKEN: 'Este nome já está em uso.',

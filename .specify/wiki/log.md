@@ -332,3 +332,12 @@
 - A caverna ganhou o Morcego da Caverna (carne crua; cai até a socos) e a Aranha da Caverna (seda de aranha). Conteúdo `alpha-7`.
 - O menu de caça diz a área ("Área: Floresta 70% · Colinas 23%"). Opções de caça em 6,3 ms de mediana.
 - Fecha a sequência 008 a 013 do estudo 21.
+
+## 2026-12-10 — Spec 014 concluída: portais vagantes
+
+- Pedido do PO (DEC-69): entradas que vagueiam como luzes pelas regiões selvagens e somem quando a região é degradada; voltam quando ela se recupera. Mecânica de gênero, sem conteúdo de outro jogo.
+- Nada guardado: o lugar de portal (6% das células de Região) e o tipo saem de um hash da célula; a posição sai da hora, andando entre pontos sorteados em trechos de 5 min. A célula é selvagem com até 4 marcas de jogadores (tocos, arbustos colhidos, construções, piso) e 60% de terra.
+- Ação `EXPLORE` pelo Fluxo de Ação (migração 021): 5 s, a até 1 hexágono, uma vez por personagem e portal a cada 24 h (`portal_visits`). A conclusão recalcula o portal; se sumiu, cancela (`NO_PORTAL`). Esconderijo dá materiais; Ruína, carne e peles. Conteúdo `alpha-8`.
+- Mundo da Alfa: 756 lugares, 459 selvagens hoje; viewport com portais em 30 ms de mediana (raio 12).
+- Cliente: luz azulada no mapa local e na Região, grupo "Explorar" no menu, diário e Ações Ativas; a tela relê o viewport quando o portal anda.
+

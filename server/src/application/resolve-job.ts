@@ -12,6 +12,7 @@ import { type ObjectBook, afterTaking } from '../domain/object-life';
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
 import { cancelJob } from './cancel-job';
 import { completeBuild } from './complete-build';
+import { type PortalWorld, completeExplore } from './explore';
 import { scheduleSafely } from './scheduling';
 import type { SiteContent } from './start-build';
 import { type WalkRules, enterMs } from './start-move';
@@ -32,6 +33,8 @@ export interface ResolveJobDeps {
   readonly objects?: ObjectBook;
   /** Para conferir o lugar da construção na conclusão (spec 011 FR-004); sem ele, a construção é devolvida. */
   readonly build?: SiteContent;
+  /** Portais vagantes (spec 014 FR-006); sem eles, nenhum portal existe e a exploração é cancelada. */
+  readonly portals?: PortalWorld;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -56,6 +59,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
     if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}) });
+    if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
     return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS);
   });

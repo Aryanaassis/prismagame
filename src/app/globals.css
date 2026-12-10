@@ -120,6 +120,15 @@
       animation: nav-blink 0.6s ease-in-out 2 alternate;
     }
   }
+  /* Portal vagante (spec 014 FR-007): uma luz que pulsa devagar; parada para quem pede menos movimento. */
+  .portal-wisp {
+    filter: drop-shadow(0 0 5px #9be7ff);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .portal-wisp {
+      animation: journey-glow 2.6s ease-in-out infinite;
+    }
+  }
   @keyframes journey-glow {
     0%, 100% { opacity: 0.25; }
     50% { opacity: 1; }

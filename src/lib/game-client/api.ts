@@ -55,6 +55,8 @@ export interface GameApi {
   move(id: string, target: Axial, level?: Level): Promise<ApiResult<{ jobId: string; completesAt: number; arrivesAt?: number }>>;
   /** Caçada (spec 006): o servidor valida bioma, vida, peso e ocupação. */
   hunt(id: string, creatureId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Explorar um portal vagante (spec 014 FR-006). */
+  explore(id: string, portalId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Criaturas do hexágono onde o personagem está, com a faixa de risco (spec 006 FR-013). */
   hunts(id: string): Promise<ApiResult<HuntOptions>>;
   /** Mapa agregado (spec 012): células de Região ou Continente em volta do personagem. */
@@ -79,6 +81,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
     hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),
+    explore: (id, portalId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/explore`, { portalId }),
     hunts: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/hunts`),
     lodMap: (id, scale) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/map?scale=${scale}`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),

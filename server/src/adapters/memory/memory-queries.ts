@@ -72,7 +72,7 @@ export class MemoryGameQueries implements GameQueries {
       inventoryWeightCurrent: c.inventoryWeightCurrent,
       inventoryWeightMax: c.inventoryWeightMax,
       health: c.health,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), ...(job.explore ? { portalKind: job.explore.kind.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };
   }
 

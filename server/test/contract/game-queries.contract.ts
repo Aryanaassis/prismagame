@@ -97,6 +97,18 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       });
     });
 
+    it('exploração em andamento (spec 014 FR-007): o job ativo diz o tipo do portal', async () => {
+      const { queries, uow } = await factory(SEED);
+      const kind = { id: 'RUIN', name: 'Ruína', weight: 1, loot: [] };
+      await uow.run(async (s) => {
+        await s.insertJob({ id: J1, characterId: C1, type: 'EXPLORE', resourceId: null, target: { q: 1, r: 0 }, status: 'PENDING', createdAt: 10, completesAt: 20, explore: { portalId: 'P0.0', kind } });
+        await s.setCharacterBusy(C1, J1);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({
+        jobId: J1, type: 'EXPLORE', resourceId: null, recipeId: null, creatureId: null, portalKind: 'RUIN', target: { q: 1, r: 0 }, startedAt: 10, completesAt: 20, destination: null, arrivesAt: null,
+      });
+    });
+
     it('zoom (spec 012 FR-002): contagens por célula e nível, mantidas a cada alteração', async () => {
       const { queries, uow } = await factory(SEED);
       const cell = { i: 0, j: 0 };

@@ -42,6 +42,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     setSkillLock: jest.fn(() => ok(undefined)),
     hunt: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    explore: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     hunts: jest.fn(() => ok({ biome: 'FOREST', creatures: [] })),
     ...overrides,
   };
@@ -321,6 +322,31 @@ describe('useGame', () => {
         jest.advanceTimersByTime(120_000);
       });
       expect(viewport).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('portal que anda (spec 014 FR-007): lê o viewport de novo na hora em que ele muda de hexágono', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    try {
+      const portals = [{ id: 'P0.0', kind: 'HIDEOUT', coord: { q: 1, r: 0 }, movesAt: 1_005_000 }];
+      const viewport = jest.fn().mockImplementationOnce(() => ok({ ...TREE_VIEW, portals })).mockImplementation(() => ok(TREE_VIEW));
+      const explore = jest.fn(() => ok({ jobId: 'j', completesAt: 1 }));
+      const { result } = setup(fakeApi({ viewport, explore }));
+      await waitFor(() => expect(result.current.phase).toBe('choosing'));
+      await act(() => result.current.select('c1'));
+      const before = viewport.mock.calls.length;
+      await act(async () => {
+        jest.advanceTimersByTime(4_000);
+      });
+      expect(viewport).toHaveBeenCalledTimes(before);
+      await act(async () => {
+        jest.advanceTimersByTime(1_500);
+      });
+      expect(viewport).toHaveBeenCalledTimes(before + 1);
+      await act(() => result.current.explore('P0.0'));
+      expect(explore).toHaveBeenCalledWith('c1', 'P0.0');
     } finally {
       jest.useRealTimers();
     }

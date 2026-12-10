@@ -512,6 +512,13 @@
       "title": "Spec 013 (caca por area) com decisoes provisorias",
       "choice": "A area de caca e a celula de Regiao do personagem no nivel dele, lida dos hexagonos com readArea; a criatura esta na area quando seus biomas cobrem ao menos 10% da celula; sem densidade nem esgotamento na Alfa; caverna ganha Morcego da Caverna (carne crua) e Aranha da Caverna (seda de aranha).",
       "rationale": "Provisoria pela DEC-65; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-73",
+      "date": "2026-12-10",
+      "title": "Spec 014 (portais vagantes) com decisoes provisorias",
+      "choice": "Celula de Regiao da superficie e selvagem com no maximo 4 marcas de jogadores (toco, arbusto colhido, parede, bancada, passagem, piso) e ao menos 60% de terra; 6% das celulas tem lugar de portal, sorteado pela posicao; o portal vagueia por pontos sorteados em trechos de 5 min, sem estado guardado; tipos Esconderijo e Ruina com loot; explorar e job EXPLORE de 5 s, a ate 1 hexagono, uma vez por personagem e portal a cada 24 h; entrada de masmorra fica para a spec das masmorras.",
+      "rationale": "Pedido do PO na DEC-69. Provisoria: o objetivo da sessao (projeto sem pendencias) estende a DEC-65 a esta spec; revisavel pelo PO."
     }
   ]
 }

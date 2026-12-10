@@ -4,8 +4,10 @@
  */
 import { COMBAT, healthAt, healthFullAt } from '../domain/combat';
 import type { Axial } from '../domain/hex';
-import { type Cell, type CellSummary, LOD_RADIUS, type LodScale, cellCenter, cellOf, cellsAround, summarizeCell } from '../domain/lod';
+import { type Cell, type CellCount, type CellSummary, LOD_RADIUS, type LodScale, cellCenter, cellOf, cellsAround, summarizeCell } from '../domain/lod';
 import type { PlayerRole } from './identity-ports';
+import { type PortalWorld, portalsNear } from './explore';
+import { type Portal, isWildCounts, portalSlot } from '../domain/portals';
 import type { CharacterSummary, CharacterView, GameQueries, TileView } from './ports';
 
 export const VIEWPORT_DEFAULT_RADIUS = 20;
@@ -48,17 +50,27 @@ export async function viewCharacter(queries: GameQueries, playerId: string, char
   return { ok: true, character: { ...seen.character, health: view } };
 }
 
+/** Portais vagantes no viewport (spec 014 FR-005): as regras e o relógio. */
+export interface ViewportPortals {
+  readonly portals: PortalWorld;
+  now(): number;
+}
+
 export async function viewport(
   queries: GameQueries,
   input: { playerId: string; characterId: string; radius?: number },
-): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
+  extra?: ViewportPortals,
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
   const seen = await ownedCharacter(queries, input.playerId, input.characterId);
   if (!seen.ok) return seen;
   // o nível do personagem: na caverna, vê-se a caverna (spec 009 FR-008)
   const { position: center, level } = seen.character;
-  return { ok: true, center, level, radius, tiles: await queries.tilesInRadius(center, radius, level) };
+  const tiles = await queries.tilesInRadius(center, radius, level);
+  if (!extra) return { ok: true, center, level, radius, tiles };
+  const portals = level === 0 ? await portalsNear(queries, extra.portals, center, radius, extra.now()) : [];
+  return { ok: true, center, level, radius, tiles, portals };
 }
 
 /**
@@ -81,6 +93,8 @@ export const LOD_MAP_CELLS = 8;
 
 export interface LodCellView extends Cell, CellSummary {
   readonly center: Axial;
+  /** Tipo do portal na célula (spec 014 FR-005): só na Região da superfície; null sem portal. */
+  readonly portal?: string | null;
 }
 
 /**
@@ -90,6 +104,7 @@ export interface LodCellView extends Cell, CellSummary {
 export async function lodMap(
   queries: GameQueries,
   input: { playerId: string; characterId: string; scale: LodScale },
+  extra?: { readonly portals: PortalWorld },
 ): Promise<{ ok: true; scale: LodScale; radius: number; level: CharacterView['level']; cells: LodCellView[] } | Denied> {
   const seen = await ownedCharacter(queries, input.playerId, input.characterId);
   if (!seen.ok) return seen;
@@ -104,7 +119,13 @@ export async function lodMap(
     byCell.set(key, entry);
   }
   const cells = [...byCell.values()]
-    .map(({ cell, rows }) => ({ ...cell, center: cellCenter(cell, radius), ...summarizeCell(rows) }))
+    .map(({ cell, rows }) => ({ ...cell, center: cellCenter(cell, radius), ...summarizeCell(rows), ...(extra ? { portal: portalIn(cell, rows, extra.portals, input.scale === 'region' && level === 0) } : {}) }))
     .filter((c) => c.terrain !== null);
   return { ok: true, scale: input.scale, radius, level, cells };
+}
+
+/** O tipo do portal da célula de Região, pelas contagens: tem lugar e é selvagem. */
+function portalIn(cell: Cell, rows: readonly CellCount[], world: PortalWorld, eligible: boolean): string | null {
+  const kind = eligible ? portalSlot(cell, world.rules) : null;
+  return kind && isWildCounts(rows, world.rules, world.isLand) ? kind.id : null;
 }

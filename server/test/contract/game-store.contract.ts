@@ -310,6 +310,23 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'BUILD', resourceId: null, build, status: 'RESOLVING' }));
     });
 
+    it('job EXPLORE guarda o portal e o tipo da hora do início (spec 014 FR-006)', async () => {
+      const kind = { id: 'HIDEOUT', name: 'Esconderijo', weight: 3, loot: [{ itemId: 'wood', chance: 1, quantity: 2 }] };
+      const explore = { portalId: 'P3.-2', kind };
+      await tx((s) => s.insertJob(job({ type: 'EXPLORE', resourceId: null, explore })));
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'EXPLORE', resourceId: null, explore, status: 'RESOLVING' }));
+    });
+
+    it('visitas a portal (spec 014 FR-006): a última por personagem e portal; gravar de novo substitui', async () => {
+      expect(await tx((s) => s.lastPortalVisit(C1, 'P1.1'))).toBeNull();
+      await tx((s) => s.recordPortalVisit(C1, 'P1.1', 1_000));
+      expect(await tx((s) => s.lastPortalVisit(C1, 'P1.1'))).toBe(1_000);
+      await tx((s) => s.recordPortalVisit(C1, 'P1.1', 90_000_000));
+      expect(await tx((s) => s.lastPortalVisit(C1, 'P1.1'))).toBe(90_000_000);
+      expect(await tx((s) => s.lastPortalVisit(C1, 'P2.1'))).toBeNull();
+      expect(await tx((s) => s.lastPortalVisit(C2, 'P1.1'))).toBeNull();
+    });
+
     it('applyGather com quantidade 0 não cria item', async () => {
       await tx((s) => s.applyGather(gather(0)));
       expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(2000);

@@ -32,6 +32,10 @@ describe('createGameApi', () => {
     // spec 012: mapa agregado
     await api.lodMap('c/1', 'region');
     expect(calls[5]).toMatchObject({ url: '/v1/characters/c%2F1/map?scale=region', init: { method: 'GET' } });
+    // spec 014: explorar um portal
+    await api.explore('c/1', 'P3.-2');
+    expect(calls[6]).toMatchObject({ url: '/v1/characters/c%2F1/actions/explore', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[6]?.init?.body))).toEqual({ portalId: 'P3.-2' });
   });
 
   it('erro do servidor vira { ok:false, status, error } — com detalhes quando houver', async () => {

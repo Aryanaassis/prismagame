@@ -10,6 +10,7 @@ import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
 import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
+import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
 
@@ -61,14 +62,17 @@ function useRefreshWhenReady(hunts: HuntOptions | null, refresh: () => Promise<v
 const REGROW_PROCESS_MS = 10_000;
 
 /**
- * Renascimento à vista (spec 010): o servidor não manda evento quando o objeto volta, então o cliente lê o viewport de
- * novo quando vence o mais próximo, com a folga do processo. A nova leitura traz as próximas horas e reagenda.
+ * Renascimento à vista (spec 010) e portais que andam (spec 014 FR-007): o servidor não manda evento quando o objeto
+ * volta nem quando o portal anda, então o cliente lê o viewport de novo quando vence o mais próximo (o renascimento,
+ * com a folga do processo). A nova leitura traz as próximas horas e reagenda.
  */
 function useRefreshOnRegrowth(viewport: Viewport | null, refresh: () => Promise<void>) {
   useEffect(() => {
-    const times = (viewport?.tiles ?? []).flatMap((t) => (t.regrowsAt === undefined ? [] : [t.regrowsAt]));
+    const regrowths = (viewport?.tiles ?? []).flatMap((t) => (t.regrowsAt === undefined ? [] : [t.regrowsAt + REGROW_PROCESS_MS]));
+    const portal = nextPortalMove(viewport?.portals);
+    const times = portal === null ? regrowths : [...regrowths, portal];
     if (times.length === 0) return;
-    const wait = Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS) + REGROW_PROCESS_MS;
+    const wait = Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS);
     const timer = setTimeout(() => void refresh(), wait);
     return () => clearTimeout(timer);
   }, [viewport, refresh]);
@@ -221,6 +225,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
+    explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

@@ -6,6 +6,7 @@ import { listMyCharacters, lodMap, viewCharacter, viewport } from '../../applica
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
 import { startBuild } from '../../application/start-build';
+import { type PortalWorld, startExplore } from '../../application/explore';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
@@ -17,7 +18,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, huntBody, lodMapQuery, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -46,6 +47,8 @@ export interface CharacterRouteDeps {
   /** O que se constrói (spec 011 FR-001) e a bancada (FR-005), do conteúdo. */
   readonly structures?: readonly StructureContent[];
   readonly workbench?: WorkbenchRule;
+  /** Portais vagantes (spec 014), do conteúdo; sem eles, o mundo não tem portais. */
+  readonly portals?: PortalWorld;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -56,7 +59,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
@@ -82,7 +85,8 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const input = { playerId: session.playerId, characterId: request.params.characterId };
-      const result = await viewport(deps.queries, request.query.radius === undefined ? input : { ...input, radius: Number(request.query.radius) });
+      const portals = deps.portals ? { portals: deps.portals, now: () => deps.game.clock.now() } : undefined;
+      const result = await viewport(deps.queries, request.query.radius === undefined ? input : { ...input, radius: Number(request.query.radius) }, portals);
       if (!result.ok) return denied(reply, result.reason);
       const { ok: _ok, ...body } = result;
       return reply.send(body);
@@ -95,7 +99,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const result = await lodMap(deps.queries, { playerId: session.playerId, characterId: request.params.characterId, scale: request.query.scale });
+      const result = await lodMap(deps.queries, { playerId: session.playerId, characterId: request.params.characterId, scale: request.query.scale }, deps.portals ? { portals: deps.portals } : undefined);
       if (!result.ok) return denied(reply, result.reason);
       const { ok: _ok, ...body } = result;
       return reply.send(body);
@@ -142,6 +146,19 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       if (!session) return reply;
       const input = { playerId: session.playerId, characterId: request.params.characterId, structureId: request.body.structureId, target: request.body.target };
       const result = await startBuild({ ...deps.game, structures, biomes: rules, objects }, input);
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  app.post<{ Params: CharacterParams; Body: { portalId: string } }>(
+    '/v1/characters/:characterId/actions/explore',
+    { schema: { params: characterParams, body: exploreBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, portalId: request.body.portalId };
+      const result = await startExplore({ ...deps.game, portals: deps.portals ?? NO_PORTALS }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
@@ -196,4 +213,16 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(204).send();
     },
   );
+}
+
+/** Sem regras de portal: nenhuma célula tem lugar. */
+const NO_PORTALS: PortalWorld = {
+  rules: { density: 0, legMs: 1, exploreMs: 1, revisitMs: 1, wildMax: 0, landMin: 1, traces: { objects: [], biomes: [] }, kinds: [] },
+  isLand: () => false,
+};
+
+/** O que o cliente precisa dos portais: a duração da exploração e os nomes dos tipos (o loot fica no servidor). */
+function portalCatalog(world: PortalWorld | undefined) {
+  if (!world) return {};
+  return { portals: { exploreMs: world.rules.exploreMs, kinds: world.rules.kinds.map(({ id, name }) => ({ id, name })) } };
 }

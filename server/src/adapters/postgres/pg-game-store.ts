@@ -17,7 +17,7 @@ import type { Axial } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { AreaTile, CharacterRecord, DueRegrowth, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -138,13 +138,29 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13)`,
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build, explore)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13, $14)`,
       [
         job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
         job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null, job.walk ? JSON.stringify(job.walk) : null,
-        job.build ? JSON.stringify(job.build) : null,
+        job.build ? JSON.stringify(job.build) : null, job.explore ? JSON.stringify(job.explore) : null,
       ],
+    );
+  }
+
+  async lastPortalVisit(characterId: string, portalId: string): Promise<number | null> {
+    const { rows } = await this.tx.query<{ at: string | number }>(
+      `SELECT ${EPOCH_MS('visited_at')} AS at FROM portal_visits WHERE character_id = $1 AND portal_id = $2`,
+      [characterId, portalId],
+    );
+    return rows[0] ? Number(rows[0].at) : null;
+  }
+
+  async recordPortalVisit(characterId: string, portalId: string, at: number): Promise<void> {
+    await this.tx.query(
+      `INSERT INTO portal_visits (character_id, portal_id, visited_at) VALUES ($1, $2, ${ms('$3')})
+       ON CONFLICT (character_id, portal_id) DO UPDATE SET visited_at = EXCLUDED.visited_at`,
+      [characterId, portalId, at],
     );
   }
 

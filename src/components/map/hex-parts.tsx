@@ -55,3 +55,18 @@ export function JourneyGlow({ center, size, coord, testId }: { center: Point; si
     />
   );
 }
+
+/**
+ * Portal vagante (spec 014 FR-007): uma luz azulada no alto à direita do hexágono, para não ficar sob o marcador do
+ * personagem. Arte provisória; o nome acessível fica no hexágono.
+ */
+export function PortalWisp({ center, size, kind }: { center: Point; size: number; kind: string }) {
+  const x = center.x + size * 0.32;
+  const y = center.y - size * 0.3;
+  return (
+    <g data-testid="portal-wisp" data-kind={kind} className="portal-wisp" pointerEvents="none">
+      <circle cx={x} cy={y} r={size * 0.24} fill="#9be7ff" opacity={0.35} />
+      <circle cx={x} cy={y} r={size * 0.13} fill="#e8fbff" stroke="#5fc9ef" strokeWidth={1.5} />
+    </g>
+  );
+}

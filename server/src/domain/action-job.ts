@@ -13,9 +13,10 @@ import type { RecipeDefinition } from './content';
 import type { CreatureContent } from './game-content';
 import type { InventoryStack } from './craft';
 import type { Axial } from './hex';
+import type { PortalKind } from './portals';
 import type { Level, Place, WalkStep } from './walk';
 
-export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD' | 'EXPLORE';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
@@ -36,6 +37,13 @@ export interface ActionJob {
   readonly walk?: WalkJobData;
   /** Só no BUILD (spec 011 FR-002): a construção da hora do início, o nível do alvo e os materiais que saíram. */
   readonly build?: BuildJobData;
+  /** Só no EXPLORE (spec 014 FR-006): o portal e o tipo (com o loot) da hora do início. */
+  readonly explore?: ExploreJobData;
+}
+
+export interface ExploreJobData {
+  readonly portalId: string;
+  readonly kind: PortalKind;
 }
 
 export interface BuildJobData {

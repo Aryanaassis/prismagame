@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
-import type { Axial, CharacterState, Tile } from '@/lib/game-client/protocol';
+import type { Axial, CharacterState, Portal, Tile } from '@/lib/game-client/protocol';
+import { exploreOption, portalName } from '@/lib/game-client/portals';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
@@ -80,6 +81,8 @@ function SidePanes(props: SidePanesProps) {
             onMove={(t, level) => void session.move(t.coord, level)}
             onHunt={(id) => void session.hunt(id)}
             onBuild={(id) => void session.build(id, current.coord)}
+            explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
+            onExplore={(id) => void session.explore(id)}
           />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
@@ -114,11 +117,14 @@ interface WorldProps {
   intro: boolean;
   overview: Overview;
   catalog: GameSession['catalog'];
+  /** Portais vagantes do viewport (spec 014). */
+  portals?: readonly Portal[];
 }
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog } = props;
+  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog, portals } = props;
+  const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const job = character.activeJob;
   const level = character.level ?? 0;
   const destination = job?.destination && job.destination.level === level ? job.destination : null;
@@ -148,6 +154,7 @@ function World(props: WorldProps) {
         homeKey={homeKey}
         journey={intro ? { target: introTarget(tiles, character.position) } : null}
         destination={destination}
+        portals={wisps}
       />
       )}
     </section>
@@ -194,7 +201,7 @@ function GameView({ session }: { session: GameSession }) {
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
       <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} overview={overview} catalog={catalog} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} />
       </div>
       <BottomNav screen={screen} onChange={setScreen} attention={journey} />

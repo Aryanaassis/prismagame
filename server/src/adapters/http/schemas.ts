@@ -96,6 +96,14 @@ export const viewportQuery = {
   properties: { radius: { type: 'string', pattern: '^(?:[0-9]|1[0-9]|20)$' } },
 } as const;
 
+/** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
+export const exploreBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['portalId'],
+  properties: { portalId: { type: 'string', minLength: 1, maxLength: 40 } },
+} as const;
+
 /** Escala do mapa agregado (spec 012 FR-003). */
 export const lodMapQuery = {
   type: 'object',

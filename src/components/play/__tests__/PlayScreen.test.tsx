@@ -403,6 +403,23 @@ describe('PlayScreen', () => {
     expect(screen.queryAllByRole('gridcell', { name: /^Região: / })).toHaveLength(0);
   });
 
+  it('portais vagantes (spec 014 FR-007): luz no mapa, nome no hexágono, Explorar no menu e portal na Região', async () => {
+    const portals = [{ id: 'P0.0', kind: 'HIDEOUT', coord: EAST, movesAt: 9e15 }];
+    const catalog = { ...CATALOG, portals: { exploreMs: 5000, kinds: [{ id: 'HIDEOUT', name: 'Esconderijo' }] } };
+    const REGION: LodMap = { scale: 'region', radius: 5, level: 0, cells: [{ i: 0, j: 0, center: ORIGIN, terrain: 'FOREST', terrainShare: 1, objects: {}, portal: 'HIDEOUT' }] };
+    const s = session({ catalog, viewport: { ...VIEW, portals }, loadMap: jest.fn(async () => REGION) });
+    render(<PlayScreen session={s} />);
+    expect(screen.getByTestId('portal-wisp')).toHaveAttribute('data-kind', 'HIDEOUT');
+    fireEvent.click(screen.getByLabelText('Planície, portal: Esconderijo (1, 0)'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('Explorar')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Explorar Esconderijo' }));
+    expect(s.explore).toHaveBeenCalledWith('P0.0');
+    fireEvent.click(screen.getByRole('button', { name: 'Região' }));
+    fireEvent.click(await screen.findByRole('gridcell', { name: /portal: Esconderijo$/ }));
+    expect(within(screen.getByRole('region', { name: 'Célula selecionada' })).getByText('Portal vagante: Esconderijo')).toBeInTheDocument();
+  });
+
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {
     const objects = [{ id: 'ENTRANCE', name: 'Entrada de caverna', blocks: false, linksLevels: true }];
     const tiles = VIEW.tiles.map((t) => (t.coord.q === 1 && t.coord.r === 0 ? { ...t, object: 'ENTRANCE' } : t));

@@ -8,7 +8,7 @@ import { ObjectGlyph } from '@/components/map/ObjectGlyph';
 import { objectName } from '@/lib/game-client/objects';
 import type { Axial, Tile } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
-import { CoordLabel, HexFocusRing, JourneyGlow, PlayerMarker, SelectionRing, formatCoord } from '@/components/map/hex-parts';
+import { CoordLabel, HexFocusRing, JourneyGlow, PlayerMarker, PortalWisp, SelectionRing, formatCoord } from '@/components/map/hex-parts';
 
 const SIZE = 28;
 
@@ -23,8 +23,11 @@ export interface HexMapProps {
   journey?: { target: Axial | null } | null;
   /** Destino da caminhada no nível à vista (spec 009 FR-012); null sem caminhada. */
   destination?: Axial | null;
+  /** Portais vagantes à vista (spec 014 FR-007), com o nome do tipo para o leitor de tela. */
+  portals?: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
 }
 
+const NO_PORTALS: NonNullable<HexMapProps['portals']> = [];
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
 const key = ({ q, r }: Axial) => `${q},${r}`;
 
@@ -38,14 +41,16 @@ export function tileLabel(tile: Pick<Tile, 'terrain' | 'object'>): string {
 }
 
 export function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null } = props;
+  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS } = props;
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
+  const portalNames = useMemo(() => new Map(portals.map((p) => [key(p.coord), p.name])), [portals]);
   const describe = useCallback(
     (c: Axial) => {
       const tile = byKey.get(key(c));
-      return tile ? `${tileLabel(tile)} · ${formatCoord(c)}${same(position, c) ? ' · você está aqui' : ''}` : null;
+      const portal = portalNames.get(key(c));
+      return tile ? `${tileLabel(tile)}${portal ? `, portal: ${portal}` : ''} · ${formatCoord(c)}${same(position, c) ? ' · você está aqui' : ''}` : null;
     },
-    [byKey, position],
+    [byKey, portalNames, position],
   );
   return (
     <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
@@ -55,10 +60,11 @@ export function HexMap(props: HexMapProps) {
           {tiles.map((tile) => {
             const center = axialToPixel(tile.coord, SIZE);
             return view.visible(center) ? (
-              <HexCell key={key(tile.coord)} tile={tile} center={center} here={same(position, tile.coord)} selected={same(selected, tile.coord)} near={view.lod === 'near'} onSelect={onSelect} />
+              <HexCell key={key(tile.coord)} tile={tile} portal={portalNames.get(key(tile.coord)) ?? null} center={center} here={same(position, tile.coord)} selected={same(selected, tile.coord)} near={view.lod === 'near'} onSelect={onSelect} />
             ) : null;
           })}
           {/* Camadas por cima de todos os hexes: a seleção e o marcador nunca ficam sob um vizinho. */}
+          {portals.map((p) => (view.visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
           {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
           {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
           {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
@@ -72,6 +78,8 @@ export function HexMap(props: HexMapProps) {
 
 interface HexCellProps {
   tile: Tile;
+  /** Nome do portal no hexágono (spec 014); null sem portal. */
+  portal: string | null;
   center: Point;
   here: boolean;
   selected: boolean;
@@ -80,14 +88,14 @@ interface HexCellProps {
 }
 
 function HexCell(props: HexCellProps) {
-  const { tile, center, here, selected, near, onSelect } = props;
+  const { tile, portal, center, here, selected, near, onSelect } = props;
   const biome = biomeStyle(tile.terrain);
   const ink = inkFor(biome.fill);
   const texture = `url(#${textureId(tile.terrain)})`;
   return (
     <g
       role="gridcell"
-      aria-label={`${tileLabel(tile)} (${tile.coord.q}, ${tile.coord.r})${here ? ' — você está aqui' : ''}`}
+      aria-label={`${tileLabel(tile)}${portal ? `, portal: ${portal}` : ''} (${tile.coord.q}, ${tile.coord.r})${here ? ' — você está aqui' : ''}`}
       aria-selected={selected}
       tabIndex={0}
       className="hex-cell cursor-pointer"

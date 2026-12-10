@@ -1,5 +1,5 @@
 {
-  "version": "alpha-7",
+  "version": "alpha-8",
   "skills": [
     {
       "id": "woodcutting",
@@ -825,6 +825,72 @@
   "workbench": {
     "object": "WORKBENCH",
     "speed": 1.25
+  },
+  "portals": {
+    "density": 0.06,
+    "legMs": 300000,
+    "exploreMs": 5000,
+    "revisitMs": 86400000,
+    "wildMax": 4,
+    "landMin": 0.6,
+    "traces": {
+      "objects": [
+        "STUMP",
+        "BUSH_BARE",
+        "WALL_WOOD",
+        "WORKBENCH",
+        "PASSAGE"
+      ],
+      "biomes": [
+        "FLOOR_WOOD"
+      ]
+    },
+    "kinds": [
+      {
+        "id": "HIDEOUT",
+        "name": "Esconderijo",
+        "weight": 3,
+        "loot": [
+          {
+            "itemId": "wood",
+            "chance": 1,
+            "quantity": 3
+          },
+          {
+            "itemId": "stone",
+            "chance": 0.6,
+            "quantity": 2
+          },
+          {
+            "itemId": "spider-silk",
+            "chance": 0.3,
+            "quantity": 2
+          }
+        ]
+      },
+      {
+        "id": "RUIN",
+        "name": "Ruína",
+        "weight": 2,
+        "loot": [
+          {
+            "itemId": "raw-meat",
+            "chance": 1,
+            "quantity": 2
+          },
+          {
+            "itemId": "boar-hide",
+            "chance": 0.5,
+            "quantity": 1
+          },
+          {
+            "itemId": "wolf-pelt",
+            "chance": 0.25,
+            "quantity": 1
+          }
+        ]
+      }
+    ]
   },
   "worldRadius": 620,
   "world": {

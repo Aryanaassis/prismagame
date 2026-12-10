@@ -19,6 +19,7 @@ import { regrowObjects } from '../application/regrow-objects';
 import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
+import type { PortalWorld } from '../application/explore';
 import { type GameContent, movementRules, objectRules } from '../domain/game-content';
 import type { Rng } from '../domain/random';
 import { startPeriodic } from './periodic';
@@ -67,7 +68,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const walk = { moveTimeMs: deps.content.moveTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects) };
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects } };
+  const portals = portalWorld(deps.content);
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -87,6 +89,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}) })),
     structures: deps.content.structures,
     workbench: deps.content.workbench,
+    ...(portals ? { portals } : {}),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
@@ -201,4 +204,11 @@ export function clientIp(request: IncomingMessage, trustedProxies: readonly stri
   const chain = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map(strip).filter(Boolean);
   for (let i = chain.length - 1; i >= 0; i--) if (!trusted(chain[i] as string)) return chain[i] as string;
   return remote;
+}
+
+/** Portais do conteúdo (spec 014): terra é o bioma de terra que não pede embarcação. */
+function portalWorld(content: GameContent): PortalWorld | null {
+  if (!content.portals) return null;
+  const land = new Set(content.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id));
+  return { rules: content.portals, isLand: (terrain) => land.has(terrain) };
 }

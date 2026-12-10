@@ -206,6 +206,16 @@ export class MemoryGameStore implements GameStore {
     for (const w of writes) await this.writeTileObject(w.coord, w.level, w.state);
   }
 
+  async lastPortalVisit(characterId: string, portalId: string): Promise<number | null> {
+    this.beforeCall('lastPortalVisit');
+    return this.state.portalVisits[`${characterId}|${portalId}`] ?? null;
+  }
+
+  async recordPortalVisit(characterId: string, portalId: string, at: number): Promise<void> {
+    this.beforeCall('recordPortalVisit');
+    this.state.portalVisits[`${characterId}|${portalId}`] = at;
+  }
+
   async occupied(coord: Axial, level: Level): Promise<boolean> {
     this.beforeCall('occupied');
     return Object.values(this.state.characters).some((c) => c.level === level && c.position.q === coord.q && c.position.r === coord.r);

@@ -49,3 +49,29 @@ export function hexesInRadius(center: Axial, radius: number): Axial[] {
   }
   return result;
 }
+
+/** Os hexágonos da linha de `a` a `b`, inclusive, um passo por vez (interpolação cúbica com um empurrão anti-empate). */
+export function hexLine(a: Axial, b: Axial): Axial[] {
+  const n = hexDistance(a, b);
+  const line: Axial[] = [];
+  for (let k = 0; k <= n; k++) {
+    const t = n === 0 ? 0 : k / n;
+    const q = a.q + 1e-6 + (b.q - a.q) * t;
+    const r = a.r + 2e-6 + (b.r - a.r) * t;
+    line.push(roundAxial(q, r));
+  }
+  return line;
+}
+
+function roundAxial(fq: number, fr: number): Axial {
+  const fs = -fq - fr;
+  let q = Math.round(fq);
+  let r = Math.round(fr);
+  const s = Math.round(fs);
+  const dq = Math.abs(q - fq);
+  const dr = Math.abs(r - fr);
+  const ds = Math.abs(s - fs);
+  if (dq > dr && dq > ds) q = -r - s;
+  else if (dr > ds) r = -q - s;
+  return { q, r };
+}

@@ -11,6 +11,8 @@ import { CELL_SIZE, cellOf, cellPolygon, cellTitle, cellUnit, mainObject, object
 import type { Axial, Catalog, CharacterState, LodCell, LodMap } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
 import { ObjectGlyph } from '@/components/map/ObjectGlyph';
+import { PortalWisp } from '@/components/map/hex-parts';
+import { portalName } from '@/lib/game-client/portals';
 import { PlayerMarker } from '@/components/map/hex-parts';
 import { Ornament } from './Cockpit';
 
@@ -112,10 +114,11 @@ function CellHex(props: CellHexProps) {
   const object = mainObject(cell.objects, catalog);
   const link = Object.keys(cell.objects).find((id) => catalog?.objects?.find((o) => o.id === id)?.linksLevels);
   const fill = biomeStyle(cell.terrain).fill;
+  const portal = cell.portal ? `, portal: ${portalName(cell.portal, catalog)}` : '';
   return (
     <g
       role="gridcell"
-      aria-label={`${name}: ${cellTitle(cell, 'region')} — ${objectsText(cell.objects, catalog)}`}
+      aria-label={`${name}: ${cellTitle(cell, 'region')} — ${objectsText(cell.objects, catalog)}${portal}`}
       aria-selected={selected}
       tabIndex={0}
       className="cursor-pointer"
@@ -125,6 +128,7 @@ function CellHex(props: CellHexProps) {
       <polygon points={cellPolygon(center, radius)} fill={fill} stroke="#00000040" strokeWidth={1} />
       {object ? <ObjectGlyph id={object} center={center} size={CELL_SIZE * 0.7} /> : null}
       {link ? <ObjectGlyph id={link} center={{ x: center.x + CELL_SIZE * 0.45, y: center.y + CELL_SIZE * 0.45 }} size={CELL_SIZE * 0.45} /> : null}
+      {cell.portal ? <PortalWisp center={center} size={CELL_SIZE} kind={cell.portal} /> : null}
       {selected ? <polygon points={cellPolygon(center, radius)} fill="none" stroke="#f5a623" strokeWidth={3} pointerEvents="none" /> : null}
     </g>
   );
@@ -140,6 +144,7 @@ export function CellPanel({ scale, cell, catalog }: { scale: MapScale; cell: Lod
         {SCALE_NAME[scale]} · {cellTitle(cell, 'region')}
       </h2>
       <p className="pt-1 text-sm">{objectsText(cell.objects, catalog)}</p>
+      {cell.portal ? <p className="pt-1 text-sm">Portal vagante: {portalName(cell.portal, catalog)}</p> : null}
     </section>
   );
 }

@@ -174,3 +174,22 @@ describe('construção no diário (spec 011 FR-007)', () => {
     expect(jobLabel(job, withStructures)).toBe('Construindo');
   });
 });
+
+describe('exploração no diário (spec 014 FR-007)', () => {
+  const withPortals = { ...catalog, portals: { exploreMs: 5000, kinds: [{ id: 'HIDEOUT', name: 'Esconderijo' }] } } as Catalog;
+
+  it('começou, explorou (com o que trouxe ou nada), e o portal que se foi', () => {
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { portalId: 'P0.0', kind: 'HIDEOUT', completesAt: 9 } }), withPortals)?.text).toBe('Começou: explorar Esconderijo');
+    const loot = [{ itemId: 'wood', quantity: 3 }, { itemId: 'silk', quantity: 1 }];
+    expect(journalEntry(event({ payload: { portalId: 'P0.0', kind: 'HIDEOUT', loot } }), withPortals)).toMatchObject({ tone: 'success', text: 'Explorou Esconderijo: +3 Madeira, +1 silk' });
+    expect(journalEntry(event({ payload: { portalId: 'P0.0', kind: 'RUIN', loot: [] } }), withPortals)).toMatchObject({ tone: 'info', text: 'Explorou RUIN: nada encontrado' });
+    expect(journalEntry(event({ payload: { portalId: 'P0.0', kind: 'RUIN' } }), withPortals)?.text).toBe('Explorou RUIN: nada encontrado');
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'NO_PORTAL' } }), withPortals)?.text).toBe('Ação cancelada: o portal se foi');
+  });
+
+  it('jobLabel: Explorando', () => {
+    const job = { jobId: 'j', type: 'EXPLORE', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 };
+    expect(jobLabel({ ...job, portalKind: 'HIDEOUT' }, withPortals)).toBe('Explorando Esconderijo');
+    expect(jobLabel(job, withPortals)).toBe('Explorando');
+  });
+});

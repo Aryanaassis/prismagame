@@ -41,6 +41,8 @@ export interface ActiveJob {
   readonly creatureId?: string | null;
   /** Construção em andamento (BUILD, spec 011). */
   readonly structureId?: string;
+  /** Tipo do portal explorado (EXPLORE, spec 014). */
+  readonly portalKind?: string;
   readonly target: Axial;
   /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
   readonly startedAt?: number;
@@ -145,6 +147,16 @@ export interface Viewport {
   readonly level?: Level;
   readonly radius: number;
   readonly tiles: readonly Tile[];
+  /** Portais vagantes no raio (spec 014 FR-005). Ausente em servidores anteriores ou sem portais no conteúdo. */
+  readonly portals?: readonly Portal[];
+}
+
+/** Portal vagante (spec 014): id da célula, tipo, onde está agora e quando anda para o hexágono seguinte. */
+export interface Portal {
+  readonly id: string;
+  readonly kind: string;
+  readonly coord: Axial;
+  readonly movesAt: number;
 }
 
 export interface CatalogItem {
@@ -238,6 +250,8 @@ export interface LodCell {
   readonly terrain: string;
   readonly terrainShare: number;
   readonly objects: Readonly<Record<string, number>>;
+  /** Tipo do portal da célula (spec 014 FR-005): só na Região; null sem portal; ausente em servidores anteriores. */
+  readonly portal?: string | null;
 }
 
 export interface LodMap {
@@ -265,6 +279,8 @@ export interface Catalog {
   /** Construções e bancada (spec 011). Opcionais: servidores anteriores não mandam. */
   readonly structures?: readonly CatalogStructure[];
   readonly workbench?: { readonly object: string; readonly speed: number };
+  /** Portais vagantes (spec 014): duração da exploração e nomes dos tipos. Opcional: servidores anteriores não mandam. */
+  readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

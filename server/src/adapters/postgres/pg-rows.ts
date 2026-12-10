@@ -1,5 +1,5 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
-import type { ActionJob, ActionType, BuildJobData, CraftJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
+import type { ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
 import type { Level } from '../../domain/walk';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
@@ -45,6 +45,7 @@ export interface JobRow {
   hunt: HuntJobData | null;
   walk: WalkJobData | null;
   build: BuildJobData | null;
+  explore: ExploreJobData | null;
 }
 
 export interface CreatureRow {
@@ -111,10 +112,10 @@ export interface RecipeRow {
   gain_amount: number;
 }
 
-const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
+export const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
   rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
@@ -171,6 +172,7 @@ export function toJob(row: JobRow): ActionJob {
     ...(row.hunt ? { hunt: row.hunt } : {}),
     ...(row.walk ? { walk: row.walk } : {}),
     ...(row.build ? { build: row.build } : {}),
+    ...(row.explore ? { explore: row.explore } : {}),
   };
 }
 

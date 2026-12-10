@@ -170,6 +170,9 @@ export interface GameStore {
   writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void>;
   /** Há personagem no hexágono e nível (spec 011 FR-003: objeto sólido não vai sobre alguém). */
   occupied(coord: Axial, level: Level): Promise<boolean>;
+  /** Última exploração do portal pelo personagem (spec 014 FR-006); nunca, null. */
+  lastPortalVisit(characterId: string, portalId: string): Promise<number | null>;
+  recordPortalVisit(characterId: string, portalId: string, at: number): Promise<void>;
   /** Troca o chão do hexágono (piso construído, spec 011); inexistente lança. */
   writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
@@ -226,6 +229,8 @@ export interface ActiveJobView {
   readonly creatureId: string | null;
   /** Construção em andamento (BUILD, spec 011 FR-007); só nela. */
   readonly structureId?: string;
+  /** Tipo do portal explorado (EXPLORE, spec 014 FR-007); só nela. */
+  readonly portalKind?: string;
   readonly target: Axial;
   /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
   readonly startedAt: number;
