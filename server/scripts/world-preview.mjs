@@ -3,7 +3,8 @@
  * Pré-visualização do mundo (spec 024 FR-004): uma imagem PNG por semente, para o PO escolher. Cada hex vira um
  * pixel, com a cor do bioma do cliente (src/lib/game-client/biomes.ts, a mesma do jogo) e sombra de relevo (luz do
  * noroeste). Sem dependência: o PNG é montado à mão com o zlib do Node.
- * Uso (após `npm run build`): node scripts/world-preview.mjs [--seed N] [--out arquivo.png] [--scale K]
+ * Uso (após `npm run build`): node scripts/world-preview.mjs [--seed N] [--out arquivo.png] [--scale K] [--crop q,r,raio]
+ * `--crop` recorta um hexágono em volta de (q, r), para ver de perto (rios, costa).
  */
 import { readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
@@ -21,6 +22,7 @@ const content = JSON.parse(readFileSync(new URL('../content/alpha.json', import.
 const seed = Number(flag('--seed', content.world.seed));
 const out = flag('--out', `mundo-${seed}.png`);
 const scale = Math.max(1, Number(flag('--scale', 1)));
+const crop = flag('--crop', null)?.split(',').map(Number) ?? null;
 
 // as cores do cliente: "ID: { name: '…', fill: '#rrggbb'"
 const palette = {};
@@ -34,29 +36,34 @@ const f = generateFields({ ...content.world, seed, radius: R });
 const elapsed = performance.now() - started;
 
 const ROW = Math.sqrt(3) / 2;
-const width = (2 * R + 1) * scale;
-const height = Math.ceil((2 * R + 1) * ROW * scale) + scale;
+const [cq, cr, span] = crop ?? [0, 0, R];
+const width = (2 * span + 1) * scale;
+const height = Math.ceil((2 * span + 1) * ROW * scale) + scale;
+const inCrop = (q, r) => Math.max(Math.abs(q - cq), Math.abs(r - cr), Math.abs(q - cq + r - cr)) <= span;
 const rgb = new Uint8Array(width * height * 3).fill(12);
 const values = {};
 const counts = {};
 for (let i = 0; i < f.grid.coords.length; i++) {
   const { q, r } = f.grid.coords[i];
+  if (!inCrop(q, r)) continue;
   for (const k of FIELD_NAMES) values[k] = f.fields[k][i];
   const biome = classify(values, content.world.rules);
   counts[biome] = (counts[biome] ?? 0) + 1;
   // sombra: compara com o vizinho do noroeste (q, r − 1)
   const nw = f.grid.at(q, r - 1);
-  const slope = nw >= 0 ? f.fields.elevation[i] - f.fields.elevation[nw] : 0;
+  // a elevação é um posto (0–1); para a vista, o alto é esticado (picos parecem picos, não platôs)
+  const tall = (e) => e + 3 * Math.max(0, e - 0.7) ** 2;
+  const slope = nw >= 0 ? tall(f.fields.elevation[i]) - tall(f.fields.elevation[nw]) : 0;
   const light = Math.max(0.55, Math.min(1.35, 1 + slope * 18));
-  const [cr, cg, cb] = palette[biome] ?? [255, 0, 255];
-  const x0 = Math.round((q + r / 2 + R) * scale);
-  const y0 = Math.round((r + R) * ROW * scale);
+  const [red, green, blue] = palette[biome] ?? [255, 0, 255];
+  const x0 = Math.round((q - cq + (r - cr) / 2 + span) * scale);
+  const y0 = Math.round((r - cr + span) * ROW * scale);
   for (let dy = 0; dy < scale; dy++) {
     for (let dx = 0; dx < scale; dx++) {
       const at = ((y0 + dy) * width + x0 + dx) * 3;
-      rgb[at] = Math.min(255, cr * light);
-      rgb[at + 1] = Math.min(255, cg * light);
-      rgb[at + 2] = Math.min(255, cb * light);
+      rgb[at] = Math.min(255, red * light);
+      rgb[at + 1] = Math.min(255, green * light);
+      rgb[at + 2] = Math.min(255, blue * light);
     }
   }
 }

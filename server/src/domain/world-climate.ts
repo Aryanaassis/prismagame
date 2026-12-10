@@ -26,19 +26,39 @@ export interface ClimateParams {
   readonly moistureNoise: number;
   /** Cordilheiras: ruído em crista somado ao relevo. */
   readonly ranges: { readonly frequency: number; readonly weight: number };
+  /**
+   * Meandros (spec 025): ruído somado ao relevo só para rotear a água. Numa encosta lisa a água descia em linha reta
+   * por uma das 6 direções do hex; com ele, o rio serpenteia. Amplitude em posto de elevação.
+   */
+  readonly meander: { readonly frequency: number; readonly amplitude: number };
+  /** Quanto do ar se mistura com o das linhas vizinhas a cada coluna da varredura do vento (spec 025), em [0, 1]. */
+  readonly lateralMix: number;
+  /**
+   * Erosão fluvial (spec 025): cada rio escava o vale com a raiz da área que drena (lei do "stream power"), mais na
+   * montanha; `saturation` é a área (em hexes do mundo de raio 620) em que o vale chega à profundidade cheia, e
+   * `width`, quantas passadas de suavização abrem as encostas do vale (no mundo de raio 620); `passes`, quantas
+   * rodadas de erosão (a cada uma a drenagem é refeita sobre o relevo já escavado).
+   */
+  /** Área (em hexes do mundo de raio 620) do rio que fecha uma sub-bacia: a unidade dos biomas estranhos. */
+  readonly basinArea: number;
+  readonly erosion: { readonly depth: number; readonly saturation: number; readonly width: number; readonly passes: number };
 }
 
 export const DEFAULT_CLIMATE: ClimateParams = {
+  meander: { frequency: 0.03, amplitude: 0.035 },
+  lateralMix: 0.4,
+  basinArea: 400,
+  erosion: { depth: 0.2, saturation: 50, width: 2, passes: 4 },
   lapseRate: 1,
   rainBase: 0.004,
   orographic: 12,
   oceanRecharge: 0.3,
   riparian: 0.15,
-  moistureNoise: 0.15,
+  moistureNoise: 0.25,
   ranges: { frequency: 0.0016, weight: 0.35 },
 };
 
-const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+export const DIRS: readonly (readonly [number, number])[] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 /** Os hexes do mundo com índice compacto e busca O(1) por coordenada. */
 export interface HexGrid {
@@ -50,14 +70,39 @@ export interface HexGrid {
   readonly adjacent: Int32Array;
 }
 
-export function hexGrid(radius: number): HexGrid {
+/**
+ * Os centros dos 6 hexágonos vizinhos que ladrilham o plano em volta do hexágono de raio N. Somar ou tirar um deles
+ * leva um ponto de fora para dentro: o hexágono vira um toro (a borda de um lado continua no lado oposto).
+ */
+export function wrapCenters(radius: number): readonly (readonly [number, number])[] {
+  const N = radius;
+  const base: readonly (readonly [number, number])[] = [[2 * N + 1, -N - 1], [N + 1, N], [-N, 2 * N + 1]];
+  return [...base, ...base.map(([q, r]) => [-q, -r] as const)];
+}
+
+/**
+ * Hexágono de raio `radius` com índice compacto. Com `wrap`, os vizinhos da borda são os do lado oposto (toro): a
+ * simulação das placas não tem borda onde a crosta se perca (spec 025).
+ */
+export function hexGrid(radius: number, wrap = false): HexGrid {
   const coords = hexesInRadius({ q: 0, r: 0 }, radius);
   const side = 2 * radius + 1;
   const slot = new Int32Array(side * side).fill(-1);
   coords.forEach((c, i) => {
     slot[(c.q + radius) * side + c.r + radius] = i;
   });
-  const at = (q: number, r: number) => (q < -radius || q > radius || r < -radius || r > radius ? -1 : (slot[(q + radius) * side + r + radius] as number));
+  const inside = (q: number, r: number) => (q < -radius || q > radius || r < -radius || r > radius ? -1 : (slot[(q + radius) * side + r + radius] as number));
+  const centers = wrapCenters(radius);
+  const wrapped = (q: number, r: number) => {
+    const here = inside(q, r);
+    if (here >= 0) return here;
+    for (const [cq, cr] of centers) {
+      const j = inside(q - cq, r - cr);
+      if (j >= 0) return j;
+    }
+    return -1;
+  };
+  const at = wrap ? wrapped : inside;
   const adjacent = new Int32Array(coords.length * 6);
   coords.forEach((c, i) => {
     DIRS.forEach(([dq, dr], d) => {
@@ -79,7 +124,7 @@ export function neighbors(grid: HexGrid, i: number, out: Int32Array): number {
 }
 
 /** Fila de prioridade mínima (heap binário) sobre arrays tipados; empate pelo índice, para ser determinística. */
-class MinHeap {
+export class MinHeap {
   private readonly keys: Float64Array;
   private readonly ids: Int32Array;
   size = 0;
@@ -135,11 +180,21 @@ export interface Drainage {
   readonly order: Int32Array;
 }
 
-/** Priority-flood: o mar (e a borda do mundo) são as saídas; cada hex de terra escoa para quem o alcançou. */
-export function drainage(grid: HexGrid, elevation: ArrayLike<number>, isLand: Uint8Array): Drainage {
+/** Número pseudoaleatório em [0, 1) de um inteiro (finalizador do murmur3): o sorteio do caminho é determinístico. */
+function hash01(n: number): number {
+  let h = Math.imul(n ^ (n >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Priority-flood: o mar (e a borda do mundo) são as saídas. Devolve o nível (com as depressões cheias) e a ordem em
+ * que cada hex foi alcançado.
+ */
+function flood(grid: HexGrid, elevation: ArrayLike<number>, isLand: Uint8Array): { level: Float64Array; order: Int32Array; rank: Int32Array } {
   const n = grid.coords.length;
-  const downstream = new Int32Array(n).fill(-1);
   const order = new Int32Array(n);
+  const rank = new Int32Array(n);
   const level = Float64Array.from(elevation);
   const seen = new Uint8Array(n);
   const heap = new MinHeap(n);
@@ -154,21 +209,52 @@ export function drainage(grid: HexGrid, elevation: ArrayLike<number>, isLand: Ui
   let k = 0;
   while (heap.size > 0) {
     const i = heap.pop();
+    rank[i] = k;
     order[k++] = i;
     const count = neighbors(grid, i, near);
     for (let a = 0; a < count; a++) {
       const j = near[a] as number;
       if (seen[j]) continue;
       seen[j] = 1;
-      downstream[j] = i;
       // depressão: o nível sobe até a borda dela, e a água passa por cima
       level[j] = Math.max(level[j] as number, level[i] as number);
-      // desempate pseudoaleatório na planície: pela ordem do índice, o rio corria em linha reta (pré-visualização)
-      heap.push(j, (level[j] as number) + (Math.imul(j, 0x9e3779b1) >>> 0) * 2.3e-19);
+      heap.push(j, (level[j] as number) + hash01(j) * 1e-12);
     }
+  }
+  return { level, order, rank };
+}
+
+/**
+ * Para onde a água de cada hex de terra escoa. Candidatos: os vizinhos alcançados antes na inundação (mais baixos, ou
+ * no mesmo nível e mais perto da saída), o que garante que não há ciclo. Entre eles, sorteio pesado pela queda: o mais
+ * íngreme ganha quase sempre, mas não sempre. Escolhendo sempre o mais baixo, numa encosta lisa o rio seguia a mesma
+ * direção do hex por dezenas de passos e saíam rios paralelos em linha reta (pré-visualização da spec 025).
+ */
+export function drainage(grid: HexGrid, elevation: ArrayLike<number>, isLand: Uint8Array): Drainage {
+  const { level, order, rank } = flood(grid, elevation, isLand);
+  const downstream = new Int32Array(grid.coords.length).fill(-1);
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k] as number;
+    let best = -1;
+    let bestScore = -1;
+    for (let d = 0; d < 6; d++) {
+      const j = grid.adjacent[i * 6 + d] as number;
+      if (j < 0 || (rank[j] as number) >= k) continue;
+      const score = ((level[i] as number) - (level[j] as number) + 1e-6) * (0.35 + hash01(i * 6 + d));
+      if (score > bestScore) {
+        best = j;
+        bestScore = score;
+      }
+    }
+    if (isLand[i] && best >= 0 && !isOutlet(grid, i)) downstream[i] = best;
   }
   return { downstream, order };
 }
+
+const isOutlet = (grid: HexGrid, i: number) => {
+  const c = grid.coords[i]!;
+  return Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r)) === grid.radius;
+};
 
 /** Fluxo acumulado: cada hex soma a própria chuva e tudo que escoa para ele. */
 export function accumulate(drain: Drainage, rain: ArrayLike<number>): Float64Array {
@@ -209,41 +295,63 @@ interface Sweep {
   readonly out: Rainfall;
 }
 
-/** Uma linha, numa direção, somando o resultado com o peso dado. */
-function sweepRow(w: Sweep, r: number, dir: 1 | -1, weight: number): void {
+/** O ar de uma linha passa por um hex: o mar repõe a umidade; a terra (mais a subida) faz chover. */
+function passOver(w: Sweep, i: number, air: number, previous: number, weight: number): { air: number; previous: number } {
+  if (!w.isLand[i]) {
+    const wet = air + (1 - air) * w.c.oceanRecharge;
+    w.out.moisture[i] = (w.out.moisture[i] as number) + weight * wet;
+    return { air: wet, previous: w.seaLevel };
+  }
+  const e = w.elevation[i] as number;
+  const falls = air * Math.min(0.9, w.c.rainBase + Math.max(0, e - previous) * w.c.orographic);
+  w.out.rain[i] = (w.out.rain[i] as number) + weight * falls;
+  w.out.moisture[i] = (w.out.moisture[i] as number) + weight * (air - falls + 20 * falls);
+  return { air: air - falls, previous: e };
+}
+
+/**
+ * Todas as linhas andam juntas, coluna a coluna (q fixo), na direção do vento; depois de cada coluna o ar se mistura
+ * com o das linhas vizinhas. Cada linha sozinha deixava a sombra de chuva de uma serra como uma faixa reta, do
+ * comprimento do continente (pré-visualização da spec 025). Fora do mundo é mar.
+ */
+function sweepColumns(w: Sweep, dir: 1 | -1, weights: Float64Array): void {
   const R = w.grid.radius;
-  const qMin = Math.max(-R, -r - R);
-  const qMax = Math.min(R, -r + R);
-  let air = 1;
-  let previous = w.seaLevel;
-  for (let s = 0; s <= qMax - qMin; s++) {
-    const i = w.grid.at(dir > 0 ? qMin + s : qMax - s, r);
-    const e = w.elevation[i] as number;
-    if (!w.isLand[i]) {
-      air += (1 - air) * w.c.oceanRecharge;
-      previous = w.seaLevel;
-      w.out.moisture[i] = (w.out.moisture[i] as number) + weight * air;
-      continue;
+  const rows = 2 * R + 1;
+  let air = new Float64Array(rows).fill(1);
+  let mixed = new Float64Array(rows);
+  const previous = new Float64Array(rows).fill(w.seaLevel);
+  const m = w.c.lateralMix;
+  for (let s = 0; s < rows; s++) {
+    const q = dir > 0 ? -R + s : R - s;
+    for (let k = 0; k < rows; k++) {
+      const i = w.grid.at(q, k - R);
+      if (i < 0) {
+        air[k] = (air[k] as number) + (1 - (air[k] as number)) * w.c.oceanRecharge;
+        previous[k] = w.seaLevel;
+        continue;
+      }
+      const after = passOver(w, i, air[k] as number, previous[k] as number, weights[k] as number);
+      air[k] = after.air;
+      previous[k] = after.previous;
     }
-    const falls = air * Math.min(0.9, w.c.rainBase + Math.max(0, e - previous) * w.c.orographic);
-    air -= falls;
-    previous = e;
-    w.out.rain[i] = (w.out.rain[i] as number) + weight * falls;
-    w.out.moisture[i] = (w.out.moisture[i] as number) + weight * (air + 20 * falls);
+    for (let k = 0; k < rows; k++) {
+      const up = k > 0 ? (air[k - 1] as number) : (air[k] as number);
+      const down = k < rows - 1 ? (air[k + 1] as number) : (air[k] as number);
+      mixed[k] = (1 - m) * (air[k] as number) + (m / 2) * (up + down);
+    }
+    [air, mixed] = [mixed, air];
   }
 }
 
-/** Varre cada linha (mesma latitude) com o vento de oeste e o de leste, misturados pelo peso da latitude. */
+/** O vento de oeste e o de leste, misturados pelo peso da latitude de cada linha. */
 export function windSweep(grid: HexGrid, elevation: ArrayLike<number>, isLand: Uint8Array, seaLevel: number, c: ClimateParams): Rainfall {
   const n = grid.coords.length;
   const out = { moisture: new Float64Array(n), rain: new Float64Array(n) };
   const w: Sweep = { grid, elevation, isLand, seaLevel, c, out };
   const R = grid.radius;
-  for (let r = -R; r <= R; r++) {
-    const west = westerlyWeight((r + R) / (2 * R));
-    if (west > 0) sweepRow(w, r, 1, west);
-    if (west < 1) sweepRow(w, r, -1, 1 - west);
-  }
+  const west = Float64Array.from({ length: 2 * R + 1 }, (_, k) => westerlyWeight(k / (2 * R)));
+  sweepColumns(w, 1, west);
+  sweepColumns(w, -1, west.map((x) => 1 - x));
   return out;
 }
 

@@ -13,7 +13,7 @@ import {
 const params = (over: Partial<WorldGenParams> = {}): WorldGenParams => ({
   seed: 1338,
   radius: 5,
-  elevation: { octaves: 4, frequency: 0.08, persistence: 0.5, lacunarity: 2, islandPower: 1.8 },
+  elevation: { octaves: 4, frequency: 0.08, persistence: 0.5, lacunarity: 2 },
   moistureFrequency: 0.1,
   temperatureFrequency: 0.07,
   weirdnessFrequency: 0.2,
@@ -111,13 +111,11 @@ describe('gerador de mundo (FR-002/FR-003/FR-004)', () => {
     expect(world.filter((h) => h.biome === 'LOW')).toHaveLength(45);
   });
 
-  it('máscara de ilha: o terreno baixo fica, em média, mais longe do centro', () => {
-    const world = generateWorld(params({ radius: 15 }));
-    const meanDistance = (biome: string) => {
-      const hexes = world.filter((h) => h.biome === biome);
-      return hexes.reduce((sum, h) => sum + hexDistance(h.coord, { q: 0, r: 0 }), 0) / hexes.length;
-    };
-    expect(meanDistance('LOW')).toBeGreaterThan(meanDistance('HIGH') + 2);
+  it('o mundo termina em mar: a borda é sempre terreno baixo (spec 025)', () => {
+    for (const seed of [1, 2, 3]) {
+      const world = generateWorld(params({ radius: 15, seed }));
+      expect(world.filter((h) => hexDistance(h.coord, { q: 0, r: 0 }) === 15).every((h) => h.biome === 'LOW')).toBe(true);
+    }
   });
 
   it('o campo de rio também é normalizado por posto: o limiar separa a fração pedida', () => {
@@ -126,13 +124,13 @@ describe('gerador de mundo (FR-002/FR-003/FR-004)', () => {
     expect(rivers.length).toBe(Math.ceil(0.05 * (world.length - 1)));
   });
 
-  it('peso de latitude: com peso 1 a temperatura só depende da latitude (norte frio, sul quente)', () => {
+  it('peso de latitude: com peso 1 a temperatura só depende do sol (os dois polos frios, o equador quente)', () => {
     const rules: BiomeRule[] = [{ biome: 'COLD', when: { temperature: [0, 0.5] } }, { biome: 'HOT' }];
     // sem o frio da altitude (spec 024), a latitude manda sozinha
     const world = generateWorld(params({ radius: 10, temperatureLatitudeWeight: 1, climate: { ...DEFAULT_CLIMATE, lapseRate: 0 }, rules }));
     for (const h of world) {
-      if (h.coord.r < -1) expect(h.biome).toBe('COLD');
-      if (h.coord.r > 1) expect(h.biome).toBe('HOT');
+      if (Math.abs(h.coord.r) >= 8) expect(h.biome).toBe('COLD');
+      if (Math.abs(h.coord.r) <= 2) expect(h.biome).toBe('HOT');
     }
   });
 

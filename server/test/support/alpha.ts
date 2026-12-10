@@ -26,8 +26,8 @@ export function alphaAt(radius: number, base: GameContent = ALPHA): GameContent 
       temperatureFrequency: w.temperatureFrequency * k,
       weirdnessFrequency: w.weirdnessFrequency * k,
       riverFrequency: w.riverFrequency * k,
-      // spec 024: a chuva por hex e as cordilheiras também mudam de escala
-      climate: { ...climate, rainBase: climate.rainBase * k, ranges: { ...climate.ranges, frequency: climate.ranges.frequency * k } },
+      // spec 024: a chuva por hex, a chuva da subida (o hex maior sobe k vezes mais), as cordilheiras e os meandros mudam de escala
+      climate: { ...climate, rainBase: climate.rainBase * k, orographic: climate.orographic / k, ranges: { ...climate.ranges, frequency: climate.ranges.frequency * k }, meander: { ...climate.meander, frequency: climate.meander.frequency * k } },
     },
   };
 }

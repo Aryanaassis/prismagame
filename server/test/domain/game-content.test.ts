@@ -202,12 +202,12 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'DUNGEON_WALL']);
   });
 
-  it('SC-001: o mundo padrão tem os 30 biomas e 30–45% de água', () => {
+  it('SC-001: o mundo padrão tem os 30 biomas e 30–50% de água (DEC-86)', () => {
     expect(new Set(WORLD.map((h) => h.biome)).size).toBe(30);
     const water = new Set(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
     const share = WORLD.filter((h) => water.has(h.biome)).length / WORLD.length;
     expect(share).toBeGreaterThanOrEqual(0.3);
-    expect(share).toBeLessThanOrEqual(0.45);
+    expect(share).toBeLessThanOrEqual(0.5);
   });
 
   it('custo de movimento por bioma (spec 003): todos em [0,5; 5]; base do estudo 13', () => {

@@ -19,7 +19,7 @@ function scaled(seed: number): WorldGenParams {
     weirdnessFrequency: w.weirdnessFrequency * k,
     riverFrequency: w.riverFrequency * k,
     // a subida por hex fica k vezes maior; a chuva por hex também precisa crescer na mesma razão
-    climate: { ...DEFAULT_CLIMATE, rainBase: DEFAULT_CLIMATE.rainBase * k, orographic: DEFAULT_CLIMATE.orographic, ranges: { ...DEFAULT_CLIMATE.ranges, frequency: DEFAULT_CLIMATE.ranges.frequency * k } },
+    climate: { ...DEFAULT_CLIMATE, rainBase: DEFAULT_CLIMATE.rainBase * k, orographic: DEFAULT_CLIMATE.orographic / k, ranges: { ...DEFAULT_CLIMATE.ranges, frequency: DEFAULT_CLIMATE.ranges.frequency * k }, meander: { ...DEFAULT_CLIMATE.meander, frequency: DEFAULT_CLIMATE.meander.frequency * k } },
   };
 }
 
@@ -73,10 +73,11 @@ describe('geografia com lógica (spec 024)', () => {
     }
   });
 
-  it('SC-001: sombra de chuva — atrás de uma serra (contra o vento) é mais seco que na terra sem serra antes', () => {
+  it('SC-001: sombra de chuva — a baixada atrás de uma serra é mais seca que a baixada igualmente longe do mar sem serra', () => {
+    // comparação pareada pela distância ao mar contra o vento: senão a "terra sem serra" mistura costa (úmida) com
+    // interior (seco), e o que se mede é a continentalidade, não a sombra
     for (const w of worlds) {
-      const shadow: number[] = [];
-      const open: number[] = [];
+      const buckets = new Map<number, { shadow: number[]; open: number[] }>();
       for (let i = 0; i < w.isLand.length; i++) {
         if (!w.isLand[i]) continue;
         const { q, r } = w.grid.coords[i]!;
@@ -84,15 +85,31 @@ describe('geografia com lógica (spec 024)', () => {
         const west = westerlyWeight((r + RADIUS) / (2 * RADIUS));
         if (west > 0.2 && west < 0.8) continue;
         const up = -windDirection((r + RADIUS) / (2 * RADIUS));
+        // a sombra é da baixada a sotavento: quem sobe a serra seguinte recebe a chuva da subida, e isso é outra coisa
+        const before = w.grid.at(q + up, r);
+        if ((w.fields.elevation[i] as number) > 0.75 || (before >= 0 && (w.fields.elevation[before] as number) < (w.fields.elevation[i] as number))) continue;
         let crest = false;
-        for (let s = 1; s <= 25 && !crest; s++) {
+        let inland = 0;
+        for (let s = 1; s <= 40; s++) {
           const j = w.grid.at(q + up * s, r);
-          if (j < 0) break;
-          crest = (w.fields.elevation[j] as number) > 0.88 && (w.fields.elevation[j] as number) > (w.fields.elevation[i] as number) + 0.15;
+          if (j < 0 || !w.isLand[j]) break;
+          inland = s;
+          const e = w.fields.elevation[j] as number;
+          if (s <= 25 && e > 0.88 && e > (w.fields.elevation[i] as number) + 0.15) crest = true;
         }
-        (crest ? shadow : open).push(w.fields.moisture[i] as number);
+        const key = Math.floor(inland / 5);
+        const bucket = buckets.get(key) ?? { shadow: [], open: [] };
+        (crest ? bucket.shadow : bucket.open).push(w.fields.moisture[i] as number);
+        buckets.set(key, bucket);
       }
-      expect([w.seed, shadow.length > 50, mean(shadow) < mean(open)]).toEqual([w.seed, true, true]);
+      let weighted = 0;
+      let count = 0;
+      for (const { shadow, open } of buckets.values()) {
+        if (shadow.length < 5 || open.length < 5) continue;
+        weighted += shadow.length * (mean(shadow) - mean(open));
+        count += shadow.length;
+      }
+      expect([w.seed, count > 50, weighted / Math.max(1, count) < 0]).toEqual([w.seed, true, true]);
     }
   });
 
@@ -115,11 +132,24 @@ describe('geografia com lógica (spec 024)', () => {
     }
   });
 
-  it('o rio molha as margens: terra com rio é mais úmida que a média', () => {
+  it('o rio molha as margens: a beira do rio é mais úmida que a terra em volta (a 3 hexes)', () => {
+    // comparação local: o rio nasce na serra úmida e cruza a planície seca a sotavento (como um rio no deserto); contra
+    // a média do mundo todo, isso não diz nada sobre a margem
+    const RING = [[3, 0], [0, 3], [-3, 3], [-3, 0], [0, -3], [3, -3]] as const;
     for (const w of worlds) {
-      const land = w.grid.coords.map((_, i) => i).filter((i) => w.isLand[i]);
-      const river = land.filter((i) => (w.fields.river[i] as number) < 0.035);
-      expect(mean(river.map((i) => w.fields.moisture[i] as number))).toBeGreaterThan(mean(land.map((i) => w.fields.moisture[i] as number)));
+      const isRiver = (i: number) => (w.fields.river[i] as number) < 0.035;
+      const banks: number[] = [];
+      const around: number[] = [];
+      w.grid.coords.forEach(({ q, r }, i) => {
+        if (!w.isLand[i] || !isRiver(i)) return;
+        for (const [dq, dr] of RING) {
+          const j = w.grid.at(q + dq, r + dr);
+          if (j < 0 || !w.isLand[j] || isRiver(j)) continue;
+          banks.push(w.fields.moisture[i] as number);
+          around.push(w.fields.moisture[j] as number);
+        }
+      });
+      expect([w.seed, mean(banks) > mean(around)]).toEqual([w.seed, true]);
     }
   });
 });
