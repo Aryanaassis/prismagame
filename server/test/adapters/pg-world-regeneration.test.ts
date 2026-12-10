@@ -10,6 +10,7 @@ import { seededRng } from '../../src/domain/random';
 import { GENERATOR_VERSION } from '../../src/domain/world-gen';
 import { freshDatabase } from '../support/pg-world';
 import { ManualClock, RecordingScheduler } from '../support/world';
+import { hexDistance } from '../../src/domain/hex';
 import { MINI_ALPHA as ALPHA } from '../support/alpha';
 
 jest.setTimeout(60_000);
@@ -53,7 +54,9 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
       await setPresence({ uow }, PLAYER, true);
       const deps = { uow, clock: new ManualClock(NOW), ids, scheduler: new RecordingScheduler(), rng: seededRng(1) };
       const moveDeps = { ...deps, moveTimeMs: ALPHA.moveTimeMs, biomes: movementRules(ALPHA.biomes), objects: objectRules(ALPHA.objects) };
-      const started = await startMove(moveDeps, { playerId: PLAYER, characterId: worker, target: { q: 1, r: 0 } });
+      const spawn = ALPHA.characterTemplate.spawn;
+      const step = newWorld.find((h) => hexDistance(h.coord, spawn) === 1 && h.object === null)!.coord;
+      const started = await startMove(moveDeps, { playerId: PLAYER, characterId: worker, target: step });
       if (!started.ok) throw new Error(started.reason);
       // criação em andamento: os insumos já saíram do inventário e têm de voltar (spec 005 FR-010)
       const artisan = '00000000-0000-4000-8000-0000000000f2';

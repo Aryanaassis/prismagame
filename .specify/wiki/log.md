@@ -289,3 +289,5 @@
 - PO aprovou o estudo 21 com as propostas de Q1 a Q9 (DEC-63). Spec 008 (mundo de 1 m, chão + objeto, superfície + caverna) proposta. Medido: o gerador atual faz o raio 620 (1.155.061 hexágonos) em 14 s, com ~590 MB a mais de memória.
 
 - Spec 008 aprovada (DEC-64) e concluída: mundo de raio 620 em dois níveis (2.310.122 hexágonos), objetos por bioma, caverna, passo de 714 ms, bloqueio por objeto sólido, coleta com alcance de 1 m. Carga em 103,5 s e viewport em 35 ms (PGlite). Ciclo da Alfa provado ao vivo, incluindo 122 m a pé até a Floresta. Corrigida a lentidão do adaptador em memória (cópia sob escrita dos hexágonos). Dois achados para o PO: nascimento longe da caça e texturas que parecem objetos.
+
+- DEC-65: specs 009 a 013 seguem sem parada; as recomendações viram decisões provisórias. DEC-66: nascimento numa clareira de Floresta, (21, −122); fecha a Q14 da spec 006.

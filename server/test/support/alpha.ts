@@ -7,13 +7,15 @@ export const ALPHA: GameContent = JSON.parse(readFileSync(join(__dirname, '..', 
 
 /**
  * A Alfa num raio menor, com as frequências do relevo e do clima multiplicadas na mesma proporção: o mesmo
- * mapa amostrado com hexágonos maiores. Gerar o raio 620 leva ~15 s; os testes usam esta miniatura.
+ * mapa amostrado com hexágonos maiores; o nascimento vai para o mesmo lugar do mapa. Gerar o raio 620 leva ~15 s; os testes usam esta miniatura.
  */
 export function alphaAt(radius: number, base: GameContent = ALPHA): GameContent {
   const k = base.worldRadius / radius;
   const w = base.world;
+  const { q, r } = base.characterTemplate.spawn;
   return {
     ...base,
+    characterTemplate: { ...base.characterTemplate, spawn: { q: Math.round(q / k), r: Math.round(r / k) } },
     worldRadius: radius,
     world: {
       ...w,

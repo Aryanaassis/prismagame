@@ -136,5 +136,5 @@ Scenario: Personagens existentes depois da regeneração
 ## Achados da prova ao vivo
 
 - **Lentidão do adaptador em memória (corrigido).** Cada transação copiava o mapa de 1,15 milhão de hexágonos: ~1,8 s por leitura. Agora a transação escreve numa camada sobre o mapa (cópia sob escrita), aplicada no commit.
-- **Nascimento longe da caça (para o PO).** A Floresta mais próxima do nascimento (0, 0) fica a 122 m (~3 min a pé); a Planície, a 157 m. No mundo de raio 42 eram poucos passos. Proposta: escolher o nascimento perto de uma Floresta, ou criar caça na Montanha.
+- **Nascimento longe da caça (resolvido, DEC-66).** A Floresta mais próxima do nascimento (0, 0) ficava a 122 m (~3 min a pé). O PO escolheu nascer à beira de uma Floresta: o nascimento foi para (21, −122).
 - **Motivos de textura que parecem objetos (para a arte).** Com 1 m por hexágono, motivos como os picos da Montanha e as árvores da Floresta se confundem com os objetos desenhados por cima. Proposta: chão com motivos de solo (pedrisco, folhas, grama baixa) na arte final.

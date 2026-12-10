@@ -90,13 +90,25 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   const biomeAt = (q: number, r: number) => ALPHA.biomes.find((b) => b.id === at(q, r).biome)!;
 
   it('o ponto de nascimento é terra, numa clareira, com algo para coletar por perto', () => {
-    const spawn = ALPHA.characterTemplate.spawn;
+    const spawn = MINI_ALPHA.characterTemplate.spawn;
     expect(validateWorld(MINI_ALPHA, WORLD)).toEqual([]);
     expect(biomeAt(spawn.q, spawn.r).traversal).toBe('LAND');
     expect(WORLD.filter((h) => hexDistance(h.coord, spawn) <= SPAWN_CLEARING).every((h) => h.object === null)).toBe(true);
     const near = WORLD.filter((h) => hexDistance(h.coord, spawn) <= 10 && h.object !== null).map((h) => h.object);
     expect(near).toContain('TREE');
+    expect(near).toContain('STONE');
   });
+
+  it('no mundo real (raio 620), nasce-se numa Floresta com caça, árvores e pedras a poucos metros (DEC-66)', () => {
+    const real = generateContentWorld(ALPHA);
+    expect(validateWorld(ALPHA, real)).toEqual([]);
+    const spawn = ALPHA.characterTemplate.spawn;
+    const around = real.filter((h) => hexDistance(h.coord, spawn) <= 6);
+    expect(around.find((h) => hexDistance(h.coord, spawn) === 0)!.biome).toBe('FOREST');
+    expect(ALPHA.creatures.some((c) => c.biomes.includes('FOREST'))).toBe(true);
+    expect(around.filter((h) => h.object === 'TREE').length).toBeGreaterThanOrEqual(8);
+    expect(around.filter((h) => h.object === 'STONE').length).toBeGreaterThanOrEqual(3);
+  }, 120_000);
 
   it('nenhum objeto na água; o estoque inicial vem do objeto', () => {
     const water = new Set(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
@@ -148,14 +160,14 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   });
 
   it('validateWorld acusa nascimento na água, sob objeto sólido e fora do mundo', () => {
-    const { q, r } = ALPHA.characterTemplate.spawn;
+    const { q, r } = MINI_ALPHA.characterTemplate.spawn;
     const flooded = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, biome: 'WATER' } : h));
-    expect(validateWorld(ALPHA, flooded)).toEqual([expect.stringMatching(/nascimento.*WATER/)]);
+    expect(validateWorld(MINI_ALPHA, flooded)).toEqual([expect.stringMatching(/nascimento.*WATER/)]);
     const wooded = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, object: 'TREE' } : h));
-    expect(validateWorld(ALPHA, wooded)).toEqual([expect.stringMatching(/objeto sólido TREE/)]);
+    expect(validateWorld(MINI_ALPHA, wooded)).toEqual([expect.stringMatching(/objeto sólido TREE/)]);
     const bushy = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, object: 'BUSH' } : h));
-    expect(validateWorld(ALPHA, bushy)).toEqual([]);
-    expect(validateWorld(ALPHA, [])).toEqual([expect.stringMatching(/nascimento fora/)]);
+    expect(validateWorld(MINI_ALPHA, bushy)).toEqual([]);
+    expect(validateWorld(MINI_ALPHA, [])).toEqual([expect.stringMatching(/nascimento fora/)]);
   });
 });
 

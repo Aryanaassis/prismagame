@@ -456,6 +456,20 @@
       "title": "Spec 008 aprovada com as propostas de Q1 a Q5",
       "choice": "Densidades de objeto por bioma derivadas do estoque de hoje (Floresta arvore 0,35 e arbusto 0,10; Selva arvore 0,50; Montanha pedra 0,30...); estoques Arvore 5 madeira, Arbusto 3 fruta, Pedra 5 pedra, Rocha 3 pedra, Veio 2 pedra; ~15% da caverna aberta em tuneis e camaras; biomas de caverna Pedra, Gelada, Cristal e Fungos; personagens recolocados pela regeneracao.",
       "rationale": "Resposta do PO: \"aprovado\" (2026-12-09)."
+    },
+    {
+      "id": "DEC-65",
+      "date": "2026-12-09",
+      "title": "Specs 009 a 013 seguem sem parada para aprovacao",
+      "choice": "O agente escreve, implementa e prova as specs 009 a 013 em sequencia. Em cada spec, as recomendacoes do agente para as perguntas em aberto valem como decisao provisoria, registrada aqui, que o PO pode revisar depois. O agente para so diante do que e exclusivamente do PO (chaves, dinheiro, contas).",
+      "rationale": "Resposta do PO a pergunta de ritmo: \"Siga sem parar\" (2026-12-09)."
+    },
+    {
+      "id": "DEC-66",
+      "date": "2026-12-09",
+      "title": "Nascimento a beira de uma Floresta (fecha a Q14 da spec 006)",
+      "choice": "O ponto de nascimento da Alfa passa a ficar numa clareira de Floresta, com arvores, arbustos, pedras e caca a poucos metros. No mundo de 1 m a Floresta mais proxima do nascimento antigo (0, 0) ficava a 122 m.",
+      "rationale": "Resposta do PO: \"Nascer perto da Floresta\" (2026-12-09)."
     }
   ]
 }
