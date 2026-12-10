@@ -40,6 +40,7 @@ const DRAW: Readonly<Record<Motif, Draw>> = {
   hills: ({ d }) => <path d="M4 20q8-10 16 0M24 40q8-10 16 0" {...line(d)} />,
   canopy: ({ d, l }) => (<><circle cx={10} cy={10} r={6} fill={d} /><circle cx={30} cy={14} r={7} fill={d} /><circle cx={16} cy={32} r={7} fill={d} /><circle cx={36} cy={36} r={6} fill={d} /><circle cx={28} cy={12} r={2.5} fill={l} opacity={0.4} /></>),
   trees: ({ d, l }) => (<><circle cx={12} cy={12} r={6} fill={d} /><circle cx={34} cy={22} r={7} fill={d} /><circle cx={20} cy={38} r={6} fill={d} /><circle cx={32} cy={20} r={2.5} fill={l} opacity={0.35} /></>),
+  planks: ({ d }) => <path d="M2 12h44M2 24h44M2 36h44M18 4v8M34 12v12M12 24v12M30 36v10" {...line(d, 1)} opacity={0.8} />,
   speckle: ({ d }) => (<><circle cx={12} cy={12} r={1.5} fill={d} /><circle cx={36} cy={30} r={1.5} fill={d} /></>),
 };
 

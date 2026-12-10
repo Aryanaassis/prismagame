@@ -48,6 +48,8 @@ export const BIOMES: Readonly<Record<string, BiomeStyle>> = {
   CAVE_ICE: { name: 'Caverna Gelada', fill: '#7fa3b5', abbr: 'Kg' },
   CAVE_CRYSTAL: { name: 'Caverna de Cristal', fill: '#6f5fa8', abbr: 'Kc' },
   CAVE_FUNGUS: { name: 'Caverna de Fungos', fill: '#7a5672', abbr: 'Kf' },
+  // Piso construído (spec 011): troca o chão, anda-se mais rápido nele
+  FLOOR_WOOD: { name: 'Piso de madeira', fill: '#8a6a45', abbr: 'Pm' },
 };
 
 const UNKNOWN_FILL = '#555555';

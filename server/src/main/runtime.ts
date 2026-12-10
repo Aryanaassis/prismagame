@@ -67,7 +67,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const walk = { moveTimeMs: deps.content.moveTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects) };
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects };
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects } };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -85,6 +85,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     climbTimeMs: deps.content.climbTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
     objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}) })),
+    structures: deps.content.structures,
+    workbench: deps.content.workbench,
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,

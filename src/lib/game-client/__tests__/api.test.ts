@@ -25,6 +25,10 @@ describe('createGameApi', () => {
     expect(calls[3]).toMatchObject({ url: '/v1/characters/c%2F1/hunts', init: { method: 'GET' } });
     expect(calls[0]?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ resourceId: 'wood', target: { q: 0, r: 0 } });
+    // spec 011: construir
+    await api.build('c/1', 'wooden-wall', { q: 1, r: 0 });
+    expect(calls[4]).toMatchObject({ url: '/v1/characters/c%2F1/actions/build', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[4]?.init?.body))).toEqual({ structureId: 'wooden-wall', target: { q: 1, r: 0 } });
   });
 
   it('erro do servidor vira { ok:false, status, error } — com detalhes quando houver', async () => {

@@ -167,6 +167,10 @@ export interface GameStore {
   writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void>;
   /** O mesmo, em lote num comando só (processo de renascimento, SC-003); algum inexistente lança e nada muda. */
   writeTileObjects(writes: readonly TileObjectWrite[]): Promise<void>;
+  /** Há personagem no hexágono e nível (spec 011 FR-003: objeto sólido não vai sobre alguém). */
+  occupied(coord: Axial, level: Level): Promise<boolean>;
+  /** Troca o chão do hexágono (piso construído, spec 011); inexistente lança. */
+  writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
   /** Criatura vigente do conteúdo (spec 006 FR-001); desconhecida é null. */
   getCreature(creatureId: string): Promise<CreatureContent | null>;
@@ -219,6 +223,8 @@ export interface ActiveJobView {
   readonly recipeId: string | null;
   /** Criatura caçada (HUNT); null nas outras ações. */
   readonly creatureId: string | null;
+  /** Construção em andamento (BUILD, spec 011 FR-007); só nela. */
+  readonly structureId?: string;
   readonly target: Axial;
   /** Quando o job foi criado (ms). Com `completesAt`, dá a barra de progresso do cliente (spec 004 FR-009). */
   readonly startedAt: number;

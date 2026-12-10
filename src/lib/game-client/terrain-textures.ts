@@ -8,7 +8,7 @@ import { biomeStyle } from './biomes';
 export type Motif =
   | 'waves' | 'islets' | 'reeds' | 'roots' | 'ripples' | 'ice' | 'lava' | 'peaks' | 'clouds' | 'crystals'
   | 'mushrooms' | 'sparkles' | 'bones' | 'deadtrees' | 'strata' | 'shards' | 'ash' | 'cracks' | 'stumps' | 'pines'
-  | 'tufts' | 'dunes' | 'grass' | 'hills' | 'canopy' | 'trees' | 'speckle';
+  | 'tufts' | 'dunes' | 'grass' | 'hills' | 'canopy' | 'trees' | 'speckle' | 'planks';
 
 /** Lado do ladrilho, em unidades do mundo (o hexágono do /play tem raio 28): quatro quartos de 48, cada um com o motivo
  * numa posição (normal, espelhado, deslocado), para a repetição não aparecer. */
@@ -53,6 +53,8 @@ export const MOTIF_OF: Readonly<Record<string, Motif>> = {
   CAVE_ICE: 'ice',
   CAVE_CRYSTAL: 'crystals',
   CAVE_FUNGUS: 'mushrooms',
+  // piso construído (spec 011): tábuas
+  FLOOR_WOOD: 'planks',
 };
 
 export interface TerrainTexture {

@@ -2,6 +2,7 @@
  * Pacote de conteúdo do jogo (Manifesto Cap. V; spec 001 FR-014; DEC-09 "parâmetros como conteúdo").
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
+import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors } from './object-life';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
@@ -72,13 +73,14 @@ export interface BiomeContent {
   readonly traversal: Traversal;
   /** Multiplicador do tempo de movimento ao entrar num hex do bioma (spec 003; valores provisórios, Q1). */
   readonly moveCost: number;
-  /** SURFACE (padrão) entra nas regras do gerador; CAVE é chão da caverna (spec 008 FR-005). */
+  /** SURFACE (padrão) entra nas regras do gerador; CAVE é chão da caverna (spec 008 FR-005); BUILT, piso construído (spec 011). */
   readonly layer?: BiomeLayer;
   /** Densidade (0 a 1) de cada objeto natural no bioma (spec 008 FR-004; provisórias, DEC-64). */
   readonly objects?: ObjectDensities;
 }
 
-export type BiomeLayer = 'SURFACE' | 'CAVE';
+export type BiomeLayer = 'SURFACE' | 'CAVE' | 'BUILT';
+const LAYERS: readonly BiomeLayer[] = ['SURFACE', 'CAVE', 'BUILT'];
 
 /** Objeto sobre o chão de um hexágono (spec 008 FR-003; DEC-62). O estoque vira o estado do objeto no hexágono. */
 export interface ObjectContent {
@@ -99,6 +101,11 @@ export interface ObjectContent {
   readonly regrowth?: Regrowth;
 }
 
+export interface WorkbenchRule {
+  readonly object: string;
+  readonly speed: number;
+}
+
 /** Parâmetros do gerador (spec 002); o raio vem de `worldRadius`. */
 export type WorldContent = Omit<WorldGenParams, 'radius'>;
 
@@ -116,6 +123,10 @@ export interface GameContent {
   readonly biomes: readonly BiomeContent[];
   /** Objetos naturais e construídos (spec 008 FR-003). */
   readonly objects: readonly ObjectContent[];
+  /** O que os jogadores constroem (spec 011 FR-001). */
+  readonly structures: readonly StructureContent[];
+  /** Bancada: o objeto e quanto acelera a criação a até 1 m (spec 011 FR-005, DEC-70 Q3). */
+  readonly workbench: WorkbenchRule;
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -170,6 +181,7 @@ export function validateContent(c: GameContent): string[] {
   }
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   errors.push(...regrowthErrors(c.objects));
+  errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');
   errors.push(...validateRules(c.world?.rules ?? [], surfaceBiomes(c).map((b) => b.id)));
   errors.push(...caveErrors(c, objects));
@@ -185,6 +197,16 @@ export function validateContent(c: GameContent): string[] {
   return errors;
 }
 
+/** Construções e bancada (spec 011 FR-001, FR-005). */
+function buildErrors(c: GameContent, refs: { objects: ReadonlySet<string>; items: ReadonlySet<string>; skills: ReadonlySet<string>; toolTags: ReadonlySet<string> }): string[] {
+  const builtFloors = new Set(c.biomes.filter((b) => b.layer === 'BUILT').map((b) => b.id));
+  const errors = structureErrors(c.structures ?? [], { ...refs, builtFloors });
+  const w = c.workbench;
+  if (!w || !refs.objects.has(w.object)) errors.push(`bancada: objeto inexistente ${String(w?.object)}`);
+  if (!(w && Number.isFinite(w.speed) && w.speed >= 1)) errors.push('bancada: speed deve ser >= 1');
+  return errors;
+}
+
 const isFraction = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1;
 const surfaceBiomes = (c: GameContent) => c.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE');
 
@@ -197,7 +219,7 @@ function biomeObjectErrors(b: BiomeContent, objects: ReadonlySet<string>): strin
   ]);
   if (entries.reduce((sum, [, d]) => sum + d, 0) > 1 + 1e-9) errors.push(`bioma ${b.id}: densidades somam mais que 1`);
   if (b.traversal === 'WATER' && entries.length > 0) errors.push(`bioma ${b.id}: água não tem objeto`);
-  if (b.layer !== undefined && b.layer !== 'SURFACE' && b.layer !== 'CAVE') errors.push(`bioma ${b.id}: camada desconhecida ${String(b.layer)}`);
+  if (b.layer !== undefined && !LAYERS.includes(b.layer)) errors.push(`bioma ${b.id}: camada desconhecida ${String(b.layer)}`);
   return errors;
 }
 

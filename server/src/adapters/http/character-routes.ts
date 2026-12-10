@@ -5,16 +5,18 @@ import type { CatalogBiome, CatalogObject, GameQueries } from '../../application
 import { listMyCharacters, viewCharacter, viewport } from '../../application/queries';
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
+import { startBuild } from '../../application/start-build';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
-import { type CombatContent, movementRules, objectRules } from '../../domain/game-content';
+import type { StructureContent } from '../../domain/build';
+import { type CombatContent, movementRules, objectRules, type WorkbenchRule } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -40,6 +42,9 @@ export interface CharacterRouteDeps {
   readonly biomes: readonly CatalogBiome[];
   /** Objetos do conteúdo: catálogo do cliente e bloqueio do passo (spec 008 FR-008, FR-010). */
   readonly objects: readonly CatalogObject[];
+  /** O que se constrói (spec 011 FR-001) e a bancada (FR-005), do conteúdo. */
+  readonly structures?: readonly StructureContent[];
+  readonly workbench?: WorkbenchRule;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -50,7 +55,9 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}) }));
+  const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
+  const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
   app.get('/v1/characters', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
@@ -107,7 +114,20 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const result = await startCraft(deps.game, { playerId: session.playerId, characterId: request.params.characterId, recipeId: request.body.recipeId });
+      const result = await startCraft(craftDeps, { playerId: session.playerId, characterId: request.params.characterId, recipeId: request.body.recipeId });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+    },
+  );
+
+  app.post<{ Params: CharacterParams; Body: { structureId: string; target: Axial } }>(
+    '/v1/characters/:characterId/actions/build',
+    { schema: { params: characterParams, body: buildBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, structureId: request.body.structureId, target: request.body.target };
+      const result = await startBuild({ ...deps.game, structures, biomes: rules, objects }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },

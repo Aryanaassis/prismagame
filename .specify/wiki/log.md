@@ -310,3 +310,10 @@
 - Renascimento por processo do servidor a cada 10 s, em lotes de 500 com índice parcial (`hex_tiles.regrows_at`, migração 018); adiado se a árvore prenderia alguém. Toco volta a Árvore em 24 h; Arbusto colhido, em 8 h (DEC-35). Pedra e minério esperam a spec de prospecção (DEC-31).
 - Verbo no conteúdo (Cortar, Colher, Quebrar, Minerar), no menu e no diário ("Cortou Árvore: +1 Madeira"); "Rebrota em ~N h" no menu; o editor recalcula a hora ao trocar o objeto.
 - Achados: lote de 500 a 216 ms com um UPDATE por hexágono (agora 20 ms, num comando só); o mapa não via o renascimento (agora relê na hora); o verbo não aparecia no grupo do menu.
+
+## 2026-12-10 — Spec 011 concluída: construir
+
+- Ação `BUILD` pelo Fluxo de Ação (migração 019): os materiais saem no início, o job guarda a construção e o nível, e a conclusão confere o lugar de novo; se deixou de servir, cancela com `TARGET_BLOCKED` e devolve o material.
+- Parede de madeira (sólida), Bancada (criação ×1,25 a até 1 m), Piso de madeira (troca o chão; custo 0,8) e Passagem (cava a rocha de baixo e liga os níveis). Parede e bancada se desmontam pela coleta da spec 010 (verbo "Desmontar"). Sem dono nem permissão até haver cidade (DEC-38, DEC-70).
+- Cliente: grupo "Construir" recolhido no menu do hexágono, com materiais e tempo; desenhos de paliçada, bancada e passagem; textura de tábuas; diário e Ações Ativas.
+- Achado: num hexágono que não aceita construção, o grupo mostrava quatro linhas desabilitadas e o menu rolava; agora some.

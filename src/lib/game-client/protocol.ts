@@ -39,6 +39,8 @@ export interface ActiveJob {
   readonly recipeId?: string | null;
   /** Criatura caçada (HUNT, spec 006). Opcional: servidores anteriores à Lei da Espada não mandam. */
   readonly creatureId?: string | null;
+  /** Construção em andamento (BUILD, spec 011). */
+  readonly structureId?: string;
   readonly target: Axial;
   /** Início do job (ms). Opcional: servidores anteriores à spec 004 não mandam; sem ele, não há barra. */
   readonly startedAt?: number;
@@ -208,6 +210,22 @@ export interface CatalogObject {
   readonly verb?: string;
 }
 
+/** O que se constrói (spec 011 FR-001): um objeto sobre o chão ou um chão novo (piso). */
+export interface CatalogStructure {
+  readonly id: string;
+  readonly name: string;
+  readonly places: { readonly object: string } | { readonly floor: string };
+  /** Passagem: o mesmo objeto na superfície e na caverna. */
+  readonly bothLevels?: boolean;
+  readonly clears?: readonly string[];
+  readonly inputs: Readonly<Record<string, number>>;
+  readonly requiredToolTag: string | null;
+  readonly skillId: string;
+  readonly baseTimeMs: number;
+  readonly gainChance: number;
+  readonly gainAmount: number;
+}
+
 export interface Catalog {
   readonly items: readonly CatalogItem[];
   readonly resources: readonly CatalogResource[];
@@ -223,6 +241,9 @@ export interface Catalog {
   readonly craftRules?: CraftRules;
   /** Criaturas (spec 006). Opcional: servidores anteriores à Lei da Espada não mandam. */
   readonly creatures?: readonly CatalogCreature[];
+  /** Construções e bancada (spec 011). Opcionais: servidores anteriores não mandam. */
+  readonly structures?: readonly CatalogStructure[];
+  readonly workbench?: { readonly object: string; readonly speed: number };
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

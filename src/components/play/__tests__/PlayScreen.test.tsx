@@ -14,6 +14,9 @@ const BOAR: CatalogCreature = {
   huntTimeMs: 12_000, loot: [], gainChance: 0.5, gainAmount: 1,
 };
 const WITH_BOAR = { ...CATALOG, creatures: [BOAR] };
+/** Construção (spec 011): parede de 3 madeira, com martelo. */
+const WALL = { id: 'wooden-wall', name: 'Parede de madeira', places: { object: 'WALL_WOOD' }, inputs: { wood: 3 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 6000, gainChance: 0.3, gainAmount: 1 };
+const HAMMER = { id: 'stone-hammer', name: 'Martelo de Pedra', type: 'TOOL', weightGrams: 1000, toolTag: 'hammer' };
 
 describe('PlayScreen', () => {
   afterEach(() => {
@@ -363,6 +366,18 @@ describe('PlayScreen', () => {
     expect(within(menu).queryByText('Coletar')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cortar Árvore' }));
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
+  });
+
+  it('construir (spec 011 FR-007): grupo recolhido; aberto, mostra materiais e tempo e constrói ao lado', () => {
+    const s = session({ catalog: { ...CATALOG, items: [...CATALOG.items, HAMMER], structures: [WALL], objects: [{ id: 'WALL_WOOD', name: 'Parede de madeira', blocks: true }] }, character: { ...HERO, inventory: { ...HERO.inventory, wood: 3, 'stone-hammer': 1 } } });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).queryByRole('button', { name: 'Construir Parede de madeira' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    expect(within(menu).getByText('3 Madeira')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Construir Parede de madeira' }));
+    expect(s.build).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 });
   });
 
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {

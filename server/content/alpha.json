@@ -1,5 +1,5 @@
 {
-  "version": "alpha-5",
+  "version": "alpha-6",
   "skills": [
     {
       "id": "woodcutting",
@@ -590,6 +590,13 @@
       "traversal": "LAND",
       "moveCost": 1.3,
       "layer": "CAVE"
+    },
+    {
+      "id": "FLOOR_WOOD",
+      "name": "Piso de madeira",
+      "traversal": "LAND",
+      "moveCost": 0.8,
+      "layer": "BUILT"
     }
   ],
   "objects": [
@@ -666,8 +673,105 @@
       "blocks": false,
       "stock": {},
       "linksLevels": true
+    },
+    {
+      "id": "WALL_WOOD",
+      "name": "Parede de madeira",
+      "blocks": true,
+      "stock": {
+        "wood": 2
+      },
+      "verb": "Desmontar"
+    },
+    {
+      "id": "WORKBENCH",
+      "name": "Bancada",
+      "blocks": false,
+      "stock": {
+        "wood": 2
+      },
+      "verb": "Desmontar"
+    },
+    {
+      "id": "PASSAGE",
+      "name": "Passagem",
+      "blocks": false,
+      "stock": {},
+      "linksLevels": true
     }
   ],
+  "structures": [
+    {
+      "id": "wooden-wall",
+      "name": "Parede de madeira",
+      "places": {
+        "object": "WALL_WOOD"
+      },
+      "inputs": {
+        "wood": 3
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 6000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "workbench",
+      "name": "Bancada",
+      "places": {
+        "object": "WORKBENCH"
+      },
+      "inputs": {
+        "wood": 4,
+        "stone": 1
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 10000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "wood-floor",
+      "name": "Piso de madeira",
+      "places": {
+        "floor": "FLOOR_WOOD"
+      },
+      "inputs": {
+        "wood": 2
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 5000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "passage",
+      "name": "Passagem",
+      "places": {
+        "object": "PASSAGE"
+      },
+      "bothLevels": true,
+      "clears": [
+        "ROCK",
+        "VEIN"
+      ],
+      "inputs": {
+        "wood": 2
+      },
+      "requiredToolTag": "pickaxe",
+      "skillId": "mining",
+      "baseTimeMs": 20000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    }
+  ],
+  "workbench": {
+    "object": "WORKBENCH",
+    "speed": 1.25
+  },
   "worldRadius": 620,
   "world": {
     "seed": 1338,

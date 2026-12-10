@@ -12,6 +12,8 @@ const STONE = '#8d8984';
 const STONE_DARK = '#5f5b57';
 const ROCK = '#57514c';
 const ORE = '#c8843f';
+const PLANK = '#9a6b3f';
+const PLANK_DARK = '#4a2f1a';
 
 /** Polígono irregular de pedra, em frações do raio do hexágono. */
 const boulder = (s: number) => `${-0.5 * s},${0.2 * s} ${-0.3 * s},${-0.35 * s} ${0.15 * s},${-0.45 * s} ${0.5 * s},${-0.1 * s} ${0.4 * s},${0.35 * s} ${-0.2 * s},${0.42 * s}`;
@@ -62,6 +64,28 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <ellipse rx={0.5 * s} ry={0.34 * s} fill={STONE} stroke={STONE_DARK} strokeWidth={1.5} />
       <ellipse rx={0.36 * s} ry={0.22 * s} cy={0.03 * s} fill="#121010" />
       <path d={`M${-0.16 * s},${-0.06 * s} H${0.16 * s} M${-0.12 * s},${0.04 * s} H${0.12 * s} M${-0.08 * s},${0.13 * s} H${0.08 * s}`} stroke="#3d3935" strokeWidth={1.5} />
+    </>
+  ),
+  // construções (spec 011): paliçada de troncos (sólida), bancada (dá para pisar), passagem escorada
+  WALL_WOOD: (s) => (
+    <>
+      {[-0.36, -0.12, 0.12, 0.36].map((x) => (
+        <rect key={x} x={(x - 0.11) * s} y={-0.42 * s} width={0.22 * s} height={0.8 * s} rx={0.06 * s} fill={PLANK} stroke={PLANK_DARK} strokeWidth={1} />
+      ))}
+      <rect x={-0.5 * s} y={-0.12 * s} width={s} height={0.1 * s} fill={PLANK_DARK} />
+    </>
+  ),
+  WORKBENCH: (s) => (
+    <>
+      <rect x={-0.4 * s} y={-0.2 * s} width={0.8 * s} height={0.18 * s} fill={PLANK} stroke={PLANK_DARK} strokeWidth={1} />
+      <path d={`M${-0.32 * s},${-0.02 * s} V${0.34 * s} M${0.32 * s},${-0.02 * s} V${0.34 * s}`} stroke={PLANK_DARK} strokeWidth={2.5} />
+      <rect x={-0.12 * s} y={-0.3 * s} width={0.26 * s} height={0.1 * s} fill={STONE} />
+    </>
+  ),
+  PASSAGE: (s) => (
+    <>
+      <rect x={-0.36 * s} y={-0.3 * s} width={0.72 * s} height={0.6 * s} fill="#121010" stroke={PLANK} strokeWidth={3} />
+      <path d={`M${-0.14 * s},${-0.26 * s} V${0.26 * s} M${0.14 * s},${-0.26 * s} V${0.26 * s} M${-0.14 * s},${-0.1 * s} H${0.14 * s} M${-0.14 * s},${0.08 * s} H${0.14 * s}`} stroke={PLANK} strokeWidth={1.5} />
     </>
   ),
 };

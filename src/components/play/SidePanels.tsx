@@ -1,6 +1,7 @@
 'use client';
-import type { ReactNode } from 'react';
-import { Crosshair, Footprints, Layers, Sprout, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Crosshair, Footprints, Hammer, Layers, Sprout, type LucideIcon } from 'lucide-react';
+import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
 import { huntActions } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
@@ -85,6 +86,46 @@ function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAct
   );
 }
 
+/**
+ * Construir (spec 011 FR-007): recolhido por padrão, para o menu caber na tela única (DEC-55); aberto, cada linha
+ * mostra os materiais e o tempo.
+ */
+function BuildCommands({ options, onBuild }: { options: readonly BuildOption[]; onBuild(structureId: string): void }) {
+  const [open, setOpen] = useState(false);
+  if (options.length === 0) return null;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Construir (${options.length})`}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
+      >
+        <Chevron className="h-3 w-3" aria-hidden="true" />
+        Construir
+      </button>
+      {open
+        ? options.map((o) => (
+            <Command
+              key={o.structureId}
+              action={o}
+              icon={Hammer}
+              meta={
+                <>
+                  <span className="shrink-0 text-xs text-muted-foreground">{o.materials}</span>
+                  <Time value={o.time} />
+                </>
+              }
+              onRun={() => onBuild(o.structureId)}
+            />
+          ))
+        : null}
+    </div>
+  );
+}
+
 /** Caça só no hexágono onde o personagem está: as opções do servidor são desse hexágono (spec 006 FR-013). */
 function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; character: CharacterState; hunts: HuntOptions | null; onHunt(creatureId: string): void }) {
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
@@ -110,7 +151,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), onGather, onMove, onHunt = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), onGather, onMove, onHunt = () => undefined, onBuild = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -121,8 +162,10 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Sem nível, o do personagem; com nível, desce ou sobe pela entrada (spec 009). */
   onMove(tile: Tile, level?: Level): void;
   onHunt?(creatureId: string): void;
+  onBuild?(structureId: string): void;
 }) {
   const actions = tileActions(tile, character, catalog);
+  const builds = buildOptions(tile, character, catalog);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
@@ -141,9 +184,10 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && !huntable ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
+      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} />
     </section>
   );
 }

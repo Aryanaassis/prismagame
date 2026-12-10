@@ -40,6 +40,16 @@ export const gatherBody = {
   },
 } as const;
 
+export const buildBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['structureId', 'target'],
+  properties: {
+    structureId: ID,
+    target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
+  },
+} as const;
+
 export const craftBody = {
   type: 'object',
   additionalProperties: false,

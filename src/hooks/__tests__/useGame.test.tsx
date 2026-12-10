@@ -36,6 +36,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     character: jest.fn(() => ok(HERO)),
     viewport: jest.fn(() => ok({ center: { q: 0, r: 0 }, radius: 6, tiles: [] })),
     gather: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    build: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     craft: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     setSkillLock: jest.fn(() => ok(undefined)),
@@ -124,6 +125,9 @@ describe('useGame', () => {
     // alcance de 1 m (spec 008 FR-012): a árvore do lado
     await act(() => result.current.gather('wood', { q: 1, r: 0 }));
     expect(api.gather).toHaveBeenLastCalledWith('c1', 'wood', { q: 1, r: 0 });
+    // spec 011: construir no hexágono escolhido
+    await act(() => result.current.build('wooden-wall', { q: 1, r: 0 }));
+    expect(api.build).toHaveBeenLastCalledWith('c1', 'wooden-wall', { q: 1, r: 0 });
     await act(() => result.current.craft('stone-axe'));
     expect(api.craft).toHaveBeenCalledWith('c1', 'stone-axe');
     await act(() => result.current.toggleLock('woodcutting', true));

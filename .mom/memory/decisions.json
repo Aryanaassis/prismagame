@@ -491,6 +491,13 @@
       "title": "Portais vagantes: entradas de dungeons, esconderijos e pontos de interesse so em regioes selvagens",
       "choice": "Entradas de dungeons, esconderijos e pontos de interesse surgem como portais vagantes (mecanica de genero inspirada nos fogos-fatuos de Albion Online, sem nada do conteudo dele). So aparecem e vagueiam por regioes naturais e selvagens, sem influencia dos jogadores. Se a regiao for degradada, povoada ou industrializada, os portais desaparecem e so voltam se um dia ela for restaurada ou terraformada de novo.",
       "rationale": "Pedido do PO (2026-12-10), anotado para spec futura. Depende de uma medida de 'influencia dos jogadores' por regiao: celula de Regiao da spec 012 (LoD), degradacao por uso (DEC-34, sucessao) e construcoes (spec 011). Entra depois da 013 na sequencia, com spec propria."
+    },
+    {
+      "id": "DEC-70",
+      "date": "2026-12-10",
+      "title": "Spec 011 (construir) com decisoes provisorias",
+      "choice": "Acao BUILD pelo Fluxo de Acao; parede (3 madeira, martelo, 6 s, bloqueia), bancada (4 madeira + 1 pedra, martelo, 10 s, criacao x1,25 a ate 1 m), piso de madeira (2 madeira, martelo, 5 s, custo de passo 0,8, permanente), passagem (2 madeira, picareta, 20 s, mineracao, cava a rocha de baixo e liga os niveis); qualquer um desmonta parede e bancada pela coleta (devolve 2 madeira), pois nao ha lei nem posse ate haver cidade (DEC-38).",
+      "rationale": "Provisoria pela DEC-65; revisavel pelo PO."
     }
   ]
 }

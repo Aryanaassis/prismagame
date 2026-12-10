@@ -34,6 +34,11 @@ const OBJECTS = [
   { id: 'BUSH', name: 'Arbusto', blocks: false },
 ];
 
+/** Construções (spec 011): uma sem ferramenta, com o insumo que o personagem novo tem; outra exige martelo. */
+const POST = { id: 'axe-post', name: 'Marco', places: { object: 'BUSH' }, inputs: { 'primitive-axe': 1 }, requiredToolTag: null, skillId: 'crafting', baseTimeMs: 1000, gainChance: 0, gainAmount: 0 };
+const WALL = { ...POST, id: 'wooden-wall', name: 'Parede', places: { object: 'TREE' }, requiredToolTag: 'hammer' };
+const WORKBENCH = { object: 'BUSH', speed: 1.25 };
+
 /** Receita sem ferramenta, com o insumo que o personagem novo já tem (o Machado Primitivo). */
 const SPLIT_AXE = { ...ROUGH_AXE, id: 'split-axe', name: 'Desmontar Machado', requiredToolTag: null, inputs: { 'primitive-axe': 1 }, outputItemId: 'wood' };
 
@@ -53,6 +58,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
       { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: { wood: 1_000_000 } },
       { coord: { q: 1, r: 0 }, resources: {} },
       { coord: { q: -1, r: 0 }, terrain: 'WATER', resources: {} },
+      { coord: { q: 0, r: 1 }, terrain: 'MOUNTAIN', resources: {} },
     ],
   });
   const identity = new MemoryIdentityUnitOfWork();
@@ -64,6 +70,8 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     climbTimeMs: 9000,
     biomes: BIOMES,
     objects: OBJECTS,
+    structures: [POST, WALL],
+    workbench: WORKBENCH,
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -428,7 +436,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
 
     const vp = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=1`, headers: { authorization: owner.bearer } });
     expect(vp.statusCode).toBe(200);
-    expect(vp.json()).toMatchObject({ center: { q: 0, r: 0 }, radius: 1, tiles: [expect.objectContaining({ coord: { q: -1, r: 0 }, terrain: 'WATER' }), expect.objectContaining({ coord: { q: 0, r: 0 } }), expect.objectContaining({ coord: { q: 1, r: 0 } })] });
+    expect(vp.json()).toMatchObject({ center: { q: 0, r: 0 }, radius: 1, tiles: [expect.objectContaining({ coord: { q: -1, r: 0 }, terrain: 'WATER' }), expect.objectContaining({ coord: { q: 0, r: 0 } }), expect.objectContaining({ coord: { q: 0, r: 1 }, terrain: 'MOUNTAIN' }), expect.objectContaining({ coord: { q: 1, r: 0 } })] });
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport`, headers: { authorization: owner.bearer } })).json().radius).toBe(20);
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/viewport?radius=99`, headers: { authorization: owner.bearer } })).statusCode).toBe(400);
     expect((await request(app, { method: 'GET', url: `/v1/characters/x/viewport?radius=1`, headers: { authorization: owner.bearer } })).statusCode).toBe(404);
@@ -518,6 +526,25 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(res.json()).toMatchObject({ biomes: BIOMES, moveTimeMs: 3000 });
     // spec 008 FR-010: o cliente sabe o nome de cada objeto e se ele bloqueia o passo
     expect(res.json().objects).toEqual(OBJECTS);
+    // spec 011 FR-007: o menu Construir lê do servidor o que se constrói e a bancada
+    expect(res.json().structures).toEqual([POST, WALL]);
+    expect(res.json().workbench).toEqual(WORKBENCH);
+  });
+
+  it('construir (spec 011 FR-002): sessão, construção conhecida, recusas do domínio e 202 com o job', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const build = (structureId: unknown, target: unknown = { q: 0, r: 1 }, headers: Record<string, string> = { authorization: bearer }) =>
+      request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/build`, headers, payload: { structureId, target } });
+    expect((await build('axe-post', undefined, {})).statusCode).toBe(401);
+    expect([(await build('wooden-wall')).statusCode, (await build('wooden-wall')).json()]).toEqual([422, { error: 'MISSING_TOOL' }]);
+    expect((await build('castelo')).json()).toEqual({ error: 'UNKNOWN_STRUCTURE' });
+    expect((await build('axe-post', { q: -1, r: 0 })).json()).toEqual({ error: 'UNBUILDABLE' });
+    expect((await build('axe-post', { q: 0.5, r: 0 })).statusCode).toBe(400);
+    const ok = await build('axe-post');
+    expect([ok.statusCode, ok.json()]).toEqual([202, { jobId: expect.any(String), completesAt: expect.any(Number) }]);
+    expect(world.scheduler.scheduled).toHaveLength(1);
   });
 
   it('coordenadas fora do esquema são 400', async () => {

@@ -28,6 +28,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   TARGET_GONE: 'o alvo não existe mais',
   OFFLINE: 'o personagem saiu do jogo',
   PATH_BLOCKED: 'algo sólido surgiu no caminho',
+  TARGET_BLOCKED: 'o lugar deixou de servir',
   WORLD_REGENERATED: 'o mundo foi regenerado',
 };
 
@@ -55,6 +56,9 @@ function objectWithVerb(objectId: unknown, catalog: Catalog | null): { readonly 
   return object?.verb ? { name: object.name, verb: object.verb } : null;
 }
 
+const structureOf = (structureId: unknown, catalog: Catalog | null) => catalog?.structures?.find((s) => s.id === structureId);
+const structureName = (structureId: unknown, catalog: Catalog | null) => structureOf(structureId, catalog)?.name ?? String(structureId);
+
 const recipeOf = (recipeId: unknown, catalog: Catalog | null) => catalog?.recipes?.find((r) => r.id === recipeId);
 
 /** Criação concluída (spec 005 FR-011): o item com a qualidade, ou o aviso de falha; a skill sobe nos dois casos. */
@@ -68,6 +72,10 @@ function craftedText(payload: GameEvent['payload'], catalog: Catalog | null): Pi
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
   if (typeof payload.creatureId === 'string') return huntCompletedText(payload, catalog);
+  if (typeof payload.structureId === 'string') {
+    const gain = gainText(payload.skillGain, structureOf(payload.structureId, catalog)?.skillId ?? null);
+    return { tone: 'success', text: `Construiu ${structureName(payload.structureId, catalog)}${gain}` };
+  }
   if (typeof payload.itemId !== 'string' || typeof payload.quantity !== 'number') return null;
   if (typeof payload.recipeId === 'string') return craftedText(payload, catalog);
   const name = itemName(payload.itemId, catalog);
@@ -80,6 +88,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
 function startedText(payload: GameEvent['payload'], catalog: Catalog | null): string | null {
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
+  if (typeof payload.structureId === 'string') return `Começou: construir ${structureName(payload.structureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
   const object = objectWithVerb(payload.objectId, catalog);
@@ -115,6 +124,7 @@ export function appendEvent(list: readonly GameEvent[], event: GameEvent): GameE
 export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.destination ?? job.target)}${job.destination?.level === -1 ? ' (caverna)' : ''}`;
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
+  if (job.type === 'BUILD') return job.structureId ? `Construindo ${structureName(job.structureId, catalog)}` : 'Construindo';
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();
   const { item } = resourceInfo(job.resourceId, catalog);
   return item ? `Coletando ${item}` : 'Coletando';

@@ -73,6 +73,7 @@ function SidePanes(props: SidePanesProps) {
             onGather={(id) => void session.gather(id, current.coord)}
             onMove={(t, level) => void session.move(t.coord, level)}
             onHunt={(id) => void session.hunt(id)}
+            onBuild={(id) => void session.build(id, current.coord)}
           />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>

@@ -5,7 +5,7 @@ import { ALPHA, MINI_ALPHA } from '../support/alpha';
 describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   it('é válido: 30 biomas de superfície (DEC-21) e 4 de caverna (DEC-64), 3 recursos, 1 ferramenta inicial (Machado Primitivo)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
-    expect(ALPHA.biomes.filter((b) => b.layer !== 'CAVE')).toHaveLength(30);
+    expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(30);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
     expect(ALPHA.resources).toHaveLength(3);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
@@ -76,6 +76,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['STUMP', false, {}],
       ['BUSH_BARE', false, {}],
       ['ENTRANCE', false, {}],
+      ['WALL_WOOD', true, { wood: 2 }],
+      ['WORKBENCH', false, { wood: 2 }],
+      ['PASSAGE', false, {}],
     ]);
     // spec 010 FR-006 (DEC-68): verbo, esgotamento e renascimento
     const life = Object.fromEntries(ALPHA.objects.map((o) => [o.id, [o.verb, o.depletedInto, o.regrowth?.into, o.regrowth?.afterMs]]));
@@ -89,6 +92,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       STUMP: [undefined, undefined, 'TREE', 24 * h],
       BUSH_BARE: [undefined, undefined, 'BUSH', 8 * h],
       ENTRANCE: [undefined, undefined, undefined, undefined],
+      WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
+      WORKBENCH: ['Desmontar', undefined, undefined, undefined],
+      PASSAGE: [undefined, undefined, undefined, undefined],
     });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
@@ -145,9 +151,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(cave.some((h) => h.object === 'VEIN')).toBe(true);
   });
 
-  it('objectRules: árvore, pedra, rocha e veio bloqueiam; arbusto não', () => {
+  it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
-    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN']);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD']);
   });
 
   it('SC-001: o mundo padrão tem os 30 biomas e 30–45% de água', () => {
@@ -168,7 +174,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const rules = movementRules(ALPHA.biomes);
     expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
     expect(rules.get('WATER')?.requiresVessel).toBe(true);
-    expect(rules.size).toBe(34);
+    expect(rules.size).toBe(35);
+    expect(rules.get('FLOOR_WOOD')).toEqual({ requiresVessel: false, moveCost: 0.8 });
   });
 
   it('só Mar e Arquipélago exigem embarcação (DEC-22; spec 002 Q2)', () => {
@@ -184,6 +191,31 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const bushy = WORLD.map((h) => (h.coord.q === q && h.coord.r === r ? { ...h, object: 'BUSH' } : h));
     expect(validateWorld(MINI_ALPHA, bushy)).toEqual([]);
     expect(validateWorld(MINI_ALPHA, [])).toEqual([expect.stringMatching(/nascimento fora/)]);
+  });
+});
+
+describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
+  it('parede, bancada, piso e passagem com o custo da DEC-70 Q1', () => {
+    expect(ALPHA.structures.map((x) => [x.id, x.places, x.inputs, x.requiredToolTag, x.skillId, x.baseTimeMs])).toEqual([
+      ['wooden-wall', { object: 'WALL_WOOD' }, { wood: 3 }, 'hammer', 'crafting', 6000],
+      ['workbench', { object: 'WORKBENCH' }, { wood: 4, stone: 1 }, 'hammer', 'crafting', 10_000],
+      ['wood-floor', { floor: 'FLOOR_WOOD' }, { wood: 2 }, 'hammer', 'crafting', 5000],
+      ['passage', { object: 'PASSAGE' }, { wood: 2 }, 'pickaxe', 'mining', 20_000],
+    ]);
+    const passage = ALPHA.structures.find((x) => x.id === 'passage')!;
+    expect([passage.bothLevels, passage.clears]).toEqual([true, ['ROCK', 'VEIN']]);
+    expect(ALPHA.objects.find((o) => o.id === 'PASSAGE')?.linksLevels).toBe(true);
+    expect(ALPHA.workbench).toEqual({ object: 'WORKBENCH', speed: 1.25 });
+    expect(ALPHA.biomes.filter((b) => b.layer === 'BUILT').map((b) => [b.id, b.traversal, b.moveCost])).toEqual([['FLOOR_WOOD', 'LAND', 0.8]]);
+  });
+
+  it.each<[string, Partial<GameContent>, RegExp]>([
+    ['construção com objeto inexistente', { structures: [{ ...ALPHA.structures[0]!, places: { object: 'NADA' } }] }, /construção wooden-wall: objeto inexistente NADA/],
+    ['piso que não é BUILT', { structures: [{ ...ALPHA.structures[2]!, places: { floor: 'PLAINS' } }] }, /chão PLAINS não é bioma de camada BUILT/],
+    ['bancada inexistente', { workbench: { object: 'NADA', speed: 1.25 } }, /bancada: objeto inexistente NADA/],
+    ['bancada que atrasa', { workbench: { object: 'WORKBENCH', speed: 0.5 } }, /bancada: speed deve ser >= 1/],
+  ])('%s', (_n, patch, message) => {
+    expect(validateContent({ ...ALPHA, ...patch }).join('; ')).toMatch(message);
   });
 });
 

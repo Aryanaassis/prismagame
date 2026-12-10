@@ -10,7 +10,10 @@ import { type Rng, seedFrom, seededRng } from '../domain/random';
 import { arrivalAt } from '../domain/movement';
 import { type ObjectBook, afterTaking } from '../domain/object-life';
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
+import { cancelJob } from './cancel-job';
+import { completeBuild } from './complete-build';
 import { scheduleSafely } from './scheduling';
+import type { SiteContent } from './start-build';
 import { type WalkRules, enterMs } from './start-move';
 
 export interface ResolveJobDeps {
@@ -27,6 +30,8 @@ export interface ResolveJobDeps {
   readonly scheduler?: JobScheduler;
   /** Ciclo de vida dos objetos (spec 010 FR-002); sem ele, o objeto esgotado sai, como na spec 008. */
   readonly objects?: ObjectBook;
+  /** Para conferir o lugar da construção na conclusão (spec 011 FR-004); sem ele, a construção é devolvida. */
+  readonly build?: SiteContent;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -43,13 +48,14 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     const job = await store.claimDueJob(jobId, now);
     if (!job) return 'SKIPPED';
     const character = await store.lockCharacter(job.characterId);
-    if (!character || !character.isOnline) return cancel(store, job, now, 'OFFLINE');
+    if (!character || !character.isOnline) return cancelJob(store, job, now, 'OFFLINE');
     if (job.type === 'MOVE') {
       const step = await completeStep(store, { job, now, rules: deps.walk });
       if (typeof step === 'number') rearmedAt = step;
       return typeof step === 'number' ? 'RESOLVED' : step;
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
+    if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
     return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS);
   });
@@ -66,8 +72,8 @@ async function completeStep(store: GameStore, input: { job: ActionJob; now: numb
   const { job, now, rules } = input;
   const level = job.walk?.level ?? 0;
   const tile = await store.lockTile(job.target, level);
-  if (!tile) return cancel(store, job, now, 'TARGET_GONE');
-  if (rules && enterMs(rules, tile) === null) return cancel(store, job, now, 'PATH_BLOCKED');
+  if (!tile) return cancelJob(store, job, now, 'TARGET_GONE');
+  if (rules && enterMs(rules, tile) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
   await store.moveCharacter(job.characterId, job.target, level);
   const at = { q: job.target.q, r: job.target.r, level };
   const [next, ...rest] = job.walk?.rest ?? [];
@@ -85,17 +91,6 @@ async function completeStep(store: GameStore, input: { job: ActionJob; now: numb
   return 'RESOLVED';
 }
 
-/** Cancelamento sem PvP: a criação devolve os insumos que tirou, na qualidade em que saíram (DEC-56 Q3). */
-async function cancel(store: GameStore, job: ActionJob, now: number, reason: 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED'): Promise<ResolveOutcome> {
-  await store.finishJob(job.id, 'CANCELLED');
-  await store.setCharacterBusy(job.characterId, null);
-  const refunded = job.craft?.consumed ?? null;
-  if (refunded) await store.changeInventory(job.characterId, { remove: [], add: refunded });
-  const payload = refunded ? { reason, refunded } : { reason };
-  await store.appendEvent({ type: 'ACTION_CANCELLED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
-  return 'CANCELLED';
-}
-
 interface CompletionInput {
   readonly job: ActionJob;
   readonly character: CharacterRecord;
@@ -105,7 +100,7 @@ interface CompletionInput {
 
 async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook): Promise<ResolveOutcome> {
   const context = await loadContext(store, job, character);
-  if (!context) return cancel(store, job, now, 'TARGET_GONE');
+  if (!context) return cancelJob(store, job, now, 'TARGET_GONE');
   const outcome = resolveGather(context, rng);
   await store.applyGather({
     characterId: character.id,

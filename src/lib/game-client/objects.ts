@@ -12,6 +12,9 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   STUMP: 'Toco',
   BUSH_BARE: 'Arbusto colhido',
   ENTRANCE: 'Entrada de caverna',
+  WALL_WOOD: 'Parede de madeira',
+  WORKBENCH: 'Bancada',
+  PASSAGE: 'Passagem',
 };
 
 /** Nome do objeto; um objeto desconhecido (conteúdo mais novo que o cliente) mostra o próprio id. */

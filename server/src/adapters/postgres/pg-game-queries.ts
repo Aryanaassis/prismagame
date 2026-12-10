@@ -37,6 +37,7 @@ interface CharacterViewRow {
   health_updated_ms: string | number;
   job_id: string | null;
   creature_id: string | null;
+  structure_id: string | null;
   action_type: string | null;
   resource_id: string | null;
   recipe_id: string | null;
@@ -96,7 +97,7 @@ export class PgGameQueries implements GameQueries {
     return this.db.transaction(async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, ${healthColumns('c.')},
-                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
@@ -151,7 +152,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, ...(c.structure_id ? { structureId: c.structure_id } : {}), target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
   return {
     id: c.id,
     name: c.char_name,

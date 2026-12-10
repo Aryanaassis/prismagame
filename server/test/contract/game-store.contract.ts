@@ -292,6 +292,24 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.writeTileObjects([]));
     });
 
+    it('construir (spec 011): occupied vê personagem no hexágono e nível; writeTileFloor troca o chão', async () => {
+      // C1, C2 e C3 nascem em (0, 0) na superfície
+      expect(await tx((s) => s.occupied({ q: 0, r: 0 }, 0))).toBe(true);
+      expect(await tx((s) => s.occupied({ q: 0, r: 0 }, -1))).toBe(false);
+      expect(await tx((s) => s.occupied({ q: 3, r: 0 }, 0))).toBe(false);
+      await tx((s) => s.writeTileFloor({ q: 3, r: 0 }, 0, 'FLOOR_WOOD'));
+      expect(await tx((s) => s.lockTile({ q: 3, r: 0 }))).toEqual({ coord: { q: 3, r: 0 }, terrain: 'FLOOR_WOOD', object: null, resources: {} });
+      expect(await tx((s) => s.readArea({ q: 3, r: 0 }, 0, [0]))).toEqual([{ q: 3, r: 0, level: 0, terrain: 'FLOOR_WOOD', object: null }]);
+      await expect(tx((s) => s.writeTileFloor({ q: 9, r: 9 }, 0, 'FLOOR_WOOD'))).rejects.toThrow();
+    });
+
+    it('job BUILD guarda a construção, o nível e os materiais, e os devolve na reivindicação', async () => {
+      const structure = { id: 'wooden-wall', name: 'Parede', places: { object: 'WALL_WOOD' }, inputs: { wood: 3 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 6000, gainChance: 0.3, gainAmount: 1 };
+      const build = { structure, level: -1 as const, consumed: [{ itemId: 'wood', quality: 'COMMON' as const, quantity: 3 }] };
+      await tx((s) => s.insertJob(job({ type: 'BUILD', resourceId: null, build })));
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'BUILD', resourceId: null, build, status: 'RESOLVING' }));
+    });
+
     it('applyGather com quantidade 0 não cria item', async () => {
       await tx((s) => s.applyGather(gather(0)));
       expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(2000);

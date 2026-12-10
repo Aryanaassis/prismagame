@@ -206,6 +206,19 @@ export class MemoryGameStore implements GameStore {
     for (const w of writes) await this.writeTileObject(w.coord, w.level, w.state);
   }
 
+  async occupied(coord: Axial, level: Level): Promise<boolean> {
+    this.beforeCall('occupied');
+    return Object.values(this.state.characters).some((c) => c.level === level && c.position.q === coord.q && c.position.r === coord.r);
+  }
+
+  async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
+    this.beforeCall('writeTileFloor');
+    const key = tileKey(coord, level);
+    const tile = this.state.tiles[key];
+    if (!tile) throw new Error(`hexágono inexistente: ${key}`);
+    this.state.tiles[key] = { ...tile, terrain };
+  }
+
   async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {
     this.beforeCall('writeTileObject');
     const key = tileKey(coord, level);

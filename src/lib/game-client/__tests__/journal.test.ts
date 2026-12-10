@@ -155,3 +155,22 @@ describe('coleta por objeto no diário (spec 010 FR-008)', () => {
     expect(journalEntry(event({ payload: { resourceId: 'wood-node', objectId: null, itemId: 'wood', quantity: 1 } }), withVerbs)?.text).toBe('+1 Madeira');
   });
 });
+
+describe('construção no diário (spec 011 FR-007)', () => {
+  const withStructures = { ...catalog, structures: [{ id: 'wooden-wall', name: 'Parede de madeira', skillId: 'crafting' }] } as unknown as Catalog;
+  const at = { q: 1, r: 0, level: 0 };
+
+  it('começou, construiu (com a skill), e o lugar que deixou de servir devolve o material', () => {
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { structureId: 'wooden-wall', at, completesAt: 9 } }), withStructures)?.text).toBe('Começou: construir Parede de madeira');
+    expect(journalEntry(event({ payload: { structureId: 'wooden-wall', at, skillGain: 1 } }), withStructures)).toMatchObject({ tone: 'success', text: 'Construiu Parede de madeira · Artesania +0,1' });
+    expect(journalEntry(event({ payload: { structureId: 'castelo', at, skillGain: 0 } }), withStructures)?.text).toBe('Construiu castelo');
+    const cancelled = event({ type: 'ACTION_CANCELLED', payload: { reason: 'TARGET_BLOCKED', refunded: [{ itemId: 'wood', quality: 'COMMON', quantity: 3 }] } });
+    expect(journalEntry(cancelled, withStructures)?.text).toBe('Ação cancelada: o lugar deixou de servir · insumos devolvidos');
+  });
+
+  it('jobLabel: Construindo', () => {
+    const job = { jobId: 'j', type: 'BUILD', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 };
+    expect(jobLabel({ ...job, structureId: 'wooden-wall' }, withStructures)).toBe('Construindo Parede de madeira');
+    expect(jobLabel(job, withStructures)).toBe('Construindo');
+  });
+});

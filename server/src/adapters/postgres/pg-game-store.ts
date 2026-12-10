@@ -138,11 +138,12 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12)`,
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13)`,
       [
         job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
         job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null, job.walk ? JSON.stringify(job.walk) : null,
+        job.build ? JSON.stringify(job.build) : null,
       ],
     );
   }
@@ -368,6 +369,16 @@ export class PgGameStore implements GameStore {
     );
     // a transação desfaz o lote inteiro quando algum hexágono não existe
     if (updated.length !== writes.length) throw new Error(`hexágono inexistente no lote: ${writes.length - updated.length} de ${writes.length}`);
+  }
+
+  async occupied(coord: Axial, level: Level): Promise<boolean> {
+    const { rows } = await this.tx.query('SELECT 1 FROM characters WHERE q_coord = $1 AND r_coord = $2 AND level = $3 LIMIT 1', [coord.q, coord.r, level]);
+    return rows.length > 0;
+  }
+
+  async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
+    const { rows } = await this.tx.query('UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, terrain]);
+    if (rows.length === 0) throw new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
   }
 
   async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {

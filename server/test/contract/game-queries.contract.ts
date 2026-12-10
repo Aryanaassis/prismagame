@@ -85,6 +85,18 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect((await queries.getCharacter(C1))?.activeJob).toEqual({ jobId: J1, type: 'HUNT', resourceId: null, recipeId: null, creatureId: 'wild-boar', target: { q: 0, r: 0 }, startedAt: 10, completesAt: 20, destination: null, arrivesAt: null });
     });
 
+    it('construção em andamento (spec 011 FR-007): o job ativo diz o que se constrói', async () => {
+      const { queries, uow } = await factory(SEED);
+      const structure = { id: 'wooden-wall', name: 'Parede', places: { object: 'WALL_WOOD' }, inputs: { wood: 3 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 6000, gainChance: 0.3, gainAmount: 1 };
+      await uow.run(async (s) => {
+        await s.insertJob({ id: J1, characterId: C1, type: 'BUILD', resourceId: null, target: { q: 1, r: 0 }, status: 'PENDING', createdAt: 10, completesAt: 20, build: { structure, level: 0, consumed: [] } });
+        await s.setCharacterBusy(C1, J1);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toEqual({
+        jobId: J1, type: 'BUILD', resourceId: null, recipeId: null, creatureId: null, structureId: 'wooden-wall', target: { q: 1, r: 0 }, startedAt: 10, completesAt: 20, destination: null, arrivesAt: null,
+      });
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);

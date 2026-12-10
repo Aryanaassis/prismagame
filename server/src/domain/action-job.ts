@@ -7,6 +7,7 @@
  *      └──── rearma ───────┘        (caminhada, um passo por vez: spec 009 FR-004)
  *   PENDING ou RESOLVING ──────────▶ CANCELLED
  */
+import type { StructureContent } from './build';
 import type { HunterFighter } from './combat';
 import type { RecipeDefinition } from './content';
 import type { CreatureContent } from './game-content';
@@ -14,7 +15,7 @@ import type { InventoryStack } from './craft';
 import type { Axial } from './hex';
 import type { Level, Place, WalkStep } from './walk';
 
-export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT';
+export type ActionType = 'GATHER' | 'MOVE' | 'CRAFT' | 'HUNT' | 'BUILD';
 export type JobStatus = 'PENDING' | 'RESOLVING' | 'DONE' | 'CANCELLED';
 
 export interface ActionJob {
@@ -33,6 +34,14 @@ export interface ActionJob {
   readonly hunt?: HuntJobData;
   /** Só no MOVE (spec 009 FR-004): o nível do passo em curso e o resto do caminho. Sem ele, um passo na superfície. */
   readonly walk?: WalkJobData;
+  /** Só no BUILD (spec 011 FR-002): a construção da hora do início, o nível do alvo e os materiais que saíram. */
+  readonly build?: BuildJobData;
+}
+
+export interface BuildJobData {
+  readonly structure: StructureContent;
+  readonly level: Level;
+  readonly consumed: readonly InventoryStack[];
 }
 
 export interface WalkJobData {

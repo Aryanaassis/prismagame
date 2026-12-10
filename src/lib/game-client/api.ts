@@ -47,6 +47,8 @@ export interface GameApi {
   character(id: string): Promise<ApiResult<CharacterState>>;
   viewport(id: string, radius: number): Promise<ApiResult<Viewport>>;
   gather(id: string, resourceId: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Construir (spec 011): o que e onde; o servidor confere o resto. */
+  build(id: string, structureId: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Criação (spec 005): o servidor valida e retira os insumos. */
   craft(id: string, recipeId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Andar até o destino (spec 009); sem nível, o do personagem. */
@@ -71,6 +73,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     character: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}`),
     viewport: (id, radius) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/viewport?radius=${radius}`),
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
+    build: (id, structureId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, { structureId, target }),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
     hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),

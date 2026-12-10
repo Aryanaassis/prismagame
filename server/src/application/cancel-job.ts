@@ -1,0 +1,18 @@
+/**
+ * Cancelamento sem PvP: a criação e a construção devolvem o que tiraram, na qualidade em que saiu (DEC-56 Q3;
+ * spec 011 FR-004). Nada se cria nem some (conservação de itens).
+ */
+import type { ActionJob } from '../domain/action-job';
+import type { GameStore } from './ports';
+
+export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED';
+
+export async function cancelJob(store: GameStore, job: ActionJob, now: number, reason: CancelReason): Promise<'CANCELLED'> {
+  await store.finishJob(job.id, 'CANCELLED');
+  await store.setCharacterBusy(job.characterId, null);
+  const refunded = job.craft?.consumed ?? job.build?.consumed ?? null;
+  if (refunded) await store.changeInventory(job.characterId, { remove: [], add: [...refunded] });
+  const payload = refunded ? { reason, refunded } : { reason };
+  await store.appendEvent({ type: 'ACTION_CANCELLED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
+  return 'CANCELLED';
+}
