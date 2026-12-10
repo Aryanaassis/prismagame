@@ -69,7 +69,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}) };
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -91,6 +91,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     workbench: deps.content.workbench,
     ...(portals ? { portals } : {}),
     ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}),
+    ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,

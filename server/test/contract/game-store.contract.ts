@@ -325,6 +325,13 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'PROSPECT', resourceId: null, status: 'RESOLVING' }));
     });
 
+    it('job TERRAFORM (spec 017 FR-002): só o alvo; o contador do hexágono cabe no nome', async () => {
+      await tx((s) => s.insertJob(job({ type: 'TERRAFORM', resourceId: null })));
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'TERRAFORM', resourceId: null, status: 'RESOLVING' }));
+      await tx((s) => s.setWorldCounter('tf:reforest:-99999:-99999', 7));
+      expect(await tx((s) => s.lockWorldCounter('tf:reforest:-99999:-99999'))).toBe(7);
+    });
+
     it('contador do mundo (spec 015 FR-002): começa em 0, trava e grava', async () => {
       expect(await tx((s) => s.lockWorldCounter('veins-found'))).toBe(0);
       await tx((s) => s.setWorldCounter('veins-found', 3));

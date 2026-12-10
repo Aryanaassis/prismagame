@@ -283,6 +283,17 @@ export interface Catalog {
   readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };
   /** Prospecção (spec 015): o objeto que se examina, o tempo base, a ferramenta e a skill. Opcional: servidores anteriores não mandam. */
   readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
+  /** Terraformação (spec 017): transições do chão, com o custo de cada passo. */
+  readonly terraforming?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly from: readonly string[];
+    readonly to: string;
+    readonly inputs: Readonly<Record<string, number>>;
+    readonly steps: number;
+    readonly timeMs: number;
+    readonly skillId: string;
+  }[];
 }
 
 export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED';

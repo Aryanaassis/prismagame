@@ -65,6 +65,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ALREADY_EXPLORED: 'Você já explorou este portal hoje.',
   NOT_PROSPECTABLE: 'Só se prospecta a rocha da caverna.',
   NOTHING_LEFT: 'Não há mais veios a descobrir no mundo.',
+  NOT_TERRAFORMABLE: 'Este chão não se transforma.',
   INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
   EMAIL_TAKEN: 'Este e-mail já está em uso.',
   NAME_TAKEN: 'Este nome já está em uso.',

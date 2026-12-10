@@ -5,6 +5,7 @@
 import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
+import { type Terraform, terraformErrors } from './terraform';
 import { type PortalRules, portalErrors } from './portals';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
@@ -135,6 +136,8 @@ export interface GameContent {
   readonly portals?: PortalRules;
   /** Prospecção na caverna (spec 015). */
   readonly prospecting?: ProspectRules;
+  /** Terraformação intencional (spec 017). */
+  readonly terraforming?: readonly Terraform[];
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -192,6 +195,7 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...renewalErrors(c.objects));
   errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
   if (c.prospecting) errors.push(...prospectErrors(c.prospecting, { objects, skills, toolTags }));
+  if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');
   errors.push(...validateRules(c.world?.rules ?? [], surfaceBiomes(c).map((b) => b.id)));

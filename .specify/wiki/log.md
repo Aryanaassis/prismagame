@@ -355,3 +355,9 @@
 - Cliente: "Cresce +1 em ~N" no objeto parcial.
 - Fica para depois: sucessão de biomas (DEC-34); estação.
 
+## 2026-12-10 — Spec 017 concluída: terraformação intencional
+
+- Fecha a pendência da DEC-34: a mudança de bioma por efeito já existia (piso da spec 011, degradação da spec 014); faltava a de propósito. Conteúdo `alpha-11`, migração 023.
+- Ação `TERRAFORM` no próprio hexágono: Reflorestar (Planície, Estepe, Savana, Ermo, Badlands → Floresta), 10 Frutas e 10 min por passo, 1.000 passos somados por todos no contador do mundo do hexágono: ~167 h de trabalho e 10.000 frutas.
+- Cliente: grupo "Terraformar" com o custo; diário com o progresso e o bioma novo.
+

@@ -31,6 +31,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   PATH_BLOCKED: 'algo sólido surgiu no caminho',
   TARGET_BLOCKED: 'o lugar deixou de servir',
   NO_PORTAL: 'o portal se foi',
+  MISSING_INPUTS: 'faltaram materiais',
   WORLD_REGENERATED: 'o mundo foi regenerado',
 };
 
@@ -69,6 +70,14 @@ function prospectedText(payload: GameEvent['payload']): Pick<JournalEntry, 'tone
   return payload.found === true ? { tone: 'success', text: `Achou um Veio!${gain}` } : { tone: 'info', text: `Prospectou: nada achado${gain}` };
 }
 
+/** Passo de terraformação (spec 017 FR-005): o progresso do hexágono, ou o bioma novo no último passo. */
+function terraformedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
+  const gain = gainText(payload.skillGain, typeof payload.skillId === 'string' ? payload.skillId : null);
+  const name = catalog?.terraforming?.find((t) => t.id === payload.terraform)?.name ?? String(payload.terraform);
+  if (payload.done === true) return { tone: 'success', text: `O hexágono virou ${catalog?.biomes.find((b) => b.id === payload.to)?.name ?? String(payload.to)}!${gain}` };
+  return { tone: 'success', text: `${name}: ${String(payload.progress)}/${String(payload.steps)}${gain}` };
+}
+
 /** Exploração concluída (spec 014 FR-006): o que se trouxe do portal, ou que estava vazio. */
 function exploredText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
   const where = portalName(String(payload.kind), catalog);
@@ -90,6 +99,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
   if (typeof payload.creatureId === 'string') return huntCompletedText(payload, catalog);
   if (typeof payload.portalId === 'string') return exploredText(payload, catalog);
   if (payload.prospect === true) return prospectedText(payload);
+  if (typeof payload.terraform === 'string') return terraformedText(payload, catalog);
   if (typeof payload.structureId === 'string') {
     const gain = gainText(payload.skillGain, structureOf(payload.structureId, catalog)?.skillId ?? null);
     return { tone: 'success', text: `Construiu ${structureName(payload.structureId, catalog)}${gain}` };
@@ -107,6 +117,7 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
   if (payload.prospect === true) return 'Começou: prospectar a rocha';
+  if (typeof payload.terraform === 'string') return `Começou: ${(catalog?.terraforming?.find((t) => t.id === payload.terraform)?.name ?? payload.terraform).toLowerCase()}`;
   if (typeof payload.portalId === 'string') return `Começou: explorar ${portalName(String(payload.kind), catalog)}`;
   if (typeof payload.structureId === 'string') return `Começou: construir ${structureName(payload.structureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;

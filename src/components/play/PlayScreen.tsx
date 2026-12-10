@@ -84,6 +84,7 @@ function SidePanes(props: SidePanesProps) {
             explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
             onExplore={(id) => void session.explore(id)}
             onProspect={() => void session.prospect(current.coord)}
+            onTerraform={() => void session.terraform()}
           />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>

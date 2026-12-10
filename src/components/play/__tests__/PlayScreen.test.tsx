@@ -437,6 +437,22 @@ describe('PlayScreen', () => {
     expect(s.prospect).toHaveBeenCalledWith(EAST);
   });
 
+  it('terraformar (spec 017 FR-005): no próprio hexágono de Planície, o grupo Terraformar com o custo', () => {
+    const catalog = {
+      ...CATALOG,
+      items: [...CATALOG.items, { id: 'fruit', name: 'Frutas', type: 'RESOURCE', weightGrams: 100, toolTag: null }],
+      terraforming: [{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging' }],
+    };
+    const viewport: Viewport = { center: ORIGIN, radius: 1, tiles: [{ coord: ORIGIN, terrain: 'PLAINS', resources: {} }, { coord: EAST, terrain: 'PLAINS', resources: {} }] };
+    const s = session({ catalog, viewport, character: { ...HERO, inventory: { fruit: 12 } } });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText(/\(0, 0\)/));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    expect(within(menu).getByText('10 Frutas por passo · 1000 passos')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('button', { name: /^Reflorestar: / }));
+    expect(s.terraform).toHaveBeenCalled();
+  });
+
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {
     const objects = [{ id: 'ENTRANCE', name: 'Entrada de caverna', blocks: false, linksLevels: true }];
     const tiles = VIEW.tiles.map((t) => (t.coord.q === 1 && t.coord.r === 0 ? { ...t, object: 'ENTRANCE' } : t));

@@ -171,6 +171,11 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent({ ...ALPHA, prospecting: { ...ALPHA.prospecting!, object: 'NADA' } })).toEqual(['prospecção: objeto inexistente NADA']);
   });
 
+  it('terraformação da Alfa (spec 017 FR-001, DEC-76): Reflorestar, 1.000 passos de 10 min e 10 Frutas', () => {
+    expect(ALPHA.terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS', 'STEPPE', 'SAVANNA', 'WASTELAND', 'BADLANDS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }]);
+    expect(validateContent({ ...ALPHA, terraforming: [{ ...ALPHA.terraforming![0]!, to: 'NADA' }] })).toEqual(['terraformação reforest: bioma inexistente NADA']);
+  });
+
   it('renovação parcial da Alfa (spec 016 FR-001, DEC-75): Árvore 24 h, Arbusto 8 h; inválida é recusada', () => {
     const renewing = ALPHA.objects.filter((o) => o.renewal).map((o) => [o.id, o.renewal?.t90Ms]);
     expect(renewing).toEqual([['TREE', 24 * 3_600_000], ['BUSH', 8 * 3_600_000]]);

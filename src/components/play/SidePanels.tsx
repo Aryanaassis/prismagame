@@ -1,11 +1,12 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
 import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-view';
+import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -143,6 +144,22 @@ function ProspectCommand({ option, onProspect }: { option: ProspectOption | null
   );
 }
 
+/** Terraformar o próprio hexágono (spec 017 FR-005): o custo de cada passo e quantos são; o progresso vem no diário. */
+function TerraformCommand({ option, onTerraform }: { option: TerraformOption | null; onTerraform(): void }) {
+  if (!option) return null;
+  return (
+    <Group title="Terraformar">
+      <Command
+        action={option}
+        icon={TreePine}
+        meta={<Time value={option.time} />}
+        onRun={onTerraform}
+      />
+      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.cost}</p>
+    </Group>
+  );
+}
+
 /** Portal vagante no hexágono (spec 014 FR-007): uma linha só; o servidor confere a visita de hoje e o peso. */
 function ExploreCommand({ option, onExplore }: { option: ExploreOption | null; onExplore(portalId: string): void }) {
   if (!option) return null;
@@ -184,7 +201,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -201,10 +218,13 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onExplore?(portalId: string): void;
   /** Prospectar a Rocha deste hexágono (spec 015). */
   onProspect?(): void;
+  /** Terraformar o hexágono do personagem (spec 017). */
+  onTerraform?(): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
   const prospect = prospectOption(tile, character, catalog);
+  const terraform = terraformOption(tile, character, catalog);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
@@ -223,9 +243,10 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <ExploreCommand option={explore} onExplore={onExplore} />
       <ProspectCommand option={prospect} onProspect={onProspect} />
+      <TerraformCommand option={terraform} onTerraform={onTerraform} />
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} />

@@ -227,6 +227,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),
+    terraform: () => command((id) => api.terraform(id)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

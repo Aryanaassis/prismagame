@@ -9,6 +9,8 @@ import { startBuild } from '../../application/start-build';
 import { type PortalWorld, startExplore } from '../../application/explore';
 import { startProspect } from '../../application/prospect';
 import type { ProspectRules } from '../../domain/prospect';
+import { startTerraform } from '../../application/terraform';
+import type { Terraform } from '../../domain/terraform';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
@@ -53,6 +55,8 @@ export interface CharacterRouteDeps {
   readonly portals?: PortalWorld;
   /** Prospecção (spec 015), do conteúdo. */
   readonly prospecting?: ProspectRules;
+  /** Terraformação (spec 017). */
+  readonly terraforming?: readonly Terraform[];
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -63,7 +67,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
@@ -168,6 +172,16 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
+  // terraformar o próprio hexágono (spec 017 FR-004): sem corpo, o alvo é a posição do personagem
+  app.post<{ Params: CharacterParams }>('/v1/characters/:characterId/actions/terraform', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const input = { playerId: session.playerId, characterId: request.params.characterId };
+    const result = await startTerraform({ ...deps.game, ...(deps.terraforming ? { terraforming: deps.terraforming } : {}) }, input);
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+  });
+
   app.post<{ Params: CharacterParams; Body: { portalId: string } }>(
     '/v1/characters/:characterId/actions/explore',
     { schema: { params: characterParams, body: exploreBody } },
@@ -248,4 +262,9 @@ function portalCatalog(world: PortalWorld | undefined) {
 function prospectCatalog(rules: ProspectRules) {
   const { object, timeMs, requiredToolTag, skillId } = rules;
   return { object, timeMs, requiredToolTag, skillId };
+}
+
+/** O menu precisa do nome, dos chãos, do custo, do tempo base, dos passos e da skill (spec 017 FR-004). */
+function terraformCatalog(list: readonly Terraform[]) {
+  return list.map(({ id, name, from, to, inputs, steps, timeMs, skillId }) => ({ id, name, from, to, inputs, steps, timeMs, skillId }));
 }

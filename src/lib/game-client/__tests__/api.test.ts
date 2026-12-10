@@ -39,6 +39,10 @@ describe('createGameApi', () => {
     // spec 015: prospectar
     await api.prospect('c/1', { q: 1, r: 0 });
     expect(calls[7]).toMatchObject({ url: '/v1/characters/c%2F1/actions/prospect', init: { method: 'POST' } });
+    // spec 017: terraformar, sem corpo
+    await api.terraform('c/1');
+    expect(calls[8]).toMatchObject({ url: '/v1/characters/c%2F1/actions/terraform', init: { method: 'POST' } });
+    expect(calls[8]?.init?.body).toBeUndefined();
     expect(JSON.parse(String(calls[7]?.init?.body))).toEqual({ target: { q: 1, r: 0 } });
   });
 

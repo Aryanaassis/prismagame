@@ -84,6 +84,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     workbench: WORKBENCH,
     portals: PORTALS,
     prospecting: { object: 'ROCK', into: 'VEIN', baseChance: 0.25, budget: 5000, timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining', gainChance: 0.3, gainAmount: 1 },
+    terraforming: [{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }],
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
     combat: { attackSkillId: 'combat', defenseSkillId: 'defense' },
@@ -573,6 +574,16 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const refused = await prospect({ target: { q: 1, r: 0 } });
     expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_PROSPECTABLE' }]);
     expect((await prospect({ at: { q: 1, r: 0 } })).statusCode).toBe(400);
+  });
+
+  it('terraformar (spec 017 FR-004): transições no catálogo; na Floresta, 422 NOT_TERRAFORMABLE', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const headers = { authorization: bearer };
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers, payload: { name: 'Aethelred' } })).json();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging' }]);
+    const refused = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/terraform`, headers });
+    expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_TERRAFORMABLE' }]);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

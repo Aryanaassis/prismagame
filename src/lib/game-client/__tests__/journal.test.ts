@@ -200,6 +200,12 @@ describe('prospecção no diário (spec 015 FR-005)', () => {
     expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { prospect: true, at, completesAt: 9 } }), catalog)?.text).toBe('Começou: prospectar a rocha');
     expect(journalEntry(event({ payload: { prospect: true, found: true, at, skillGain: 1, skillId: 'mining' } }), catalog)).toMatchObject({ tone: 'success', text: 'Achou um Veio! · Mineração +0,1' });
     expect(journalEntry(event({ payload: { prospect: true, found: false, at, skillGain: 0 } }), catalog)).toMatchObject({ tone: 'info', text: 'Prospectou: nada achado' });
+    // spec 017: terraformação
+    const tf = { ...catalog, terraforming: [{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging' }] };
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { terraform: 'reforest', at, completesAt: 9 } }), tf)?.text).toBe('Começou: reflorestar');
+    expect(journalEntry(event({ payload: { terraform: 'reforest', progress: 42, steps: 1000, done: false, to: 'FOREST', at, skillGain: 0 } }), tf)?.text).toBe('Reflorestar: 42/1000');
+    expect(journalEntry(event({ payload: { terraform: 'reforest', progress: 1000, steps: 1000, done: true, to: 'FOREST', at, skillGain: 0 } }), tf)?.text).toMatch(/^O hexágono virou .+!$/);
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'MISSING_INPUTS' } }), tf)?.text).toContain('faltaram materiais');
     expect(jobLabel({ jobId: 'j', type: 'PROSPECT', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 }, catalog)).toBe('Prospectando');
   });
 });

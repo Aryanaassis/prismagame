@@ -1,5 +1,5 @@
 {
-  "version": "alpha-10",
+  "version": "alpha-11",
   "skills": [
     {
       "id": "woodcutting",
@@ -872,6 +872,28 @@
     "gainChance": 0.3,
     "gainAmount": 1
   },
+  "terraforming": [
+    {
+      "id": "reforest",
+      "name": "Reflorestar",
+      "from": [
+        "PLAINS",
+        "STEPPE",
+        "SAVANNA",
+        "WASTELAND",
+        "BADLANDS"
+      ],
+      "to": "FOREST",
+      "inputs": {
+        "fruit": 10
+      },
+      "steps": 1000,
+      "timeMs": 600000,
+      "skillId": "foraging",
+      "gainChance": 0.3,
+      "gainAmount": 1
+    }
+  ],
   "portals": {
     "density": 0.06,
     "legMs": 300000,
