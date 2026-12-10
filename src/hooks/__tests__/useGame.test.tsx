@@ -37,6 +37,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     viewport: jest.fn(() => ok({ center: { q: 0, r: 0 }, radius: 6, tiles: [] })),
     gather: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     build: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    lodMap: jest.fn(() => ok({ scale: 'region' as const, radius: 5, level: 0 as const, cells: [] })),
     craft: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     setSkillLock: jest.fn(() => ok(undefined)),
@@ -130,6 +131,9 @@ describe('useGame', () => {
     expect(api.build).toHaveBeenLastCalledWith('c1', 'wooden-wall', { q: 1, r: 0 });
     await act(() => result.current.craft('stone-axe'));
     expect(api.craft).toHaveBeenCalledWith('c1', 'stone-axe');
+    // spec 012: o mapa agregado é lido sob demanda
+    expect(await result.current.loadMap('region')).toEqual({ scale: 'region', radius: 5, level: 0, cells: [] });
+    expect(api.lodMap).toHaveBeenCalledWith('c1', 'region');
     await act(() => result.current.toggleLock('woodcutting', true));
     expect(api.setSkillLock).toHaveBeenCalledWith('c1', 'woodcutting', true);
     await act(() => result.current.hunt('wild-boar'));

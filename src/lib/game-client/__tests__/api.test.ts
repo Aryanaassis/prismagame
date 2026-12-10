@@ -29,6 +29,9 @@ describe('createGameApi', () => {
     await api.build('c/1', 'wooden-wall', { q: 1, r: 0 });
     expect(calls[4]).toMatchObject({ url: '/v1/characters/c%2F1/actions/build', init: { method: 'POST' } });
     expect(JSON.parse(String(calls[4]?.init?.body))).toEqual({ structureId: 'wooden-wall', target: { q: 1, r: 0 } });
+    // spec 012: mapa agregado
+    await api.lodMap('c/1', 'region');
+    expect(calls[5]).toMatchObject({ url: '/v1/characters/c%2F1/map?scale=region', init: { method: 'GET' } });
   });
 
   it('erro do servidor vira { ok:false, status, error } — com detalhes quando houver', async () => {

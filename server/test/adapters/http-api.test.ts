@@ -496,7 +496,8 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
 
     const options = await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts`, headers: { authorization: bearer } });
     // sem arma, os punhos não derrubam o Javali: risco alto, mas caçar é permitido
-    expect(options.json()).toEqual({ biome: 'FOREST', creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'HIGH', durationMs: 12_000, available: true, reason: null }], healthReadyAt: null });
+    // a área de caça vai junto (spec 013 FR-003)
+    expect(options.json()).toEqual({ biome: 'FOREST', habitat: expect.arrayContaining([expect.objectContaining({ biome: 'FOREST' })]), creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'HIGH', durationMs: 12_000, available: true, reason: null }], healthReadyAt: null });
     expect((await request(app, { method: 'GET', url: `/v1/characters/${characterId}/hunts` })).statusCode).toBe(401);
 
     expect((await hunt('wild-boar', {})).statusCode).toBe(401);
@@ -529,6 +530,20 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     // spec 011 FR-007: o menu Construir lê do servidor o que se constrói e a bancada
     expect(res.json().structures).toEqual([POST, WALL]);
     expect(res.json().workbench).toEqual(WORKBENCH);
+  });
+
+  it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: bearer }, payload: { name: 'Aethelred' } })).json();
+    const map = (scale: string, headers: Record<string, string> = { authorization: bearer }) => request(app, { method: 'GET', url: `/v1/characters/${characterId}/map?scale=${scale}`, headers });
+    const region = await map('region');
+    expect(region.statusCode).toBe(200);
+    expect(region.json()).toMatchObject({ scale: 'region', radius: 5, level: 0, cells: [{ i: 0, j: 0, center: { q: 0, r: 0 }, terrain: expect.any(String) }] });
+    expect((await map('continent')).json()).toMatchObject({ scale: 'continent', radius: 50 });
+    expect((await map('galaxy')).statusCode).toBe(400);
+    expect((await map('region', {})).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: '/v1/characters/outro/map?scale=region', headers: { authorization: bearer } })).statusCode).toBe(404);
   });
 
   it('construir (spec 011 FR-002): sessão, construção conhecida, recusas do domínio e 202 com o job', async () => {

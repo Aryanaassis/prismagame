@@ -17,6 +17,7 @@ import { HexMap, terrainLabel } from './HexMap';
 import { actionProgress, jobEndsAt, locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
+import { CellPanel, OverviewMap, ScaleSwitch, useOverview } from './OverviewMap';
 
 /** Relógio de parede para a contagem regressiva (só exibição; o servidor decide o fim da ação). */
 function useNow(intervalMs = 250): number {
@@ -47,7 +48,10 @@ interface SidePanesProps {
   current: Tile | null;
   journal: readonly JournalEntry[];
   now: number;
+  overview: Overview;
 }
+
+type Overview = ReturnType<typeof useOverview>;
 
 /**
  * Painel ao lado do mapa: uma tela por vez (DEC-55). No celular, na tela Mapa, ele tem a altura do conteúdo, mas
@@ -56,14 +60,16 @@ interface SidePanesProps {
  * para 28 px durante a caçada. Em celular alto e no desktop o painel cabe inteiro e não rola.
  */
 function SidePanes(props: SidePanesProps) {
-  const { screen, session, character, current, journal, now } = props;
+  const { screen, session, character, current, journal, now, overview } = props;
   const { catalog } = session;
   const onMap = screen === 'map';
   return (
     <aside className={`flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
       <div data-testid="pane-map" className={paneClass(screen, 'map')}>
         <ActiveActions character={character} catalog={catalog} now={now} />
-        {current && catalog ? (
+        {overview.scale !== 'local' ? (
+          <CellPanel scale={overview.scale} cell={overview.cell} catalog={catalog} />
+        ) : current && catalog ? (
           <TileMenu
             tile={current}
             character={character}
@@ -106,11 +112,13 @@ interface WorldProps {
   onSelect(tile: Tile): void;
   /** Primeiro olhar da Jornada Inaugural (FR-016). */
   intro: boolean;
+  overview: Overview;
+  catalog: GameSession['catalog'];
 }
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, intro } = props;
+  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog } = props;
   const job = character.activeJob;
   const level = character.level ?? 0;
   const destination = job?.destination && job.destination.level === level ? job.destination : null;
@@ -126,6 +134,12 @@ function World(props: WorldProps) {
           Caverna
         </span>
       ) : null}
+      <ScaleSwitch scale={overview.scale} onChange={overview.setScale} />
+      {overview.map ? (
+        <OverviewMap map={overview.map} position={character.position} catalog={catalog} selected={overview.cell} onSelect={overview.setCell} homeKey={homeKey} />
+      ) : overview.scale !== 'local' ? (
+        <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
+      ) : (
       <HexMap
         tiles={tiles}
         position={character.position}
@@ -135,6 +149,7 @@ function World(props: WorldProps) {
         journey={intro ? { target: introTarget(tiles, character.position) } : null}
         destination={destination}
       />
+      )}
     </section>
   );
 }
@@ -152,6 +167,9 @@ function selectedTile(tiles: readonly Tile[], selected: Tile | null): Tile | nul
   return tiles.find((t) => t.coord.q === selected.coord.q && t.coord.r === selected.coord.r) ?? null;
 }
 
+/** Antes do personagem carregar, o mapa agregado não tem posição: fica na escala Local. */
+const NO_CHARACTER = { position: { q: 0, r: 0 }, level: 0 } as CharacterState;
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const [screen, setScreen] = useState<Screen>('map');
@@ -159,6 +177,7 @@ function GameView({ session }: { session: GameSession }) {
   const { character, viewport, catalog, events } = session;
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
   const journey = useJourney(character?.id ?? null, events, screen);
+  const overview = useOverview(session.loadMap, character ?? NO_CHARACTER);
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const current = selectedTile(viewport.tiles, selected);
   // Tela única (DEC-55): celular = coluna (status, conteúdo, barra); desktop = grade com o mapa à esquerda e o painel
@@ -175,8 +194,8 @@ function GameView({ session }: { session: GameSession }) {
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
       <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} />
-        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={setSelected} intro={journey.intro} overview={overview} catalog={catalog} />
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} />
       </div>
       <BottomNav screen={screen} onChange={setScreen} attention={journey} />
       <Notifications entries={journal} />

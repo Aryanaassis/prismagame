@@ -7,6 +7,7 @@
 import type { ActionJob } from '../domain/action-job';
 import {
   BASE_ATTRIBUTES,
+  type Habitat,
   type HunterFighter,
   type HuntRejection,
   type RiskBand,
@@ -15,13 +16,17 @@ import {
   creatureFighter,
   healthAt,
   healthReadyAt,
+  habitatOf,
   huntRisk,
+  inHabitat,
   minHuntHealth,
+  predominant,
   validateHuntStart,
 } from '../domain/combat';
 import type { CombatContent, CreatureContent } from '../domain/game-content';
 import { computeActionDuration } from '../domain/gather';
 import { findSkill } from '../domain/skills';
+import { LOD_RADIUS, cellCenter, cellOf } from '../domain/lod';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
 
@@ -50,17 +55,18 @@ export async function startHunt(deps: StartHuntDeps, input: StartHuntInput): Pro
   return result;
 }
 
-/** O que a validação e o retrato precisam: biome do hexágono, vida de agora, caçador e pesos do loot. */
+/** O que a validação e o retrato precisam: a área de caça, vida de agora, caçador e pesos do loot. */
 interface HuntScene {
   readonly character: CharacterRecord;
-  readonly biome: string;
+  readonly habitat: Habitat;
   readonly health: number;
   readonly hunter: HunterFighter;
 }
 
 async function sceneOf(store: GameStore, deps: Pick<StartHuntDeps, 'combat'>, character: CharacterRecord, now: number): Promise<HuntScene> {
-  // o bioma do nível onde está: os da caverna ainda não têm criaturas (spec 009 FR-010; spec 013)
-  const tile = await store.lockTile(character.position, character.level);
+  // a área de caça é a célula de Região onde está, no nível dele (spec 013 FR-001)
+  const radius = LOD_RADIUS.region;
+  const area = await store.readArea(cellCenter(cellOf(character.position, radius), radius), radius, [character.level]);
   const gear = await store.gearOf(character.id);
   const health = healthAt(character.health, now);
   const skill = (id: string) => findSkill(character.skills, id)?.value ?? 0;
@@ -71,7 +77,7 @@ async function sceneOf(store: GameStore, deps: Pick<StartHuntDeps, 'combat'>, ch
     rawDamage: bestWeapon(gear.weapons, BASE_ATTRIBUTES),
     armor: bestArmor(gear.armors),
   };
-  return { character, biome: tile?.terrain ?? '', health, hunter };
+  return { character, habitat: habitatOf(area.map((t) => t.terrain)), health, hunter };
 }
 
 async function validate(store: GameStore, scene: HuntScene, creature: CreatureContent) {
@@ -82,7 +88,7 @@ async function validate(store: GameStore, scene: HuntScene, creature: CreatureCo
     health: scene.health,
     healthMax: character.health.max,
     attackSkill: scene.hunter.attackSkill,
-    biome: scene.biome,
+    habitat: scene.habitat,
     creature,
     inventoryWeightCurrent: character.inventoryWeightCurrent,
     inventoryWeightMax: character.inventoryWeightMax,
@@ -136,10 +142,10 @@ export interface HuntOption {
  * o fim da ação já faz o cliente ler de novo). Com ele o cliente reabre a caça na hora certa sem conhecer a regra.
  */
 export type HuntOptionsResult =
-  | { ok: true; biome: string; creatures: HuntOption[]; healthReadyAt: number | null }
+  | { ok: true; biome: string; habitat: Array<{ biome: string; share: number }>; creatures: HuntOption[]; healthReadyAt: number | null }
   | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
 
-/** Criaturas do bioma do hexágono onde o personagem está, com risco, duração e o motivo quando não dá (FR-013). */
+/** Criaturas da área de caça (a célula de Região do personagem, spec 013), com risco, duração e o motivo quando não dá (FR-013). */
 export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'>, input: { playerId: string; characterId: string }): Promise<HuntOptionsResult> {
   return deps.uow.run(async (store): Promise<HuntOptionsResult> => {
     const character = await store.lockCharacter(input.characterId);
@@ -147,7 +153,7 @@ export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'
     if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
     const now = deps.clock.now();
     const scene = await sceneOf(store, deps, character, now);
-    const here = (await store.listCreatures()).filter((c) => c.biomes.includes(scene.biome));
+    const here = (await store.listCreatures()).filter((c) => inHabitat(c.biomes, scene.habitat));
     const creatures: HuntOption[] = [];
     for (const creature of here) {
       const validation = await validate(store, scene, creature);
@@ -161,6 +167,13 @@ export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'
       });
     }
     const readyAt = character.busyJobId === null ? healthReadyAt(character.health, minHuntHealth(character.health.max), now) : null;
-    return { ok: true, biome: scene.biome, creatures, healthReadyAt: readyAt };
+    return { ok: true, biome: predominant(scene.habitat), habitat: habitatList(scene.habitat), creatures, healthReadyAt: readyAt };
   });
+}
+
+/** As partes em ordem decrescente (empate: o id menor), com duas casas. */
+function habitatList(habitat: Habitat): Array<{ biome: string; share: number }> {
+  return Object.entries(habitat)
+    .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
+    .map(([biome, share]) => ({ biome, share: Math.round(share * 100) / 100 }));
 }

@@ -16,8 +16,28 @@ describe('camada de escrita dos hexes (spec 008: mundo de 1,15 milhão de hexes)
     layer.view.c = 3;
     expect([layer.view.a, layer.view.b, layer.view.c, 'b' in layer.view, 'a' in layer.view]).toEqual([10, undefined, 3, false, true]);
     expect(base).toEqual({ a: 1, b: 2 });
-    layer.commit();
+    expect(layer.commit()).toBe(true);
     expect(base).toEqual({ a: 10, c: 3 });
+    expect(copyOnWrite(base).commit()).toBe(false);
+  });
+
+  it('zoom (spec 012): as contagens ficam guardadas até o mapa mudar, por qualquer caminho de escrita', async () => {
+    const w = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: {} }, { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} }] });
+    const q = w.uow.queries();
+    const forest = async () => (await q.lodCounts(0, 50, [{ i: 0, j: 0 }])).find((r) => r.key === 'FOREST')?.n ?? 0;
+    const first = await q.lodCounts(0, 50, [{ i: 0, j: 0 }]);
+    expect((await q.lodCounts(0, 50, [{ i: 0, j: 0 }]))[0]).toBe(first[0]);
+    const n = await forest();
+    await w.uow.run((s) => s.writeTileFloor({ q: 0, r: 0 }, 0, 'DESERT'));
+    expect(await forest()).toBe(n - 1);
+    w.uow.removeTile({ q: 0, r: 0 });
+    w.uow.setTileObject({ q: 1, r: 0 }, 'TREE');
+    expect((await q.lodCounts(0, 50, [{ i: 0, j: 0 }])).find((r) => r.key === 'DESERT')).toBeUndefined();
+    expect((await q.lodCounts(0, 50, [{ i: 0, j: 0 }])).find((r) => r.key === 'TREE')?.n).toBeGreaterThan(0);
+    // leitura só, sem escrita: o commit não muda a versão
+    await w.uow.run((s) => s.lockCharacter('c1'));
+    const kept = await q.lodCounts(0, 50, [{ i: 0, j: 0 }]);
+    expect((await q.lodCounts(0, 50, [{ i: 0, j: 0 }]))[0]).toBe(kept[0]);
   });
 
   it('transação que falha não deixa rastro no mapa (rollback)', async () => {

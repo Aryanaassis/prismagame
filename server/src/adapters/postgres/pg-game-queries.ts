@@ -1,7 +1,8 @@
 /** GameQueries sobre PostgreSQL: leituras sem lock, numa transação curta (snapshot consistente). */
-import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
+import type { Cell } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
@@ -117,6 +118,24 @@ export class PgGameQueries implements GameQueries {
         [characterId],
       );
       return toView(c, skills.rows, inventory.rows);
+    });
+  }
+
+  lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
+    if (cells.length === 0) return Promise.resolve([]);
+    const is = cells.map((c) => c.i);
+    const js = cells.map((c) => c.j);
+    return this.db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ ci: number; cj: number; kind: 'T' | 'O'; key: string; n: number }>(
+        `SELECT l.ci, l.cj, l.kind, l.key, l.n FROM lod_counts l
+           JOIN unnest($3::int[], $4::int[]) AS c(i, j) ON l.ci = c.i AND l.cj = c.j
+          WHERE l.level = $1 AND l.scale = $2 AND l.n > 0
+            -- a faixa usa o prefixo da chave primária (level, scale, ci, cj): sem ela, a junção varria a escala inteira
+            AND l.ci BETWEEN $5 AND $6 AND l.cj BETWEEN $7 AND $8
+          ORDER BY l.ci, l.cj, l.kind, l.key`,
+        [level, radius, is, js, Math.min(...is), Math.max(...is), Math.min(...js), Math.max(...js)],
+      );
+      return rows.map((r) => ({ i: r.ci, j: r.cj, kind: r.kind, key: r.key, n: r.n }));
     });
   }
 

@@ -96,6 +96,14 @@ export const viewportQuery = {
   properties: { radius: { type: 'string', pattern: '^(?:[0-9]|1[0-9]|20)$' } },
 } as const;
 
+/** Escala do mapa agregado (spec 012 FR-003). */
+export const lodMapQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['scale'],
+  properties: { scale: { type: 'string', enum: ['region', 'continent'] } },
+} as const;
+
 const COORD_TEXT = { type: 'string', pattern: '^-?[0-9]{1,7}$' } as const;
 
 export const tileParams = {

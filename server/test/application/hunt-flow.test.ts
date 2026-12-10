@@ -19,7 +19,10 @@ const ITEMS = {
 const COMBAT = { attackSkillId: 'combat', defenseSkillId: 'defense' };
 const START = { playerId: 'player-of-c1', characterId: 'c1', creatureId: 'wild-boar' };
 
-/** Caçador com Lança numa Floresta (0,0), com um Deserto ao lado (1,0); `rolls` fixa os sorteios da caçada. */
+/**
+ * Caçador com Lança numa Floresta (0,0), com um Deserto ao lado (1,0), na mesma célula de Região; outro Deserto em
+ * (11,−5), na célula vizinha; `rolls` fixa os sorteios da caçada.
+ */
 function hunt(overrides: Partial<ReturnType<typeof characterSeed>> = {}, rolls?: number[], creature: CreatureContent = BOAR) {
   const w = buildWorld({
     characters: [characterSeed('c1', { inventory: { 'stone-spear': 1 }, ...overrides })],
@@ -27,6 +30,7 @@ function hunt(overrides: Partial<ReturnType<typeof characterSeed>> = {}, rolls?:
     tiles: [
       { coord: { q: 0, r: 0 }, terrain: 'FOREST', resources: {} },
       { coord: { q: 1, r: 0 }, terrain: 'DESERT', resources: {} },
+      { coord: { q: 11, r: -5 }, terrain: 'DESERT', resources: {} },
     ],
     resources: [],
     creatures: [creature],
@@ -84,7 +88,7 @@ describe('StartHunt — Fluxo de Ação (IMM-002, FR-002)', () => {
   });
 
   it.each([
-    ['criatura que não vive no bioma', { position: { q: 1, r: 0 } }, 'CREATURE_NOT_HERE'],
+    ['criatura que não vive na área', { position: { q: 11, r: -5 } }, 'CREATURE_NOT_HERE'],
     ['vida abaixo de 30%', { health: { current: 29, max: 100, updatedAt: 1_000_000 } }, 'TOO_WOUNDED'],
     ['peso do pior caso de loot', { inventoryWeightMax: 3_000 }, 'OVERWEIGHT'],
   ])('recusa %s e nada muda', async (_label, overrides, reason) => {
@@ -215,11 +219,12 @@ describe('SC-004 — conservação na caçada', () => {
 });
 
 describe('Opções de caça (FR-013, Q11)', () => {
-  it('lista as criaturas do bioma do hexágono, com faixa de risco, duração e o motivo quando não dá', async () => {
+  it('lista as criaturas da área, com faixa de risco, duração e o motivo quando não dá', async () => {
     const w = hunt();
     expect(await huntOptions(w.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({
       ok: true,
-      biome: 'FOREST',
+      biome: 'DESERT',
+      habitat: [{ biome: 'DESERT', share: 0.5 }, { biome: 'FOREST', share: 0.5 }],
       creatures: [{ creatureId: 'wild-boar', name: 'Javali Selvagem', risk: 'LOW', durationMs: 12_000, available: true, reason: null }],
       healthReadyAt: null,
     });
@@ -236,13 +241,47 @@ describe('Opções de caça (FR-013, Q11)', () => {
       creatures: [{ creatureId: 'wild-boar', available: false, reason: 'BUSY' }],
       healthReadyAt: null,
     });
-    const desert = hunt({ position: { q: 1, r: 0 } });
-    expect(await huntOptions(desert.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: 'DESERT', creatures: [], healthReadyAt: null });
+    const desert = hunt({ position: { q: 11, r: -5 } });
+    expect(await huntOptions(desert.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: 'DESERT', habitat: [{ biome: 'DESERT', share: 1 }], creatures: [], healthReadyAt: null });
     expect(await huntOptions(w.deps, { playerId: 'intruso', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
     expect(await huntOptions(w.deps, { playerId: 'player-of-c1', characterId: 'x' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
-    // hexágono que sumiu do mundo (regeneração): nenhum bioma, nenhuma criatura, e caçar é recusado
+    // área sem hexágonos (fora do mundo): nenhum bioma, nenhuma criatura, e caçar é recusado
     const lost = hunt({ position: { q: 5, r: 5 } });
-    expect(await huntOptions(lost.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: '', creatures: [], healthReadyAt: null });
+    expect(await huntOptions(lost.deps, { playerId: 'player-of-c1', characterId: 'c1' })).toEqual({ ok: true, biome: '', habitat: [], creatures: [], healthReadyAt: null });
     expect(await startHunt(lost.deps, START)).toEqual({ ok: false, reason: 'CREATURE_NOT_HERE' });
+  });
+});
+
+describe('Caça por área (spec 013)', () => {
+  const WOLF: CreatureContent = { ...BOAR, id: 'wolf-pup', name: 'Filhote de Lobo', biomes: ['FOREST'] };
+  const BAT: CreatureContent = { ...BOAR, id: 'cave-bat', name: 'Morcego da Caverna', biomes: ['CAVE_STONE'] };
+  const ring = (center: { q: number; r: number }, n: number, terrain: string, level: 0 | -1 = 0) =>
+    Array.from({ length: n }, (_, k) => ({ coord: { q: center.q + k, r: center.r }, level, terrain, resources: {} }));
+  const world = (tiles: ReturnType<typeof ring>, over: Partial<ReturnType<typeof characterSeed>> = {}) => {
+    const w = buildWorld({ characters: [characterSeed('c1', { inventory: { 'stone-spear': 1 }, ...over })], items: ITEMS, tiles, resources: [], creatures: [BOAR, WOLF, BAT] });
+    return { ...w, deps: { ...w.deps, combat: COMBAT } };
+  };
+  const ids = async (w: ReturnType<typeof world>) => {
+    const r = await huntOptions(w.deps, { playerId: 'player-of-c1', characterId: 'c1' });
+    return r.ok ? r.creatures.map((c) => c.creatureId) : [];
+  };
+
+  it('clareira: o personagem na planície, dentro de uma célula de floresta, vê o lobo', async () => {
+    // (0,0) a (2,0) planície, (3,0) a (5,0) e (−5..−1, 0) floresta: 3 de planície em 11
+    const w = world([...ring({ q: 0, r: 0 }, 3, 'PLAINS'), ...ring({ q: 3, r: 0 }, 3, 'FOREST'), ...ring({ q: -5, r: 0 }, 5, 'FOREST')]);
+    expect(await ids(w)).toEqual(['wild-boar', 'wolf-pup']);
+    expect(await startHunt(w.deps, { ...START, creatureId: 'wolf-pup' })).toMatchObject({ ok: true });
+  });
+
+  it('bioma raro na célula: abaixo de 10%, o lobo não está, e caçá-lo é recusado', async () => {
+    const w = world([...ring({ q: -5, r: 0 }, 11, 'DESERT'), ...ring({ q: -5, r: 1 }, 10, 'DESERT'), { coord: { q: 0, r: -1 }, level: 0, terrain: 'FOREST', resources: {} }]);
+    expect(await ids(w)).toEqual([]);
+    expect(await startHunt(w.deps, { ...START, creatureId: 'wolf-pup' })).toEqual({ ok: false, reason: 'CREATURE_NOT_HERE' });
+  });
+
+  it('caverna: as criaturas do nível −1, e não as da superfície em cima', async () => {
+    const w = world([...ring({ q: 0, r: 0 }, 5, 'FOREST'), ...ring({ q: 0, r: 0 }, 5, 'CAVE_STONE', -1)], { level: -1 });
+    expect(await ids(w)).toEqual(['cave-bat']);
+    expect(await startHunt(w.deps, { ...START, creatureId: 'cave-bat' })).toMatchObject({ ok: true });
   });
 });

@@ -1,5 +1,5 @@
 {
-  "version": "alpha-6",
+  "version": "alpha-7",
   "skills": [
     {
       "id": "woodcutting",
@@ -113,6 +113,12 @@
       "name": "Pele de Lobo",
       "type": "RESOURCE",
       "weightGrams": 1000
+    },
+    {
+      "id": "spider-silk",
+      "name": "Seda de Aranha",
+      "type": "RESOURCE",
+      "weightGrams": 50
     }
   ],
   "resources": [
@@ -283,6 +289,54 @@
           "itemId": "wolf-pelt",
           "chance": 1,
           "quantity": 1
+        }
+      ],
+      "gainChance": 0.6,
+      "gainAmount": 1
+    },
+    {
+      "id": "cave-bat",
+      "name": "Morcego da Caverna",
+      "biomes": [
+        "CAVE_STONE",
+        "CAVE_ICE",
+        "CAVE_CRYSTAL",
+        "CAVE_FUNGUS"
+      ],
+      "skill": 30,
+      "health": 25,
+      "damage": 4,
+      "attribute": 10,
+      "armor": 0,
+      "huntTimeMs": 10000,
+      "loot": [
+        {
+          "itemId": "raw-meat",
+          "chance": 1,
+          "quantity": 1
+        }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "cave-spider",
+      "name": "Aranha da Caverna",
+      "biomes": [
+        "CAVE_STONE",
+        "CAVE_FUNGUS"
+      ],
+      "skill": 120,
+      "health": 50,
+      "damage": 8,
+      "attribute": 10,
+      "armor": 10,
+      "huntTimeMs": 14000,
+      "loot": [
+        {
+          "itemId": "spider-silk",
+          "chance": 1,
+          "quantity": 2
         }
       ],
       "gainChance": 0.6,

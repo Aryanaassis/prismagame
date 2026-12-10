@@ -498,6 +498,20 @@
       "title": "Spec 011 (construir) com decisoes provisorias",
       "choice": "Acao BUILD pelo Fluxo de Acao; parede (3 madeira, martelo, 6 s, bloqueia), bancada (4 madeira + 1 pedra, martelo, 10 s, criacao x1,25 a ate 1 m), piso de madeira (2 madeira, martelo, 5 s, custo de passo 0,8, permanente), passagem (2 madeira, picareta, 20 s, mineracao, cava a rocha de baixo e liga os niveis); qualquer um desmonta parede e bancada pela coleta (devolve 2 madeira), pois nao ha lei nem posse ate haver cidade (DEC-38).",
       "rationale": "Provisoria pela DEC-65; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-71",
+      "date": "2026-12-10",
+      "title": "Spec 012 (zoom Regiao e Continente) com decisoes provisorias",
+      "choice": "Celulas de Regiao (raio 5) e Continente (raio 50) em ladrilhamento exato (formula de Sander Evers); contagens por celula e nivel (chao e objeto) em lod_counts, mantidas por gatilhos de instrucao em hex_tiles; leitura das celulas a ate 8 da do personagem; no cliente, seletor de escala Local/Regiao/Continente, celula com a cor do chao predominante, o objeto mais comum e icone de ligacao entre niveis; zoom continuo e fronteiras de cla ficam para depois.",
+      "rationale": "Provisoria pela DEC-65; revisavel pelo PO."
+    },
+    {
+      "id": "DEC-72",
+      "date": "2026-12-10",
+      "title": "Spec 013 (caca por area) com decisoes provisorias",
+      "choice": "A area de caca e a celula de Regiao do personagem no nivel dele, lida dos hexagonos com readArea; a criatura esta na area quando seus biomas cobrem ao menos 10% da celula; sem densidade nem esgotamento na Alfa; caverna ganha Morcego da Caverna (carne crua) e Aranha da Caverna (seda de aranha).",
+      "rationale": "Provisoria pela DEC-65; revisavel pelo PO."
     }
   ]
 }

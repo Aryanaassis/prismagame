@@ -1,6 +1,7 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
-import type { Catalog, CharacterSummary, CharacterView, GameQueries, TileView } from '../../application/ports';
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView } from '../../application/ports';
 import { type Axial, hexesInRadius } from '../../domain/hex';
+import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
@@ -14,7 +15,14 @@ function inventoryViews(inventory: Readonly<Record<string, number>>): Pick<Chara
 }
 
 export class MemoryGameQueries implements GameQueries {
-  constructor(private readonly read: () => MemoryState) {}
+  /** Contagens por (nível, raio, célula), válidas enquanto a versão do mapa não muda (spec 012). */
+  private lod = { version: -1, cells: new Map<string, LodCountRow[]>() };
+
+  /** `tilesVersion`: sem ela, nada é guardado (cada leitura recalcula). */
+  constructor(
+    private readonly read: () => MemoryState,
+    private readonly tilesVersion?: () => number,
+  ) {}
 
   async catalog(): Promise<Catalog> {
     const state = this.read();
@@ -66,6 +74,36 @@ export class MemoryGameQueries implements GameQueries {
       health: c.health,
       activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };
+  }
+
+  /**
+   * Na memória, calcula na leitura (spec 012 FR-004): a célula é o disco de raio `radius` em volta do centro. O
+   * Continente percorre 1,7 milhão de hexágonos (2 s no mundo da Alfa): cada célula fica guardada até o mapa mudar.
+   */
+  async lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
+    const version = this.tilesVersion?.();
+    if (version !== this.lod.version) this.lod = { version: version ?? -1, cells: new Map() };
+    const rows: LodCountRow[] = [];
+    for (const cell of [...cells].sort((a, b) => a.i - b.i || a.j - b.j)) {
+      const key = `${level}:${radius}:${cell.i},${cell.j}`;
+      const counted = this.lod.cells.get(key) ?? this.countCell(level, radius, cell);
+      if (version !== undefined) this.lod.cells.set(key, counted);
+      rows.push(...counted);
+    }
+    return rows;
+  }
+
+  private countCell(level: Level, radius: number, cell: Cell): LodCountRow[] {
+    const { tiles } = this.read();
+    const counts = new Map<string, number>();
+    const add = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
+    for (const coord of hexesInRadius(cellCenter(cell, radius), radius)) {
+      const t = tiles[tileKey(coord, level)];
+      if (!t) continue;
+      add(`T:${t.terrain ?? 'UNKNOWN'}`);
+      if (t.object) add(`O:${t.object}`);
+    }
+    return [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, n]) => ({ ...cell, kind: k[0] as 'T' | 'O', key: k.slice(2), n }));
   }
 
   async tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {

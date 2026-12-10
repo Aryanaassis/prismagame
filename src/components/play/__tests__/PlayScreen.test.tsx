@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { CatalogCreature } from '@/lib/game-client/protocol';
+import type { CatalogCreature, LodMap } from '@/lib/game-client/protocol';
 import { PlayScreen } from '../PlayScreen';
 import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
 
@@ -378,6 +378,29 @@ describe('PlayScreen', () => {
     expect(within(menu).getByText('3 Madeira')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Construir Parede de madeira' }));
     expect(s.build).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 });
+  });
+
+  it('zoom (spec 012 FR-005): Região desenha as células; tocar numa mostra o resumo; Local volta ao mapa de hexágonos', async () => {
+    const REGION: LodMap = {
+      scale: 'region', radius: 5, level: 0,
+      cells: [
+        { i: 0, j: 0, center: ORIGIN, terrain: 'FOREST', terrainShare: 0.67, objects: { TREE: 31 } },
+        { i: 1, j: 0, center: { q: 11, r: -5 }, terrain: 'PLAINS', terrainShare: 1, objects: {} },
+      ],
+    };
+    const loadMap = jest.fn(async (_scale: 'region' | 'continent') => REGION);
+    render(<PlayScreen session={session({ loadMap })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Região' }));
+    expect(loadMap).toHaveBeenCalledWith('region');
+    const cells = await screen.findAllByRole('gridcell', { name: /^Região: / });
+    expect(cells).toHaveLength(2);
+    expect(screen.getByText('Toque numa célula para ver o resumo.')).toBeInTheDocument();
+    fireEvent.click(cells[1]!);
+    expect(within(screen.getByRole('region', { name: 'Célula selecionada' })).getByText('Sem objetos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Região' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Local' }));
+    expect(screen.queryByRole('region', { name: 'Célula selecionada' })).toBeNull();
+    expect(screen.queryAllByRole('gridcell', { name: /^Região: / })).toHaveLength(0);
   });
 
   it('caverna e caminhada (spec 009 FR-012): descer pela entrada; o destino da caminhada aparece no mapa', () => {

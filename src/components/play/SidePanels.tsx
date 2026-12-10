@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Crosshair, Footprints, Hammer, Layers, Sprout, type LucideIcon } from 'lucide-react';
 import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile } from '@/lib/game-client/protocol';
-import { huntActions } from '@/lib/game-client/hunt-view';
+import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -133,6 +133,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   if (actions.length === 0) return null;
   return (
     <Group title="Caçar">
+      {huntAreaText(hunts) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{huntAreaText(hunts)}</p> : null}
       {actions.map((a) => (
         <Command
           key={a.creatureId}

@@ -317,3 +317,18 @@
 - Parede de madeira (sólida), Bancada (criação ×1,25 a até 1 m), Piso de madeira (troca o chão; custo 0,8) e Passagem (cava a rocha de baixo e liga os níveis). Parede e bancada se desmontam pela coleta da spec 010 (verbo "Desmontar"). Sem dono nem permissão até haver cidade (DEC-38, DEC-70).
 - Cliente: grupo "Construir" recolhido no menu do hexágono, com materiais e tempo; desenhos de paliçada, bancada e passagem; textura de tábuas; diário e Ações Ativas.
 - Achado: num hexágono que não aceita construção, o grupo mostrava quatro linhas desabilitadas e o menu rolava; agora some.
+
+## 2026-12-10 — Spec 012 concluída: zoom Região e Continente
+
+- Células de Região (raio 5) e Continente (raio 50) num ladrilhamento exato (fórmula de Sander Evers), no domínio e em SQL (`lod_cell`).
+- `lod_counts` (migração 020): quantos hexágonos de cada chão e objetos de cada tipo por célula e nível, mantidos por gatilhos de instrução em `hex_tiles`. A carga do mundo com os gatilhos leva 1,4× a sem eles; os contadores batem com a recontagem do zero.
+- `GET /v1/characters/:id/map?scale=region|continent`: as 217 células em volta, em 21 ms (Região) e 35 ms (Continente) de mediana no PGlite.
+- Cliente: seletor Local, Região e Continente sobre o mapa; célula com a cor do chão predominante, o objeto mais comum e o ícone de entrada; o resumo ao tocar.
+- Achados: tabelas de transição só no EXECUTE da própria função do gatilho; função SQL com subconsulta não é embutida (carga de 20 min); faixa de célula para usar a chave; cache por célula no adaptador de memória.
+
+## 2026-12-10 — Spec 013 concluída: caça por área
+
+- A área de caça é a célula de Região do personagem, no nível dele: a criatura está quando os biomas dela cobrem 10% da célula. Clareira na floresta mantém o lobo; mancha pequena não tem.
+- A caverna ganhou o Morcego da Caverna (carne crua; cai até a socos) e a Aranha da Caverna (seda de aranha). Conteúdo `alpha-7`.
+- O menu de caça diz a área ("Área: Floresta 70% · Colinas 23%"). Opções de caça em 6,3 ms de mediana.
+- Fecha a sequência 008 a 013 do estudo 21.

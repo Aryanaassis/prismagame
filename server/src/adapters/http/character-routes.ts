@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
 import type { CatalogBiome, CatalogObject, GameQueries } from '../../application/ports';
-import { listMyCharacters, viewCharacter, viewport } from '../../application/queries';
+import { listMyCharacters, lodMap, viewCharacter, viewport } from '../../application/queries';
 import type { ResolveJobDeps } from '../../application/resolve-job';
 import { startGather, type StartGatherDeps } from '../../application/start-gather';
 import { startBuild } from '../../application/start-build';
@@ -14,9 +14,10 @@ import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
 import { type CombatContent, movementRules, objectRules, type WorkbenchRule } from '../../domain/game-content';
 import type { Axial } from '../../domain/hex';
+import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, huntBody, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, huntBody, lodMapQuery, moveBody, skillLockBody, skillParams, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -88,6 +89,19 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
+  app.get<{ Params: CharacterParams; Querystring: { scale: LodScale } }>(
+    '/v1/characters/:characterId/map',
+    { schema: { params: characterParams, querystring: lodMapQuery } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await lodMap(deps.queries, { playerId: session.playerId, characterId: request.params.characterId, scale: request.query.scale });
+      if (!result.ok) return denied(reply, result.reason);
+      const { ok: _ok, ...body } = result;
+      return reply.send(body);
+    },
+  );
+
   app.post<{ Body: { name: string } }>('/v1/characters', { schema: { body: createCharacterBody } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
@@ -152,7 +166,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     if (!session) return reply;
     const result = await huntOptions({ ...deps.game, combat: deps.combat }, { playerId: session.playerId, characterId: request.params.characterId });
     if (!result.ok) return denied(reply, result.reason);
-    return reply.send({ biome: result.biome, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
+    return reply.send({ biome: result.biome, habitat: result.habitat, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
   });
 
   app.post<{ Params: CharacterParams; Body: { target: Axial; level?: Level } }>(

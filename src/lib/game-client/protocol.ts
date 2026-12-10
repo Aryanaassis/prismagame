@@ -95,6 +95,8 @@ export interface HuntOption {
 
 export interface HuntOptions {
   readonly biome: string;
+  /** Área de caça (spec 013): a parte de cada bioma na célula de Região, em ordem decrescente. */
+  readonly habitat?: ReadonlyArray<{ readonly biome: string; readonly share: number }>;
   readonly creatures: readonly HuntOption[];
   /** Quando a vida volta ao mínimo para caçar (null ou ausente: nada a esperar). O cliente lê de novo nessa hora. */
   readonly healthReadyAt?: number | null;
@@ -224,6 +226,25 @@ export interface CatalogStructure {
   readonly baseTimeMs: number;
   readonly gainChance: number;
   readonly gainAmount: number;
+}
+
+/** Mapa agregado (spec 012): escala, célula e o resumo do servidor. */
+export type LodScale = 'region' | 'continent';
+
+export interface LodCell {
+  readonly i: number;
+  readonly j: number;
+  readonly center: Axial;
+  readonly terrain: string;
+  readonly terrainShare: number;
+  readonly objects: Readonly<Record<string, number>>;
+}
+
+export interface LodMap {
+  readonly scale: LodScale;
+  readonly radius: number;
+  readonly level: Level;
+  readonly cells: readonly LodCell[];
 }
 
 export interface Catalog {

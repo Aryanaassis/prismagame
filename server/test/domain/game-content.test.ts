@@ -51,6 +51,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(ALPHA.creatures.map((c) => [c.id, c.biomes, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual([
       ['wild-boar', ['FOREST', 'PLAINS'], 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
       ['wolf-pup', ['FOREST'], 150, 60, 9, 20, ['wolf-pelt']],
+      // spec 013: as criaturas da caverna
+      ['cave-bat', ['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS'], 30, 25, 4, 0, ['raw-meat']],
+      ['cave-spider', ['CAVE_STONE', 'CAVE_FUNGUS'], 120, 50, 8, 10, ['spider-silk']],
     ]);
     const recipe = (id: string) => ALPHA.recipes.find((r) => r.id === id);
     expect(recipe('stone-spear')).toMatchObject({ inputs: { wood: 2, stone: 2 }, requiredToolTag: 'hammer' });
@@ -351,7 +354,8 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
 
   it('sem arma, os punhos não derrubam nem o Javali (40 de vida, 2 de dano, 15 golpes); a Lança abre a caçada', () => {
     const noSpear = ALPHA.recipes.filter((r) => r.id !== 'stone-spear');
-    expect(creaturesOut({ recipes: noSpear })).toEqual(['wild-boar', 'wolf-pup']);
+    // o Morcego da Caverna (25 de vida) cai a socos: é a entrada da caça na caverna (spec 013)
+    expect(creaturesOut({ recipes: noSpear })).toEqual(['wild-boar', 'wolf-pup', 'cave-spider']);
     expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual(['leather-jerkin']);
   });
 

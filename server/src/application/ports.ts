@@ -10,6 +10,7 @@ import type { InventoryStack } from '../domain/craft';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
+import type { Cell, CellCount } from '../domain/lod';
 import type { Level, Place } from '../domain/walk';
 import type { CharacterSkill } from '../domain/skills';
 import type { AuditEntry } from './admin-ports';
@@ -319,4 +320,8 @@ export interface GameQueries {
   getCharacter(characterId: string): Promise<CharacterView | null>;
   /** Hexágonos existentes do nível a até `radius` passos de `center`, ordenados por (q, r). */
   tilesInRadius(center: Axial, radius: number, level?: Level): Promise<TileView[]>;
+  /** Contagens (n > 0) das células pedidas de raio `radius`, no nível, ordenadas por (i, j, kind, key) (spec 012 FR-002). */
+  lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]>;
 }
+
+export interface LodCountRow extends Cell, CellCount {}

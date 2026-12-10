@@ -203,11 +203,36 @@ export interface HuntStartContext {
   readonly health: number;
   readonly healthMax: number;
   readonly attackSkill: number;
-  readonly biome: string;
+  /** Área de caça (spec 013 FR-001): a parte de cada bioma na célula de Região do personagem. */
+  readonly habitat: Habitat;
   readonly creature: HuntCreature;
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
   readonly itemWeights: Readonly<Record<string, number>>;
+}
+
+/** Parte de cada bioma (0 a 1) na área de caça. */
+export type Habitat = Readonly<Record<string, number>>;
+
+/** A criatura está na área quando os biomas dela cobrem ao menos 10% da célula (spec 013 FR-002, DEC-72 Q2). */
+export const HABITAT_MIN = 0.1;
+
+/** As partes a partir dos chãos dos hexágonos da área. */
+export function habitatOf(terrains: readonly string[]): Habitat {
+  const counts: Record<string, number> = {};
+  for (const t of terrains) counts[t] = (counts[t] ?? 0) + 1;
+  return Object.fromEntries(Object.entries(counts).map(([t, n]) => [t, n / terrains.length]));
+}
+
+/** O chão predominante da área (empate: o id menor); área vazia, ''. */
+export function predominant(habitat: Habitat): string {
+  const ranked = Object.entries(habitat).sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+  return ranked[0]?.[0] ?? '';
+}
+
+/** Soma das partes dos biomas da criatura, com folga para o arredondamento da divisão. */
+export function inHabitat(biomes: readonly string[], habitat: Habitat): boolean {
+  return biomes.reduce((sum, b) => sum + (habitat[b] ?? 0), 0) >= HABITAT_MIN - 1e-9;
 }
 
 /** Peso se todo o loot cair: checado no início, para a entrega nunca falhar por peso. */
@@ -215,10 +240,10 @@ export function worstLootWeight(loot: readonly LootEntry[], itemWeights: Readonl
   return loot.reduce((sum, l) => sum + (itemWeights[l.itemId] ?? 0) * l.quantity, 0);
 }
 
-/** Verificações: estado, criatura no bioma, vida mínima, peso do pior caso; duração pela skill de Combate (IMM-004). */
+/** Verificações: estado, criatura na área, vida mínima, peso do pior caso; duração pela skill de Combate (IMM-004). */
 export function validateHuntStart(ctx: HuntStartContext): HuntValidation {
   if (ctx.busyJobId !== null) return { ok: false, reason: 'BUSY' };
-  if (!ctx.creature.biomes.includes(ctx.biome)) return { ok: false, reason: 'CREATURE_NOT_HERE' };
+  if (!inHabitat(ctx.creature.biomes, ctx.habitat)) return { ok: false, reason: 'CREATURE_NOT_HERE' };
   if (ctx.health < minHuntHealth(ctx.healthMax)) return { ok: false, reason: 'TOO_WOUNDED' };
   const after = ctx.inventoryWeightCurrent + worstLootWeight(ctx.creature.loot, ctx.itemWeights);
   if (after > ctx.inventoryWeightMax) return { ok: false, reason: 'OVERWEIGHT' };

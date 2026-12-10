@@ -16,6 +16,9 @@ import {
   riskBand,
   simulateHunt,
   validateHuntStart,
+  HABITAT_MIN,
+  habitatOf,
+  predominant,
   type CreatureFighter,
   type HuntCreature,
   type HunterFighter,
@@ -158,7 +161,7 @@ describe('vida e início da caçada (Q5)', () => {
     health: 100,
     healthMax: 100,
     attackSkill: 100,
-    biome: 'FOREST',
+    habitat: { FOREST: 1 },
     creature: BOAR,
     inventoryWeightCurrent: 0,
     inventoryWeightMax: 30_000,
@@ -172,11 +175,23 @@ describe('vida e início da caçada (Q5)', () => {
 
   it.each([
     ['BUSY', { busyJobId: 'j1' }],
-    ['CREATURE_NOT_HERE', { biome: 'DESERT' }],
+    ['CREATURE_NOT_HERE', { habitat: { DESERT: 1 } }],
+    ['CREATURE_NOT_HERE', { habitat: { DESERT: 0.95, FOREST: 0.05 } }],
     ['TOO_WOUNDED', { health: 29 }],
     ['OVERWEIGHT', { inventoryWeightCurrent: 27_001 }],
   ] as const)('recusa %s', (reason, over) => {
     expect(validateHuntStart(ctx(over))).toEqual({ ok: false, reason });
+  });
+
+  it('área de caça (spec 013 FR-001, FR-002): partes por bioma; a criatura está se os biomas dela somam 10%', () => {
+    expect(HABITAT_MIN).toBe(0.1);
+    const terrains = [...Array(8).fill('FOREST'), 'PLAINS', 'PLAINS'];
+    expect(habitatOf(terrains)).toEqual({ FOREST: 0.8, PLAINS: 0.2 });
+    expect(habitatOf([])).toEqual({});
+    expect(predominant({ FOREST: 0.4, PLAINS: 0.4, WATER: 0.2 })).toBe('FOREST');
+    expect(predominant({})).toBe('');
+    // o javali vive em floresta e planície: 6% + 4% bastam
+    expect(validateHuntStart(ctx({ habitat: { DESERT: 0.9, FOREST: 0.06, PLAINS: 0.04 } })).ok).toBe(true);
   });
 
   it('pior caso de loot: todas as entradas; item sem peso conhecido conta 0', () => {

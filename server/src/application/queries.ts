@@ -4,6 +4,7 @@
  */
 import { COMBAT, healthAt, healthFullAt } from '../domain/combat';
 import type { Axial } from '../domain/hex';
+import { type Cell, type CellSummary, LOD_RADIUS, type LodScale, cellCenter, cellOf, cellsAround, summarizeCell } from '../domain/lod';
 import type { PlayerRole } from './identity-ports';
 import type { CharacterSummary, CharacterView, GameQueries, TileView } from './ports';
 
@@ -73,4 +74,37 @@ export async function adminRegion(
   if (actor.role !== 'admin') return { ok: false, reason: 'FORBIDDEN' };
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
   return { ok: true, center, radius, tiles: await queries.tilesInRadius(center, radius) };
+}
+
+/** Até quantas células da do personagem o mapa agregado alcança (spec 012 Q1): 217 células. */
+export const LOD_MAP_CELLS = 8;
+
+export interface LodCellView extends Cell, CellSummary {
+  readonly center: Axial;
+}
+
+/**
+ * Mapa agregado (spec 012 FR-003; Cap. II Art. 3): as células de Região ou Continente em volta da do personagem, no
+ * nível dele, com o chão predominante e os objetos. Célula sem hexágono (fora do mundo) fica de fora.
+ */
+export async function lodMap(
+  queries: GameQueries,
+  input: { playerId: string; characterId: string; scale: LodScale },
+): Promise<{ ok: true; scale: LodScale; radius: number; level: CharacterView['level']; cells: LodCellView[] } | Denied> {
+  const seen = await ownedCharacter(queries, input.playerId, input.characterId);
+  if (!seen.ok) return seen;
+  const radius = LOD_RADIUS[input.scale];
+  const { position, level } = seen.character;
+  const counts = await queries.lodCounts(level, radius, cellsAround(cellOf(position, radius), LOD_MAP_CELLS));
+  const byCell = new Map<string, { cell: Cell; rows: typeof counts }>();
+  for (const row of counts) {
+    const key = `${row.i},${row.j}`;
+    const entry = byCell.get(key) ?? { cell: { i: row.i, j: row.j }, rows: [] };
+    entry.rows.push(row);
+    byCell.set(key, entry);
+  }
+  const cells = [...byCell.values()]
+    .map(({ cell, rows }) => ({ ...cell, center: cellCenter(cell, radius), ...summarizeCell(rows) }))
+    .filter((c) => c.terrain !== null);
+  return { ok: true, scale: input.scale, radius, level, cells };
 }

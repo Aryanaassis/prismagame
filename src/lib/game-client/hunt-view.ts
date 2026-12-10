@@ -4,6 +4,7 @@
  */
 import type { Catalog, CharacterState, Health, HuntOptions, RiskBand } from './protocol';
 import { ERROR_MESSAGES, errorMessage, formatSeconds, skillLabel } from './view-model';
+import { biomeStyle } from './biomes';
 
 export const RISK_LABEL: Readonly<Record<RiskBand, string>> = { LOW: 'Risco baixo', MEDIUM: 'Risco médio', HIGH: 'Risco alto' };
 
@@ -66,6 +67,13 @@ export function huntActions(options: HuntOptions | null, character: CharacterSta
     if (busy) return { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY };
     return c.available ? { ...base, enabled: true } : { ...base, enabled: false, hint: errorMessage(c.reason ?? '') };
   });
+}
+
+/** "Área: Floresta 80% · Planície 15%": onde se caça (spec 013 FR-005), os dois biomas de maior parte. */
+export function huntAreaText(options: HuntOptions | null): string | null {
+  const top = (options?.habitat ?? []).slice(0, 2);
+  if (top.length === 0) return null;
+  return `Área: ${top.map((h) => `${biomeStyle(h.biome).name} ${Math.round(h.share * 100)}%`).join(' · ')}`;
 }
 
 export function creatureName(creatureId: unknown, catalog: Catalog | null): string {

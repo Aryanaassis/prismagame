@@ -97,6 +97,34 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       });
     });
 
+    it('zoom (spec 012 FR-002): contagens por célula e nível, mantidas a cada alteração', async () => {
+      const { queries, uow } = await factory(SEED);
+      const cell = { i: 0, j: 0 };
+      // os cinco hexágonos da semente caem na célula (0, 0) de Região e de Continente; a (1, 0) está vazia
+      expect(await queries.lodCounts(0, 5, [cell, { i: 1, j: 0 }])).toEqual([
+        { i: 0, j: 0, kind: 'T', key: 'FOREST', n: 2 },
+        { i: 0, j: 0, kind: 'T', key: 'HILLS', n: 2 },
+        { i: 0, j: 0, kind: 'T', key: 'PLAINS', n: 1 },
+      ]);
+      await uow.run(async (s) => {
+        await s.writeTileObject({ q: 0, r: 0 }, 0, { object: 'TREE', resources: { wood: 5 }, regrowsAt: null });
+        await s.writeTileObject({ q: 1, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: 99 });
+        await s.writeTileFloor({ q: 2, r: 0 }, 0, 'FLOOR_WOOD');
+      });
+      expect(await queries.lodCounts(0, 5, [cell])).toContainEqual({ i: 0, j: 0, kind: 'O', key: 'TREE', n: 1 });
+      await uow.run((s) => s.writeTileObject({ q: 0, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: 5 }));
+      // só a hora muda: os contadores ficam
+      await uow.run((s) => s.writeTileObject({ q: 1, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: 100 }));
+      expect(await queries.lodCounts(0, 50, [cell])).toEqual([
+        { i: 0, j: 0, kind: 'O', key: 'STUMP', n: 2 },
+        { i: 0, j: 0, kind: 'T', key: 'FLOOR_WOOD', n: 1 },
+        { i: 0, j: 0, kind: 'T', key: 'FOREST', n: 2 },
+        { i: 0, j: 0, kind: 'T', key: 'HILLS', n: 2 },
+      ]);
+      expect(await queries.lodCounts(-1, 5, [cell])).toEqual([]);
+      expect(await queries.lodCounts(0, 5, [])).toEqual([]);
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);

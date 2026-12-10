@@ -1,4 +1,4 @@
-import { formatWait, healthText, huntActions, huntCompletedText, RISK_LABEL } from '../hunt-view';
+import { formatWait, healthText, huntActions, huntAreaText, huntCompletedText, RISK_LABEL } from '../hunt-view';
 import { jobLabel, journalEntry } from '../journal';
 import type { Catalog, CharacterState, HuntOptions } from '../protocol';
 
@@ -24,6 +24,16 @@ const OPTIONS: HuntOptions = {
   ],
 };
 const event = (type: 'ACTION_STARTED' | 'ACTION_COMPLETED', payload: Record<string, unknown>) => ({ eventId: 1, type, characterId: 'c1', jobId: 'j', occurredAt: 0, payload });
+
+describe('área de caça (spec 013 FR-005)', () => {
+  it('os dois biomas de maior parte, com o nome do bioma; sem habitat (servidor antigo), nada', () => {
+    const habitat = [{ biome: 'FOREST', share: 0.8 }, { biome: 'PLAINS', share: 0.15 }, { biome: 'WATER', share: 0.05 }];
+    expect(huntAreaText({ biome: 'FOREST', habitat, creatures: [] })).toBe('Área: Floresta 80% · Planície 15%');
+    expect(huntAreaText({ biome: 'CAVE_STONE', habitat: [{ biome: 'CAVE_STONE', share: 1 }], creatures: [] })).toBe('Área: Caverna de Pedra 100%');
+    expect(huntAreaText({ biome: 'FOREST', creatures: [] })).toBeNull();
+    expect(huntAreaText(null)).toBeNull();
+  });
+});
 
 describe('hunt-view (spec 006 FR-012, FR-013)', () => {
   it('vida: cheia, regenerando com o tempo até encher, e parada na caçada', () => {

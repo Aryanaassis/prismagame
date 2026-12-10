@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -182,6 +182,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
 
   return {
     phase: fb.phase,
+    loadMap: useLoadMap(api, check, selected),
     characters,
     catalog: world.catalog,
     character: world.character,
@@ -195,6 +196,19 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
     ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),
     dismissError: () => setError(null),
   };
+}
+
+/** Mapa agregado (spec 012): leitura sob demanda, sem mexer no estado do jogo; falha vira null (e a mensagem). */
+function useLoadMap(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(
+    async (scale: LodScale): Promise<LodMap | null> => {
+      const id = selected.current;
+      if (!id) return null;
+      const result = await api.lodMap(id, scale);
+      return check(result) && result.ok ? result.data : null;
+    },
+    [api, check, selected],
+  );
 }
 
 type Command = (send: (id: string) => Promise<ApiResult<unknown>>) => Promise<void>;
