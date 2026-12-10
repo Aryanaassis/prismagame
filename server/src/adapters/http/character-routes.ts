@@ -10,6 +10,8 @@ import { type PortalWorld, startExplore } from '../../application/explore';
 import { startProspect } from '../../application/prospect';
 import type { ProspectRules } from '../../domain/prospect';
 import { startTerraform } from '../../application/terraform';
+import { startEnterDungeon, startLeaveDungeon } from '../../application/dungeon';
+import type { DungeonRules } from '../../domain/dungeon';
 import type { Terraform } from '../../domain/terraform';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
@@ -57,6 +59,8 @@ export interface CharacterRouteDeps {
   readonly prospecting?: ProspectRules;
   /** Terraformação (spec 017). */
   readonly terraforming?: readonly Terraform[];
+  /** Masmorras (spec 018). */
+  readonly dungeons?: DungeonRules;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -67,7 +71,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
 
@@ -171,6 +175,23 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
+
+  // masmorras (spec 018 FR-007): entrar por um portal; sair, sem corpo, na saída
+  const dungeonDeps = () => ({ ...deps.game, ...(deps.portals ? { portals: deps.portals } : {}), ...(deps.dungeons ? { dungeons: deps.dungeons } : {}) });
+  app.post<{ Params: CharacterParams; Body: { portalId: string } }>('/v1/characters/:characterId/actions/enter-dungeon', { schema: { params: characterParams, body: exploreBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await startEnterDungeon(dungeonDeps(), { playerId: session.playerId, characterId: request.params.characterId, portalId: request.body.portalId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+  });
+  app.post<{ Params: CharacterParams }>('/v1/characters/:characterId/actions/leave-dungeon', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await startLeaveDungeon(dungeonDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
+  });
 
   // terraformar o próprio hexágono (spec 017 FR-004): sem corpo, o alvo é a posição do personagem
   app.post<{ Params: CharacterParams }>('/v1/characters/:characterId/actions/terraform', { schema: { params: characterParams } }, async (request, reply) => {

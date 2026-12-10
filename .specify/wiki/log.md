@@ -368,3 +368,9 @@
 - `measure-world.mjs` aceita `MEASURE_DATABASE_URL`: viewport de raio 20 em 7,5 ms (mediana; 35,5 ms no PGlite), área de 40 m em 16,5 ms, A* 3,2 ms, carga do mundo em 61,7 s (specs 008 e 009).
 - Push dos 9 commits locais para `origin/main` feito com autorização do PO.
 
+## 2026-12-10 — Spec 018 concluída: masmorras instanciáveis
+
+- Decisão do PO (DEC-77): instanciáveis, não editáveis, tudo lá dentro temporário; o resto provisório (DEC-78). Conteúdo `alpha-12`, migração 024.
+- Cada entrada pela Ruína abre um nível próprio (−100 para baixo), gerado pela semente do job: disco de raio 8, paredes, pilares, 3 baús com minério e seda, aranhas e morcegos. Sair pela saída ou vencer o prazo de 2 h devolve o personagem à entrada e apaga o nível; o inventário sai com ele.
+- No PostgreSQL nativo, abrir leva 8,3 ms e fechar 5,9 ms.
+

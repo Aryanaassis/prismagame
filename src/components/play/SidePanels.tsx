@@ -7,6 +7,7 @@ import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
 import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-view';
 import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
+import type { DungeonOption } from '@/lib/game-client/dungeon-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -144,6 +145,22 @@ function ProspectCommand({ option, onProspect }: { option: ProspectOption | null
   );
 }
 
+/** Masmorra (spec 018 FR-007): entrar pelo portal de Ruína ao lado, ou sair na saída; tudo lá dentro é temporário. */
+function DungeonCommand({ option, onDungeon }: { option: DungeonOption | null; onDungeon(option: DungeonOption): void }) {
+  if (!option) return null;
+  return (
+    <Group title="Masmorra">
+      <Command
+        action={option}
+        icon={Layers}
+        meta={<Time value={option.time} />}
+        onRun={() => onDungeon(option)}
+      />
+      {option.kind === 'enter' ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">Instância só sua; o que acontecer lá dentro se desfaz.</p> : null}
+    </Group>
+  );
+}
+
 /** Terraformar o próprio hexágono (spec 017 FR-005): o custo de cada passo e quantos são; o progresso vem no diário. */
 function TerraformCommand({ option, onTerraform }: { option: TerraformOption | null; onTerraform(): void }) {
   if (!option) return null;
@@ -201,7 +218,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -220,6 +237,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onProspect?(): void;
   /** Terraformar o hexágono do personagem (spec 017). */
   onTerraform?(): void;
+  /** Entrar ou sair de uma masmorra (spec 018); null sem nada aqui. */
+  dungeon?: DungeonOption | null;
+  onDungeon?(option: DungeonOption): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -243,7 +263,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      <DungeonCommand option={dungeon} onDungeon={onDungeon} />
       <ExploreCommand option={explore} onExplore={onExplore} />
       <ProspectCommand option={prospect} onProspect={onProspect} />
       <TerraformCommand option={terraform} onTerraform={onTerraform} />

@@ -6,6 +6,7 @@ import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
 import { type Terraform, terraformErrors } from './terraform';
+import { type DungeonRules, dungeonErrors } from './dungeon';
 import { type PortalRules, portalErrors } from './portals';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
@@ -82,8 +83,8 @@ export interface BiomeContent {
   readonly objects?: ObjectDensities;
 }
 
-export type BiomeLayer = 'SURFACE' | 'CAVE' | 'BUILT';
-const LAYERS: readonly BiomeLayer[] = ['SURFACE', 'CAVE', 'BUILT'];
+export type BiomeLayer = 'SURFACE' | 'CAVE' | 'BUILT' | 'DUNGEON';
+const LAYERS: readonly BiomeLayer[] = ['SURFACE', 'CAVE', 'BUILT', 'DUNGEON'];
 
 /** Objeto sobre o chão de um hexágono (spec 008 FR-003; DEC-62). O estoque vira o estado do objeto no hexágono. */
 export interface ObjectContent {
@@ -138,6 +139,8 @@ export interface GameContent {
   readonly prospecting?: ProspectRules;
   /** Terraformação intencional (spec 017). */
   readonly terraforming?: readonly Terraform[];
+  /** Masmorras instanciáveis (spec 018). */
+  readonly dungeons?: DungeonRules;
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -195,6 +198,10 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...renewalErrors(c.objects));
   errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
   if (c.prospecting) errors.push(...prospectErrors(c.prospecting, { objects, skills, toolTags }));
+  if (c.dungeons) {
+    const refs = { kinds: new Set((c.portals?.kinds ?? []).map((k) => k.id)), biomes: new Set(c.biomes.map((b) => b.id)), objects: new Map(c.objects.map((o) => [o.id, o])) };
+    errors.push(...dungeonErrors(c.dungeons, refs));
+  }
   if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');

@@ -2,6 +2,7 @@
  * Portas da camada de aplicação (Clean Architecture: a aplicação define, os adaptadores implementam).
  * Ref: docs/central-system.md §4–§5.
  */
+import type { DungeonInstance } from '../domain/dungeon';
 import type { TileObjectState } from '../domain/object-life';
 import type { ActionJob, JobStatus } from '../domain/action-job';
 import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../domain/combat';
@@ -60,6 +61,14 @@ export interface TileObjectWrite {
 }
 
 /** Um hexágono com renascimento vencido (spec 010 FR-003); `occupied`: há personagem nele (FR-004). */
+/** Um hexágono novo de masmorra (spec 018 FR-003), com o estoque do objeto. */
+export interface DungeonTileWrite {
+  readonly coord: Axial;
+  readonly terrain: string;
+  readonly object: string | null;
+  readonly resources: Readonly<Record<string, number>>;
+}
+
 export interface DueRegrowth {
   readonly coord: Axial;
   readonly level: Level;
@@ -178,6 +187,16 @@ export interface GameStore {
   /** Contador do mundo (spec 015 FR-002), travado até o fim da transação; nunca gravado, 0. */
   lockWorldCounter(name: string): Promise<number>;
   setWorldCounter(name: string, value: number): Promise<void>;
+  /** Abre uma masmorra (spec 018 FR-003): a instância e os hexágonos do nível dela, que deve estar vazio. */
+  openDungeon(instance: DungeonInstance, tiles: readonly DungeonTileWrite[]): Promise<void>;
+  /** A instância do nível; nenhuma, null. */
+  findDungeon(level: number): Promise<DungeonInstance | null>;
+  /** Até `limit` instâncias vencidas em `now`, travadas (FR-005). */
+  lockExpiredDungeons(now: number, limit: number): Promise<DungeonInstance[]>;
+  /** Apaga a instância e os hexágonos do nível dela (DEC-77: tudo lá dentro é temporário). */
+  closeDungeon(instance: DungeonInstance): Promise<void>;
+  /** Os personagens no nível, com o job em curso (o fechamento os devolve à entrada). */
+  charactersAt(level: number): Promise<{ id: string; busyJobId: string | null }[]>;
   /** Troca o chão do hexágono (piso construído, spec 011); inexistente lança. */
   writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;

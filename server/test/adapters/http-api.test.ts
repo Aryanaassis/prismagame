@@ -84,6 +84,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     workbench: WORKBENCH,
     portals: PORTALS,
     prospecting: { object: 'ROCK', into: 'VEIN', baseChance: 0.25, budget: 5000, timeMs: 12_000, requiredToolTag: 'pickaxe', skillId: 'mining', gainChance: 0.3, gainAmount: 1 },
+    dungeons: { kinds: ['RUIN'], enterMs: 3000, ttlMs: 7_200_000, radius: 8, biome: 'DUNGEON', wallObject: 'DUNGEON_WALL', chestObject: 'DUNGEON_CHEST', exitObject: 'DUNGEON_EXIT', chests: 3, pillarChance: 0.12 },
     terraforming: [{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }],
     accounts: { identity, hasher: scryptHasher({ cost: 2 ** 10, blockSize: 8, parallelization: 1 }), tokens: sessionTokens, clock: world.clock, ids: world.ids },
     template: TEMPLATE,
@@ -574,6 +575,19 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const refused = await prospect({ target: { q: 1, r: 0 } });
     expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_PROSPECTABLE' }]);
     expect((await prospect({ at: { q: 1, r: 0 } })).statusCode).toBe(400);
+  });
+
+  it('masmorras (spec 018 FR-007): no catálogo; entrar sem portal, 422 NO_PORTAL; sair fora dela, 422 NOT_IN_DUNGEON; corpo inválido, 400', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app);
+    const headers = { authorization: bearer };
+    const { characterId } = (await request(app, { method: 'POST', url: '/v1/characters', headers, payload: { name: 'Aethelred' } })).json();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().dungeons).toEqual({ kinds: ['RUIN'], enterMs: 3000, ttlMs: 7_200_000, exitObject: 'DUNGEON_EXIT' });
+    const enter = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/enter-dungeon`, headers, payload: { portalId: 'P9.9' } });
+    expect([enter.statusCode, enter.json()]).toEqual([422, { error: 'NO_PORTAL' }]);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/enter-dungeon`, headers, payload: {} })).statusCode).toBe(400);
+    const leave = await request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/leave-dungeon`, headers });
+    expect([leave.statusCode, leave.json()]).toEqual([422, { error: 'NOT_IN_DUNGEON' }]);
   });
 
   it('terraformar (spec 017 FR-004): transições no catálogo; na Floresta, 422 NOT_TERRAFORMABLE', async () => {

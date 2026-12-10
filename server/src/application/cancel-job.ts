@@ -5,7 +5,7 @@
 import type { ActionJob } from '../domain/action-job';
 import type { GameStore } from './ports';
 
-export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS';
+export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS' | 'DUNGEON_CLOSED';
 
 export async function cancelJob(store: GameStore, job: ActionJob, now: number, reason: CancelReason): Promise<'CANCELLED'> {
   await store.finishJob(job.id, 'CANCELLED');

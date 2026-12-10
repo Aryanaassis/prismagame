@@ -16,7 +16,7 @@ export interface CharacterSkill {
 }
 
 /** 0 superfície, −1 caverna (spec 009). */
-export type Level = 0 | -1;
+export type Level = number;
 
 /** Um hexágono num nível. */
 export interface Place extends Axial {
@@ -283,6 +283,8 @@ export interface Catalog {
   readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };
   /** Prospecção (spec 015): o objeto que se examina, o tempo base, a ferramenta e a skill. Opcional: servidores anteriores não mandam. */
   readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
+  /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
+  readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
   /** Terraformação (spec 017): transições do chão, com o custo de cada passo. */
   readonly terraforming?: readonly {
     readonly id: string;

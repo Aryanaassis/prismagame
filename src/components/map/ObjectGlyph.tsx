@@ -65,6 +65,20 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <path d={`M${-0.2 * s},${0.05 * s} L${0.15 * s},${-0.03 * s}`} stroke="#7a5a3a" strokeWidth={1.5} fill="none" />
     </>
   ),
+  // masmorra (spec 018): bloco de cantaria, a saída com a luz de fora e o baú com tampa e fecho
+  DUNGEON_WALL: (s) => <rect x={-0.6 * s} y={-0.5 * s} width={1.2 * s} height={1 * s} rx={0.08 * s} fill="#3a3340" stroke="#1d1a21" strokeWidth={1.5} />,
+  DUNGEON_EXIT: (s) => (
+    <>
+      <path d={`M${-0.35 * s},${0.4 * s} V${-0.1 * s} A${0.35 * s},${0.35 * s} 0 0 1 ${0.35 * s},${-0.1 * s} V${0.4 * s} Z`} fill="#e9d9a6" stroke="#5a4a2a" strokeWidth={1.5} />
+    </>
+  ),
+  DUNGEON_CHEST: (s) => (
+    <>
+      <rect x={-0.4 * s} y={-0.2 * s} width={0.8 * s} height={0.5 * s} fill="#7a4e24" stroke="#3a2410" strokeWidth={1.5} />
+      <rect x={-0.4 * s} y={-0.34 * s} width={0.8 * s} height={0.16 * s} fill="#8f5c2c" stroke="#3a2410" strokeWidth={1.2} />
+      <rect x={-0.06 * s} y={-0.14 * s} width={0.12 * s} height={0.14 * s} fill="#d8b04a" />
+    </>
+  ),
   // boca escura com borda de pedra e degraus: dá para pisar (spec 009 FR-009)
   ENTRANCE: (s) => (
     <>

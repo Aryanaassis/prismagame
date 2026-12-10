@@ -1,3 +1,4 @@
+import type { DungeonInstance } from '../../domain/dungeon';
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { ArmorInstance, WeaponInstance } from '../../domain/combat';
@@ -9,7 +10,7 @@ import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
-import type { AreaTile, CharacterRecord, DueRegrowth, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
 import { type MemoryState, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
@@ -230,6 +231,43 @@ export class MemoryGameStore implements GameStore {
   async occupied(coord: Axial, level: Level): Promise<boolean> {
     this.beforeCall('occupied');
     return Object.values(this.state.characters).some((c) => c.level === level && c.position.q === coord.q && c.position.r === coord.r);
+  }
+
+  async openDungeon(instance: DungeonInstance, tiles: readonly DungeonTileWrite[]): Promise<void> {
+    this.beforeCall('openDungeon');
+    if (this.state.dungeons[instance.level]) throw new Error(`nível de masmorra ocupado: ${instance.level}`);
+    for (const t of tiles) this.state.tiles[tileKey(t.coord, instance.level)] = { coord: { ...t.coord }, level: instance.level, terrain: t.terrain, object: t.object, resources: { ...t.resources } };
+    this.state.dungeons[instance.level] = { ...instance, anchor: { ...instance.anchor } };
+  }
+
+  async findDungeon(level: number): Promise<DungeonInstance | null> {
+    this.beforeCall('findDungeon');
+    const found = this.state.dungeons[level];
+    return found ? { ...found, anchor: { ...found.anchor } } : null;
+  }
+
+  async lockExpiredDungeons(now: number, limit: number): Promise<DungeonInstance[]> {
+    this.beforeCall('lockExpiredDungeons');
+    return Object.values(this.state.dungeons)
+      .filter((d) => d.expiresAt <= now)
+      .sort((a, b) => a.expiresAt - b.expiresAt || b.level - a.level)
+      .slice(0, limit)
+      .map((d) => ({ ...d, anchor: { ...d.anchor } }));
+  }
+
+  async closeDungeon(instance: DungeonInstance): Promise<void> {
+    this.beforeCall('closeDungeon');
+    // a memória não enumera o mapa: o disco da instância diz quais hexágonos apagar
+    for (const coord of hexesInRadius(instance.anchor, instance.radius)) {
+      delete this.state.tiles[tileKey(coord, instance.level)];
+      delete this.state.regrowing[tileKey(coord, instance.level)];
+    }
+    delete this.state.dungeons[instance.level];
+  }
+
+  async charactersAt(level: number): Promise<{ id: string; busyJobId: string | null }[]> {
+    this.beforeCall('charactersAt');
+    return Object.values(this.state.characters).filter((c) => c.level === level).map((c) => ({ id: c.id, busyJobId: c.busyJobId }));
   }
 
   async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {

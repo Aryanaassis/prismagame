@@ -228,6 +228,8 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),
     terraform: () => command((id) => api.terraform(id)),
+    enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
+    leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

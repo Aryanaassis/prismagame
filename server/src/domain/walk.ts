@@ -7,7 +7,7 @@
 import { type Axial, hexDistance, hexNeighbors } from './hex';
 
 /** 0 = superfície, −1 = caverna (spec 008). */
-export type Level = 0 | -1;
+export type Level = number;
 
 export interface Place extends Axial {
   readonly level: Level;

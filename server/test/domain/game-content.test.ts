@@ -7,7 +7,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
     expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(30);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
-    expect(ALPHA.resources).toHaveLength(4);
+    // 4 coletáveis e os 2 dos baús da masmorra (spec 018)
+    expect(ALPHA.resources).toHaveLength(6);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
 
@@ -52,8 +53,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['wild-boar', ['FOREST', 'PLAINS'], 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
       ['wolf-pup', ['FOREST'], 150, 60, 9, 20, ['wolf-pelt']],
       // spec 013: as criaturas da caverna
-      ['cave-bat', ['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS'], 30, 25, 4, 0, ['raw-meat']],
-      ['cave-spider', ['CAVE_STONE', 'CAVE_FUNGUS'], 120, 50, 8, 10, ['spider-silk']],
+      // spec 018: também na masmorra
+      ['cave-bat', ['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS', 'DUNGEON'], 30, 25, 4, 0, ['raw-meat']],
+      ['cave-spider', ['CAVE_STONE', 'CAVE_FUNGUS', 'DUNGEON'], 120, 50, 8, 10, ['spider-silk']],
     ]);
     const recipe = (id: string) => ALPHA.recipes.find((r) => r.id === id);
     expect(recipe('stone-spear')).toMatchObject({ inputs: { wood: 2, stone: 2 }, requiredToolTag: 'hammer' });
@@ -90,6 +92,10 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['WALL_WOOD', true, { wood: 2 }],
       ['WORKBENCH', false, { wood: 2 }],
       ['PASSAGE', false, {}],
+      // spec 018: a masmorra; parede e saída sem estoque (não editável)
+      ['DUNGEON_WALL', true, {}],
+      ['DUNGEON_EXIT', false, {}],
+      ['DUNGEON_CHEST', false, { 'chest-ore': 2, 'chest-silk': 2 }],
     ]);
     // spec 010 FR-006 (DEC-68): verbo, esgotamento e renascimento
     const life = Object.fromEntries(ALPHA.objects.map((o) => [o.id, [o.verb, o.depletedInto, o.regrowth?.into, o.regrowth?.afterMs]]));
@@ -108,6 +114,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
       WORKBENCH: ['Desmontar', undefined, undefined, undefined],
       PASSAGE: [undefined, undefined, undefined, undefined],
+      DUNGEON_WALL: [undefined, undefined, undefined, undefined],
+      DUNGEON_EXIT: [undefined, undefined, undefined, undefined],
+      DUNGEON_CHEST: ['Abrir', undefined, undefined, undefined],
     });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
@@ -171,6 +180,11 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent({ ...ALPHA, prospecting: { ...ALPHA.prospecting!, object: 'NADA' } })).toEqual(['prospecção: objeto inexistente NADA']);
   });
 
+  it('masmorras da Alfa (spec 018 FR-001, DEC-78): Ruína, 2 h, raio 8, 3 baús', () => {
+    expect(ALPHA.dungeons).toEqual({ kinds: ['RUIN'], enterMs: 3000, ttlMs: 7_200_000, radius: 8, biome: 'DUNGEON', wallObject: 'DUNGEON_WALL', chestObject: 'DUNGEON_CHEST', exitObject: 'DUNGEON_EXIT', chests: 3, pillarChance: 0.12 });
+    expect(validateContent({ ...ALPHA, dungeons: { ...ALPHA.dungeons!, kinds: ['NADA'] } })).toEqual(['masmorras: tipo de portal inexistente NADA']);
+  });
+
   it('terraformação da Alfa (spec 017 FR-001, DEC-76): Reflorestar, 1.000 passos de 10 min e 10 Frutas', () => {
     expect(ALPHA.terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS', 'STEPPE', 'SAVANNA', 'WASTELAND', 'BADLANDS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }]);
     expect(validateContent({ ...ALPHA, terraforming: [{ ...ALPHA.terraforming![0]!, to: 'NADA' }] })).toEqual(['terraformação reforest: bioma inexistente NADA']);
@@ -185,7 +199,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
-    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD']);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'DUNGEON_WALL']);
   });
 
   it('SC-001: o mundo padrão tem os 30 biomas e 30–45% de água', () => {
@@ -206,7 +220,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const rules = movementRules(ALPHA.biomes);
     expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
     expect(rules.get('WATER')?.requiresVessel).toBe(true);
-    expect(rules.size).toBe(35);
+    expect(rules.size).toBe(36);
     expect(rules.get('FLOOR_WOOD')).toEqual({ requiresVessel: false, moveCost: 0.8 });
   });
 

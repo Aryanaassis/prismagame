@@ -547,6 +547,13 @@
       "title": "Masmorras instanciaveis e temporarias",
       "choice": "As masmorras sao instanciaveis e nao editaveis pelos jogadores; as construcoes la dentro sao temporarias, assim como tudo que ocorrer la.",
       "rationale": "Resposta do PO (2026-12-10) ao pedido de desenho das masmorras; o PO autorizou seguir com o resto em decisoes provisorias."
+    },
+    {
+      "id": "DEC-78",
+      "date": "2026-12-10",
+      "title": "Spec 018 (masmorras) com decisoes provisorias sobre a DEC-77",
+      "choice": "Ruina leva a masmorra; instancia do personagem; 2 h de prazo; o inventario sai com o personagem e o mundo de dentro some; disco de raio 8, paredes na borda, 12% de pilares, 3 baus; nivel -100 - (contador mod 30000).",
+      "rationale": "PO decidiu o essencial (DEC-77) e autorizou seguir ('autorizo tudo, prossiga', 2026-12-10); o resto e provisorio e revisavel."
     }
   ]
 }

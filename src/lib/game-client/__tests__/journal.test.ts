@@ -206,6 +206,13 @@ describe('prospecção no diário (spec 015 FR-005)', () => {
     expect(journalEntry(event({ payload: { terraform: 'reforest', progress: 42, steps: 1000, done: false, to: 'FOREST', at, skillGain: 0 } }), tf)?.text).toBe('Reflorestar: 42/1000');
     expect(journalEntry(event({ payload: { terraform: 'reforest', progress: 1000, steps: 1000, done: true, to: 'FOREST', at, skillGain: 0 } }), tf)?.text).toMatch(/^O hexágono virou .+!$/);
     expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'MISSING_INPUTS' } }), tf)?.text).toContain('faltaram materiais');
+    // spec 018: masmorra
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { dungeon: 'enter', portalId: 'P0.0', kind: 'RUIN', completesAt: 9 } }), tf)?.text).toBe('Começou: entrar na masmorra');
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { dungeon: 'leave', completesAt: 9 } }), tf)?.text).toBe('Começou: sair da masmorra');
+    expect(journalEntry(event({ payload: { dungeon: 'entered', level: -100, expiresAt: 9 } }), tf)).toMatchObject({ tone: 'success', text: expect.stringMatching(/^Entrou na masmorra/) });
+    expect(journalEntry(event({ payload: { dungeon: 'left', to: at } }), tf)?.text).toBe('Saiu da masmorra; ela se desfez');
+    expect(journalEntry(event({ payload: { dungeon: 'expired', to: at } }), tf)).toMatchObject({ tone: 'warning' });
+    expect(journalEntry(event({ type: 'ACTION_CANCELLED', payload: { reason: 'DUNGEON_CLOSED' } }), tf)?.text).toContain('a masmorra se desfez');
     expect(jobLabel({ jobId: 'j', type: 'PROSPECT', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 }, catalog)).toBe('Prospectando');
   });
 });

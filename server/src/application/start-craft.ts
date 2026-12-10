@@ -3,6 +3,7 @@
  * Os insumos saem na mesma transação que cria o job (Cap. IV Art. 1 Regra 2: recursos comprometidos ao iniciar), e o
  * job guarda a receita do início e o que saiu: termina com aquela receita e devolve exatamente aquilo (FR-010, FR-015).
  */
+import type { Level } from '../domain/walk';
 import type { ActionJob } from '../domain/action-job';
 import { workbenchDuration } from '../domain/build';
 import { type CraftRejection, validateCraftStart } from '../domain/craft';
@@ -76,7 +77,7 @@ async function createCraftJob(store: GameStore, deps: StartCraftDeps, input: Sta
 }
 
 /** Uma bancada a até 1 m, no nível do personagem (spec 011 FR-005). */
-async function nearWorkbench(store: GameStore, character: { position: { q: number; r: number }; level: 0 | -1 }, object: string): Promise<boolean> {
+async function nearWorkbench(store: GameStore, character: { position: { q: number; r: number }; level: Level }, object: string): Promise<boolean> {
   const area = await store.readArea(character.position, 1, [character.level]);
   return area.some((t) => t.object === object && hexDistance(character.position, t) <= 1);
 }

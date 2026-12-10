@@ -3,6 +3,7 @@
  * Os materiais saem na mesma transação que cria o job (Cap. IV Art. 1 Regra 2), e o job guarda a construção da hora
  * do início, o nível do alvo e o que saiu: a conclusão confere o lugar de novo e, se não serve, devolve aquilo.
  */
+import { isDungeonLevel } from '../domain/dungeon';
 import type { ActionJob } from '../domain/action-job';
 import { type BuildRejection, type BuildSite, type SiteRules, type StructureContent, validateBuildStart } from '../domain/build';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
@@ -73,6 +74,8 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
   const structure = deps.structures.get(input.structureId);
   if (!structure) return { ok: false, reason: 'UNKNOWN_STRUCTURE' };
+  // a masmorra não se edita (spec 018 FR-006, DEC-77): lá dentro, só objetos, que somem com ela
+  if (isDungeonLevel(character.level) && ('floor' in structure.places || structure.bothLevels)) return { ok: false, reason: 'UNBUILDABLE' };
 
   const inventory = await store.inventoryOf(character.id);
   const site = await readSite(store, structure, input.target, character.level);

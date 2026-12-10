@@ -16,6 +16,10 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   WALL_WOOD: 'Parede de madeira',
   WORKBENCH: 'Bancada',
   PASSAGE: 'Passagem',
+  // spec 018: a masmorra
+  DUNGEON_WALL: 'Parede da masmorra',
+  DUNGEON_EXIT: 'Saída da masmorra',
+  DUNGEON_CHEST: 'Baú',
 };
 
 /** Nome do objeto; um objeto desconhecido (conteúdo mais novo que o cliente) mostra o próprio id. */

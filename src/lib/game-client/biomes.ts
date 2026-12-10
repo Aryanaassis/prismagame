@@ -50,6 +50,8 @@ export const BIOMES: Readonly<Record<string, BiomeStyle>> = {
   CAVE_FUNGUS: { name: 'Caverna de Fungos', fill: '#7a5672', abbr: 'Kf' },
   // Piso construído (spec 011): troca o chão, anda-se mais rápido nele
   FLOOR_WOOD: { name: 'Piso de madeira', fill: '#8a6a45', abbr: 'Pm' },
+  // Chão das masmorras instanciáveis (spec 018)
+  DUNGEON: { name: 'Masmorra', fill: '#4a4150', abbr: 'Ms' },
 };
 
 const UNKNOWN_FILL = '#555555';

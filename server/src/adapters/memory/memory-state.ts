@@ -2,6 +2,7 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { DungeonInstance } from '../../domain/dungeon';
 import type { AttributeId, HealthSnapshot } from '../../domain/combat';
 import type { CreatureContent } from '../../domain/game-content';
 import type { InventoryStack } from '../../domain/craft';
@@ -85,6 +86,8 @@ export interface MemoryState {
   portalVisits: Record<string, number>;
   /** Contadores do mundo (spec 015 FR-002). */
   worldCounters: Record<string, number>;
+  /** Masmorras abertas, pelo nível (spec 018). */
+  dungeons: Record<string, DungeonInstance>;
 }
 
 export interface CharacterSeed {
@@ -128,7 +131,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {} };
+  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {} };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

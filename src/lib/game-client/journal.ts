@@ -32,6 +32,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   TARGET_BLOCKED: 'o lugar deixou de servir',
   NO_PORTAL: 'o portal se foi',
   MISSING_INPUTS: 'faltaram materiais',
+  DUNGEON_CLOSED: 'a masmorra se desfez',
   WORLD_REGENERATED: 'o mundo foi regenerado',
 };
 
@@ -70,6 +71,13 @@ function prospectedText(payload: GameEvent['payload']): Pick<JournalEntry, 'tone
   return payload.found === true ? { tone: 'success', text: `Achou um Veio!${gain}` } : { tone: 'info', text: `Prospectou: nada achado${gain}` };
 }
 
+/** Masmorra (spec 018 FR-007): entrou, saiu, ou o prazo venceu e ela se desfez. */
+function dungeonText(payload: GameEvent['payload']): Pick<JournalEntry, 'tone' | 'text'> {
+  if (payload.dungeon === 'entered') return { tone: 'success', text: 'Entrou na masmorra: ela se desfaz em 2 h ou quando você sair' };
+  if (payload.dungeon === 'left') return { tone: 'success', text: 'Saiu da masmorra; ela se desfez' };
+  return { tone: 'warning', text: 'A masmorra se desfez: você voltou à entrada' };
+}
+
 /** Passo de terraformação (spec 017 FR-005): o progresso do hexágono, ou o bioma novo no último passo. */
 function terraformedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
   const gain = gainText(payload.skillGain, typeof payload.skillId === 'string' ? payload.skillId : null);
@@ -95,6 +103,8 @@ function craftedText(payload: GameEvent['payload'], catalog: Catalog | null): Pi
 }
 
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
+  // antes da chegada: a saída da masmorra também diz para onde (`to`)
+  if (typeof payload.dungeon === 'string') return dungeonText(payload);
   if (isAxial(payload.to)) return { tone: 'success', text: `Chegou a ${coordText(payload.to)}` };
   if (typeof payload.creatureId === 'string') return huntCompletedText(payload, catalog);
   if (typeof payload.portalId === 'string') return exploredText(payload, catalog);
@@ -117,6 +127,8 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   if (isAxial(payload.to)) return `Começou: viagem para ${coordText(payload.to)}`;
   if (typeof payload.creatureId === 'string') return `Começou: caçar ${creatureName(payload.creatureId, catalog)}`;
   if (payload.prospect === true) return 'Começou: prospectar a rocha';
+  if (payload.dungeon === 'enter') return 'Começou: entrar na masmorra';
+  if (payload.dungeon === 'leave') return 'Começou: sair da masmorra';
   if (typeof payload.terraform === 'string') return `Começou: ${(catalog?.terraforming?.find((t) => t.id === payload.terraform)?.name ?? payload.terraform).toLowerCase()}`;
   if (typeof payload.portalId === 'string') return `Começou: explorar ${portalName(String(payload.kind), catalog)}`;
   if (typeof payload.structureId === 'string') return `Começou: construir ${structureName(payload.structureId, catalog)}`;

@@ -45,6 +45,8 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     explore: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     prospect: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     terraform: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    enterDungeon: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    leaveDungeon: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     hunts: jest.fn(() => ok({ biome: 'FOREST', creatures: [] })),
     ...overrides,
   };

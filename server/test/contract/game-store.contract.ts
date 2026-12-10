@@ -325,6 +325,39 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'PROSPECT', resourceId: null, status: 'RESOLVING' }));
     });
 
+    it('masmorra (spec 018): abre com os hexágonos, acha, lista as vencidas, diz quem está dentro e fecha apagando tudo', async () => {
+      const instance = { level: -100, characterId: C1, portalId: 'P3.-2', anchor: { q: 0, r: 0 }, radius: 1, openedAt: 1_000, expiresAt: 5_000 };
+      const tiles = [
+        { coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'PASSAGE', resources: {} },
+        { coord: { q: 1, r: 0 }, terrain: 'CAVE_STONE', object: 'TREE', resources: { wood: 2 } },
+      ];
+      await tx((s) => s.openDungeon(instance, tiles));
+      expect(await tx((s) => s.findDungeon(-100))).toEqual(instance);
+      expect(await tx((s) => s.findDungeon(-101))).toBeNull();
+      expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, -100))).toEqual({ coord: { q: 1, r: 0 }, terrain: 'CAVE_STONE', object: 'TREE', resources: { wood: 2 } });
+      await expect(tx((s) => s.openDungeon(instance, []))).rejects.toThrow();
+      await tx((s) => s.moveCharacter(C1, { q: 0, r: 0 }, -100));
+      expect(await tx((s) => s.charactersAt(-100))).toEqual([{ id: C1, busyJobId: null }]);
+      expect(await tx((s) => s.lockExpiredDungeons(4_999, 10))).toEqual([]);
+      expect(await tx((s) => s.lockExpiredDungeons(5_000, 10))).toEqual([instance]);
+      await tx((s) => s.writeTileObject({ q: 1, r: 0 }, -100, { object: 'STUMP', resources: {}, regrowsAt: 9_000 }));
+      await tx((s) => s.moveCharacter(C1, { q: 0, r: 0 }, 0));
+      await tx((s) => s.closeDungeon(instance));
+      expect(await tx((s) => s.findDungeon(-100))).toBeNull();
+      expect(await tx((s) => s.lockTile({ q: 1, r: 0 }, -100))).toBeNull();
+      expect(await tx((s) => s.lockDueRegrowths(10_000, 10))).toEqual([]);
+    });
+
+    it('jobs ENTER_DUNGEON (com o portal) e LEAVE_DUNGEON (só o alvo) (spec 018)', async () => {
+      const explore = { portalId: 'P3.-2', kind: { id: 'RUIN', name: 'Ruína', weight: 2, loot: [] } };
+      await tx((s) => s.insertJob(job({ type: 'ENTER_DUNGEON', resourceId: null, explore })));
+      expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'ENTER_DUNGEON', resourceId: null, explore, status: 'RESOLVING' }));
+      await tx((s) => s.finishJob(J1, 'DONE'));
+      const J2 = '00000000-0000-4000-8000-0000000000f2';
+      await tx((s) => s.insertJob(job({ id: J2, type: 'LEAVE_DUNGEON', resourceId: null })));
+      expect(await tx((s) => s.claimDueJob(J2, 1_000))).toEqual(job({ id: J2, type: 'LEAVE_DUNGEON', resourceId: null, status: 'RESOLVING' }));
+    });
+
     it('job TERRAFORM (spec 017 FR-002): só o alvo; o contador do hexágono cabe no nome', async () => {
       await tx((s) => s.insertJob(job({ type: 'TERRAFORM', resourceId: null })));
       expect(await tx((s) => s.claimDueJob(J1, 1_000))).toEqual(job({ type: 'TERRAFORM', resourceId: null, status: 'RESOLVING' }));

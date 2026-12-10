@@ -1,5 +1,5 @@
 {
-  "version": "alpha-11",
+  "version": "alpha-12",
   "skills": [
     {
       "id": "woodcutting",
@@ -172,6 +172,28 @@
       "yieldPerSkillPoint": 0,
       "gainChance": 0.3,
       "gainAmount": 1
+    },
+    {
+      "id": "chest-ore",
+      "itemId": "copper-ore",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 3000,
+      "yieldBase": 2,
+      "yieldPerSkillPoint": 0,
+      "gainChance": 0,
+      "gainAmount": 0
+    },
+    {
+      "id": "chest-silk",
+      "itemId": "spider-silk",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 3000,
+      "yieldBase": 2,
+      "yieldPerSkillPoint": 0,
+      "gainChance": 0,
+      "gainAmount": 0
     }
   ],
   "recipes": [
@@ -318,7 +340,8 @@
         "CAVE_STONE",
         "CAVE_ICE",
         "CAVE_CRYSTAL",
-        "CAVE_FUNGUS"
+        "CAVE_FUNGUS",
+        "DUNGEON"
       ],
       "skill": 30,
       "health": 25,
@@ -341,7 +364,8 @@
       "name": "Aranha da Caverna",
       "biomes": [
         "CAVE_STONE",
-        "CAVE_FUNGUS"
+        "CAVE_FUNGUS",
+        "DUNGEON"
       ],
       "skill": 120,
       "health": 50,
@@ -668,6 +692,13 @@
       "traversal": "LAND",
       "moveCost": 0.8,
       "layer": "BUILT"
+    },
+    {
+      "id": "DUNGEON",
+      "name": "Masmorra",
+      "traversal": "LAND",
+      "moveCost": 1.0,
+      "layer": "DUNGEON"
     }
   ],
   "objects": [
@@ -787,6 +818,28 @@
       "blocks": false,
       "stock": {},
       "linksLevels": true
+    },
+    {
+      "id": "DUNGEON_WALL",
+      "name": "Parede da masmorra",
+      "blocks": true,
+      "stock": {}
+    },
+    {
+      "id": "DUNGEON_EXIT",
+      "name": "Saída da masmorra",
+      "blocks": false,
+      "stock": {}
+    },
+    {
+      "id": "DUNGEON_CHEST",
+      "name": "Baú",
+      "blocks": false,
+      "stock": {
+        "chest-ore": 2,
+        "chest-silk": 2
+      },
+      "verb": "Abrir"
     }
   ],
   "structures": [
@@ -894,6 +947,20 @@
       "gainAmount": 1
     }
   ],
+  "dungeons": {
+    "kinds": [
+      "RUIN"
+    ],
+    "enterMs": 3000,
+    "ttlMs": 7200000,
+    "radius": 8,
+    "biome": "DUNGEON",
+    "wallObject": "DUNGEON_WALL",
+    "chestObject": "DUNGEON_CHEST",
+    "exitObject": "DUNGEON_EXIT",
+    "chests": 3,
+    "pillarChance": 0.12
+  },
   "portals": {
     "density": 0.06,
     "legMs": 300000,

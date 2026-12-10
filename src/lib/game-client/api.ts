@@ -60,6 +60,8 @@ export interface GameApi {
   /** Prospectar uma Rocha da caverna (spec 015 FR-003). */
   prospect(id: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   terraform(id: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  enterDungeon(id: string, portalId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  leaveDungeon(id: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Criaturas do hexágono onde o personagem está, com a faixa de risco (spec 006 FR-013). */
   hunts(id: string): Promise<ApiResult<HuntOptions>>;
   /** Mapa agregado (spec 012): células de Região ou Continente em volta do personagem. */
@@ -86,6 +88,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),
     prospect: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/prospect`, { target }),
     terraform: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/terraform`),
+    enterDungeon: (id, portalId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/enter-dungeon`, { portalId }),
+    leaveDungeon: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/leave-dungeon`),
     explore: (id, portalId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/explore`, { portalId }),
     hunts: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/hunts`),
     lodMap: (id, scale) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/map?scale=${scale}`),

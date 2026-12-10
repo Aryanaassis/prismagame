@@ -5,6 +5,7 @@ import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
 import type { Axial, CharacterState, Portal, Tile } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
+import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
@@ -85,6 +86,8 @@ function SidePanes(props: SidePanesProps) {
             onExplore={(id) => void session.explore(id)}
             onProspect={() => void session.prospect(current.coord)}
             onTerraform={() => void session.terraform()}
+            dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
+            onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
           />
         ) : (
           <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
@@ -137,11 +140,7 @@ function World(props: WorldProps) {
       aria-label="Mundo"
       className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg lg:min-h-0 border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
     >
-      {level === -1 ? (
-        <span data-testid="map-level" className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 font-headline text-xs text-amber-100">
-          Caverna
-        </span>
-      ) : null}
+      <LevelBadge level={level} />
       <ScaleSwitch scale={overview.scale} onChange={overview.setScale} />
       {overview.map ? (
         <OverviewMap map={overview.map} position={character.position} catalog={catalog} selected={overview.cell} onSelect={overview.setCell} homeKey={homeKey} />
@@ -239,5 +238,15 @@ export function PlayScreen({ session }: { session: GameSession }) {
       <ErrorBanner message={session.error} onDismiss={session.dismissError} />
       <PhaseBody session={session} />
     </main>
+  );
+}
+
+/** O nível fora da superfície: Caverna (spec 009) ou Masmorra (spec 018). */
+function LevelBadge({ level }: { level: number }) {
+  if (level !== -1 && !isDungeonLevel(level)) return null;
+  return (
+    <span data-testid="map-level" className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 font-headline text-xs text-amber-100">
+      {level === -1 ? 'Caverna' : 'Masmorra'}
+    </span>
   );
 }

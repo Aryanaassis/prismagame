@@ -16,7 +16,8 @@ import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
-import type { AreaTile, CharacterRecord, DueRegrowth, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { DungeonInstance } from '../../domain/dungeon';
+import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
@@ -406,6 +407,39 @@ export class PgGameStore implements GameStore {
     return rows.length > 0;
   }
 
+  async openDungeon(instance: DungeonInstance, tiles: readonly DungeonTileWrite[]): Promise<void> {
+    const d = instance;
+    await this.tx.query(
+      `INSERT INTO dungeon_instances (level, character_id, portal_id, anchor_q, anchor_r, radius, opened_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [d.level, d.characterId, d.portalId, d.anchor.q, d.anchor.r, d.radius, d.openedAt, d.expiresAt],
+    );
+    await this.tx.query(
+      `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources)
+       SELECT $1::smallint, * FROM unnest($2::int[], $3::int[], $4::text[], $5::text[], $6::jsonb[])`,
+      [d.level, tiles.map((t) => t.coord.q), tiles.map((t) => t.coord.r), tiles.map((t) => t.terrain), tiles.map((t) => t.object), tiles.map((t) => JSON.stringify(t.resources))],
+    );
+  }
+
+  async findDungeon(level: number): Promise<DungeonInstance | null> {
+    const { rows } = await this.tx.query<DungeonRow>(`${DUNGEON_SELECT} WHERE level = $1`, [level]);
+    return rows[0] ? toDungeon(rows[0]) : null;
+  }
+
+  async lockExpiredDungeons(now: number, limit: number): Promise<DungeonInstance[]> {
+    const { rows } = await this.tx.query<DungeonRow>(`${DUNGEON_SELECT} WHERE expires_at <= $1 ORDER BY expires_at, level DESC LIMIT $2 FOR UPDATE SKIP LOCKED`, [now, limit]);
+    return rows.map(toDungeon);
+  }
+
+  async closeDungeon(instance: DungeonInstance): Promise<void> {
+    await this.tx.query('DELETE FROM hex_tiles WHERE level = $1', [instance.level]);
+    await this.tx.query('DELETE FROM dungeon_instances WHERE level = $1', [instance.level]);
+  }
+
+  async charactersAt(level: number): Promise<{ id: string; busyJobId: string | null }[]> {
+    const { rows } = await this.tx.query<{ id: string; busy_job_id: string | null }>('SELECT id, busy_job_id FROM characters WHERE level = $1 ORDER BY id', [level]);
+    return rows.map((r) => ({ id: r.id, busyJobId: r.busy_job_id }));
+  }
+
   async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
     const { rows } = await this.tx.query('UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, terrain]);
     if (rows.length === 0) throw new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
@@ -460,3 +494,21 @@ export class PgGameStore implements GameStore {
     return rows.map((r) => (r.speed === null ? { tag: r.tag, quality: r.quality } : { tag: r.tag, quality: r.quality, speed: r.speed }));
   }
 }
+
+interface DungeonRow {
+  level: number;
+  character_id: string;
+  portal_id: string;
+  anchor_q: number;
+  anchor_r: number;
+  radius: number;
+  opened_at: string;
+  expires_at: string;
+}
+
+const DUNGEON_SELECT = 'SELECT level, character_id, portal_id, anchor_q, anchor_r, radius, opened_at, expires_at FROM dungeon_instances';
+
+function toDungeon(r: DungeonRow): DungeonInstance {
+  return { level: r.level, characterId: r.character_id, portalId: r.portal_id, anchor: { q: r.anchor_q, r: r.anchor_r }, radius: r.radius, openedAt: Number(r.opened_at), expiresAt: Number(r.expires_at) };
+}
+

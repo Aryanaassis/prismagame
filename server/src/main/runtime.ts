@@ -16,6 +16,7 @@ import type { AdminUnitOfWork } from '../application/admin-ports';
 import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
+import { closeExpiredDungeons } from '../application/dungeon';
 import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
@@ -69,7 +70,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}) };
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -92,6 +93,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     ...(portals ? { portals } : {}),
     ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}),
     ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}),
+    ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
@@ -144,6 +146,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     async () => {
       const report = await regrowObjects({ uow, clock, objects });
       if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
+      // as masmorras vencidas fecham no mesmo ritmo (spec 018 FR-005)
+      const dungeons = await closeExpiredDungeons({ uow, clock, ids });
+      if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
     },
     deps.regrowIntervalMs ?? 10_000,
     (error) => log.error({ err: error }, 'renascimento de objetos falhou'),

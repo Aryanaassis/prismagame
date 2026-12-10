@@ -43,6 +43,11 @@ describe('createGameApi', () => {
     await api.terraform('c/1');
     expect(calls[8]).toMatchObject({ url: '/v1/characters/c%2F1/actions/terraform', init: { method: 'POST' } });
     expect(calls[8]?.init?.body).toBeUndefined();
+    // spec 018: entrar e sair da masmorra
+    await api.enterDungeon('c/1', 'P0.0');
+    expect(calls[9]).toMatchObject({ url: '/v1/characters/c%2F1/actions/enter-dungeon', init: { method: 'POST', body: JSON.stringify({ portalId: 'P0.0' }) } });
+    await api.leaveDungeon('c/1');
+    expect(calls[10]).toMatchObject({ url: '/v1/characters/c%2F1/actions/leave-dungeon', init: { method: 'POST' } });
     expect(JSON.parse(String(calls[7]?.init?.body))).toEqual({ target: { q: 1, r: 0 } });
   });
 

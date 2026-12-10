@@ -15,6 +15,8 @@ import { completeBuild } from './complete-build';
 import { type PortalWorld, completeExplore } from './explore';
 import { completeProspect } from './prospect';
 import { completeTerraform } from './terraform';
+import { completeEnterDungeon, completeLeaveDungeon } from './dungeon';
+import type { DungeonRules } from '../domain/dungeon';
 import type { Terraform } from '../domain/terraform';
 import type { ProspectRules } from '../domain/prospect';
 import { scheduleSafely } from './scheduling';
@@ -45,6 +47,8 @@ export interface ResolveJobDeps {
   readonly prospectRng?: (jobId: string) => Rng;
   /** Transições da terraformação (spec 017). */
   readonly terraforming?: readonly Terraform[];
+  /** Masmorras (spec 018). */
+  readonly dungeons?: DungeonRules;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -69,6 +73,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
     if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}) });
+    if (job.type === 'ENTER_DUNGEON' || job.type === 'LEAVE_DUNGEON') return completeDungeonJob(store, job, character, now, deps);
     if (job.type === 'TERRAFORM') return completeTerraform(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.terraforming ? { list: deps.terraforming } : {}) });
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
@@ -213,3 +218,10 @@ async function completeHunt(store: GameStore, { job, character, now, rng }: Comp
   });
   return 'RESOLVED';
 }
+
+/** Entrar ou sair de uma masmorra (spec 018 FR-003, FR-004). */
+function completeDungeonJob(store: GameStore, job: ActionJob, character: CharacterRecord, now: number, deps: ResolveJobDeps): Promise<'RESOLVED' | 'CANCELLED'> {
+  const input = { job, character, now, book: deps.objects ?? NO_OBJECTS, ...(deps.portals ? { portals: deps.portals } : {}), ...(deps.dungeons ? { rules: deps.dungeons } : {}) };
+  return job.type === 'ENTER_DUNGEON' ? completeEnterDungeon(store, input) : completeLeaveDungeon(store, input);
+}
+
