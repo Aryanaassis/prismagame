@@ -708,6 +708,13 @@
       "title": "Escala do servidor em TypeScript: cache de sessao, viewport unificado e pool configuravel (spec 037, Fase III-9)",
       "choice": "Executa o passo 2 da DEC-79 atacando diretamente a contencao do pool PostgreSQL medida na spec 019: cache limitado de sessoes com invalidacao imediata, consulta unica para GET /viewport, PG_POOL_MAX configuravel e inscricao em lotes no load.mjs.",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; ataca o gargalo real medido (espera no pool) mantendo Clean Architecture e medicao antes x depois (DEC-80)."
+    },
+    {
+      "id": "DEC-101",
+      "date": "2026-12-11",
+      "title": "Servidor universal multi-core e multi-servidor (spec 038)",
+      "choice": "Adiciona barramento universal de eventos e controle (Local / IPC multi-core / Redis Pub/Sub multi-servidor), eleicao de lider via pg_try_advisory_lock para laços periodicos, papeis SERVER_ROLE (all|api|worker), replica de leitura DATABASE_READ_URL, cache de catalogo com invalidacao distribuida e launcher multi-core cluster.ts (WORKERS=auto|N).",
+      "rationale": "Ordem explicita do PO em 2026-12-11 para aproveitar paralelizacao maxima em varios processadores e varios servidores compartilhando o mesmo mundo."
     }
   ]
 }

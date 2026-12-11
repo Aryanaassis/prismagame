@@ -9,6 +9,8 @@ import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
+import { localClusterBus } from '../adapters/cluster/cluster-bus';
+import { LEADER_LOCK, type ClusterBus, type ControlMessage, type LeaderLock } from '../application/cluster-ports';
 import { attachEventGateway } from '../adapters/ws/event-gateway';
 import { authenticate, type AccountDeps } from '../application/accounts';
 import { resetPresence, setPresence } from '../application/presence';
@@ -52,6 +54,16 @@ export interface RuntimeDeps {
   readonly outboxIntervalMs: number;
   /** Renascimento dos objetos (spec 010 FR-003); padrão 10 s (DEC-68 Q6). */
   readonly regrowIntervalMs?: number;
+  /** Barramento universal de eventos e controle entre núcleos/servidores (spec 038 FR-001). */
+  readonly clusterBus?: ClusterBus;
+  /** Lock consultivo para eleição de líder dos laços periódicos (spec 038 FR-002). */
+  readonly leaderLock?: LeaderLock;
+  /** Papel do nó no cluster: `all` (padrão), `api` (sem laços periódicos) ou `worker`. */
+  readonly role?: 'all' | 'api' | 'worker';
+  /** Desligar em modo multi-nó para não derrubar presença de outros servidores (spec 038 FR-003). */
+  readonly resetPresenceOnBoot?: boolean;
+  /** Gancho opcional para invalidar caches locais ao receber mensagem de controle do cluster. */
+  readonly onControl?: (message: ControlMessage) => void;
   readonly logger: boolean;
 }
 
@@ -64,7 +76,9 @@ export interface Runtime {
 
 export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const { uow, clock, ids, rng } = deps;
-  await resetPresence({ uow });
+  if (deps.resetPresenceOnBoot !== false) await resetPresence({ uow });
+  const bus = deps.clusterBus ?? localClusterBus();
+  const ownsBus = !deps.clusterBus;
 
   // A caminhada rearma o job a cada passo e agenda o seguinte (spec 009 FR-004): a resolução precisa do agendador, que
   // por sua vez chama a resolução. A ligação é tardia, pelo objeto abaixo.
@@ -108,8 +122,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     // Uso legítimo do cliente fica muito abaixo de 20 req/s por IP (ações são serializadas pelo BUSY).
     requestRateLimiter,
     secureCookies: deps.secureCookies,
-    onSessionRevoked: (sessionId) => disconnectSession(sessionId),
-    onAccountErased: (playerId) => disconnectPlayer(playerId),
+    onSessionRevoked: (sessionId) => void bus.publishControl({ type: 'SESSION_REVOKED', sessionId }),
+    onAccountErased: (playerId) => void bus.publishControl({ type: 'ACCOUNT_ERASED', playerId }),
     trustedProxies: deps.trustedProxies,
     logger: deps.logger,
   });
@@ -133,50 +147,73 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   disconnectSession = gateway.disconnectSession;
   disconnectPlayer = gateway.disconnectPlayer;
 
-  const stopReconciler = startPeriodic(
-    async () => {
-      const report = await reconcileJobs(resolveDeps, { graceMs: deps.reconcileGraceMs, batchSize: 100 });
-      if (report.resolved + report.cancelled > 0) log.info({ report }, 'reconciliador resolveu jobs órfãos');
-    },
-    deps.reconcileIntervalMs,
-    (error) => log.error({ err: error }, 'reconciliador falhou'),
-  );
-  const stopRelay = startPeriodic(
-    () => relayOutbox({ uow, publisher: gateway.publisher, clock }, { batchSize: 200 }),
-    deps.outboxIntervalMs,
-    (error) => log.error({ err: error }, 'relay do outbox falhou'),
-  );
+  const unsubEvents = bus.onEvent((event) => gateway.publisher.publish(event));
+  const unsubControl = bus.onControl((msg) => {
+    if (msg.type === 'SESSION_REVOKED') disconnectSession(msg.sessionId);
+    else if (msg.type === 'ACCOUNT_ERASED') disconnectPlayer(msg.playerId);
+    deps.onControl?.(msg);
+  });
 
-  const stopRegrowth = startPeriodic(
-    async () => {
-      const report = await regrowObjects({ uow, clock, objects });
-      if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
-      // as masmorras vencidas fecham no mesmo ritmo (spec 018 FR-005)
-      const dungeons = await closeExpiredDungeons({ uow, clock, ids });
-      if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
-      // manutenção semanal de clãs (spec 022 I4): idempotente por semana UTC
-      const upkeep = await chargeClanUpkeep({ uow, clock, ids });
-      if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
-    },
-    deps.regrowIntervalMs ?? 10_000,
-    (error) => log.error({ err: error }, 'renascimento de objetos falhou'),
-  );
+  const guarded = (lockKey: number, fn: () => Promise<void>) =>
+    deps.leaderLock ? () => deps.leaderLock!.tryRun(lockKey, fn).then(() => undefined) : fn;
+  const runLoops = deps.role !== 'api';
+  const noopStop = () => Promise.resolve();
 
-  const stopRankings = startPeriodic(
-    async () => {
-      const report = await uow.run((s) => s.recalculateRankings(clock.now()));
-      if (report.characters > 0) log.info({ report }, 'rankings recalculados');
-    },
-    600_000,
-    (error) => log.error({ err: error }, 'recálculo de rankings falhou'),
-  );
+  const stopReconciler = runLoops
+    ? startPeriodic(
+        guarded(LEADER_LOCK.RECONCILER, async () => {
+          const report = await reconcileJobs(resolveDeps, { graceMs: deps.reconcileGraceMs, batchSize: 100 });
+          if (report.resolved + report.cancelled > 0) log.info({ report }, 'reconciliador resolveu jobs órfãos');
+        }),
+        deps.reconcileIntervalMs,
+        (error) => log.error({ err: error }, 'reconciliador falhou'),
+      )
+    : noopStop;
+  const stopRelay = runLoops
+    ? startPeriodic(
+        guarded(LEADER_LOCK.OUTBOX_RELAY, () =>
+          relayOutbox({ uow, publisher: { publish: (e) => bus.publishEvent(e) }, clock }, { batchSize: 200 }).then(() => undefined),
+        ),
+        deps.outboxIntervalMs,
+        (error) => log.error({ err: error }, 'relay do outbox falhou'),
+      )
+    : noopStop;
+
+  const stopRegrowth = runLoops
+    ? startPeriodic(
+        guarded(LEADER_LOCK.REGROWTH, async () => {
+          const report = await regrowObjects({ uow, clock, objects });
+          if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
+          const dungeons = await closeExpiredDungeons({ uow, clock, ids });
+          if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
+          const upkeep = await chargeClanUpkeep({ uow, clock, ids });
+          if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
+        }),
+        deps.regrowIntervalMs ?? 10_000,
+        (error) => log.error({ err: error }, 'renascimento de objetos falhou'),
+      )
+    : noopStop;
+
+  const stopRankings = runLoops
+    ? startPeriodic(
+        guarded(LEADER_LOCK.RANKINGS, async () => {
+          const report = await uow.run((s) => s.recalculateRankings(clock.now()));
+          if (report.characters > 0) log.info({ report }, 'rankings recalculados');
+        }),
+        600_000,
+        (error) => log.error({ err: error }, 'recálculo de rankings falhou'),
+      )
+    : noopStop;
 
   return {
     app,
     resolve,
     async stop() {
+      unsubEvents();
+      unsubControl();
       await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings()]);
       await gateway.close();
+      if (ownsBus) await bus.close();
       await app.close();
     },
   };

@@ -60,6 +60,7 @@ export class PgIdentityStore implements IdentityStore {
          FROM sessions s JOIN players p ON p.id = s.player_id
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > ${toTimestamp('$2')} AND p.status = 'active'`,
       [tokenHash, now],
+      'find_active_session_v1',
     );
     const row = rows[0];
     return row ? { sessionId: row.id, playerId: row.player_id, role: row.role, expiresAt: Number(row.expires_ms) } : null;
@@ -80,13 +81,13 @@ export class PgIdentityStore implements IdentityStore {
 }
 
 export class PgIdentityUnitOfWork implements IdentityUnitOfWork {
-  constructor(private readonly db: SqlDatabase) {}
+  constructor(private readonly db: SqlDatabase, private readonly readDb: SqlDatabase = db) {}
 
   run<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
     return this.db.transaction((tx) => work(new PgIdentityStore(tx)));
   }
 
   read<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
-    return readOnly(this.db, (tx) => work(new PgIdentityStore(tx)));
+    return readOnly(this.readDb, (tx) => work(new PgIdentityStore(tx)));
   }
 }

@@ -554,3 +554,8 @@
 - Implementado `CachedIdentityUnitOfWork` (teto 10.000 entradas, TTL configurável `SESSION_CACHE_TTL_MS`, invalidação imediata em logout/erase/setRole), `viewportSnapshot` unificado em 1 consulta SQL preparada com `LIMIT 100` antes das junções de clã, `PG_POOL_MAX` configurável e `ENROLL_BATCH` em `load.mjs`.
 - Medição antes × depois no PostgreSQL 16.6 nativo (2,31M hexes): 200 jog. 253 → 364 req/s (+44%), viewport p50 881 → 226 ms (3,9×), espera no pool p50 66 → 20 ms (3,2×); 400 jog. 134 → 313 req/s (2,3×), HTTP p95 9.111 → 2.816 ms (3,2×), 0 erros 5xx (antes 17), heap pico 273 → 120 MB (-56%).
 
+## 2026-12-11 — Spec 038 concluída: Servidor Universal Multi-Core e Multi-Servidor (DEC-101)
+
+- Criados `ClusterBus` (`localClusterBus`, `ipcClusterBus` e `redisClusterBus`), `pgAdvisoryLock` (eleição de líder sem SPOF para laços periódicos), `CachedGameQueries` (cache de catálogo com invalidação distribuída), suporte a `DATABASE_READ_URL`, `SERVER_ROLE=all|api|worker`, `WORKERS=auto|N` e launcher `server/src/main/cluster.ts`.
+- Medido em 4 workers paralelos no PostgreSQL 16.6 nativo: 100 jog. 227,5 req/s, HTTP p95 436 ms (-17% sobre 1 worker), `POST move` p95 174 ms, 2.295/2.295 eventos entregues entre processos com 0 timeouts e 0 erros 5xx.
+

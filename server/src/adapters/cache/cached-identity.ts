@@ -31,6 +31,21 @@ export class CachedIdentityUnitOfWork implements IdentityUnitOfWork {
     return this.cache.size;
   }
 
+  /** Invalidação remota via barramento de controle (spec 038 FR-001). */
+  invalidateSession(sessionId: string): void {
+    for (const [key, entry] of this.cache) {
+      if (entry.session.sessionId === sessionId) this.cache.delete(key);
+    }
+  }
+
+  invalidatePlayer(playerId: string): void {
+    this.evictPlayer(playerId);
+  }
+
+  invalidateAll(): void {
+    this.cache.clear();
+  }
+
   run<T>(work: (store: IdentityStore) => Promise<T>): Promise<T> {
     return this.inner.run((store) => work(this.wrapMutating(store)));
   }

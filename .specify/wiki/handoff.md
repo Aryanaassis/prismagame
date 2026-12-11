@@ -94,6 +94,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [035 Jornada Inaugural](../specs/035-jornada-inaugural/spec.md) | ✅ concluída (Fase III-7, DEC-98: 5 marcos orgânicos, pulsos de atenção no DesktopDock e guia dispensável) |
 | [036 Telas de Mundo](../specs/036-telas-mundo-ui/spec.md) | ✅ concluída (Fase III-8, DEC-99: abas Cidades e Mercado no Social, aba Guerra no Clã) |
 | [037 Escala do Servidor](../specs/037-escala-servidor/spec.md) | ✅ concluída (Fase III-9, DEC-100: cache de sessão, viewport unificado com prepared statement, PG_POOL_MAX e medição antes × depois até 400 jog.) |
+| [038 Servidor Universal](../specs/038-servidor-universal/spec.md) | ✅ concluída (DEC-101: barramento Local/IPC/Redis, pg_try_advisory_lock, SERVER_ROLE all/api/worker, réplica DATABASE_READ_URL, cache de catálogo e launcher cluster.ts multi-core) |
 
 ---
 

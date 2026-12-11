@@ -182,6 +182,7 @@ export class PgGameQueries implements GameQueries {
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius, level],
+        'tiles_in_radius_v1',
       );
       return rows.map(toTileView);
     });

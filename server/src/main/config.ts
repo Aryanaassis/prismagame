@@ -3,8 +3,14 @@
  * Segredos nunca têm default nem aparecem em mensagens de erro.
  */
 
+import { availableParallelism } from 'os';
+
+export type ServerRole = 'all' | 'api' | 'worker';
+
 export interface AppConfig {
   readonly databaseUrl: string;
+  /** Réplica de leitura PostgreSQL opcional (spec 038 FR-004); sem ela, lê no primário. */
+  readonly databaseReadUrl: string | null;
   readonly redisUrl: string;
   readonly host: string;
   readonly port: number;
@@ -22,6 +28,12 @@ export interface AppConfig {
   readonly pgPoolMax: number;
   /** TTL do cache de sessões em memória; 0 desliga (spec 037 FR-001/003). */
   readonly sessionCacheTtlMs: number;
+  /** Papel do nó no cluster (spec 038 FR-003): all, api (só HTTP/WS) ou worker (só jobs/laços). */
+  readonly serverRole: ServerRole;
+  /** Quantos processos worker lançar em cluster.ts (`auto` = todos os núcleos; padrão 1). */
+  readonly workers: number;
+  /** Concorrência do worker BullMQ por processo (padrão 16). */
+  readonly workerConcurrency: number;
 }
 
 export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; errors: string[] };
@@ -33,6 +45,24 @@ function intVar(env: NodeJS.ProcessEnv, name: string, fallback: number, errors: 
   if (!Number.isInteger(value) || value < min || value > max) {
     errors.push(`${name} deve ser inteiro entre ${min} e ${max}`);
     return fallback;
+  }
+  return value;
+}
+
+function parseRole(raw: string | undefined, errors: string[]): ServerRole {
+  if (!raw || raw === 'all') return 'all';
+  if (raw === 'api' || raw === 'worker') return raw;
+  errors.push('SERVER_ROLE deve ser all, api ou worker');
+  return 'all';
+}
+
+function parseWorkers(raw: string | undefined, errors: string[]): number {
+  if (!raw || raw === '') return 1;
+  if (raw === 'auto') return Math.max(1, availableParallelism());
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 64) {
+    errors.push('WORKERS deve ser "auto" ou inteiro entre 1 e 64');
+    return 1;
   }
   return value;
 }
@@ -55,6 +85,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ConfigResult {
 
   const config: AppConfig = {
     databaseUrl,
+    databaseReadUrl: env.DATABASE_READ_URL?.trim() || null,
     redisUrl,
     host: env.HOST || '0.0.0.0',
     port: intVar(env, 'PORT', 8080, errors, 1, 65_535),
@@ -68,6 +99,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): ConfigResult {
     regrowIntervalMs: intVar(env, 'REGROW_INTERVAL_MS', 10_000, errors),
     pgPoolMax: intVar(env, 'PG_POOL_MAX', 20, errors, 1, 200),
     sessionCacheTtlMs: intVar(env, 'SESSION_CACHE_TTL_MS', 5_000, errors, 0, 60_000),
+    serverRole: parseRole(env.SERVER_ROLE?.trim(), errors),
+    workers: parseWorkers(env.WORKERS?.trim(), errors),
+    workerConcurrency: intVar(env, 'WORKER_CONCURRENCY', 16, errors, 1, 128),
   };
   return errors.length > 0 ? { ok: false, errors } : { ok: true, config };
 }
