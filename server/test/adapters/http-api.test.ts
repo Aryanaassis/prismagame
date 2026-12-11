@@ -809,6 +809,20 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([abRes.statusCode, abRes.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
   });
 
+  it('Guerra de Clãs (spec 031 FR-004): exige sessão, lista guerras e valida pré-requisitos', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'guerra@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'General' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}/war` })).statusCode).toBe(401);
+    const list = await request(app, { method: 'GET', url: `/v1/characters/${cid}/war`, headers: h });
+    expect([list.statusCode, list.json()]).toEqual([200, { wars: [] }]);
+    const decl = await request(app, { method: 'POST', url: `/v1/characters/${cid}/war/declare`, headers: h, payload: { targetClanId: 'k2' } });
+    expect([decl.statusCode, decl.json()]).toEqual([422, { error: 'NOT_IN_CLAN' }]);
+    const tower = await request(app, { method: 'POST', url: `/v1/characters/${cid}/war/tower`, headers: h });
+    expect([tower.statusCode, tower.json()]).toEqual([422, { error: 'NOT_IN_CLAN' }]);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);

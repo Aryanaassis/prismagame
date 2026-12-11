@@ -77,6 +77,10 @@ export interface GameApi {
   pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
   claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
   abandonHex(id: string): Promise<ApiResult<undefined>>;
+  listWars(id: string): Promise<ApiResult<{ wars: readonly unknown[] }>>;
+  declareWar(id: string, targetClanId: string): Promise<ApiResult<unknown>>;
+  buildControlTower(id: string): Promise<ApiResult<unknown>>;
+  attackControlTower(id: string, target: Axial): Promise<ApiResult<{ damage: number; healthAfter: number; destroyed: boolean; pointsAwarded: number }>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -115,6 +119,10 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     pvpAttack: (id, targetCharacterId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/pvp/attack`, { targetCharacterId }),
     claimHex: (id, forClan) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/claim`, forClan ? { forClan: true } : {}),
     abandonHex: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/abandon`),
+    listWars: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/war`),
+    declareWar: (id, targetClanId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/declare`, { targetClanId }),
+    buildControlTower: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/tower`),
+    attackControlTower: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/attack-tower`, { target }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

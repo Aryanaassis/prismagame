@@ -22,6 +22,7 @@ import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
+import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
@@ -30,7 +31,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { attackTowerBody, buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -288,6 +289,41 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerMarketRoutes(app, deps);
   registerPvpRoutes(app, deps);
   registerTerritoryRoutes(app, deps);
+  registerWarRoutes(app, deps);
+}
+
+/** Guerra de clãs e Torres de Controle (spec 031 FR-004; Manifesto IV 4.3). */
+function registerWarRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  const wDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids });
+  app.get<{ Params: CharacterParams }>('/v1/characters/:characterId/war', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await listClanWars(wDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.send({ wars: result.wars });
+  });
+  app.post<{ Params: CharacterParams; Body: { targetClanId: string } }>('/v1/characters/:characterId/war/declare', { schema: { params: characterParams, body: declareWarBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await declareWar(wDeps(), { playerId: session.playerId, characterId: request.params.characterId, targetClanId: request.body.targetClanId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(201).send(result.war);
+  });
+  app.post<{ Params: CharacterParams }>('/v1/characters/:characterId/war/tower', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await buildControlTower(wDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.code(201).send(result.tower);
+  });
+  app.post<{ Params: CharacterParams; Body: { target: Axial } }>('/v1/characters/:characterId/war/attack-tower', { schema: { params: characterParams, body: attackTowerBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await attackControlTower(wDeps(), { playerId: session.playerId, characterId: request.params.characterId, target: request.body.target });
+    if (!result.ok) return denied(reply, result.reason);
+    const { ok: _ok, ...body } = result;
+    return reply.send(body);
+  });
 }
 
 /** Posse de hexágono (spec 030 FR-004; Manifesto IV 4.1). */

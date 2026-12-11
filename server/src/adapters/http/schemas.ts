@@ -119,6 +119,22 @@ export const claimTerritoryBody = {
   properties: { forClan: { type: 'boolean' } },
 } as const;
 
+/** Declarar guerra a outro clã (spec 031 FR-004). */
+export const declareWarBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['targetClanId'],
+  properties: { targetClanId: { type: 'string', minLength: 1, maxLength: 64 } },
+} as const;
+
+/** Atacar Torre de Controle inimiga (spec 031 FR-004). */
+export const attackTowerBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['target'],
+  properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

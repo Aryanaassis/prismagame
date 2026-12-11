@@ -504,3 +504,11 @@
 - Casos de uso `server/src/application/territory.ts` (`claimHex`, `abandonHex`, `collectLandTax`), proteção `TERRITORY_PROTECTED` em `start-build.ts` e rotas `POST /v1/characters/:id/territory/claim` e `/abandon`.
 - Cliente integrado (`api.ts`, `useGame.ts`, `view-model.ts`, `SidePanels.tsx`, `PlayScreen.tsx`) com grupo **Território** no menu do hexágono atual.
 - Evidência: `territory.test.ts` (6/6), `territory-flow.test.ts` (4/4), contrato Memória + PGlite (173/173), `http-api.test.ts` (51/51), cliente Jest (34/34 suítes, 259 testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (276 docs), `next build` verde, e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 031 concluída: guerra de clãs e Torres de Controle (Fase III-3; DEC-94)
+
+- Migração `037_clan_wars.sql` aplicada no `prismma_live`: tabelas `clan_wars`, `control_towers` e tipo `WAR` em `clan_treasury_ledger`.
+- Domínio puro `server/src/domain/war.ts` (4/4 testes TDD) + adaptadores `memory-wars.ts` e `pg-war-store.ts` + casos de uso `server/src/application/war.ts` (`declareWar`, `buildControlTower`, `attackControlTower`, `concludeWar`, `listClanWars`) e rotas `/war`, `/war/declare`, `/war/tower` e `/war/attack-tower`.
+- Cliente atualizado (`api.ts`, `view-model.ts`, `useGame.test.tsx`).
+- Evidência: `war.test.ts` (4/4), `war-flow.test.ts` (ciclo completo 50k → torre → destruição → conclusão → trégua 30 d), contrato Memória + PGlite (175/175), `http-api.test.ts` (52/52), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (278 docs) e prova ao vivo em `prismma_live` (`:8080`).

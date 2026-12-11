@@ -4,6 +4,7 @@
  */
 import type { LedgerEntry } from '../../domain/trade';
 import type { ClanState } from './memory-clans';
+import { emptyWarState, type WarState } from './memory-wars';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AttributeId, HealthSnapshot } from '../../domain/combat';
 import type { CreatureContent } from '../../domain/game-content';
@@ -80,6 +81,7 @@ export interface TileSeed extends TileState {
 
 export interface MemoryState {
   characters: Record<string, CharacterRow>;
+  wars: WarState;
   inventories: Record<string, Record<string, number>>;
   tiles: Record<string, TileSeed>;
   resources: Record<string, ResourceDefinition>;
@@ -164,7 +166,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
+  const state: MemoryState = { characters: {}, wars: emptyWarState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

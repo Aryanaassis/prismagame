@@ -659,6 +659,13 @@
       "title": "Posse de hexagono e Imposto Semanal (spec 030, Fase III-2, provisoria)",
       "choice": "Regras provisorias sob DEC-65 para a Lei da Terra (Manifesto IV 3.2 e 4.1): (1) custo de reivindicacao de 200 moedas pelo livro-razao (sumidouro tax, motivo LAND_CLAIM), apenas em terreno LAND na superficie e a distancia > 5 hexes do nascimento; (2) limites de 5 hexagonos por personagem e 25 por cla (para cla exige permissao TREASURY); (3) imposto semanal segue a formula canonica ceil((50 + ValorRecursos/1000 + ValorMelhorias*0.1) * (1 + TaxaPrefeitura/100)) pelo livro-razao (LAND_TAX), liberando a terra em caso de saldo insuficiente.",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; base politica obrigatoria para Guerra de Clas (III-3) e Cidades/Prefeito (III-4), com constantes reversiveis."
+    },
+    {
+      "id": "DEC-94",
+      "date": "2026-12-11",
+      "title": "Guerra de clas e Torres de Controle (spec 031, Fase III-3, provisoria)",
+      "choice": "Regras provisorias sob DEC-65 para o Manifesto IV 4.3: (1) declaracao debita 50.000 moedas da tesouraria do cla (permissao DIPLOMACY, extrato WAR) de qualquer lugar ate existirem capitais (III-4); (2) aviso previo de 24 h, duracao de 7 dias e tregua de 30 dias para o perdedor (canonicos); (3) Torre de Controle custa 500 moedas da tesouraria (permissao TREASURY) em hexagono do cla, nasce com 500 de vida e vale 1.000 pontos ao ser destruida (tick de 2 s, alcance <= 1), liberando a posse do hexagono.",
+      "rationale": "PO concordou com as recomendacoes em 2026-12-11; constantes da torre sao reversiveis e o nucleo segue o Manifesto IV 4.3."
     }
   ]
 }

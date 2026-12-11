@@ -87,6 +87,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [028 cockpit desktop](../specs/028-cockpit-desktop/spec.md) | ✅ concluída (DEC-91: mapa 100% full-bleed no desktop, HUD flutuante medieval, atalhos e tooltip de hover) |
 | [029 PvP Lei da Espada](../specs/029-pvp-lei-da-espada/spec.md) | ✅ concluída (Fase III-1, DEC-92: PvP direto 2 s, Protocolo de Prioridade 50%, Santuário, proteção de novato e saque de 10% pelo livro-razão) |
 | [030 Posse de Hexágono](../specs/030-posse-de-hexagono/spec.md) | ✅ concluída (Fase III-2, DEC-93: reivindicar/abandonar hexágono, proteção de construção e imposto semanal canônico do Manifesto IV 3.2) |
+| [031 Guerra de Clãs](../specs/031-guerra-de-clas/spec.md) | ✅ concluída (Fase III-3, DEC-94: declaração 50k, 24 h warmup, 7 d ativa, Torres de Controle e trégua de 30 d) |
 
 ---
 

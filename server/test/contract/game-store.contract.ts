@@ -742,6 +742,30 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.countOwnedTiles({ characterId: C1 }))).toBe(0);
     });
 
+    it('Guerra de Clãs e Torres (spec 031): persiste guerra, placar, trégua e torre de controle', async () => {
+      const K1 = uuid(701);
+      const K2 = uuid(702);
+      const W1 = uuid(710);
+      await tx(async (s) => {
+        await s.insertClan({ id: K1, name: 'Orla', tag: 'ORL', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'orla', nameSkeleton: 'orla' });
+        await s.insertClan({ id: K2, name: 'Serra', tag: 'SER', founderId: C2, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'serra', nameSkeleton: 'serra' });
+        await s.insertWar({ id: W1, attackerClanId: K1, defenderClanId: K2, declaredAt: 1000, startsAt: 2000, endsAt: 3000, scoreAttacker: 0, scoreDefender: 0, status: 'WARMUP', winnerClanId: null, truceUntil: 0 });
+        await s.putControlTower({ coord: { q: 0, r: 0 }, clanId: K2, health: 500, maxHealth: 500, value: 1000, builtAt: 1000 });
+      });
+      expect((await tx((s) => s.findActiveWarBetween(K1, K2)))?.id).toBe(W1);
+      expect((await tx((s) => s.lockControlTower({ q: 0, r: 0 })))?.health).toBe(500);
+      await tx(async (s) => {
+        await s.updateControlTowerHealth({ q: 0, r: 0 }, 400);
+        await s.addWarScore(W1, 'attacker', 1000);
+        await s.finishWar(W1, K1, 99_000);
+        await s.deleteControlTower({ q: 0, r: 0 });
+      });
+      expect((await tx((s) => s.findWar(W1)))?.scoreAttacker).toBe(1000);
+      expect(await tx((s) => s.hasActiveTruce(K2, 50_000))).toBe(true);
+      expect(await tx((s) => s.hasActiveTruce(K1, 50_000))).toBe(false);
+      expect(await tx((s) => s.lockControlTower({ q: 0, r: 0 }))).toBeNull();
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

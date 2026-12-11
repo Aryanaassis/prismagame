@@ -13,6 +13,8 @@ import type { TileObjectState } from '../../domain/object-life';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
+import type { ClanWar, ControlTower } from '../../domain/war';
+import * as wars from './memory-wars';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
@@ -181,6 +183,18 @@ export class MemoryGameStore implements GameStore {
     }
     return count;
   }
+
+  insertWar = async (w: ClanWar) => { this.beforeCall('insertWar'); wars.insertWar(this.state.wars, w); };
+  findWar = async (id: string) => { this.beforeCall('findWar'); return wars.findWar(this.state.wars, id); };
+  findActiveWarBetween = async (a: string, b: string) => { this.beforeCall('findActiveWarBetween'); return wars.findActiveWarBetween(this.state.wars, a, b); };
+  hasActiveTruce = async (id: string, now: number) => { this.beforeCall('hasActiveTruce'); return wars.hasActiveTruce(this.state.wars, id, now); };
+  listWarsOf = async (id: string) => { this.beforeCall('listWarsOf'); return wars.listWarsOf(this.state.wars, id); };
+  addWarScore = async (id: string, s: 'attacker' | 'defender', p: number) => { this.beforeCall('addWarScore'); wars.addWarScore(this.state.wars, id, s, p); };
+  finishWar = async (id: string, w: string | null, t: number) => { this.beforeCall('finishWar'); wars.finishWar(this.state.wars, id, w, t); };
+  putControlTower = async (t: ControlTower) => { this.beforeCall('putControlTower'); wars.putControlTower(this.state.wars, t); };
+  lockControlTower = async (c: Axial) => { this.beforeCall('lockControlTower'); return wars.lockControlTower(this.state.wars, c); };
+  updateControlTowerHealth = async (c: Axial, h: number) => { this.beforeCall('updateControlTowerHealth'); wars.updateControlTowerHealth(this.state.wars, c, h); };
+  deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {
     this.beforeCall('claimDueJob');

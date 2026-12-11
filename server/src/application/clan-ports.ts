@@ -56,7 +56,7 @@ export interface ClanCircular {
 /** Lançamento do extrato da tesouraria do clã (spec 022 I4). */
 export interface ClanTreasuryEntry {
   readonly id: number;
-  readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP';
+  readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP' | 'WAR';
   readonly delta: number;
   readonly characterId: string | null;
   readonly characterName: string;

@@ -10,6 +10,7 @@ import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
 import type { LedgerEntry } from '../domain/trade';
 import type { TileOwner } from '../domain/territory';
+import type { ClanWar, ControlTower } from '../domain/war';
 import type { ClanQueries, ClanStore } from './clan-ports';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
@@ -174,6 +175,18 @@ export interface GameStore extends ClanStore {
   setTileOwner(coord: Axial, owner: TileOwner | null, claimedAt: number, taxWeek: number): Promise<void>;
   /** Conta quantos hexágonos pertencem a um personagem ou clã (spec 030 FR-003). */
   countOwnedTiles(who: { readonly characterId?: string; readonly clanId?: string }): Promise<number>;
+  /** Guerra de clãs e Torres de Controle (spec 031 FR-003; Manifesto IV 4.3). */
+  insertWar(war: ClanWar): Promise<void>;
+  findWar(warId: string): Promise<ClanWar | null>;
+  findActiveWarBetween(clanA: string, clanB: string): Promise<ClanWar | null>;
+  hasActiveTruce(clanId: string, now: number): Promise<boolean>;
+  listWarsOf(clanId: string): Promise<ClanWar[]>;
+  addWarScore(warId: string, side: 'attacker' | 'defender', points: number): Promise<void>;
+  finishWar(warId: string, winnerClanId: string | null, truceUntil: number): Promise<void>;
+  putControlTower(tower: ControlTower): Promise<void>;
+  lockControlTower(coord: Axial): Promise<ControlTower | null>;
+  updateControlTowerHealth(coord: Axial, health: number): Promise<void>;
+  deleteControlTower(coord: Axial): Promise<void>;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */

@@ -19,6 +19,8 @@ import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
+import type { ClanWar, ControlTower } from '../../domain/war';
+import * as pgWars from './pg-war-store';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -362,6 +364,18 @@ export class PgGameStore implements GameStore {
     }
     return 0;
   }
+
+  insertWar = (w: ClanWar) => pgWars.insertWar(this.tx, w);
+  findWar = (id: string) => pgWars.findWar(this.tx, id);
+  findActiveWarBetween = (a: string, b: string) => pgWars.findActiveWarBetween(this.tx, a, b);
+  hasActiveTruce = (id: string, now: number) => pgWars.hasActiveTruce(this.tx, id, now);
+  listWarsOf = (id: string) => pgWars.listWarsOf(this.tx, id);
+  addWarScore = (id: string, s: 'attacker' | 'defender', p: number) => pgWars.addWarScore(this.tx, id, s, p);
+  finishWar = (id: string, w: string | null, t: number) => pgWars.finishWar(this.tx, id, w, t);
+  putControlTower = (t: ControlTower) => pgWars.putControlTower(this.tx, t);
+  lockControlTower = (c: Axial) => pgWars.lockControlTower(this.tx, c);
+  updateControlTowerHealth = (c: Axial, h: number) => pgWars.updateControlTowerHealth(this.tx, c, h);
+  deleteControlTower = (c: Axial) => pgWars.deleteControlTower(this.tx, c);
 
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {
