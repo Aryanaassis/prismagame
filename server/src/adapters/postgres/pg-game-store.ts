@@ -18,6 +18,7 @@ import type { AuditEntry } from '../../application/admin-ports';
 import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
 import type { Axial } from '../../domain/hex';
+import type { TileOwner } from '../../domain/territory';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -127,12 +128,28 @@ export class PgGameStore implements GameStore {
   }
 
   async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
-    const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number>; sanctuary: boolean }>(
-      'SELECT terrain_type, object_id, resources, sanctuary FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
+    const { rows } = await this.tx.query<{
+      terrain_type: string;
+      object_id: string | null;
+      resources: Record<string, number>;
+      sanctuary: boolean;
+      owner_character_id: string | null;
+      owner_clan_id: string | null;
+    }>(
+      'SELECT terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
       [coord.q, coord.r, level],
     );
     const row = rows[0];
-    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, ...(row.sanctuary ? { sanctuary: true } : {}), resources: row.resources } : null;
+    if (!row) return null;
+    const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
+    return {
+      coord: { q: coord.q, r: coord.r },
+      terrain: row.terrain_type,
+      object: row.object_id,
+      ...(row.sanctuary ? { sanctuary: true } : {}),
+      ...(owner ? { owner } : {}),
+      resources: row.resources,
+    };
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
@@ -322,6 +339,28 @@ export class PgGameStore implements GameStore {
   async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
     const { rows } = await this.tx.query('UPDATE hex_tiles SET sanctuary = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, sanctuary]);
     if (rows.length === 0) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
+  }
+
+  async setTileOwner(coord: Axial, owner: TileOwner | null, claimedAt: number, taxWeek: number): Promise<void> {
+    const charId = owner?.characterId ?? null;
+    const clanId = owner?.clanId ?? null;
+    const { rows } = await this.tx.query(
+      'UPDATE hex_tiles SET owner_character_id = $3, owner_clan_id = $4, claimed_at = $5, last_tax_week = $6 WHERE level = 0 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
+      [coord.q, coord.r, charId, clanId, owner ? claimedAt : 0, owner ? taxWeek : 0],
+    );
+    if (rows.length === 0) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
+  }
+
+  async countOwnedTiles(who: { readonly characterId?: string; readonly clanId?: string }): Promise<number> {
+    if (who.characterId) {
+      const { rows } = await this.tx.query<{ c: string }>('SELECT COUNT(*)::text AS c FROM hex_tiles WHERE owner_character_id = $1', [who.characterId]);
+      return Number(rows[0]?.c ?? 0);
+    }
+    if (who.clanId) {
+      const { rows } = await this.tx.query<{ c: string }>('SELECT COUNT(*)::text AS c FROM hex_tiles WHERE owner_clan_id = $1', [who.clanId]);
+      return Number(rows[0]?.c ?? 0);
+    }
+    return 0;
   }
 
 

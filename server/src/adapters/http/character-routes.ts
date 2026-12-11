@@ -21,6 +21,7 @@ import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
+import { abandonHex, claimHex } from '../../application/territory';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
@@ -29,7 +30,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -286,6 +287,35 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   );
   registerMarketRoutes(app, deps);
   registerPvpRoutes(app, deps);
+  registerTerritoryRoutes(app, deps);
+}
+
+/** Posse de hexágono (spec 030 FR-004; Manifesto IV 4.1). */
+function registerTerritoryRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  const biomes = movementRules(deps.biomes);
+  const tDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, biomes, spawn: deps.template.spawn });
+  app.post<{ Params: CharacterParams; Body?: { forClan?: boolean } }>(
+    '/v1/characters/:characterId/territory/claim',
+    { schema: { params: characterParams, body: claimTerritoryBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await claimHex(tDeps(), { playerId: session.playerId, characterId: request.params.characterId, forClan: Boolean(request.body?.forClan) });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.send({ owner: result.owner, cost: result.cost });
+    },
+  );
+  app.post<{ Params: CharacterParams }>(
+    '/v1/characters/:characterId/territory/abandon',
+    { schema: { params: characterParams } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await abandonHex(tDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(204).send();
+    },
+  );
 }
 
 /** Ataque PvP direto em tempo real (spec 029 FR-006; Manifesto IV Art. 1). */

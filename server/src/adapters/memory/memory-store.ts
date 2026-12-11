@@ -12,6 +12,7 @@ import type { TileState } from '../../domain/gather';
 import type { TileObjectState } from '../../domain/object-life';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import { type Axial, hexesInRadius } from '../../domain/hex';
+import type { TileOwner } from '../../domain/territory';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
@@ -108,8 +109,9 @@ export class MemoryGameStore implements GameStore {
   private tileAt(coord: Axial, level: Level): TileState | null {
     const tile = this.state.tiles[tileKey(coord, level)];
     if (!tile) return null;
-    const { level: _level, sanctuary, ...state } = tile;
-    return { ...state, object: tile.object ?? null, ...(sanctuary ? { sanctuary: true } : {}) };
+    const { level: _level, sanctuary, owner, ...state } = tile;
+    const hasOwner = owner && (owner.characterId || owner.clanId);
+    return { ...state, object: tile.object ?? null, ...(sanctuary ? { sanctuary: true } : {}), ...(hasOwner ? { owner } : {}) };
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
@@ -155,6 +157,29 @@ export class MemoryGameStore implements GameStore {
     const tile = this.state.tiles[key];
     if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
     this.state.tiles[key] = { ...tile, sanctuary };
+  }
+
+  async setTileOwner(coord: Axial, owner: TileOwner | null, _claimedAt: number, _taxWeek: number): Promise<void> {
+    this.beforeCall('setTileOwner');
+    const key = tileKey(coord, 0);
+    const tile = this.state.tiles[key];
+    if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
+    if (owner && (owner.characterId || owner.clanId)) {
+      this.state.tiles[key] = { ...tile, owner };
+    } else {
+      const { owner: _removed, ...rest } = tile;
+      this.state.tiles[key] = rest;
+    }
+  }
+
+  async countOwnedTiles(who: { readonly characterId?: string; readonly clanId?: string }): Promise<number> {
+    this.beforeCall('countOwnedTiles');
+    let count = 0;
+    for (const tile of Object.values(this.state.tiles)) {
+      if (who.characterId && tile.owner?.characterId === who.characterId) count++;
+      else if (who.clanId && tile.owner?.clanId === who.clanId) count++;
+    }
+    return count;
   }
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {

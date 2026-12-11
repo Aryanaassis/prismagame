@@ -75,6 +75,8 @@ export interface GameApi {
   characterRankings(page: number): Promise<ApiResult<{ entries: readonly CharacterRankingData[]; total: number }>>;
   marketQuotes(id: string, merchantId: string): Promise<ApiResult<MarketQuotesData>>;
   pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
+  claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
+  abandonHex(id: string): Promise<ApiResult<undefined>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -111,6 +113,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     characterRankings: (page) => call(fetchImpl, 'GET', `/v1/rankings/characters?page=${page}`),
     marketQuotes: (id, merchantId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/markets/${c(merchantId)}`),
     pvpAttack: (id, targetCharacterId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/pvp/attack`, { targetCharacterId }),
+    claimHex: (id, forClan) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/claim`, forClan ? { forClan: true } : {}),
+    abandonHex: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/abandon`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

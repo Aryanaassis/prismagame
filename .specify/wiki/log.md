@@ -495,3 +495,12 @@
 - Domínio puro `server/src/domain/pvp.ts` (13/13 testes TDD) + caso de uso `server/src/application/pvp.ts` (travamento determinístico sem deadlock, Protocolo de Prioridade Art. 1.4 Regras 1–2 devolvendo `floor(qty / 2)` dos insumos comprometidos, derrota com 1 de vida, retorno ao spawn e transferência de 10% das moedas pelo livro-razão) + rota `POST /v1/characters/:characterId/pvp/attack`.
 - Cliente integrado (`protocol.ts`, `api.ts`, `useGame.ts`, `journal.ts`, `view-model.ts`, `SidePanels.tsx`, `PlayScreen.tsx`): grupo **Combate PvP** no menu do hexágono com bloqueio para mesmo clã, Aliados e distância > 1 m, além de narração no Diário.
 - Evidência: `pvp.test.ts` (13/13), `pvp-flow.test.ts` (5/5), contrato Memória + PGlite (171/171), `http-api.test.ts` (50/50), cliente Jest (242+ testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS, `next build` verde, e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 030 concluída: posse de hexágono e imposto semanal (Fase III-2; DEC-93)
+
+- Migração `036_hex_ownership.sql` aplicada no `prismma_live`: `hex_tiles.owner_character_id`, `owner_clan_id`, `claimed_at`, `last_tax_week` (com índices parciais enxutos) e motivos `LAND_CLAIM` e `LAND_TAX` em `coin_ledger`.
+- Domínio puro `server/src/domain/territory.ts` (6/6 testes TDD: fórmula canônica do Imposto Semanal do Manifesto IV 3.2, limites 5/25, zona de nascimento, água/caverna e proteção `canModifyTile`).
+- Casos de uso `server/src/application/territory.ts` (`claimHex`, `abandonHex`, `collectLandTax`), proteção `TERRITORY_PROTECTED` em `start-build.ts` e rotas `POST /v1/characters/:id/territory/claim` e `/abandon`.
+- Cliente integrado (`api.ts`, `useGame.ts`, `view-model.ts`, `SidePanels.tsx`, `PlayScreen.tsx`) com grupo **Território** no menu do hexágono atual.
+- Evidência: `territory.test.ts` (6/6), `territory-flow.test.ts` (4/4), contrato Memória + PGlite (173/173), `http-api.test.ts` (51/51), cliente Jest (34/34 suítes, 259 testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (276 docs), `next build` verde, e prova ao vivo em `prismma_live` (`:8080`).

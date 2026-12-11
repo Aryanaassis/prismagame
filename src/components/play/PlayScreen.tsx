@@ -146,6 +146,8 @@ function TileActions({ session, character, current, now }: { session: GameSessio
       onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
       pvpTargets={targets}
       onAttack={(targetId) => void session.pvpAttack(targetId)}
+      onClaim={() => void session.claimHex(false)}
+      onAbandon={() => void session.abandonHex()}
     />
   );
 }

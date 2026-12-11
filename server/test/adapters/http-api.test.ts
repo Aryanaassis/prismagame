@@ -797,6 +797,18 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([miss.statusCode, miss.json()]).toEqual([404, { error: 'TARGET_NOT_FOUND' }]);
   });
 
+  it('Posse de hexágono (spec 030 FR-004): exige sessão e recusa zona de nascimento / sem posse', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'terra@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Colono' } })).json().characterId;
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/territory/claim`, payload: {} })).statusCode).toBe(401);
+    const spawnRes = await request(app, { method: 'POST', url: `/v1/characters/${cid}/territory/claim`, headers: h, payload: {} });
+    expect([spawnRes.statusCode, spawnRes.json()]).toEqual([422, { error: 'TOO_CLOSE_TO_SPAWN' }]);
+    const abRes = await request(app, { method: 'POST', url: `/v1/characters/${cid}/territory/abandon`, headers: h });
+    expect([abRes.statusCode, abRes.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);

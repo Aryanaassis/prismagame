@@ -254,6 +254,8 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     terraform: () => command((id) => api.terraform(id)),
     trade: (request: TradeRequest) => command((id) => api.trade(id, request)),
     pvpAttack: (targetCharacterId: string) => command((id) => api.pvpAttack(id, targetCharacterId)),
+    claimHex: (forClan?: boolean) => command((id) => api.claimHex(id, forClan)),
+    abandonHex: () => command((id) => api.abandonHex(id)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),

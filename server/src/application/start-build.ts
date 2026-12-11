@@ -4,6 +4,7 @@
  * do início, o nível do alvo e o que saiu: a conclusão confere o lugar de novo e, se não serve, devolve aquilo.
  */
 import { isDungeonLevel } from '../domain/dungeon';
+import { canModifyTile } from '../domain/territory';
 import type { ActionJob } from '../domain/action-job';
 import { type BuildRejection, type BuildSite, type SiteRules, type StructureContent, validateBuildStart } from '../domain/build';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
@@ -34,7 +35,7 @@ export interface StartBuildInput {
   readonly target: Axial;
 }
 
-export type StartBuildRejection = BuildRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_STRUCTURE';
+export type StartBuildRejection = BuildRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_STRUCTURE' | 'TERRITORY_PROTECTED';
 export type StartBuildResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: StartBuildRejection };
 
 export function siteRules(content: SiteContent): SiteRules {
@@ -78,6 +79,11 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   if (isDungeonLevel(character.level) && ('floor' in structure.places || structure.bothLevels)) return { ok: false, reason: 'UNBUILDABLE' };
 
   const inventory = await store.inventoryOf(character.id);
+  const targetTile = await store.lockTile(input.target, character.level);
+  if (targetTile?.owner) {
+    const clanId = (await store.membershipOf(character.id))?.clanId ?? null;
+    if (!canModifyTile(targetTile.owner, character.id, clanId)) return { ok: false, reason: 'TERRITORY_PROTECTED' };
+  }
   const site = await readSite(store, structure, input.target, character.level);
   const distance = hexDistance(character.position, input.target);
   const validation = validateBuildStart({ character: { ...character, inventory }, structure, distance, site, rules: siteRules(deps) });

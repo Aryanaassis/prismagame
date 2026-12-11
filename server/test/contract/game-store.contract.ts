@@ -732,6 +732,16 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await expect(tx((s) => s.setTileSanctuary({ q: 99, r: 99 }, true))).rejects.toThrow(/inexistente/);
     });
 
+    it('Território (spec 030): setTileOwner e countOwnedTiles persistem, contam e limpam posse', async () => {
+      expect(await tx((s) => s.countOwnedTiles({ characterId: C1 }))).toBe(0);
+      await tx((s) => s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 5000, 1));
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.owner).toEqual({ characterId: C1, clanId: null });
+      expect(await tx((s) => s.countOwnedTiles({ characterId: C1 }))).toBe(1);
+      await tx((s) => s.setTileOwner({ q: 0, r: 0 }, null, 0, 0));
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.owner).toBeUndefined();
+      expect(await tx((s) => s.countOwnedTiles({ characterId: C1 }))).toBe(0);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

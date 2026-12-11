@@ -112,6 +112,13 @@ export const pvpAttackBody = {
   properties: { targetCharacterId: { type: 'string', minLength: 1, maxLength: 64 } },
 } as const;
 
+/** Reivindicar hexágono (spec 030 FR-004). */
+export const claimTerritoryBody = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { forClan: { type: 'boolean' } },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

@@ -652,6 +652,13 @@
       "title": "PvP direto e Protocolo de Prioridade (spec 029, Fase III-1, provisoria)",
       "choice": "Regras provisorias sob DEC-65 para o PvP da Lei da Espada (Manifesto IV Art. 1): (1) mundo sem Santuario padrao (DEC-38/42), com coluna hex_tiles.sanctuary pronta para prefeitos (III-4); (2) protecao de novato para soma de skills < 50.0 (500 decimos) ou distancia <= 5 hexes do nascimento; (3) derrota em PvP deixa 1 de vida, realoca ao nascimento e transfere 10% das moedas soltas (floor) ao vencedor via livro-razao (sem destruir itens); (4) recarga de 2.000 ms (Art. 1.2), alcance <= 1 hex no mesmo nivel, bloqueando mesmo cla e Aliados; (5) interrupcao de job devolve floor(qty / 2) dos insumos comprometidos (Art. 1.4 Regra 2).",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; todas as constantes acima sao reversiveis e parametrizaveis sem afetar o esquema canonico."
+    },
+    {
+      "id": "DEC-93",
+      "date": "2026-12-11",
+      "title": "Posse de hexagono e Imposto Semanal (spec 030, Fase III-2, provisoria)",
+      "choice": "Regras provisorias sob DEC-65 para a Lei da Terra (Manifesto IV 3.2 e 4.1): (1) custo de reivindicacao de 200 moedas pelo livro-razao (sumidouro tax, motivo LAND_CLAIM), apenas em terreno LAND na superficie e a distancia > 5 hexes do nascimento; (2) limites de 5 hexagonos por personagem e 25 por cla (para cla exige permissao TREASURY); (3) imposto semanal segue a formula canonica ceil((50 + ValorRecursos/1000 + ValorMelhorias*0.1) * (1 + TaxaPrefeitura/100)) pelo livro-razao (LAND_TAX), liberando a terra em caso de saldo insuficiente.",
+      "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; base politica obrigatoria para Guerra de Clas (III-3) e Cidades/Prefeito (III-4), com constantes reversiveis."
     }
   ]
 }

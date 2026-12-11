@@ -9,6 +9,7 @@ import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from 
 import type { RecipeDefinition, ResourceDefinition } from '../domain/content';
 import type { InventoryStack } from '../domain/craft';
 import type { LedgerEntry } from '../domain/trade';
+import type { TileOwner } from '../domain/territory';
 import type { ClanQueries, ClanStore } from './clan-ports';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
@@ -169,6 +170,10 @@ export interface GameStore extends ClanStore {
   setLastPvpAt(characterId: string, at: number): Promise<void>;
   /** Liga ou desliga o estado de Santuário num hexágono (spec 029; Manifesto IV 1.4 Regra 3). */
   setTileSanctuary(coord: Axial, sanctuary: boolean, level?: Level): Promise<void>;
+  /** Define ou limpa o dono de um hexágono na superfície (spec 030; Manifesto IV 4.1). */
+  setTileOwner(coord: Axial, owner: TileOwner | null, claimedAt: number, taxWeek: number): Promise<void>;
+  /** Conta quantos hexágonos pertencem a um personagem ou clã (spec 030 FR-003). */
+  countOwnedTiles(who: { readonly characterId?: string; readonly clanId?: string }): Promise<number>;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */

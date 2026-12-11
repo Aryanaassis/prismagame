@@ -3,6 +3,7 @@
  * Ref: Manifesto Cap. II Art. 2 (Fluxo de Ação, exemplo canônico "Minerar Ferro").
  */
 import type { ResourceDefinition } from './content';
+import type { TileOwner } from './territory';
 import { GATHER_SPEED, type ToolInstance, bestToolQuality } from './quality';
 import { type Axial, hexDistance, sameHex } from './hex';
 import type { Rng } from './random';
@@ -26,6 +27,8 @@ export interface TileState {
   readonly object?: string | null;
   /** Hexágono sob estado de Santuário (spec 029; Manifesto IV 1.4 Regra 3). */
   readonly sanctuary?: boolean;
+  /** Posse de terra por personagem ou clã (spec 030; Manifesto IV 4.1). */
+  readonly owner?: TileOwner;
   readonly resources: Readonly<Record<string, number>>;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Coins, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Coins, Crosshair, Flag, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
@@ -265,7 +265,17 @@ function PvpCommands({ targets, tile, character, onAttack }: { targets: readonly
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined }: {
+function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean; level: Level; onClaim(): void; onAbandon(): void }) {
+  if (!here || level !== 0) return null;
+  return (
+    <Group title="Território">
+      <Command action={{ label: 'Reivindicar terra (200 moedas)', target: 'Reivindicar terra (200 moedas)', enabled: true }} icon={Flag} onRun={onClaim} />
+      <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} />
+    </Group>
+  );
+}
+
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -293,6 +303,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Outros personagens visíveis neste hexágono (spec 029 FR-007). */
   pvpTargets?: readonly VisibleCharacterData[];
   onAttack?(targetId: string): void;
+  /** Reivindicar ou abandonar o hexágono atual (spec 030 FR-005). */
+  onClaim?(): void;
+  onAbandon?(): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -326,6 +339,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} />
+      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );
 }
