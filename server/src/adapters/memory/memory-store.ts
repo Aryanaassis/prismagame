@@ -16,6 +16,7 @@ import type { TileOwner } from '../../domain/territory';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as wars from './memory-wars';
 import { createMemoryCityStore } from './memory-cities';
+import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
@@ -196,6 +197,7 @@ export class MemoryGameStore implements GameStore {
   lockControlTower = async (c: Axial) => { this.beforeCall('lockControlTower'); return wars.lockControlTower(this.state.wars, c); };
   updateControlTowerHealth = async (c: Axial, h: number) => { this.beforeCall('updateControlTowerHealth'); wars.updateControlTowerHealth(this.state.wars, c, h); };
   get cities() { this.beforeCall('cities'); return createMemoryCityStore(this.state, () => undefined); }
+  get p2pMarket() { this.beforeCall('p2pMarket'); return createMemoryP2pMarketStore(this.state.p2pMarket); }
   deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {

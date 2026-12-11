@@ -86,6 +86,10 @@ export interface GameApi {
   runForMayor(id: string, cityId: string): Promise<ApiResult<{ cycle: number }>>;
   voteMayor(id: string, cityId: string, candidateId: string): Promise<ApiResult<undefined>>;
   setCityPolicy(id: string, cityId: string, policy: { landTaxPct: number; marketTaxPct: number; sanctuary: boolean }): Promise<ApiResult<undefined>>;
+  listCityOrders(id: string, cityId: string): Promise<ApiResult<{ orders: readonly unknown[] }>>;
+  postSellOrder(id: string, cityId: string, order: { itemId: string; quality: string; quantity: number; unitPrice: number }): Promise<ApiResult<unknown>>;
+  buyOrder(id: string, cityId: string, orderId: string, quantity: number): Promise<ApiResult<{ gross: number; fee: number; sellerNet: number; remaining: number }>>;
+  cancelOrder(id: string, cityId: string, orderId: string): Promise<ApiResult<{ refunded: number }>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -133,6 +137,10 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     runForMayor: (id, cityId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/run`),
     voteMayor: (id, cityId, candidateId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/vote`, { candidateId }),
     setCityPolicy: (id, cityId, policy) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/cities/${c(cityId)}/policy`, policy),
+    listCityOrders: (id, cityId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders`),
+    postSellOrder: (id, cityId, order) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders`, order),
+    buyOrder: (id, cityId, orderId, quantity) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders/${c(orderId)}/buy`, { quantity }),
+    cancelOrder: (id, cityId, orderId) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders/${c(orderId)}`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

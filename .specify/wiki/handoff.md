@@ -89,6 +89,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [030 Posse de Hexágono](../specs/030-posse-de-hexagono/spec.md) | ✅ concluída (Fase III-2, DEC-93: reivindicar/abandonar hexágono, proteção de construção e imposto semanal canônico do Manifesto IV 3.2) |
 | [031 Guerra de Clãs](../specs/031-guerra-de-clas/spec.md) | ✅ concluída (Fase III-3, DEC-94: declaração 50k, 24 h warmup, 7 d ativa, Torres de Controle e trégua de 30 d) |
 | [032 Cidades e Prefeito](../specs/032-cidades-prefeito/spec.md) | ✅ concluída (Fase III-4, DEC-95: fundação, eleição mensal 1 voto/conta, impostos 0–25% e Santuário pelo Prefeito) |
+| [033 Mercado P2P](../specs/033-mercado-jogadores/spec.md) | ✅ concluída (Fase III-5, DEC-96: ordens locais por cidade sem teleporte, custódia de itens e taxa do Prefeito) |
 
 ---
 

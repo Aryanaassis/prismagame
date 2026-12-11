@@ -163,6 +163,27 @@ export const cityPolicyBody = {
   },
 } as const;
 
+/** Publicar ordem de venda P2P (spec 033 FR-004). */
+export const postOrderBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['itemId', 'quality', 'quantity', 'unitPrice'],
+  properties: {
+    itemId: { type: 'string', minLength: 1, maxLength: 50 },
+    quality: { type: 'string', enum: ['CRUDE', 'COMMON', 'GOOD', 'EXCELLENT', 'MASTERWORK'] },
+    quantity: { type: 'integer', minimum: 1, maximum: 10000 },
+    unitPrice: { type: 'integer', minimum: 1, maximum: 1000000 },
+  },
+} as const;
+
+/** Comprar de ordem P2P (spec 033 FR-004). */
+export const buyOrderBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['quantity'],
+  properties: { quantity: { type: 'integer', minimum: 1, maximum: 10000 } },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

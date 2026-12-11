@@ -1,10 +1,12 @@
 /** Rotas HTTP das Cidades, Eleições e Governança do Prefeito (spec 032 FR-004). */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { foundCity, listCities, runForMayor, setCityPolicy, voteMayor } from '../../application/cities';
+import { buyOrder, cancelOrder, listCityOrders, postSellOrder } from '../../application/p2p-market';
 import type { CityPolicy } from '../../domain/city';
+import type { Quality } from '../../domain/quality';
 import type { CharacterRouteDeps } from './character-routes';
 import { statusForReason } from './errors';
-import { characterParams, cityPolicyBody, cityVoteBody, foundCityBody } from './schemas';
+import { buyOrderBody, characterParams, cityPolicyBody, cityVoteBody, foundCityBody, postOrderBody } from './schemas';
 import { requireSession } from './session';
 
 function denied(reply: FastifyReply, reason: string): FastifyReply {
@@ -73,6 +75,72 @@ export function registerCityRoutes(app: FastifyInstance, deps: CharacterRouteDep
       const result = await setCityPolicy(cDeps(), { playerId: session.playerId, characterId: request.params.characterId, cityId: request.params.cityId, policy: request.body });
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(204).send();
+    },
+  );
+  registerOrderRoutes(app, deps);
+}
+
+const orderParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['characterId', 'cityId', 'orderId'],
+  properties: {
+    characterId: { type: 'string', minLength: 1, maxLength: 64 },
+    cityId: { type: 'string', minLength: 1, maxLength: 64 },
+    orderId: { type: 'string', minLength: 1, maxLength: 64 },
+  },
+} as const;
+
+/** Rotas do Mercado entre Jogadores local por cidade (spec 033 FR-004). */
+function registerOrderRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  const mDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, ...(deps.transports ? { transports: deps.transports } : {}) });
+
+  app.get<{ Params: { characterId: string; cityId: string } }>(
+    '/v1/characters/:characterId/cities/:cityId/orders',
+    { schema: { params: cityParams } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await listCityOrders(mDeps(), { playerId: session.playerId, characterId: request.params.characterId, cityId: request.params.cityId });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.send({ orders: result.orders });
+    },
+  );
+
+  app.post<{ Params: { characterId: string; cityId: string }; Body: { itemId: string; quality: Quality; quantity: number; unitPrice: number } }>(
+    '/v1/characters/:characterId/cities/:cityId/orders',
+    { schema: { params: cityParams, body: postOrderBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await postSellOrder(mDeps(), { playerId: session.playerId, characterId: request.params.characterId, cityId: request.params.cityId, ...request.body });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.code(201).send(result.order);
+    },
+  );
+
+  app.post<{ Params: { characterId: string; cityId: string; orderId: string }; Body: { quantity: number } }>(
+    '/v1/characters/:characterId/cities/:cityId/orders/:orderId/buy',
+    { schema: { params: orderParams, body: buyOrderBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await buyOrder(mDeps(), { playerId: session.playerId, characterId: request.params.characterId, cityId: request.params.cityId, orderId: request.params.orderId, quantity: request.body.quantity });
+      if (!result.ok) return denied(reply, result.reason);
+      const { ok: _ok, ...body } = result;
+      return reply.send(body);
+    },
+  );
+
+  app.delete<{ Params: { characterId: string; cityId: string; orderId: string } }>(
+    '/v1/characters/:characterId/cities/:cityId/orders/:orderId',
+    { schema: { params: orderParams } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await cancelOrder(mDeps(), { playerId: session.playerId, characterId: request.params.characterId, cityId: request.params.cityId, orderId: request.params.orderId });
+      if (!result.ok) return denied(reply, result.reason);
+      return reply.send({ refunded: result.refunded });
     },
   );
 }

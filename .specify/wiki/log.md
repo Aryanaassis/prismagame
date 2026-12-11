@@ -520,3 +520,11 @@
 - Domínio puro `server/src/domain/city.ts` (4/4 testes TDD) + adaptadores `memory-cities.ts` e `pg-city-store.ts` + casos de uso `server/src/application/cities.ts` (`foundCity`, `runForMayor`, `voteMayor`, `concludeElection`, `setCityPolicy`, `listCities`) e rotas em `city-routes.ts`.
 - Cliente atualizado (`api.ts`, `view-model.ts`, `useGame.test.tsx`).
 - Evidência: `city.test.ts` (4/4), `city-flow.test.ts` (ciclo completo fundação → candidatura 10k → bloqueio de voto duplo por conta → eleição → Santuário), contrato Memória + PGlite (177/177), `http-api.test.ts` (53/53), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (280 docs) e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 033 concluída: mercado entre jogadores local por cidade (Fase III-5; DEC-96)
+
+- Migração `039_p2p_market.sql` aplicada no `prismma_live`: tabela `market_orders` (índice parcial em ordens `OPEN` por cidade) e motivo `P2P_TRADE` em `coin_ledger`.
+- Domínio puro `server/src/domain/p2p-market.ts` (3/3 testes TDD) + porta `p2p-market-ports.ts` + adaptadores `memory-p2p-market.ts` e `pg-p2p-market-store.ts` + casos de uso `server/src/application/p2p-market.ts` (`postSellOrder`, `buyOrder`, `cancelOrder`, `listCityOrders`) e rotas em `city-routes.ts`.
+- Presença obrigatória na cidade (sem teleporte, `DEC-84`/`DEC-89`), custódia de itens na ordem, validação de carga com transporte e conservação exata no livro-razão aplicando `city.marketTaxPct`.
+- Evidência: `p2p-market.test.ts` (3/3), `p2p-market-flow.test.ts` (ciclo completo), contrato Memória + PGlite (179/179), `http-api.test.ts` (54/54), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (282 docs) e prova ao vivo em `prismma_live` (`:8080`).

@@ -835,6 +835,16 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([found.statusCode, found.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
   });
 
+  it('Mercado P2P (spec 033 FR-004): exige sessão e retorna 404 para cidade inexistente', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'p2p@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Mercador' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}/cities/c99/orders` })).statusCode).toBe(401);
+    const miss = await request(app, { method: 'GET', url: `/v1/characters/${cid}/cities/c99/orders`, headers: h });
+    expect([miss.statusCode, miss.json()]).toEqual([404, { error: 'CITY_NOT_FOUND' }]);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);

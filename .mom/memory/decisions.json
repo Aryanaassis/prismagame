@@ -673,6 +673,13 @@
       "title": "Cidades de jogadores, Prefeito, eleicoes e impostos (spec 032, Fase III-4, provisoria)",
       "choice": "Regras provisorias sob DEC-65 para o Manifesto IV 3.2, 4.2 e emenda DEC-38/42: (1) fundacao de cidade custa 10.000 moedas (CITY_FOUND), exige posse do hexagono atual, raio de 10 hexes e distancia >= 25 de outra cidade; (2) eleicao mensal (30 dias), candidatura por 10.000 moedas (MAYOR_FEE, canonico) exigindo propriedade na cidade, 1 voto por conta Player com propriedade na cidade (canonico); (3) Prefeito ajusta landTaxPct (0-25%), marketTaxPct (0-25%, padrao 5%) e estado de Santuario na cidade.",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; entrega o nucleo politico do Manifesto IV 4.2 com constantes de fundacao reversiveis."
+    },
+    {
+      "id": "DEC-96",
+      "date": "2026-12-11",
+      "title": "Mercado entre jogadores local por cidade (spec 033, Fase III-5, provisoria)",
+      "choice": "Ordens de venda locais por cidade (exigindo presenca fisica dentro do raio da cidade, sem teleporte, DEC-84/89). Itens ficam custodiados na ordem ate venda ou cancelamento; compras parciais ou totais usam o livro-razao (P2P_TRADE + FEE) aplicando a taxa definida pelo Prefeito (city.marketTaxPct, padrao 5%, Manifesto IV 3.2) e validando peso de carga do comprador.",
+      "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; fecha o ciclo economico entre jogadores da Fase III preservando conservacao de moeda e itens."
     }
   ]
 }

@@ -13,6 +13,7 @@ import type { TileOwner } from '../domain/territory';
 import type { ClanWar, ControlTower } from '../domain/war';
 import type { ClanQueries, ClanStore } from './clan-ports';
 import type { CityStore } from './city-ports';
+import type { P2pMarketStore } from './p2p-market-ports';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
@@ -190,6 +191,8 @@ export interface GameStore extends ClanStore {
   deleteControlTower(coord: Axial): Promise<void>;
   /** Cidades, eleições e políticas do Prefeito (spec 032; Manifesto IV 4.2). */
   readonly cities: CityStore;
+  /** Mercado entre jogadores local por cidade (spec 033; DEC-89, DEC-96). */
+  readonly p2pMarket: P2pMarketStore;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */

@@ -784,6 +784,20 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect((await tx((s) => s.cities.lockCity(CT)))?.landTaxPct).toBe(12);
     });
 
+    it('Mercado P2P (spec 033): persiste, lista, conta e atualiza ordens abertas', async () => {
+      const CT = uuid(730);
+      const O1 = uuid(731);
+      await tx(async (s) => {
+        await s.cities.insertCity({ id: CT, name: 'Vila Comércio', center: { q: 0, r: 0 }, radius: 5, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 99_000, foundedAt: 1000 });
+        await s.p2pMarket.insertOrder({ id: O1, cityId: CT, sellerId: C1, itemId: 'wood', quality: 'COMMON', quantity: 10, remaining: 10, unitPrice: 12, status: 'OPEN', createdAt: 2000 });
+      });
+      expect(await tx((s) => s.p2pMarket.countOpenOrders(C1))).toBe(1);
+      expect((await tx((s) => s.p2pMarket.listOpenOrders(CT))).map((o) => o.id)).toEqual([O1]);
+      await tx((s) => s.p2pMarket.updateOrder(O1, 0, 'FILLED'));
+      expect(await tx((s) => s.p2pMarket.countOpenOrders(C1))).toBe(0);
+      expect((await tx((s) => s.p2pMarket.lockOrder(O1)))?.status).toBe('FILLED');
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {
