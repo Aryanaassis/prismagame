@@ -345,6 +345,17 @@ export interface PvpAttackResult {
   readonly interrupted: boolean;
 }
 
+/** Canais e mensagem do chat Social (spec 034 FR-005). */
+export type ChatChannel = 'local' | 'clan';
+export interface ChatMessageData {
+  readonly id: number;
+  readonly channelKey: string;
+  readonly authorId: string | null;
+  readonly authorName: string;
+  readonly body: string;
+  readonly sentAt: number;
+}
+
 /** Um rank do clã (spec 022): a ordem da lista é a hierarquia; `perms` é a máscara de bits de CLAN_PERMISSIONS. */
 export interface ClanRankDef {
   readonly id: number;

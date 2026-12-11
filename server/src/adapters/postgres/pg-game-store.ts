@@ -23,6 +23,7 @@ import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
 import { createPgCityStore } from './pg-city-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
+import { createPgChatStore } from './pg-chat-store';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -379,6 +380,7 @@ export class PgGameStore implements GameStore {
   updateControlTowerHealth = (c: Axial, h: number) => pgWars.updateControlTowerHealth(this.tx, c, h);
   get cities() { return createPgCityStore(this.tx); }
   get p2pMarket() { return createPgP2pMarketStore(this.tx); }
+  get chat() { return createPgChatStore(this.tx); }
   deleteControlTower = (c: Axial) => pgWars.deleteControlTower(this.tx, c);
 
 

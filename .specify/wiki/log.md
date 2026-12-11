@@ -528,3 +528,11 @@
 - Domínio puro `server/src/domain/p2p-market.ts` (3/3 testes TDD) + porta `p2p-market-ports.ts` + adaptadores `memory-p2p-market.ts` e `pg-p2p-market-store.ts` + casos de uso `server/src/application/p2p-market.ts` (`postSellOrder`, `buyOrder`, `cancelOrder`, `listCityOrders`) e rotas em `city-routes.ts`.
 - Presença obrigatória na cidade (sem teleporte, `DEC-84`/`DEC-89`), custódia de itens na ordem, validação de carga com transporte e conservação exata no livro-razão aplicando `city.marketTaxPct`.
 - Evidência: `p2p-market.test.ts` (3/3), `p2p-market-flow.test.ts` (ciclo completo), contrato Memória + PGlite (179/179), `http-api.test.ts` (54/54), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (282 docs) e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 034 concluída: Social e Chat Regional/Clã (Fase III-6; DEC-97)
+
+- Migração `040_social_chat.sql` aplicada no `prismma_live`: tabela `chat_messages` com índices em `(channel_key, id DESC)` e `(author_id, sent_at DESC)`.
+- Domínio puro `server/src/domain/chat.ts` (3/3 testes TDD) + porta `chat-ports.ts` + adaptadores `memory-chat.ts` e `pg-chat-store.ts` (poda automática para 100 mensagens/canal) + casos de uso `server/src/application/chat.ts` e rotas `GET/POST /v1/characters/:id/chat` em `chat-routes.ts`.
+- Cliente: criada `SocialScreen.tsx` e habilitada a aba **Social** em `Cockpit.tsx`, `DesktopHud.tsx` e `PlayScreen.tsx`.
+- Evidência: `chat.test.ts` (3/3), `chat-flow.test.ts` (isolamento regional, anti-flood 2 s, canal de clã), contrato Memória + PGlite (181/181), `http-api.test.ts` (55/55), `PlayScreen.test.tsx` + `useGame.test.tsx`, Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (284 docs) e prova ao vivo em `prismma_live` (`:8080`).

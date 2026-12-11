@@ -798,6 +798,17 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect((await tx((s) => s.p2pMarket.lockOrder(O1)))?.status).toBe('FILLED');
     });
 
+    it('Social/Chat (spec 034): grava mensagens, devolve em ordem cronológica e poda acima do limite', async () => {
+      await tx(async (s) => {
+        await s.chat.appendMessage({ channelKey: 'reg:0:0.0', authorId: C1, authorName: 'A', body: 'm1', sentAt: 1000 }, 2);
+        await s.chat.appendMessage({ channelKey: 'reg:0:0.0', authorId: C1, authorName: 'A', body: 'm2', sentAt: 2000 }, 2);
+        await s.chat.appendMessage({ channelKey: 'reg:0:0.0', authorId: C1, authorName: 'A', body: 'm3', sentAt: 3000 }, 2);
+      });
+      const msgs = await tx((s) => s.chat.listMessages('reg:0:0.0', 10));
+      expect(msgs.map((m) => m.body)).toEqual(['m2', 'm3']);
+      expect(await tx((s) => s.chat.lastMessageAt(C1))).toBe(3000);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanPublicData, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanPublicData, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
@@ -216,9 +216,32 @@ function useLoadMap(api: GameApi, check: (result: ApiResult<unknown>) => boolean
   );
 }
 
-/** Leituras sob demanda: o mapa agregado (spec 012) e a tela de Clã (specs 021 e 022). */
+/** Leituras sob demanda: o mapa agregado (spec 012), Clã (021/022) e Social/Chat (034). */
 function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
-  return { loadMap: useLoadMap(api, check, selected), loadClan: useLoadClan(api, check, selected), browseClans: useBrowseClans(api, check) };
+  return {
+    loadMap: useLoadMap(api, check, selected),
+    loadClan: useLoadClan(api, check, selected),
+    browseClans: useBrowseClans(api, check),
+    loadChat: useLoadChat(api, check, selected),
+    sendChat: useSendChat(api, check, selected),
+  };
+}
+
+function useLoadChat(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (channel: ChatChannel): Promise<readonly ChatMessageData[] | null> => {
+    const id = selected.current;
+    if (!id) return null;
+    const result = await api.listChat(id, channel);
+    return check(result) && result.ok ? result.data.messages : null;
+  }, [api, check, selected]);
+}
+
+function useSendChat(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (channel: ChatChannel, body: string): Promise<boolean> => {
+    const id = selected.current;
+    if (!id) return false;
+    return check(await api.sendChat(id, channel, body));
+  }, [api, check, selected]);
 }
 
 /** Lista pública de clãs (spec 022 I2); falha vira null. */

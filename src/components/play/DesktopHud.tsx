@@ -108,7 +108,7 @@ function ActiveJobPill({ label, remaining, progress }: { label: string; remainin
 }
 
 interface DockItem {
-  readonly id: Screen | 'social';
+  readonly id: Screen;
   readonly label: string;
   readonly hotkey?: string;
   readonly icon: LucideIcon;
@@ -128,17 +128,15 @@ export function DesktopDock({ screen, onChange }: { screen: Screen; onChange(scr
   return (
     <nav aria-label="Telas do jogo" className={`fixed bottom-3 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1 rounded-xl px-2 py-1.5 lg:flex ${SURFACE}`}>
       {DOCK_ITEMS.map(({ id, label, hotkey, icon: Icon }) => {
-        const enabled = id !== 'social';
-        const active = enabled && screen === id;
+        const active = screen === id;
         return (
           <button
             key={id}
             type="button"
-            disabled={!enabled}
             aria-current={active ? 'page' : undefined}
-            aria-label={enabled ? label : `${label} (em breve)`}
-            title={enabled ? `${label}${hotkey ? ` (${hotkey})` : ''}` : `${label} (em breve)`}
-            onClick={() => enabled && onChange(active && id !== 'map' ? 'map' : id)}
+            aria-label={label}
+            title={`${label}${hotkey ? ` (${hotkey})` : ''}`}
+            onClick={() => onChange(active && id !== 'map' ? 'map' : id)}
             className={`group relative flex min-w-[68px] flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[11px] tracking-wide transition disabled:opacity-35 ${active ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50' : 'text-amber-100/75 hover:bg-amber-500/10 hover:text-amber-100'}`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />

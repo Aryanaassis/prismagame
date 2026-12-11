@@ -106,6 +106,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ORDER_CLOSED: 'Esta ordem já foi encerrada.',
   ORDER_LIMIT: 'Você atingiu o limite de ordens abertas.',
   CANNOT_BUY_OWN_ORDER: 'Você não pode comprar a própria ordem.',
+  INVALID_MESSAGE: 'A mensagem precisa ter entre 1 e 300 caracteres.',
+  CHAT_COOLDOWN: 'Aguarde 2 segundos antes de enviar outra mensagem.',
   INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
   EMAIL_TAKEN: 'Este e-mail já está em uso.',
   NAME_TAKEN: 'Este nome já está em uso.',

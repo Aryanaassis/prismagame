@@ -845,6 +845,19 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([miss.statusCode, miss.json()]).toEqual([404, { error: 'CITY_NOT_FOUND' }]);
   });
 
+  it('Social/Chat (spec 034 FR-004): envia e lê mensagem regional, exige sessão e valida canal', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'chat@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Mensageiro' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}/chat` })).statusCode).toBe(401);
+    const post = await request(app, { method: 'POST', url: `/v1/characters/${cid}/chat`, headers: h, payload: { channel: 'local', body: 'Saudações!' } });
+    expect([post.statusCode, post.json().body]).toEqual([201, 'Saudações!']);
+    const list = await request(app, { method: 'GET', url: `/v1/characters/${cid}/chat?channel=local`, headers: h });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().messages.map((m: { body: string }) => m.body)).toEqual(['Saudações!']);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);

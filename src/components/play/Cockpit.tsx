@@ -8,7 +8,7 @@ import { Backpack, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, User
 import { Button } from '@/components/ui/button';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 
-export type Screen = 'map' | 'inventory' | 'skills' | 'clan' | 'journal' | 'account';
+export type Screen = 'map' | 'inventory' | 'skills' | 'clan' | 'social' | 'journal' | 'account';
 
 /** Classe de um painel do lado do mapa: só a tela atual aparece (celular e desktop). */
 export function paneClass(screen: Screen, own: Screen): string {
@@ -98,12 +98,12 @@ export function StatusBar(props: StatusBarProps) {
 }
 
 interface NavItem {
-  readonly id: Screen | 'social';
+  readonly id: Screen;
   readonly label: string;
   readonly icon: LucideIcon;
 }
 
-/** Social existe no Manifesto, mas não no servidor ainda: aparece desabilitado ("em breve"). O Clã chegou na spec 021. */
+/** Navegação principal (Manifesto Cap. III; Clã na spec 021; Social na spec 034). */
 const NAV: readonly NavItem[] = [
   { id: 'map', label: 'Mapa', icon: MapIcon },
   { id: 'inventory', label: 'Inventário', icon: Backpack },
@@ -112,8 +112,6 @@ const NAV: readonly NavItem[] = [
   { id: 'social', label: 'Social', icon: Users },
 ];
 
-const isScreen = (id: NavItem['id']): id is Screen => id !== 'social';
-
 /** Ícones que piscam uma vez na Jornada Inaugural (FR-016). */
 type Attention = Partial<Readonly<Record<Screen, boolean>>>;
 
@@ -121,19 +119,16 @@ export function BottomNav({ screen, onChange, attention = {} }: { screen: Screen
   return (
     <nav aria-label="Telas do jogo" className="grid grid-cols-5 border-t bg-card lg:col-start-2 lg:row-start-3 lg:border-l">
       {NAV.map(({ id, label, icon: Icon }) => {
-        const enabled = isScreen(id);
-        const current = enabled && screen === id;
-        const news = enabled && attention[id] === true;
+        const current = screen === id;
+        const news = attention[id] === true;
         return (
           <button
             key={id}
             type="button"
-            disabled={!enabled}
             aria-current={current ? 'page' : undefined}
-            aria-label={enabled ? `${label}${news ? ' (novidade)' : ''}` : `${label} (em breve)`}
+            aria-label={`${label}${news ? ' (novidade)' : ''}`}
             data-attention={news ? 'true' : undefined}
-            onClick={() => enabled && onChange(id)}
-            title={enabled ? undefined : `${label} (em breve)`}
+            onClick={() => onChange(id)}
             className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] uppercase tracking-wider disabled:opacity-40 ${current || news ? 'text-accent' : 'text-muted-foreground'} ${news ? 'nav-attention' : ''}`}
           >
             <Icon className="h-5 w-5" aria-hidden />

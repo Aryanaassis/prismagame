@@ -251,7 +251,9 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     expect(screen.getByTestId('pane-skills')).not.toHaveClass('hidden');
     expect(screen.getByTestId('pane-inventory')).toHaveClass('hidden');
-    expect(screen.getByRole('button', { name: 'Social (em breve)' })).toBeDisabled();
+    // Spec 034: Social agora está ativo e abre o chat regional/de clã
+    fireEvent.click(screen.getByRole('button', { name: 'Social' }));
+    expect(screen.getByTestId('pane-social')).not.toHaveClass('hidden');
     // spec 021: o Clã funciona
     fireEvent.click(screen.getByRole('button', { name: 'Clã' }));
     expect(screen.getByTestId('pane-clan')).not.toHaveClass('hidden');

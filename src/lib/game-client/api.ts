@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketQuotesData, Me, PvpAttackResult, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketQuotesData, Me, PvpAttackResult, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -90,6 +90,8 @@ export interface GameApi {
   postSellOrder(id: string, cityId: string, order: { itemId: string; quality: string; quantity: number; unitPrice: number }): Promise<ApiResult<unknown>>;
   buyOrder(id: string, cityId: string, orderId: string, quantity: number): Promise<ApiResult<{ gross: number; fee: number; sellerNet: number; remaining: number }>>;
   cancelOrder(id: string, cityId: string, orderId: string): Promise<ApiResult<{ refunded: number }>>;
+  listChat(id: string, channel: ChatChannel): Promise<ApiResult<{ channelKey: string; messages: readonly ChatMessageData[] }>>;
+  sendChat(id: string, channel: ChatChannel, body: string): Promise<ApiResult<ChatMessageData>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -141,6 +143,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     postSellOrder: (id, cityId, order) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders`, order),
     buyOrder: (id, cityId, orderId, quantity) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders/${c(orderId)}/buy`, { quantity }),
     cancelOrder: (id, cityId, orderId) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders/${c(orderId)}`),
+    listChat: (id, channel) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/chat?channel=${channel}`),
+    sendChat: (id, channel, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chat`, { channel, body }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

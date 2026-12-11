@@ -184,6 +184,24 @@ export const buyOrderBody = {
   properties: { quantity: { type: 'integer', minimum: 1, maximum: 10000 } },
 } as const;
 
+/** Consulta do chat Social (spec 034 FR-004). */
+export const chatQuery = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { channel: { type: 'string', enum: ['local', 'clan'] } },
+} as const;
+
+/** Envio de mensagem no chat Social (spec 034 FR-004). */
+export const sendChatBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['channel', 'body'],
+  properties: {
+    channel: { type: 'string', enum: ['local', 'clan'] },
+    body: { type: 'string', minLength: 1, maxLength: 400 },
+  },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

@@ -680,6 +680,13 @@
       "title": "Mercado entre jogadores local por cidade (spec 033, Fase III-5, provisoria)",
       "choice": "Ordens de venda locais por cidade (exigindo presenca fisica dentro do raio da cidade, sem teleporte, DEC-84/89). Itens ficam custodiados na ordem ate venda ou cancelamento; compras parciais ou totais usam o livro-razao (P2P_TRADE + FEE) aplicando a taxa definida pelo Prefeito (city.marketTaxPct, padrao 5%, Manifesto IV 3.2) e validando peso de carga do comprador.",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; fecha o ciclo economico entre jogadores da Fase III preservando conservacao de moeda e itens."
+    },
+    {
+      "id": "DEC-97",
+      "date": "2026-12-11",
+      "title": "Social: chat regional e de cla com moderacao basica (spec 034, Fase III-6, provisoria)",
+      "choice": "Dois canais de chat (Regiao local pela celula LOD de raio 5 + nivel, e Cla exclusivo para membros), retencao podada automaticamente as 100 mensagens mais novas por canal (DEC-80), texto higienizado de 1 a 300 caracteres e anti-flood de 2.000 ms por personagem. Habilita a aba Social no cliente desktop e celular.",
+      "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; ativa o ultimo icone pendente do dock (Social) com limites seguros de memoria e abuso."
     }
   ]
 }

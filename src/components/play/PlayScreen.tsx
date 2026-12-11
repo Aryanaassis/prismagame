@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DesktopDock, DesktopMiniJournal, DesktopTopBar, ShortcutHelpModal } from './DesktopHud';
+import { SocialScreen } from './SocialScreen';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
@@ -189,6 +190,9 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
         {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} /> : null}
+      </div>
+      <div data-testid="pane-social" className={paneClass(screen, 'social')}>
+        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />

@@ -24,6 +24,7 @@ import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import { registerCityRoutes } from './city-routes';
+import { registerChatRoutes } from './chat-routes';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
@@ -292,6 +293,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerTerritoryRoutes(app, deps);
   registerWarRoutes(app, deps);
   registerCityRoutes(app, deps);
+  registerChatRoutes(app, deps);
 }
 
 /** Guerra de clãs e Torres de Controle (spec 031 FR-004; Manifesto IV 4.3). */

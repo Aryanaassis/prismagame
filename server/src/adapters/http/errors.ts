@@ -48,6 +48,8 @@ const STATUS_BY_REASON: Readonly<Record<string, number>> = {
   NOT_MAYOR: 403,
   TILE_OCCUPIED: 409,
   WEIGHT_OVERFLOW: 409,
+  INVALID_MESSAGE: 400,
+  CHAT_COOLDOWN: 429,
   RATE_LIMITED: 429,
 };
 
