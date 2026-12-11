@@ -436,3 +436,9 @@
 - Migração `033_rankings.sql`: tabelas materializadas `character_rankings` e `clan_rankings` + `characters.buildings_count`; processo periódico em `runtime.ts` recalcula a cada 10 min em lote SQL.
 - Rotas `GET /v1/rankings/clans?page=` e `GET /v1/rankings/characters?page=` + métodos no cliente `api.ts`.
 - **SC-004 medido no PostgreSQL 16.6 nativo** (10.000 personagens com skills + 50 clãs): **492,8 ms** mediana (441,3 / 492,8 / 626,4 ms), abaixo do orçamento de 1.000 ms. Spec 022 fechada (I1–I6).
+
+## 2026-12-10 — Spec 019 concluída: carga realista (100/200/400) e perfil CPU/memória
+
+- Orçamentos por rota definidos em `server/load-budgets.json`, carga em degraus em `server/scripts/load.mjs` e resumo de perfil em `server/scripts/cpu-summary.mjs`.
+- Medido no PostgreSQL 16.6 nativo (`serve-measure.mjs`): 100 jogadores (124,8 req/s, HTTP p95 1.188 ms), 200 (229,2 req/s, p95 1.424 ms), 400 (134,0 req/s, p95 9.111 ms). Pico de memória (incluindo carga inicial do mundo): RSS 825,3 MB, Heap 273,1 MB.
+- Diagnóstico (DEC-79): Node ficou **79,8% ocioso** (event loop p95 13,9 ms); o gargalo é contenção do pool PG (espera p95 1.381 ms em 20 conexões) e `GET viewport` (p95 1.840 → 9.765 ms, com 2 consultas paralelas e sem índice espacial em `characters`). Tabela completa e top 10 funções em `.specify/specs/019-carga-realista/spec.md`.

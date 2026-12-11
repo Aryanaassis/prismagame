@@ -12,13 +12,17 @@ import { readFileSync } from 'fs';
 import WebSocket from 'ws';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8080';
-const PLAYERS = Number(process.argv[3] ?? 50);
+const STEPS = String(process.argv[3] ?? '50')
+  .split(',')
+  .map((s) => Number(s.trim()))
+  .filter((n) => Number.isInteger(n) && n > 0);
 const SECONDS = Number(process.argv[4] ?? 60);
 const origin = process.argv[5] ?? 'http://localhost:9002';
 const BUDGET = JSON.parse(readFileSync(new URL('../load-budgets.json', import.meta.url), 'utf8'));
 const NEIGHBORS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
-const stats = { http: [], auth: [], eventLate: [], routes: new Map(), status: new Map(), serverErrors: 0, timeouts: 0, gathers: 0, moves: 0 };
+const emptyStats = () => ({ http: [], auth: [], eventLate: [], routes: new Map(), status: new Map(), serverErrors: 0, timeouts: 0, gathers: 0, moves: 0 });
+let stats = emptyStats();
 
 /** Nome só com letras (regra do domínio): número em base 26 com a–z. */
 function letters(n) {
@@ -135,10 +139,11 @@ async function play(player, until) {
   }
 }
 
-function report(enrolled) {
+function report(enrolled, target) {
   const http = { p50: percentile(stats.http, 50), p95: percentile(stats.http, 95), p99: percentile(stats.http, 99) };
   const late = { p50: percentile(stats.eventLate, 50), p95: percentile(stats.eventLate, 95), max: percentile(stats.eventLate, 100) };
-  console.log(`jogadores: ${enrolled}/${PLAYERS} · duração: ${SECONDS}s · requisições: ${stats.http.length} (${(stats.http.length / SECONDS).toFixed(1)}/s)`);
+  console.log(`\n=== Degrau: ${target} jogadores ===`);
+  console.log(`jogadores: ${enrolled}/${target} · duração: ${SECONDS}s · requisições: ${stats.http.length} (${(stats.http.length / SECONDS).toFixed(1)}/s)`);
   console.log(`coletas: ${stats.gathers} · movimentos: ${stats.moves} · eventos recebidos: ${stats.eventLate.length} · sem evento (timeout): ${stats.timeouts}`);
   console.log(`autenticação ms (scrypt N=2^17, rajada)   p50 ${percentile(stats.auth, 50).toFixed(0)} · p95 ${percentile(stats.auth, 95).toFixed(0)} · máx ${percentile(stats.auth, 100).toFixed(0)}`);
   console.log(`HTTP de jogo ms   p50 ${http.p50.toFixed(1)} · p95 ${http.p95.toFixed(1)} · p99 ${http.p99.toFixed(1)}`);
@@ -162,10 +167,15 @@ function report(enrolled) {
   return violations.length === 0;
 }
 
-const players = (await Promise.allSettled(Array.from({ length: PLAYERS }, (_, i) => enroll(i))))
-  .filter((r) => r.status === 'fulfilled')
-  .map((r) => r.value);
-const until = Date.now() + SECONDS * 1_000;
-await Promise.all(players.map((p) => play(p, until)));
-for (const p of players) p.ws.close();
-process.exit(report(players.length) && players.length === PLAYERS ? 0 : 1);
+let allOk = true;
+for (const target of STEPS) {
+  stats = emptyStats();
+  const players = (await Promise.allSettled(Array.from({ length: target }, (_, i) => enroll(i))))
+    .filter((r) => r.status === 'fulfilled')
+    .map((r) => r.value);
+  const until = Date.now() + SECONDS * 1_000;
+  await Promise.all(players.map((p) => play(p, until)));
+  for (const p of players) p.ws.close();
+  if (!report(players.length, target) || players.length !== target) allOk = false;
+}
+process.exit(allOk ? 0 : 1);

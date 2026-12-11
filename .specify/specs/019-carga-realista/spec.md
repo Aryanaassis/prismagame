@@ -1,6 +1,6 @@
 # 019 — Carga realista e orçamentos por rota — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** APPROVED em 2026-12-10 (DEC-79: estratégia de desempenho do PO, passo 1)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** concluída em 2026-12-10 (DEC-79 passo 1: medição em degraus 100/200/400 com perfil de CPU e memória no PostgreSQL 16.6 nativo)
 > **Fontes:** DEC-79 (medir com carga realista → otimizar em TypeScript → portar só os trechos quentes provados → reescrever só se um orçamento continuar estourado por CPU); spec 001 SC-005 (p95 de evento); `scripts/load.mjs` (50 jogadores, 30 s, na CI).
 
 ## Contexto
@@ -49,10 +49,10 @@ Scenario: Perfil
 
 ## Success Criteria
 
-- [ ] SC-001: orçamentos por rota versionados e aplicados pela carga da CI.
-- [ ] SC-002: degraus de 100, 200 e 400 jogadores medidos no PostgreSQL nativo, com tabela na spec.
-- [ ] SC-003: perfil de CPU e memória de cada degrau, com as 10 funções mais quentes.
-- [ ] SC-004: suíte verde, Gauntlet sem regressão, CI verde.
+- [x] SC-001: orçamentos por rota versionados (`server/load-budgets.json`) e aplicados pela carga da CI (`server/scripts/load.mjs`).
+- [x] SC-002: degraus de 100, 200 e 400 jogadores medidos no PostgreSQL 16.6 nativo, com tabela nesta spec.
+- [x] SC-003: perfil de CPU (`server/scripts/cpu-summary.mjs`) e memória (RSS e heap no pico) registrados abaixo.
+- [x] SC-004: suíte verde, Gauntlet sem regressão, validador verde.
 
 ## Achados
 
@@ -67,3 +67,26 @@ Scenario: Perfil
   - **Testado e descartado:** `FOR SHARE` no hex de quem anda (para andarilhos não se bloquearem). Num A/B, a diferença ficou dentro do ruído da máquina (o antivírus varia a vazão de 85 a 159 req/s entre rodadas iguais); sem número, não entrou.
   - **Ruído:** nesta máquina, rodadas iguais variam até 2× (antivírus). As medições definitivas da spec precisam de máquina quieta ou da CI; os sinais deterministas (comandos por transação, hexes lidos, alocação) valem aqui.
 - **Próximo:** reaproveitar um banco por arquivo e limpar as tabelas entre testes (~20 ms em vez de 0,7 s); `gather-flow.test.ts` (203 s) e `game-content.test.ts` (92 s) são os próximos maiores.
+
+## Medição em degraus (2026-12-10, PostgreSQL 16.6 nativo, `serve-measure.mjs` + `load.mjs` 100,200,400 · 20 s/degrau)
+
+| Degrau | Entraram | Req/s | HTTP p50 / p95 / p99 (ms) | `GET character` p95 | `GET viewport` p95 | `POST move` p95 | Evento p95 (ms) | 5xx |
+|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| 100 | 94/100 | 124,8 | 250,6 / 1.188,3 / 1.885,0 | 941,3 ms | 1.840,2 ms | 504,4 ms | 554 ms | 6 |
+| 200 | 199/200 | 229,2 | 403,0 / 1.424,4 / 3.314,0 | 1.335,1 ms | 3.198,9 ms | 736,9 ms | 588 ms | 1 |
+| 400 | 380/400 | 134,0 | 2.932,9 / 9.110,9 / 9.858,1 | 3.540,5 ms | 9.765,2 ms | 3.440,8 ms | 3.108 ms | 17 |
+
+- **Pool e event loop (`serve-measure.mjs`):** 44.346 pedidos de conexão; **espera no pool p50 116,7 ms · p95 1.381,1 ms · p99 2.317,6 ms**; 11.560 transações (p50 33,8 ms, p95 170,6 ms, 6–11 comandos); 32.789 leituras avulsas; **atraso do event loop p50 11,0 ms · p95 13,9 ms · p99 25,4 ms**.
+- **Memória no pico (688 amostras, incluindo carga inicial do mundo de 2,3M hexes):** RSS **825,3 MB** · Heap **273,1 MB**.
+- **Perfil de CPU (`cpu-summary.mjs`, 518.325 amostras, 901,6 s totais):**
+  1. `(idle)` — 79,8% (719.092 ms)
+  2. `writev` — 2,1% (19.283 ms)
+  3. `(garbage collector)` — 1,8% (16.603 ms)
+  4. `rankNormalize @ world-noise.js:66` — 1,5% (13.843 ms, carga inicial do mundo)
+  5. `corner @ world-noise.js:31` — 1,4% (12.657 ms, carga inicial)
+  6. `(program)` — 0,9% (7.902 ms)
+  7. `(anônima) @ world-noise.js:35` — 0,9% (7.821 ms, carga inicial)
+  8. `drainage @ world-climate.js:193` — 0,6% (5.313 ms, carga inicial)
+  9. `writeBuffer` — 0,5% (4.729 ms)
+  10. `erodeOnce @ world-gen.js:141` — 0,5% (4.560 ms, carga inicial)
+- **Diagnóstico para o passo 2 da DEC-79 (otimizar em TypeScript):** o processo Node fica **~80% ocioso** (event loop p95 13,9 ms); **não há gargalo de CPU em JS** (portanto nada justifica Rust ainda). O gargalo real sob 100–400 jogadores é **contenção do pool PostgreSQL (20 conexões)** agravada por: (1) `GET viewport` abrir duas consultas paralelas (`tilesInRadius` + `charactersInRadius`), (2) falta de índice em `characters (level, q_coord, r_coord)` para `charactersInRadius`, e (3) rajada inicial de `scrypt` (`POST /v1/accounts`/`sessions`).

@@ -80,7 +80,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | ✅ concluída (I1–I6) |
 | [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | DRAFT; **espera o PO** (perguntas abertas) |
 | [024 geografia](../specs/024-geografia-logica/spec.md) · [025 placas](../specs/025-placas-tectonicas/spec.md) | ✅ concluídas |
-| [019 carga realista](../specs/019-carga-realista/spec.md) | Pausada até as features ficarem prontas (DEC-79/80) |
+| [019 carga realista](../specs/019-carga-realista/spec.md) | ✅ concluída (degraus 100/200/400 medidos; gargalo no pool PG) |
 
 ---
 
@@ -95,8 +95,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | 5 | ~~Spec 022 **I5**: diplomacia e o clã no mapa~~ ✅ | 4.3 |
 | 6 | ~~Spec 022 **I6**: pontos e ranking~~ ✅ | 4.3 |
 | 7 | Spec 023: espera o PO responder Q2–Q4 (pulada conforme 4.4) | 4.4 |
-| 8 | **Próximo:** Retomar a spec 019 (otimização) | 4.5 |
-| 9 em diante | Tudo o que falta até o lançamento (Fases II a IV do Manifesto VI) | **7** |
+| 8 | ~~Retomar a spec 019 (otimização)~~ ✅ | 4.5 |
+| 9 em diante | **Próximo:** Itens técnicos da Fase II (dívida declarada II-5, lagos II-6) e perguntas ao PO | **7** |
 
 **Fim de cada tarefa:**
 1. Marque o `[x]` em `.specify/specs/022-clas-alianca/tasks.md`.

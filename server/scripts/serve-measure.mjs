@@ -121,7 +121,10 @@ if (memoryFile) {
 await runtime.app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 8080) });
 console.log(`[medição] pronto na porta ${process.env.PORT ?? 8080}`);
 
+let stopping = false;
 const stop = async () => {
+  if (stopping) return;
+  stopping = true;
   scheduler?.cancelAll();
   await runtime.stop();
   console.log(poolReport());

@@ -1,5 +1,11 @@
 {
   "httpP95Ms": 250,
   "eventLateP95Ms": 1000,
-  "routes": {}
+  "routes": {
+    "GET /v1/characters/:id": { "p95Ms": 150 },
+    "GET /v1/characters/:id/viewport": { "p95Ms": 200 },
+    "POST /v1/characters/:id/actions/gather": { "p95Ms": 250 },
+    "POST /v1/characters/:id/actions/move": { "p95Ms": 250 },
+    "GET /v1/characters/:id/map": { "p95Ms": 250 }
+  }
 }
