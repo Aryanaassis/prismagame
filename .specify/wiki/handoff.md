@@ -89,8 +89,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | # | Tarefa | Seção |
 |---|---|---|
 | 1 | ~~Terminar a spec 022 **I2** (recrutamento, página pública, texto interno)~~ ✅ | **[runbook-022-i2.md](runbook-022-i2.md)** |
-| 2 | **Próximo:** Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas) | 4.2 |
-| 3 | Spec 022 **I3**: circulares | 4.3 |
+| 2 | ~~Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas)~~ ✅ | 4.2 |
+| 3 | **Próximo:** Spec 022 **I3**: circulares | 4.3 |
 | 4 | Spec 022 **I4**: tesouraria e manutenção | 4.3 |
 | 5 | Spec 022 **I5**: diplomacia e o clã no mapa | 4.3 |
 | 6 | Spec 022 **I6**: pontos e ranking | 4.3 |

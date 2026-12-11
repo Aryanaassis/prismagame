@@ -407,3 +407,8 @@
 - Clã aberto ou fechado; candidatura (uma por personagem, recado de até 200 caracteres); quem tem "aceitar candidaturas" aceita ou recusa pelo menu flutuante; entrar por qualquer caminho apaga a candidatura (DEC-87).
 - Página pública `GET /v1/clans/:id` e lista `GET /v1/clans?page=`; texto interno só para os membros; migração 028 aplicada no `prismma_live`.
 - Portões: servidor 1.047 testes (99,69% linhas / 93,32% ramos, com PostgreSQL 16.6 nativo), cliente 519 testes, Gauntlet PASS, ratchet 64, `validate.mjs` PASS, `next build` sem erros. Prova ao vivo: migração 028 verificada no servidor ao vivo (porta 8080); fluxo completo de clã pendente da tarefa 2 (`grant-coins.ts`) para dar 100 moedas à conta de teste.
+
+## 2026-12-10 — Tarefa 2: CLI `grant-coins` e prova ao vivo dos clãs
+
+- Criado `server/src/main/grant-coins.ts` + `server/src/application/dev-coins.ts` + migração `029_dev_grant_coins.sql` (DEC-88): exige `--confirm` e `--operator`, credita moedas pelo livro-razão (`DEV_GRANT`) e audita em `admin_audit`.
+- Prova ao vivo concluída em `prismma_live` (porta 8080) com duas contas de teste (`ClaProvaA` e `ClaProvaB`): crédito de 200 moedas, fundação do clã, abertura de recrutamento, texto interno, listagem pública, candidatura, aceite e limpeza final.

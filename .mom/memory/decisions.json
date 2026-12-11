@@ -617,6 +617,13 @@
       "title": "Recrutamento do cla: quem abre e fecha; ordem da lista de clas (spec 022 I2)",
       "choice": "1) Abrir ou fechar o cla para candidaturas usa a permissao EDIT_TEXTS. 2) A lista de clas mostra os que recrutam primeiro, depois por membros e nome, em paginas de 20; o ranking por pontos vem no I6. 3) Aceitar uma candidatura poe no rank padrao, como o convite.",
       "rationale": "Decisoes provisorias sob a autonomia da DEC-65 (spec 022 I2); o PO pode mudar."
+    },
+    {
+      "id": "DEC-88",
+      "date": "2026-12-10",
+      "title": "Moeda de desenvolvimento por CLI do operador (grant-coins.ts)",
+      "choice": "Comando operacional server/src/main/grant-coins.ts (fora da API HTTP, exige --confirm e --operator) que credita moedas pelo livro-razao com motivo DEV_GRANT (migracao 029) e registra na trilha de auditoria.",
+      "rationale": "Destrava a prova ao vivo dos clas em contas de teste sem quebrar a conservacao da moeda (DEC-48) e sem tocar na conta do PO. Provisoria sob DEC-65."
     }
   ]
 }

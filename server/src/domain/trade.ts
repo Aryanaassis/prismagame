@@ -54,7 +54,7 @@ export interface LedgerEntry {
   readonly delta: number;
   readonly source: string;
   readonly sink: string;
-  readonly reason: 'SELL' | 'BUY' | 'FEE' | 'CLAN';
+  readonly reason: 'SELL' | 'BUY' | 'FEE' | 'CLAN' | 'DEV_GRANT';
 }
 
 export const TAX_SINK = 'tax';
