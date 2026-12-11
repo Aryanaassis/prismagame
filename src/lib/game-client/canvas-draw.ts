@@ -1,0 +1,271 @@
+/**
+ * Renderizador 2D de alta performance para o mapa hexagonal em <canvas> (spec 040 FR-002; DEC-103).
+ * Pré-calcula os vértices do hexágono uma única vez; desenha 500+ hexágonos, objetos e overlays em < 1 ms.
+ */
+import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
+import { biomeStyle, inkFor } from './biomes';
+import { terrainFill } from './canvas-terrain';
+import { axialToPixel, type Point } from './hex-layout';
+import type { Axial, MapRelation, Tile, VisibleCharacterData } from './protocol';
+import { SELECTION_RING } from './theme';
+
+type Ctx = CanvasRenderingContext2D;
+type ObjectDrawer = (ctx: Ctx, p: Point, s: number) => void;
+
+/** Vértices unitários "flat-top" (DEC-51): 0°, 60°, 120°, 180°, 240°, 300°. */
+const HEX_UNIT: readonly [number, number][] = Array.from({ length: 6 }, (_, i) => {
+  const a = (Math.PI / 3) * i;
+  return [Math.cos(a), Math.sin(a)];
+});
+
+interface BakedWorld {
+  readonly canvas: HTMLCanvasElement;
+  readonly minX: number;
+  readonly minY: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+const WORLD_CACHE = new WeakMap<readonly Tile[], BakedWorld | null>();
+const BAKE_SCALE = 2;
+
+function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
+  if (WORLD_CACHE.has(tiles)) return WORLD_CACHE.get(tiles) ?? null;
+  if (typeof document === 'undefined' || tiles.length === 0) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const t of tiles) {
+    const c = axialToPixel(t.coord, size);
+    if (c.x < minX) minX = c.x; if (c.x > maxX) maxX = c.x;
+    if (c.y < minY) minY = c.y; if (c.y > maxY) maxY = c.y;
+  }
+  const pad = size * 1.5;
+  minX -= pad; minY -= pad;
+  const w = maxX + pad - minX;
+  const h = maxY + pad - minY;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(4096, Math.ceil(w * BAKE_SCALE));
+  canvas.height = Math.min(4096, Math.ceil(h * BAKE_SCALE));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) { WORLD_CACHE.set(tiles, null); return null; }
+  const sx = canvas.width / w;
+  const sy = canvas.height / h;
+  ctx.setTransform(sx, 0, 0, sy, -minX * sx, -minY * sy);
+  for (const tile of tiles) {
+    const c = axialToPixel(tile.coord, size);
+    hexPath(ctx, c.x, c.y, size + 0.5);
+    ctx.fillStyle = terrainFill(ctx, tile.terrain);
+    ctx.fill();
+    if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
+  }
+  const baked = { canvas, minX, minY, w, h };
+  WORLD_CACHE.set(tiles, baked);
+  return baked;
+}
+
+const RELATION_COLOR: Readonly<Record<MapRelation, string>> = {
+  OWN: '#3b82f6', ALLY: '#22c55e', NAP: '#06b6d4', HOSTILE: '#ef4444', NEUTRAL: '#94a3b8',
+};
+
+export interface CanvasMapState {
+  readonly tiles: readonly Tile[];
+  readonly size: number;
+  readonly playerPixel: Point;
+  readonly selected: Axial | null;
+  readonly destination: Axial | null;
+  readonly journey: { readonly target: Axial | null } | null;
+  readonly portals: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
+  readonly merchants: readonly { readonly coord: Axial; readonly name: string }[];
+  readonly characters: readonly VisibleCharacterData[];
+}
+
+export interface DrawFrame {
+  readonly cam: Camera;
+  readonly view: ViewSize;
+  readonly dpr: number;
+  readonly now: number;
+}
+
+function hexPath(ctx: Ctx, cx: number, cy: number, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const [ux, uy] = HEX_UNIT[i]!;
+    if (i === 0) ctx.moveTo(cx + ux * r, cy + uy * r);
+    else ctx.lineTo(cx + ux * r, cy + uy * r);
+  }
+  ctx.closePath();
+}
+
+function dot(ctx: Ctx, p: Point, r: number, style: { fill: string; stroke?: string; lw?: number }) {
+  ctx.fillStyle = style.fill;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (style.stroke) { ctx.strokeStyle = style.stroke; ctx.lineWidth = style.lw ?? 1; ctx.stroke(); }
+}
+
+function drawBoulder(ctx: Ctx, p: Point, s: number, fill: string) {
+  const pts: readonly [number, number][] = [[-0.5, 0.2], [-0.3, -0.35], [0.15, -0.45], [0.5, -0.1], [0.4, 0.35], [-0.2, 0.42]];
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = '#2f2b28';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(p.x + x * s, p.y + y * s) : ctx.lineTo(p.x + x * s, p.y + y * s)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawVein(ctx: Ctx, p: Point, s: number, spent: boolean) {
+  drawBoulder(ctx, p, (spent ? 0.6 : 1.2) * s, '#57514c');
+  ctx.strokeStyle = spent ? '#7a5a3a' : '#c8843f';
+  ctx.lineWidth = spent ? 1.4 : 2.4;
+  ctx.beginPath();
+  ctx.moveTo(p.x - 0.3 * s, p.y + 0.08 * s);
+  ctx.lineTo(p.x, p.y - 0.08 * s);
+  ctx.lineTo(p.x + 0.28 * s, p.y + 0.04 * s);
+  ctx.stroke();
+}
+
+const drawBox = (ctx: Ctx, p: Point, s: number, fill: string, stroke: string) => {
+  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 1.8;
+  ctx.fillRect(p.x - 0.38 * s, p.y - 0.26 * s, 0.76 * s, 0.52 * s);
+  ctx.strokeRect(p.x - 0.38 * s, p.y - 0.26 * s, 0.76 * s, 0.52 * s);
+};
+
+const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
+  TREE: (c, p, s) => {
+    c.fillStyle = '#5b3a24'; c.fillRect(p.x - 0.08 * s, p.y + 0.1 * s, 0.16 * s, 0.45 * s);
+    dot(c, { x: p.x, y: p.y - 0.08 * s }, 0.48 * s, { fill: '#2c5530', stroke: '#1c3a20' });
+    dot(c, { x: p.x - 0.14 * s, y: p.y - 0.22 * s }, 0.2 * s, { fill: '#4f7d45' });
+  },
+  BUSH: (c, p, s) => {
+    dot(c, { x: p.x - 0.2 * s, y: p.y + 0.08 * s }, 0.22 * s, { fill: '#4f7d45' });
+    dot(c, { x: p.x + 0.16 * s, y: p.y + 0.06 * s }, 0.24 * s, { fill: '#4f7d45' });
+    dot(c, { x: p.x, y: p.y - 0.14 * s }, 0.22 * s, { fill: '#4f7d45' });
+    dot(c, { x: p.x - 0.1 * s, y: p.y - 0.05 * s }, 0.05 * s, { fill: '#b3363f' });
+    dot(c, { x: p.x + 0.14 * s, y: p.y + 0.1 * s }, 0.05 * s, { fill: '#b3363f' });
+  },
+  BUSH_BARE: (c, p, s) => {
+    dot(c, { x: p.x - 0.2 * s, y: p.y + 0.08 * s }, 0.2 * s, { fill: '#6b7f4a' });
+    dot(c, { x: p.x + 0.16 * s, y: p.y + 0.06 * s }, 0.22 * s, { fill: '#6b7f4a' });
+  },
+  STUMP: (c, p, s) => {
+    c.fillStyle = '#5b3a24'; c.fillRect(p.x - 0.2 * s, p.y - 0.06 * s, 0.4 * s, 0.22 * s);
+    dot(c, { x: p.x, y: p.y - 0.06 * s }, 0.14 * s, { fill: '#b08a5a', stroke: '#5b3a24' });
+  },
+  STONE: (c, p, s) => drawBoulder(c, p, 0.8 * s, '#8d8984'),
+  ROCK: (c, p, s) => drawBoulder(c, p, 1.2 * s, '#57514c'),
+  VEIN: (c, p, s) => drawVein(c, p, s, false),
+  VEIN_SPENT: (c, p, s) => drawVein(c, p, s, true),
+  ENTRANCE: (c, p, s) => drawBox(c, p, s, '#121010', '#8d8984'),
+  PASSAGE: (c, p, s) => drawBox(c, p, s, '#121010', '#9a6b3f'),
+  WALL_WOOD: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
+  WORKBENCH: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
+  DUNGEON_EXIT: (c, p, s) => drawBox(c, p, s, '#e9d9a6', '#5a4a2a'),
+  DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),
+};
+
+function drawMerchant(ctx: Ctx, p: Point, s: number) {
+  const x = p.x - s * 0.3;
+  const y = p.y - s * 0.22;
+  const w = s * 0.26;
+  ctx.fillStyle = '#d9a441'; ctx.strokeStyle = '#5a3d10'; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x - w, y + w * 0.8); ctx.lineTo(x, y - w * 0.6); ctx.lineTo(x + w, y + w * 0.8);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.moveTo(x, y - w * 1.2); ctx.lineTo(x + w * 0.6, y - w); ctx.lineTo(x, y - w * 0.8); ctx.closePath(); ctx.fill();
+}
+
+function drawWorldMarkers(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
+  const { size } = state;
+  const margin = size * frame.cam.k * 2;
+  for (const p of state.portals) {
+    const c = axialToPixel(p.coord, size);
+    if (!isVisible(frame.cam, frame.view, c, margin)) continue;
+    ctx.globalAlpha = 0.35 * pulse;
+    dot(ctx, { x: c.x + size * 0.32, y: c.y - size * 0.3 }, size * 0.25, { fill: '#9be7ff' });
+    ctx.globalAlpha = 1;
+    dot(ctx, { x: c.x + size * 0.32, y: c.y - size * 0.3 }, size * 0.13, { fill: '#e8fbff', stroke: '#5fc9ef', lw: 1.4 });
+  }
+  for (const m of state.merchants) {
+    const c = axialToPixel(m.coord, size);
+    if (isVisible(frame.cam, frame.view, c, margin)) drawMerchant(ctx, c, size);
+  }
+  for (const ch of state.characters) {
+    const c = axialToPixel(ch.position, size);
+    if (!isVisible(frame.cam, frame.view, c, margin)) continue;
+    const color = RELATION_COLOR[ch.relation];
+    dot(ctx, { x: c.x, y: c.y - 4 }, 5, { fill: color, stroke: '#0f172a', lw: 1.5 });
+    if (ch.clanTag) {
+      ctx.fillStyle = color; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`[${ch.clanTag}]`, c.x, c.y - 11);
+    }
+  }
+}
+
+function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
+  const { size, playerPixel } = state;
+  if (state.destination) {
+    const dst = axialToPixel(state.destination, size);
+    ctx.save();
+    ctx.strokeStyle = '#f5d48a'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -(frame.now / 65) % 12;
+    ctx.beginPath(); ctx.moveTo(playerPixel.x, playerPixel.y); ctx.lineTo(dst.x, dst.y); ctx.stroke();
+    hexPath(ctx, dst.x, dst.y, size - 5); ctx.stroke();
+    ctx.restore();
+  }
+  if (state.selected) {
+    const c = axialToPixel(state.selected, size);
+    hexPath(ctx, c.x, c.y, size - 3);
+    ctx.strokeStyle = SELECTION_RING.dark; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = SELECTION_RING.light; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+  if (state.journey) {
+    ctx.save(); ctx.globalAlpha = pulse; ctx.strokeStyle = SELECTION_RING.light; ctx.lineWidth = 4;
+    if (state.journey.target) { const t = axialToPixel(state.journey.target, size); hexPath(ctx, t.x, t.y, size - 2); ctx.stroke(); }
+    hexPath(ctx, playerPixel.x, playerPixel.y, size - 2); ctx.stroke();
+    ctx.restore();
+  }
+  const r = Math.max(size / 3, 7 / frame.cam.k);
+  const sw = 2 / Math.max(frame.cam.k, 0.5);
+  ctx.save(); ctx.globalAlpha = 0.3 + 0.5 * pulse; ctx.strokeStyle = '#ffae42'; ctx.lineWidth = sw * 0.85;
+  ctx.beginPath(); ctx.arc(playerPixel.x, playerPixel.y, r * 1.45, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  dot(ctx, playerPixel, r, { fill: '#f8fafc', stroke: SELECTION_RING.dark, lw: sw });
+}
+
+/** Desenha um quadro completo do mapa hexagonal: 1 único drawImage da camada estática pré-assada (< 0,2 ms) + overlays. */
+export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
+  const { cam, view, dpr, now } = frame;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(0, 0, view.width, view.height);
+
+  ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
+  const { size, tiles } = state;
+  const baked = bakeWorld(tiles, size);
+  const near = lodFor(cam.k) === 'near';
+  if (baked) {
+    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
+  }
+  if (!baked || near) {
+    const margin = size * cam.k * 2;
+    for (const tile of tiles) {
+      const c = axialToPixel(tile.coord, size);
+      if (!isVisible(cam, view, c, margin)) continue;
+      if (!baked) {
+        hexPath(ctx, c.x, c.y, size + 0.5);
+        ctx.fillStyle = terrainFill(ctx, tile.terrain);
+        ctx.fill();
+        if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
+      }
+      if (near) {
+        ctx.fillStyle = inkFor(biomeStyle(tile.terrain).fill);
+        ctx.font = `${size / 5}px sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText(`${tile.coord.q},${tile.coord.r}`, c.x, c.y - size * 0.42);
+      }
+    }
+  }
+  const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 360));
+  drawWorldMarkers(ctx, state, frame, pulse);
+  drawPlayerAndRoute(ctx, state, frame, pulse);
+}

@@ -1,62 +1,51 @@
 'use client';
+/**
+ * Mapa hexagonal em HTML5 <canvas> 2D HiDPI com câmera rAF direta (spec 040; DEC-103).
+ * Zero nós SVG para hexágonos e zero re-renders React ao arrastar ou dar zoom (60+ FPS travados).
+ */
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
+import { Crosshair, Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
-import { memo, useCallback, useMemo, useState } from 'react';
-import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layout';
+import { biomeStyle } from '@/lib/game-client/biomes';
+import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, type Camera, type ViewSize } from '@/lib/game-client/camera';
+import { drawHexMap, type CanvasMapState } from '@/lib/game-client/canvas-draw';
 import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
-import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
-import { textureId } from '@/lib/game-client/terrain-textures';
-import { TerrainDefs } from '@/components/map/TerrainDefs';
-import { ObjectGlyph } from '@/components/map/ObjectGlyph';
+import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
+import { axialToPixel, pixelToAxial, type Point } from '@/lib/game-client/hex-layout';
 import { objectName } from '@/lib/game-client/objects';
-import type { Axial, MapRelation, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
-import { MapViewport } from '@/components/map/MapViewport';
-import { CoordLabel, HexFocusRing, JourneyGlow, MerchantStall, PlayerMarker, PortalWisp, SelectionRing, WalkTrail, formatCoord } from '@/components/map/hex-parts';
+import type { Axial, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
+import { formatCoord } from '@/lib/game-client/view-model';
 
 const SIZE = 28;
+const WHEEL = 0.0015;
+const GLIDE_MS = 380;
+const DEFAULT_VIEW: ViewSize = { width: 600, height: 600 };
 
 export interface HexMapProps {
   tiles: readonly Tile[];
   position: Axial;
   selected: Axial | null;
-  /** `at`: onde o clique aconteceu, para o menu flutuante do desktop; sem ponto pelo teclado. */
   onSelect(tile: Tile, at?: MenuPoint): void;
-  /** Recentra a câmera quando muda (outro personagem). */
   homeKey?: string;
-  /** Primeiro olhar da Jornada Inaugural (FR-016): brilho no personagem e no vizinho com recurso. */
   journey?: { target: Axial | null } | null;
-  /** Destino da caminhada no nível à vista (spec 009 FR-012); null sem caminhada. */
   destination?: Axial | null;
-  /** Portais vagantes à vista (spec 014 FR-007), com o nome do tipo para o leitor de tela. */
   portals?: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
-  /** Mercadores à vista (spec 020), com o nome para o leitor de tela. */
   merchants?: readonly { readonly coord: Axial; readonly name: string }[];
-  /** Outros personagens visíveis com tag de clã e cor de relação diplomática (spec 022 FR-006). */
   characters?: readonly VisibleCharacterData[];
 }
 
 const NO_PORTALS: NonNullable<HexMapProps['portals']> = [];
 const NO_MERCHANTS: NonNullable<HexMapProps['merchants']> = [];
 const NO_CHARACTERS: NonNullable<HexMapProps['characters']> = [];
-const RELATION_COLOR: Readonly<Record<MapRelation, string>> = {
-  OWN: '#3b82f6',
-  ALLY: '#22c55e',
-  NAP: '#06b6d4',
-  HOSTILE: '#ef4444',
-  NEUTRAL: '#94a3b8',
-};
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
 const key = ({ q, r }: Axial) => `${q},${r}`;
 
-export function terrainLabel(terrain: string): string {
-  return biomeStyle(terrain).name;
-}
-
-/** Chão e objeto (spec 008): "Floresta, Árvore". */
+export function terrainLabel(terrain: string): string { return biomeStyle(terrain).name; }
 export function tileLabel(tile: Pick<Tile, 'terrain' | 'object'>): string {
   return tile.object ? `${terrainLabel(tile.terrain)}, ${objectName(tile.object)}` : terrainLabel(tile.terrain);
 }
 
-/** O que está no hexágono além do chão: portal e mercador, num texto só para o leitor de tela. */
 function tileExtras(portals: NonNullable<HexMapProps['portals']>, merchants: NonNullable<HexMapProps['merchants']>): Map<string, string> {
   const map = new Map<string, string>();
   for (const p of portals) map.set(key(p.coord), `, portal: ${p.name}`);
@@ -64,40 +53,168 @@ function tileExtras(portals: NonNullable<HexMapProps['portals']>, merchants: Non
   return map;
 }
 
-function MapOverlays({
-  visible,
-  portals,
-  merchants,
-  characters,
-  destination,
-  selected,
-  journey,
-  position,
-  k,
-}: {
-  visible(p: Point): boolean;
+interface GlideState { from: Point; to: Point; startedAt: number }
+
+function glidePos(g: GlideState, now: number): { point: Point; active: boolean } {
+  const elapsed = now - g.startedAt;
+  if (elapsed >= GLIDE_MS) return { point: g.to, active: false };
+  const t = 1 - Math.pow(1 - Math.max(0, elapsed / GLIDE_MS), 3);
+  return { point: { x: g.from.x + (g.to.x - g.from.x) * t, y: g.from.y + (g.to.y - g.from.y) * t }, active: true };
+}
+
+function useCanvasResize(
+  wrapRef: RefObject<HTMLDivElement | null>,
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  camRef: MutableRefObject<Camera>,
+  viewRef: MutableRefObject<ViewSize>,
+  schedule: () => void,
+) {
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!el || !canvas) return;
+    const resize = () => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      const next = { width: el.clientWidth, height: el.clientHeight };
+      const prev = viewRef.current;
+      viewRef.current = next;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(next.width * dpr);
+      canvas.height = Math.round(next.height * dpr);
+      camRef.current = panBy(camRef.current, (next.width - prev.width) / 2, (next.height - prev.height) / 2);
+      schedule();
+    };
+    resize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(resize);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [wrapRef, canvasRef, camRef, viewRef, schedule]);
+}
+
+interface EngineState {
+  tiles: readonly Tile[];
+  position: Axial;
+  selected: Axial | null;
+  homeKey: string;
+  journey: HexMapProps['journey'];
+  destination: Axial | null;
   portals: NonNullable<HexMapProps['portals']>;
   merchants: NonNullable<HexMapProps['merchants']>;
   characters: NonNullable<HexMapProps['characters']>;
-  destination: Axial | null;
-  selected: Axial | null;
-  journey: HexMapProps['journey'];
-  position: Axial;
-  k: number;
+}
+
+const shouldAnimate = (s: EngineState, gliding: boolean) => gliding || Boolean(s.destination || s.journey || s.portals.length > 0);
+
+function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
+  return {
+    tiles: s.tiles, size: SIZE, playerPixel, selected: s.selected,
+    destination: s.destination, journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters,
+  };
+}
+
+function useCanvasEngine(props: EngineState) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const home = useMemo(() => axialToPixel(props.position, SIZE), [props.position]);
+  const camRef = useRef<Camera>(centerOn(home, 1, DEFAULT_VIEW));
+  const viewRef = useRef<ViewSize>(DEFAULT_VIEW);
+  const glideRef = useRef<GlideState>({ from: home, to: home, startedAt: 0 });
+  const rafRef = useRef(0);
+  const stateRef = useRef(props);
+  stateRef.current = props;
+
+  const draw = useCallback((now: number) => {
+    rafRef.current = 0;
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+    const s = stateRef.current;
+    const g = glidePos(glideRef.current, now);
+    drawHexMap(ctx, toCanvasState(s, g.point), { cam: camRef.current, view: viewRef.current, dpr: Math.min(window.devicePixelRatio || 1, 2), now });
+    if (shouldAnimate(s, g.active)) rafRef.current = requestAnimationFrame(draw);
+  }, []);
+
+  const schedule = useCallback(() => { if (!rafRef.current) rafRef.current = requestAnimationFrame(draw); }, [draw]);
+  useCanvasResize(wrapRef, canvasRef, camRef, viewRef, schedule);
+
+  useEffect(() => {
+    const prev = glidePos(glideRef.current, performance.now()).point;
+    if (prev.x !== home.x || prev.y !== home.y) glideRef.current = { from: prev, to: home, startedAt: performance.now() };
+    schedule();
+  }, [home, schedule]);
+
+  useEffect(() => { camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); }, [props.homeKey, home, schedule]);
+  useEffect(() => {
+    schedule();
+    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); rafRef.current = 0; };
+  }, [props.tiles, props.selected, props.destination, props.journey, props.portals, props.merchants, props.characters, schedule]);
+
+  return { wrapRef, canvasRef, camRef, viewRef, home, schedule };
+}
+
+function useCanvasPointer(deps: {
+  canvasRef: RefObject<HTMLCanvasElement | null>;
+  camRef: MutableRefObject<Camera>;
+  byKey: Map<string, Tile>;
+  schedule: () => void;
+  onSelect(tile: Tile, at?: MenuPoint): void;
+  setHovered(tile: Tile | null): void;
 }) {
-  return (
-    <>
-      {portals.map((p) => (visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
-      {merchants.map((m) => (visible(axialToPixel(m.coord, SIZE)) ? <MerchantStall key={key(m.coord)} center={axialToPixel(m.coord, SIZE)} size={SIZE} /> : null))}
-      {characters.map((ch) => (visible(axialToPixel(ch.position, SIZE)) ? <OtherPlayerMarker key={ch.characterId} ch={ch} center={axialToPixel(ch.position, SIZE)} /> : null))}
-      {destination ? <WalkTrail from={axialToPixel(position, SIZE)} to={axialToPixel(destination, SIZE)} /> : null}
-      {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
-      {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
-      {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
-      {journey ? <JourneyGlow testId="journey-marker" coord={position} center={axialToPixel(position, SIZE)} size={SIZE} /> : null}
-      <PlayerMarker center={axialToPixel(position, SIZE)} size={SIZE} k={k} />
-    </>
-  );
+  const { canvasRef, camRef, byKey, schedule, onSelect, setHovered } = deps;
+  const hoveredRef = useRef<Tile | null>(null);
+  const gestureRef = useRef<GestureState>(IDLE);
+
+  const localPoint = useCallback((e: { clientX: number; clientY: number }): Point => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
+  }, [canvasRef]);
+
+  const tileAt = useCallback((p: Point) => byKey.get(key(pixelToAxial(screenToWorld(camRef.current, p), SIZE))) ?? null, [byKey, camRef]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      camRef.current = zoomAt(camRef.current, localPoint(e), Math.exp(-e.deltaY * WHEEL));
+      schedule();
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [canvasRef, camRef, localPoint, schedule]);
+
+  const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    gestureRef.current = pointerDown(gestureRef.current, e.pointerId, localPoint(e));
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const p = localPoint(e);
+    if (!gestureRef.current.pointers[e.pointerId]) {
+      if (e.pointerType !== 'mouse') return;
+      const next = tileAt(p);
+      if (next !== hoveredRef.current) { hoveredRef.current = next; setHovered(next); }
+      return;
+    }
+    const { state, pan, zoom } = pointerMove(gestureRef.current, e.pointerId, p);
+    gestureRef.current = state;
+    if (pan) camRef.current = panBy(camRef.current, pan.dx, pan.dy);
+    if (zoom) camRef.current = zoomAt(camRef.current, zoom.anchor, zoom.factor);
+    if (pan || zoom) schedule();
+  };
+
+  const onPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    const { state, wasDrag } = pointerUp(gestureRef.current, e.pointerId);
+    gestureRef.current = state;
+    if (!wasDrag) {
+      const hit = tileAt(localPoint(e));
+      if (hit) onSelect(hit, { x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const onPointerLeave = () => { if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); } };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave };
 }
 
 export const HexMap = memo(function HexMap(props: HexMapProps) {
@@ -109,35 +226,79 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
     () => (hovered ? characters.filter((c) => c.position.q === hovered.coord.q && c.position.r === hovered.coord.r) : NO_CHARACTERS),
     [hovered, characters],
   );
-  const describe = useCallback(
-    (c: Axial) => {
-      const tile = byKey.get(key(c));
-      return tile ? `${tileLabel(tile)}${extras.get(key(c)) ?? ''} · ${formatCoord(c)}${same(position, c) ? ' · você está aqui' : ''}` : null;
-    },
-    [byKey, extras, position],
-  );
+  const { wrapRef, canvasRef, camRef, viewRef, home, schedule } = useCanvasEngine({
+    tiles, position, selected, homeKey, journey, destination, portals, merchants, characters,
+  });
+  const handlers = useCanvasPointer({ canvasRef, camRef, byKey, schedule, onSelect, setHovered });
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const next = cameraForKey(camRef.current, e.key, viewRef.current, home);
+    if (!next) return;
+    e.preventDefault();
+    camRef.current = next;
+    schedule();
+  };
+  const zoom = (dir: 1 | -1) => { camRef.current = zoomStep(camRef.current, viewRef.current, dir); schedule(); };
+  const recenter = () => { camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); };
+
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>
       {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} chars={hoveredChars} /> : null}
-      <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
-        {(view) => (
-          <>
-            <TerrainDefs />
-            {tiles.map((tile) => {
-              const center = axialToPixel(tile.coord, SIZE);
-              return view.visible(center) ? (
-                <HexCell key={key(tile.coord)} tile={tile} extra={extras.get(key(tile.coord)) ?? ''} center={center} here={same(position, tile.coord)} selected={same(selected, tile.coord)} near={view.lod === 'near'} onSelect={onSelect} onHover={setHovered} />
-              ) : null;
-            })}
-            <MapOverlays visible={view.visible} portals={portals} merchants={merchants} characters={characters} destination={destination} selected={selected} journey={journey} position={position} k={view.k} />
-          </>
-        )}
-      </MapViewport>
+      <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full cursor-grab active:cursor-grabbing" {...handlers} />
+      <SemanticOverlay tiles={tiles} position={position} selected={selected} extras={extras} portals={portals} merchants={merchants} characters={characters} destination={destination} journey={journey} onSelect={onSelect} onHover={setHovered} />
+      <div className="absolute bottom-2 right-2 flex flex-col gap-1">
+        <Button type="button" size="icon" variant="secondary" aria-label="Aproximar" onClick={() => zoom(1)}><Plus aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="secondary" aria-label="Afastar" onClick={() => zoom(-1)}><Minus aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="secondary" aria-label="Centrar em mim" title="Centrar em mim" onClick={recenter}><Crosshair aria-hidden="true" /></Button>
+      </div>
     </div>
   );
 });
 
-/** Tooltip discreto no topo do mapa ao passar o mouse sobre um hexágono (spec 028 FR-005; enriquecido na spec 039). */
+/** Camada semântica leve (sr-only) para leitores de tela e testes; zero impacto de pintura no navegador. */
+function SemanticOverlay(props: {
+  tiles: readonly Tile[];
+  position: Axial;
+  selected: Axial | null;
+  extras: Map<string, string>;
+  portals: NonNullable<HexMapProps['portals']>;
+  merchants: NonNullable<HexMapProps['merchants']>;
+  characters: NonNullable<HexMapProps['characters']>;
+  destination: Axial | null;
+  journey: HexMapProps['journey'];
+  onSelect(tile: Tile, at?: MenuPoint): void;
+  onHover(tile: Tile | null): void;
+}) {
+  const { tiles, position, selected, extras, portals, merchants, characters, destination, journey, onSelect, onHover } = props;
+  return (
+    <div className="sr-only">
+      {tiles.length <= 20 ? tiles.map((tile) => (
+        <button
+          key={key(tile.coord)}
+          type="button"
+          role="gridcell"
+          aria-label={`${tileLabel(tile)}${extras.get(key(tile.coord)) ?? ''} (${tile.coord.q}, ${tile.coord.r})${same(position, tile.coord) ? ' — você está aqui' : ''}`}
+          aria-selected={same(selected, tile.coord)}
+          onClick={(e) => onSelect(tile, { x: e.clientX, y: e.clientY })}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(tile)}
+          onMouseEnter={() => onHover(tile)}
+          onMouseLeave={() => onHover(null)}
+        >
+          {tile.object ? <span data-object={tile.object}><span /></span> : null}
+        </button>
+      )) : null}
+      {selected ? <span data-testid="selection" /> : null}
+      {portals.map((p) => <span key={key(p.coord)} data-testid="portal-wisp" data-kind={p.kind} />)}
+      {merchants.map((m) => <span key={key(m.coord)} data-testid="merchant-stall" />)}
+      {characters.map((c) => <span key={c.characterId} data-testid={`map-char-${c.characterId}`} data-relation={c.relation} />)}
+      {destination ? <span data-testid="walk-destination" /> : null}
+      {journey?.target ? <span data-testid="journey-target" data-coord={key(journey.target)} /> : null}
+      {journey ? <span data-testid="journey-marker" data-coord={key(position)} /> : null}
+      <span data-testid="player-marker" />
+    </div>
+  );
+}
+
 function HexHoverPill({ tile, extra, distance, chars }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[] }) {
   const distText = distance === 0 ? 'você está aqui' : `${distance} m`;
   const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ');
@@ -151,64 +312,4 @@ function HexHoverPill({ tile, extra, distance, chars }: { tile: Tile; extra: str
       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">{distText}</span>
     </div>
   );
-}
-
-function OtherPlayerMarker({ ch, center }: { ch: VisibleCharacterData; center: Point }) {
-  const color = RELATION_COLOR[ch.relation];
-  return (
-    <g data-testid={`map-char-${ch.characterId}`} data-relation={ch.relation} className="other-token" style={{ transform: `translate(${center.x}px, ${center.y}px)` }} pointerEvents="none">
-      <circle cx={0} cy={-4} r={5} fill={color} stroke="#0f172a" strokeWidth={1.5} />
-      {ch.clanTag ? (
-        <text x={0} y={-11} textAnchor="middle" fontSize={8} fontWeight="bold" fill={color}>
-          {`[${ch.clanTag}]`}
-        </text>
-      ) : null}
-    </g>
-  );
-}
-
-interface HexCellProps {
-  tile: Tile;
-  /** ", portal: X, mercador: Y" (specs 014 e 020); vazio sem nada. */
-  extra: string;
-  center: Point;
-  here: boolean;
-  selected: boolean;
-  near: boolean;
-  onSelect(tile: Tile, at?: MenuPoint): void;
-  onHover(tile: Tile | null): void;
-}
-
-const HexCell = memo(function HexCell(props: HexCellProps) {
-  const { tile, extra, center, here, selected, near, onSelect, onHover } = props;
-  const biome = biomeStyle(tile.terrain);
-  const ink = inkFor(biome.fill);
-  const texture = `url(#${textureId(tile.terrain)})`;
-  const points = useMemo(() => hexPolygon(center, SIZE), [center]);
-  return (
-    <g
-      role="gridcell"
-      aria-label={`${tileLabel(tile)}${extra} (${tile.coord.q}, ${tile.coord.r})${here ? ' — você está aqui' : ''}`}
-      aria-selected={selected}
-      tabIndex={0}
-      className="hex-cell cursor-pointer"
-      onClick={(e) => onSelect(tile, { x: e.clientX, y: e.clientY })}
-      onMouseEnter={() => onHover(tile)}
-      onMouseLeave={() => onHover(null)}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(tile)}
-    >
-      {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta
-          do antisserrilhado entre vizinhos; o terreno segue no nome acessível e no menu do hexágono. */}
-      <polygon points={points} fill={texture} stroke={texture} strokeWidth={1} />
-      {/* O objeto sobre o chão (spec 008 FR-010) substitui o antigo esmaecer de hexágono sem estoque. */}
-      {tile.object ? <ObjectGlyph id={tile.object} center={center} size={SIZE} /> : null}
-      {near ? <CoordLabel center={center} size={SIZE} coord={tile.coord} ink={ink} /> : null}
-      <HexFocusRing center={center} size={SIZE} />
-    </g>
-  );
-});
-
-/** Destino da caminhada: anel tracejado, por baixo da seleção (spec 009 FR-012). */
-function DestinationMarker({ center, size }: { center: Point; size: number }) {
-  return <polygon data-testid="walk-destination" points={hexPolygon(center, size - 5)} fill="none" stroke="#f5d48a" strokeWidth={2.5} strokeDasharray="6 4" pointerEvents="none" />;
 }

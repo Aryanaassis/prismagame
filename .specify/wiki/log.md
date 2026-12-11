@@ -566,3 +566,8 @@
 - QoL: atalho `C` para Social, rótulos em PT-BR no `ActiveJobPill`, `HexHoverPill` com recursos e jogadores no hex, seletores por nome em `P2pMarketPanel` (+ filtro) e `WarPanel`.
 - Evidência: Jest cliente 38/38 suítes (273/273), `tsc-ratchet` 0/0, Gauntlet PASS, auditoria visual ao vivo 1280×800 e 390×844 com `rolagemDaPagina === 0` em todas as telas.
 
+## 2026-12-11 — Spec 040 concluída: Motor de Mapa em Canvas 2D (60 FPS; DEC-103)
+
+- Substituído o mapa SVG (~469 polígonos com pattern/filter) por motor HTML5 `<canvas>` 2D HiDPI (`canvas-terrain.ts`, `canvas-draw.ts`, `HexMap.tsx`) com camada estática pré-assada em offscreen canvas (1 `drawImage` por quadro), câmera em `ref` via `requestAnimationFrame` (0 re-renders React ao arrastar/dar zoom) e hit-test O(1) por `pixelToAxial`.
+- Medido no Chrome (`1280×800`): 0 nós SVG, 100 movimentos de arrasto em `18,8 ms` (`0,188 ms/movimento`), visual verificado em `previas/audit-canvas-map.png`. Jest cliente 38/38 (273/273), `tsc-ratchet` 0/0, Gauntlet PASS, `validate.mjs` PASS.
+

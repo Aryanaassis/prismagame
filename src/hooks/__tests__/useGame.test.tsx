@@ -119,8 +119,8 @@ describe('useGame', () => {
     await act(() => result.current.select('c1'));
     expect(result.current.phase).toBe('playing');
     expect(result.current.character).toEqual(HERO);
-    // raio de visão padrão: 12 hexes (spec 004 Q1, provisório)
-    expect(api.viewport).toHaveBeenCalledWith('c1', 12);
+    // raio de visão padrão: 18 hexes (spec 040: preenche telas largas edge-to-edge)
+    expect(api.viewport).toHaveBeenCalledWith('c1', 18);
     expect(openEvents).toHaveBeenCalledTimes(1);
     unmount();
     expect(stop).toHaveBeenCalled();

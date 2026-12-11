@@ -93,7 +93,7 @@ function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'curr
       </FloatingPanel>
     );
   }
-  if (tileMenu) return tileMenu;
+  if (tileMenu && !desktop) return tileMenu;
   return <p className={desktop ? 'sr-only' : 'px-1 text-xs text-muted-foreground'}>Selecione um hexágono para ver as ações.</p>;
 }
 
@@ -170,15 +170,18 @@ function useDesktop(): boolean {
   return desktop;
 }
 
-/** Selecionar um hexágono; no desktop, guarda o ponto do clique para o menu flutuar ali. */
-function useTileMenu(setSelected: (tile: Tile) => void) {
+/** Selecionar um hexágono; no desktop, guarda o ponto do clique para o menu flutuar ali (nunca empurra o mapa). */
+function useTileMenu(setSelected: (tile: Tile | null) => void) {
   const [at, setAt] = useState<MenuPoint | null>(null);
   const desktop = useDesktop();
-  const close = useCallback(() => setAt(null), []);
+  const close = useCallback(() => {
+    setAt(null);
+    if (desktop) setSelected(null);
+  }, [desktop, setSelected]);
   const select = useCallback(
     (tile: Tile, point?: MenuPoint) => {
       setSelected(tile);
-      setAt(desktop && point ? point : null);
+      setAt(desktop ? (point ?? { x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2) }) : null);
     },
     [desktop, setSelected],
   );

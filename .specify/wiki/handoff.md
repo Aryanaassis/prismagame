@@ -96,6 +96,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [037 Escala do Servidor](../specs/037-escala-servidor/spec.md) | ✅ concluída (Fase III-9, DEC-100: cache de sessão, viewport unificado com prepared statement, PG_POOL_MAX e medição antes × depois até 400 jog.) |
 | [038 Servidor Universal](../specs/038-servidor-universal/spec.md) | ✅ concluída (DEC-101: barramento Local/IPC/Redis, pg_try_advisory_lock, SERVER_ROLE all/api/worker, réplica DATABASE_READ_URL, cache de catálogo e launcher cluster.ts multi-core) |
 | [039 Overhaul UI/VFX/QoL](../specs/039-overhaul-ui-vfx-qol/spec.md) | ✅ concluída (DEC-102: mapa 60 fps memoizado, useNow condicional, deslizamento GPU + linha de rota, VFX flutuantes, atalho C e seletores por nome) |
+| [040 Mapa Canvas 60 FPS](../specs/040-mapa-canvas-60fps/spec.md) | ✅ concluída (DEC-103: motor HTML5 Canvas 2D HiDPI com camada estática pré-assada, 0 nós SVG, 0 re-renders no arrasto e 0,188 ms/movimento) |
 
 ---
 

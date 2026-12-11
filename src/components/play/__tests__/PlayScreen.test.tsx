@@ -80,7 +80,7 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Você ainda não tem personagens.')).toBeInTheDocument();
   });
 
-  it('desktop (direção do PO): o menu do hexágono flutua junto do mouse; Esc fecha e devolve ao painel', () => {
+  it('desktop (direção do PO): o menu do hexágono flutua junto do mouse; Esc fecha sem abrir painel lateral', () => {
     const prevMatchMedia = window.matchMedia;
     const media = { matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() };
     window.matchMedia = jest.fn(() => media) as unknown as typeof window.matchMedia;
@@ -105,8 +105,8 @@ describe('PlayScreen', () => {
       expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 0 });
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog', { name: 'Ações do hexágono' })).toBeNull();
-      // fechado o flutuante, o menu continua no painel ao lado
-      expect(screen.getByRole('button', { name: 'Coletar Madeira' })).toBeInTheDocument();
+      // fechado o flutuante no desktop, nunca cai no painel lateral antigo (mantém o mapa 100% livre)
+      expect(screen.queryByRole('button', { name: 'Coletar Madeira' })).toBeNull();
     } finally {
       window.matchMedia = prevMatchMedia;
     }
@@ -127,15 +127,10 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
     expect(screen.getByTestId('selection')).toBeInTheDocument();
     expect(screen.getByLabelText('Floresta (0, 0) — você está aqui')).toHaveAttribute('aria-selected', 'true');
-    // spec 007 FR-001: mapa contínuo, sem sigla nem rejunte; cada hexágono pintado pela textura do bioma (o terreno sem
-    // tabela usa a neutra); o nome do terreno fica no nome acessível e no menu
+    // spec 040 (DEC-103): mapa contínuo renderizado em HTML5 Canvas 2D (zero polígonos SVG, 60 FPS no arrasto)
     expect(screen.queryByText('Fl')).toBeNull();
     expect(screen.queryByText('DE')).toBeNull();
-    const forest = screen.getByLabelText('Floresta (0, 0) — você está aqui').querySelector('polygon');
-    expect(forest).toHaveAttribute('fill', 'url(#tex-FOREST)');
-    expect(forest).toHaveAttribute('stroke', 'url(#tex-FOREST)');
-    expect(screen.getByLabelText('DESCONHECIDO (3, 0)').querySelector('polygon')).toHaveAttribute('fill', 'url(#tex-UNKNOWN)');
-    expect(document.querySelector('pattern#tex-FOREST')).toHaveAttribute('patternUnits', 'userSpaceOnUse');
+    expect(screen.getByRole('grid', { name: 'Mapa' }).tagName).toBe('CANVAS');
     expect(screen.getByAltText('Paisagem: Floresta')).toHaveAttribute('src', '/biomes/forest.png');
     fireEvent.click(screen.getByRole('button', { name: 'Coletar Madeira' }));
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 0 });
