@@ -7,8 +7,8 @@ import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type SqlDatabase, readOnly } from './sql';
-import type { ClanPublic, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
-import { charactersInRadius, clanScreen, listClans, publicClan } from './pg-clan-store';
+import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
+import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './pg-clan-store';
 import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
 import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
@@ -72,6 +72,14 @@ export class PgGameQueries implements GameQueries {
 
   charactersInRadius(viewerCharacterId: string, center: Axial, radius: number, level: Level = 0): Promise<VisibleCharacter[]> {
     return readOnly(this.db, (tx) => charactersInRadius(tx, viewerCharacterId, center, radius, level));
+  }
+
+  characterRankings(page: number): Promise<{ entries: readonly CharacterRankingEntry[]; total: number }> {
+    return readOnly(this.db, (tx) => characterRankings(tx, page));
+  }
+
+  clanRankings(page: number): Promise<{ entries: readonly ClanRankingEntry[]; total: number }> {
+    return readOnly(this.db, (tx) => clanRankings(tx, page));
   }
 
   catalog(): Promise<Catalog> {

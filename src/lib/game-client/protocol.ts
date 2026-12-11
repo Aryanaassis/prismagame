@@ -363,6 +363,23 @@ export interface ClanPublicData {
   readonly createdAt: number;
 }
 
+export interface CharacterRankingData {
+  readonly rank: number;
+  readonly characterId: string;
+  readonly name: string;
+  readonly clanTag: string | null;
+  readonly points: number;
+}
+
+export interface ClanRankingData {
+  readonly rank: number;
+  readonly clanId: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly memberCount: number;
+  readonly points: number;
+}
+
 /** A tela de Clã (specs 021 e 022): o clã do personagem com membros, convites e candidaturas, ou convites/candidatura recebidos. */
 export interface ClanScreenData {
   readonly clan: {

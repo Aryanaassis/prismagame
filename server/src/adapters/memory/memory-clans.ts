@@ -2,8 +2,8 @@
  * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanRelationView, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, clanPair, mapRelationOf, rankPosition, upkeepWeekOf } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type CharacterRankingEntry, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanRankingEntry, type ClanRelationView, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, characterPoints, clanPair, mapRelationOf, rankPosition, upkeepWeekOf } from '../../domain/clan';
 import { type Axial, hexDistance } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import { characterNameKey } from '../../domain/identity';
@@ -64,6 +64,9 @@ export interface ClanState {
   nextTreasuryId: number;
   /** Relações diplomáticas pelo par ordenado "clanA|clanB" (spec 022 I5). */
   clanRelations: Record<string, RelationRow>;
+  /** Rankings materializados pelo processo periódico (spec 022 I6). */
+  characterRankings: CharacterRankingEntry[];
+  clanRankings: ClanRankingEntry[];
 }
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
@@ -362,4 +365,35 @@ function activeRelationKind(state: MemoryState, a: string, b: string): RelationK
   const [lo, hi] = clanPair(a, b);
   const rel = state.clanRelations[relKey(lo, hi)];
   return rel && rel.status === 'ACTIVE' ? rel.kind : null;
+}
+
+/** Recalcula os rankings de personagens e clãs em memória (spec 022 I6). */
+export function recalculateRankings(state: MemoryState): { characters: number; clans: number } {
+  const chars = Object.values(state.characters)
+    .map((c) => {
+      const clanId = state.clanMembers[c.id]?.clanId ?? null;
+      return { characterId: c.id, name: c.name, clanTag: clanId ? (state.clans[clanId]?.tag ?? null) : null, points: characterPoints(c.skills) };
+    })
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+    .map((c, i) => ({ rank: i + 1, ...c }));
+  const ptsByChar = new Map(chars.map((c) => [c.characterId, c.points]));
+  const clansList = Object.values(state.clans)
+    .map((c) => {
+      const members = Object.entries(state.clanMembers).filter(([, m]) => m.clanId === c.id);
+      const points = members.reduce((sum, [id]) => sum + (ptsByChar.get(id) ?? 0), 0);
+      return { clanId: c.id, name: c.name, tag: c.tag, memberCount: members.length, points };
+    })
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+    .map((c, i) => ({ rank: i + 1, ...c }));
+  state.characterRankings = chars;
+  state.clanRankings = clansList;
+  return { characters: chars.length, clans: clansList.length };
+}
+
+export function characterRankings(state: MemoryState, page: number): { entries: CharacterRankingEntry[]; total: number } {
+  return { entries: state.characterRankings.slice(page * CLAN_PAGE_SIZE, (page + 1) * CLAN_PAGE_SIZE), total: state.characterRankings.length };
+}
+
+export function clanRankings(state: MemoryState, page: number): { entries: ClanRankingEntry[]; total: number } {
+  return { entries: state.clanRankings.slice(page * CLAN_PAGE_SIZE, (page + 1) * CLAN_PAGE_SIZE), total: state.clanRankings.length };
 }

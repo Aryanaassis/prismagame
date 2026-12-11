@@ -718,6 +718,15 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const vp = await request(app, { method: 'GET', url: `/v1/characters/${ana}/viewport?radius=5`, headers: a });
     expect(vp.json().characters).toMatchObject([{ characterId: bia, clanTag: 'ARQ', relation: 'ALLY' }]);
     expect((await clan(bia, 'diplomacy-end', b, { clanId })).statusCode).toBe(200);
+    // rankings (I6)
+    await world.uow.run((s) => s.recalculateRankings(1_000));
+    const rClans = await request(app, { method: 'GET', url: '/v1/rankings/clans?page=0', headers: a });
+    expect(rClans.statusCode).toBe(200);
+    expect(rClans.json().total).toBe(2);
+    const rChars = await request(app, { method: 'GET', url: '/v1/rankings/characters?page=0', headers: a });
+    expect(rChars.statusCode).toBe(200);
+    expect(rChars.json().total).toBe(2);
+    expect((await request(app, { method: 'GET', url: '/v1/rankings/clans' })).statusCode).toBe(401);
     const noApp = await clan(bia, 'withdraw', b);
     expect([noApp.statusCode, noApp.json()]).toEqual([404, { error: 'NO_APPLICATION' }]);
     // sem sessão → 401

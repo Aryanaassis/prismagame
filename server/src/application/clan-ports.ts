@@ -83,6 +83,25 @@ export interface VisibleCharacter {
   readonly relation: MapRelation;
 }
 
+/** Entrada do ranking de personagens (spec 022 I6). */
+export interface CharacterRankingEntry {
+  readonly rank: number;
+  readonly characterId: string;
+  readonly name: string;
+  readonly clanTag: string | null;
+  readonly points: number;
+}
+
+/** Entrada do ranking de clãs (spec 022 I6). */
+export interface ClanRankingEntry {
+  readonly rank: number;
+  readonly clanId: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly memberCount: number;
+  readonly points: number;
+}
+
 export interface NewClan extends ClanIdentity {
   readonly id: string;
   readonly founderId: string;
@@ -135,6 +154,8 @@ export interface ClanStore {
   countActiveAllies(clanId: string): Promise<number>;
   putRelation(rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): Promise<void>;
   deleteRelation(clanA: string, clanB: string): Promise<boolean>;
+  /** Recalcula as tabelas de ranking de personagens e clãs (spec 022 I6, FR-004). */
+  recalculateRankings(now: number): Promise<{ characters: number; clans: number }>;
 }
 
 export interface ClanMemberView extends ClanMember {
@@ -206,4 +227,7 @@ export interface ClanQueries {
   listClans(page: number): Promise<{ readonly clans: readonly ClanPublic[]; readonly total: number }>;
   /** Outros personagens visíveis no raio (mesmo nível), com tag de clã e relação diplomática (spec 022 FR-006). */
   charactersInRadius(viewerCharacterId: string, center: Axial, radius: number, level?: Level): Promise<VisibleCharacter[]>;
+  /** Rankings paginados (spec 022 I6, FR-005). */
+  characterRankings(page: number): Promise<{ readonly entries: readonly CharacterRankingEntry[]; readonly total: number }>;
+  clanRankings(page: number): Promise<{ readonly entries: readonly ClanRankingEntry[]; readonly total: number }>;
 }

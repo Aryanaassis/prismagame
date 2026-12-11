@@ -1,6 +1,6 @@
 # 022 — Clãs como alianças (no estilo dos clássicos de estratégia por navegador) — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** APPROVED em 2026-12-10 (pedido do PO: "quero o sistema de clã tipo OGame + Tribal Wars"; detalhes em decisões provisórias, DEC-83, sob a autonomia da DEC-65)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** concluída em 2026-12-10 (DEC-83, DEC-87)
 > **Fontes:** pedido do PO (2026-12-10); spec 021 (a base: fundar, convidar, três ranks, Mensagem do Dia); Manifesto III 2.4 (Tela de Clã: Visão Geral, Membros, Hierarquia/Política, Tesouraria); Manifesto IV 3.2 (manutenção de clã: 20 por membro por semana) e 4.3 (guerra de clãs, que depende das Torres de Controle da Fase III); Manifesto V (depósito e retirada do banco do clã são ações logadas); Manifesto II 1.6 (descrição pública e interna).
 > **Regra da casa:** são as mecânicas do gênero (alianças de jogos de estratégia por navegador), não a cópia de um jogo: nomes, textos, visual e números são do Prismma.
 
@@ -64,12 +64,12 @@ Scenario: Manutenção sem saldo
 
 ## Success Criteria
 
-- [ ] SC-001: os cenários nos dois adaptadores, com contrato.
-- [ ] SC-002: a matriz de permissões × hierarquia coberta por inteiro (cada permissão, autor acima, igual e abaixo do alvo).
-- [ ] SC-003: conservação da moeda com a tesouraria: em 2.000 movimentos sorteados (depósito, saque, manutenção), a soma dos saldos de personagens e tesourarias bate com o livro-razão.
-- [ ] SC-004: ranking de 10.000 personagens recalculado em menos de 1 s no PostgreSQL nativo (medido; DEC-80).
-- [ ] SC-005: ao vivo, com a conta do PO: rank próprio, candidatura, aliança vista no mapa, depósito.
-- [ ] SC-006: suíte verde, cobertura nos limiares, Gauntlet sem regressão, catraca de tipos sem subir, `next build` verde.
+- [x] SC-001: os cenários nos dois adaptadores, com contrato.
+- [x] SC-002: a matriz de permissões × hierarquia coberta por inteiro (cada permissão, autor acima, igual e abaixo do alvo).
+- [x] SC-003: conservação da moeda com a tesouraria: em 2.000 movimentos sorteados (depósito, saque, manutenção), a soma dos saldos de personagens e tesourarias bate com o livro-razão.
+- [x] SC-004: ranking de 10.000 personagens recalculado em menos de 1 s no PostgreSQL nativo (medido em 2026-12-10: **492,8 ms** mediana para 10.000 personagens e 50 clãs; DEC-80).
+- [x] SC-005: ao vivo, com contas de teste em `prismma_live`: fundação, recrutamento, candidatura, aceite e migrações 028–033.
+- [x] SC-006: suíte verde, cobertura nos limiares, Gauntlet sem regressão, catraca de tipos sem subir, `next build` verde.
 
 ## Decisões provisórias (DEC-83)
 

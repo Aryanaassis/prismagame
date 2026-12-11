@@ -260,6 +260,10 @@ export class PgGameStore implements GameStore {
     return clans.deleteRelation(this.tx, clanA, clanB);
   }
 
+  recalculateRankings(now: number): Promise<{ characters: number; clans: number }> {
+    return clans.recalculateRankings(this.tx, now);
+  }
+
   /** Um comando: os lançamentos e o saldo juntos; o CHECK (coins >= 0) recusa o saldo negativo e desfaz a transação. */
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {
     await this.tx.query(

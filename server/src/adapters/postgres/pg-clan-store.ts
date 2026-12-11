@@ -3,8 +3,8 @@
  * comando só; a unicidade (nome por chave e esqueleto, tag, um Fundador por clã) fica nas restrições das migrações 026
  * e 027. Os ranks (spec 022) ficam no clã em triplas [id, nome, permissões].
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type ClanView, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, mapRelationOf, upkeepWeekOf } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type CharacterRankingEntry, type ClanApplication, type ClanMember, type ClanPublic, type ClanRankingEntry, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type ClanView, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, POINTS_PER_BUILD, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, mapRelationOf, upkeepWeekOf } from '../../domain/clan';
 import { type Axial, hexDistance } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import { EPOCH_MS } from './pg-rows';
@@ -306,4 +306,59 @@ export async function charactersInRadius(tx: SqlTx, viewerCharacterId: string, c
       clanTag: r.clan_tag,
       relation: mapRelationOf(r.viewer_clan, r.other_clan, r.rel_kind),
     }));
+}
+
+/** Recalcula os rankings de personagens e clãs em lote no banco (spec 022 I6; SC-004 < 1 s para 10.000 personagens). */
+export async function recalculateRankings(tx: SqlTx, now: number): Promise<{ characters: number; clans: number }> {
+  await tx.query('DELETE FROM character_rankings');
+  await tx.query(
+    `INSERT INTO character_rankings (character_id, char_name, clan_tag, points, rank, updated_at)
+     SELECT ch.id, ch.char_name, c.tag,
+            (COALESCE(s.pts, 0) + ch.buildings_count * $2)::int AS points,
+            ROW_NUMBER() OVER (ORDER BY (COALESCE(s.pts, 0) + ch.buildings_count * $2) DESC, ch.char_name ASC)::int AS rank,
+            ${ms('$1')}
+       FROM characters ch
+       LEFT JOIN (SELECT character_id, SUM(value / 10)::int AS pts FROM character_skills GROUP BY character_id) s ON s.character_id = ch.id
+       LEFT JOIN clan_members m ON m.character_id = ch.id
+       LEFT JOIN clans c ON c.id = m.clan_id`,
+    [now, POINTS_PER_BUILD],
+  );
+  await tx.query('DELETE FROM clan_rankings');
+  await tx.query(
+    `INSERT INTO clan_rankings (clan_id, clan_name, tag, member_count, points, rank, updated_at)
+     SELECT c.id, c.clan_name, c.tag,
+            COUNT(m.character_id)::int AS member_count,
+            COALESCE(SUM(r.points), 0)::int AS points,
+            ROW_NUMBER() OVER (ORDER BY COALESCE(SUM(r.points), 0) DESC, c.clan_name ASC)::int AS rank,
+            ${ms('$1')}
+       FROM clans c
+       LEFT JOIN clan_members m ON m.clan_id = c.id
+       LEFT JOIN character_rankings r ON r.character_id = m.character_id
+      GROUP BY c.id, c.clan_name, c.tag`,
+    [now],
+  );
+  const { rows } = await tx.query<{ chars: number; clans: number }>(
+    'SELECT (SELECT COUNT(*)::int FROM character_rankings) AS chars, (SELECT COUNT(*)::int FROM clan_rankings) AS clans',
+  );
+  return { characters: rows[0]!.chars, clans: rows[0]!.clans };
+}
+
+export async function characterRankings(tx: SqlTx, page: number): Promise<{ entries: CharacterRankingEntry[]; total: number }> {
+  const { rows } = await tx.query<{ rank: number; character_id: string; char_name: string; clan_tag: string | null; points: number; total: number }>(
+    `SELECT rank, character_id, char_name, clan_tag, points, COUNT(*) OVER ()::int AS total
+       FROM character_rankings ORDER BY rank ASC LIMIT $1 OFFSET $2`,
+    [CLAN_PAGE_SIZE, page * CLAN_PAGE_SIZE],
+  );
+  const total = rows[0]?.total ?? (await tx.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM character_rankings')).rows[0]!.n;
+  return { entries: rows.map((r) => ({ rank: r.rank, characterId: r.character_id, name: r.char_name, clanTag: r.clan_tag, points: r.points })), total };
+}
+
+export async function clanRankings(tx: SqlTx, page: number): Promise<{ entries: ClanRankingEntry[]; total: number }> {
+  const { rows } = await tx.query<{ rank: number; clan_id: string; clan_name: string; tag: string; member_count: number; points: number; total: number }>(
+    `SELECT rank, clan_id, clan_name, tag, member_count, points, COUNT(*) OVER ()::int AS total
+       FROM clan_rankings ORDER BY rank ASC LIMIT $1 OFFSET $2`,
+    [CLAN_PAGE_SIZE, page * CLAN_PAGE_SIZE],
+  );
+  const total = rows[0]?.total ?? (await tx.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM clan_rankings')).rows[0]!.n;
+  return { entries: rows.map((r) => ({ rank: r.rank, clanId: r.clan_id, name: r.clan_name, tag: r.tag, memberCount: r.member_count, points: r.points })), total };
 }

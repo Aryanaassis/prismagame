@@ -133,4 +133,12 @@ function registerPublicClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): vo
     if (!(await requireSession(deps.accounts, request, res))) return res;
     return res.send(await deps.queries.listClans(Number(request.query.page ?? 0)));
   });
+  app.get<{ Querystring: { page?: string } }>('/v1/rankings/clans', { schema: { querystring: LIST_CLANS_QUERY } }, async (request, res) => {
+    if (!(await requireSession(deps.accounts, request, res))) return res;
+    return res.send(await deps.queries.clanRankings(Number(request.query.page ?? 0)));
+  });
+  app.get<{ Querystring: { page?: string } }>('/v1/rankings/characters', { schema: { querystring: LIST_CLANS_QUERY } }, async (request, res) => {
+    if (!(await requireSession(deps.accounts, request, res))) return res;
+    return res.send(await deps.queries.characterRankings(Number(request.query.page ?? 0)));
+  });
 }

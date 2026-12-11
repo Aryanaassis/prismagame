@@ -77,7 +77,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 
 | Spec | Estado |
 |---|---|
-| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | I1 ✅ · I2 ✅ · I3 ✅ · I4 ✅ · I5 ✅ · I6 por fazer |
+| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | ✅ concluída (I1–I6) |
 | [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | DRAFT; **espera o PO** (perguntas abertas) |
 | [024 geografia](../specs/024-geografia-logica/spec.md) · [025 placas](../specs/025-placas-tectonicas/spec.md) | ✅ concluídas |
 | [019 carga realista](../specs/019-carga-realista/spec.md) | Pausada até as features ficarem prontas (DEC-79/80) |
@@ -93,9 +93,9 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | 3 | ~~Spec 022 **I3**: circulares~~ ✅ | 4.3 |
 | 4 | ~~Spec 022 **I4**: tesouraria e manutenção~~ ✅ | 4.3 |
 | 5 | ~~Spec 022 **I5**: diplomacia e o clã no mapa~~ ✅ | 4.3 |
-| 6 | **Próximo:** Spec 022 **I6**: pontos e ranking | 4.3 |
-| 7 | Spec 023: só depois de o PO responder as perguntas abertas | 4.4 |
-| 8 | Retomar a spec 019 (otimização) | 4.5 |
+| 6 | ~~Spec 022 **I6**: pontos e ranking~~ ✅ | 4.3 |
+| 7 | Spec 023: espera o PO responder Q2–Q4 (pulada conforme 4.4) | 4.4 |
+| 8 | **Próximo:** Retomar a spec 019 (otimização) | 4.5 |
 | 9 em diante | Tudo o que falta até o lançamento (Fases II a IV do Manifesto VI) | **7** |
 
 **Fim de cada tarefa:**

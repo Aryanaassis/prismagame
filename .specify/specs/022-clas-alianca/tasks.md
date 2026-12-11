@@ -7,4 +7,4 @@
 - [x] I3 — Circulares.
 - [x] I4 — Tesouraria e manutenção semanal (livro-razão; SC-003).
 - [x] I5 — Diplomacia e o clã no mapa.
-- [ ] I6 — Pontos e ranking (processo do servidor; SC-004).
+- [x] I6 — Pontos e ranking (processo do servidor; SC-004).

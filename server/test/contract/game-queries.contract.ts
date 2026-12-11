@@ -312,6 +312,17 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       const visible = await queries.charactersInRadius(C1, { q: 0, r: 0 }, 5, 0);
       expect(visible.find((v) => v.characterId === C2)).toMatchObject({ clanTag: 'ARQ', relation: 'ALLY' });
       expect(visible.find((v) => v.characterId === C3)).toMatchObject({ clanTag: null, relation: 'NEUTRAL' });
+      // spec 022 I6: recálculo de pontos e rankings paginados
+      await uow.run((s) => s.saveSkills(C2, [{ skillId: 'woodcutting', value: 500, isLocked: false }]));
+      const counts = await uow.run((s) => s.recalculateRankings(3_000));
+      expect(counts).toEqual({ characters: 3, clans: 2 });
+      const charRank = await queries.characterRankings(0);
+      expect(charRank.total).toBe(3);
+      expect(charRank.entries[0]).toMatchObject({ rank: 1, characterId: C2, clanTag: 'ARQ', points: 50 });
+      const clanRank = await queries.clanRankings(0);
+      expect(clanRank.total).toBe(2);
+      expect(clanRank.entries[0]).toMatchObject({ rank: 1, clanId: K2, tag: 'ARQ', memberCount: 1, points: 50 });
+      expect(await queries.clanRankings(1)).toEqual({ entries: [], total: 2 });
     });
   });
 }

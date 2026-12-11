@@ -67,6 +67,14 @@ export function mapRelationOf(viewerClanId: string | null, otherClanId: string |
   return activeKind ?? 'NEUTRAL';
 }
 
+/** Pontos de um personagem (spec 022 I6; DEC-83): soma das skills em pontos inteiros (valor/10) + 5 por construção de pé. */
+export const POINTS_PER_BUILD = 5;
+export function characterPoints(skills: readonly { readonly value: number }[], buildingsCount = 0): number {
+  let sum = buildingsCount * POINTS_PER_BUILD;
+  for (const s of skills) sum += Math.floor(s.value / 10);
+  return sum;
+}
+
 export type ClanRejection =
   | 'ALREADY_IN_CLAN'
   | 'NOT_IN_CLAN'

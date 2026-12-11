@@ -159,11 +159,20 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     (error) => log.error({ err: error }, 'renascimento de objetos falhou'),
   );
 
+  const stopRankings = startPeriodic(
+    async () => {
+      const report = await uow.run((s) => s.recalculateRankings(clock.now()));
+      if (report.characters > 0) log.info({ report }, 'rankings recalculados');
+    },
+    600_000,
+    (error) => log.error({ err: error }, 'recálculo de rankings falhou'),
+  );
+
   return {
     app,
     resolve,
     async stop() {
-      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth()]);
+      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings()]);
       await gateway.close();
       await app.close();
     },

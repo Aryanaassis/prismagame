@@ -430,3 +430,9 @@
 - Migração `032_clan_diplomacy.sql`: tabela `clan_relations` (par ordenado `clan_a < clan_b`) e ação `CLAN_DIPLOMACY` em `admin_audit`.
 - Comandos `diplomacy` (propor Aliança/Pacto ou declarar Hostil unilateral), `diplomacy-accept` e `diplomacy-end` (permissão `DIPLOMACY`, teto de 10 alianças).
 - Viewport (`GET /v1/characters/:id/viewport`) passa a devolver `characters` visíveis no raio com `clanTag` e `relation` (`OWN`, `ALLY`, `NAP`, `HOSTILE`, `NEUTRAL`), desenhados no `HexMap` nas cores da DEC-83. Aba **Diplomacia** adicionada na Tela de Clã.
+
+## 2026-12-10 — Spec 022 concluída (I6: pontos e ranking; SC-004 medido)
+
+- Migração `033_rankings.sql`: tabelas materializadas `character_rankings` e `clan_rankings` + `characters.buildings_count`; processo periódico em `runtime.ts` recalcula a cada 10 min em lote SQL.
+- Rotas `GET /v1/rankings/clans?page=` e `GET /v1/rankings/characters?page=` + métodos no cliente `api.ts`.
+- **SC-004 medido no PostgreSQL 16.6 nativo** (10.000 personagens com skills + 50 clãs): **492,8 ms** mediana (441,3 / 492,8 / 626,4 ms), abaixo do orçamento de 1.000 ms. Spec 022 fechada (I1–I6).

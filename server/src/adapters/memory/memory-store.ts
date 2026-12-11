@@ -465,6 +465,11 @@ export class MemoryGameStore implements GameStore {
     return clans.deleteRelation(this.state, clanA, clanB);
   }
 
+  async recalculateRankings(): Promise<{ characters: number; clans: number }> {
+    this.beforeCall('recalculateRankings');
+    return clans.recalculateRankings(this.state);
+  }
+
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {
     this.beforeCall('postLedger');
     const character = this.requireCharacter(characterId);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
-import type { Axial, CharacterState, Portal, Tile } from '@/lib/game-client/protocol';
+import type { Axial, CharacterState, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
 import { merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
 import { ClanScreen } from './ClanScreen';
@@ -184,11 +184,13 @@ interface WorldProps {
   catalog: GameSession['catalog'];
   /** Portais vagantes do viewport (spec 014). */
   portals?: readonly Portal[];
+  /** Outros personagens visíveis no raio (spec 022 FR-006). */
+  characters?: readonly VisibleCharacterData[];
 }
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog, portals } = props;
+  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog, portals, characters } = props;
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const job = character.activeJob;
   const level = character.level ?? 0;
@@ -218,7 +220,7 @@ function World(props: WorldProps) {
         destination={destination}
         portals={wisps}
         merchants={merchants}
-        characters={viewport.characters}
+        characters={characters}
       />
       )}
     </section>
@@ -267,7 +269,7 @@ function GameView({ session }: { session: GameSession }) {
         onToggle={(s) => setScreen(screen === s ? 'map' : s)}
       />
       <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} />
       </div>
       <BottomNav screen={screen} onChange={setScreen} attention={journey} />
