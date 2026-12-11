@@ -1,7 +1,8 @@
 'use client';
 import type { MenuPoint } from './FloatingMenu';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layout';
+import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
 import { textureId } from '@/lib/game-client/terrain-textures';
 import { TerrainDefs } from '@/components/map/TerrainDefs';
@@ -63,8 +64,44 @@ function tileExtras(portals: NonNullable<HexMapProps['portals']>, merchants: Non
   return map;
 }
 
+function MapOverlays({
+  visible,
+  portals,
+  merchants,
+  characters,
+  destination,
+  selected,
+  journey,
+  position,
+  k,
+}: {
+  visible(p: Point): boolean;
+  portals: NonNullable<HexMapProps['portals']>;
+  merchants: NonNullable<HexMapProps['merchants']>;
+  characters: NonNullable<HexMapProps['characters']>;
+  destination: Axial | null;
+  selected: Axial | null;
+  journey: HexMapProps['journey'];
+  position: Axial;
+  k: number;
+}) {
+  return (
+    <>
+      {portals.map((p) => (visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
+      {merchants.map((m) => (visible(axialToPixel(m.coord, SIZE)) ? <MerchantStall key={key(m.coord)} center={axialToPixel(m.coord, SIZE)} size={SIZE} /> : null))}
+      {characters.map((ch) => (visible(axialToPixel(ch.position, SIZE)) ? <OtherPlayerMarker key={ch.characterId} ch={ch} center={axialToPixel(ch.position, SIZE)} /> : null))}
+      {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
+      {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
+      {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
+      {journey ? <JourneyGlow testId="journey-marker" coord={position} center={axialToPixel(position, SIZE)} size={SIZE} /> : null}
+      <PlayerMarker center={axialToPixel(position, SIZE)} size={SIZE} k={k} />
+    </>
+  );
+}
+
 export function HexMap(props: HexMapProps) {
   const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
+  const [hovered, setHovered] = useState<Tile | null>(null);
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
   const describe = useCallback(
@@ -75,28 +112,36 @@ export function HexMap(props: HexMapProps) {
     [byKey, extras, position],
   );
   return (
-    <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
-      {(view) => (
-        <>
-          <TerrainDefs />
-          {tiles.map((tile) => {
-            const center = axialToPixel(tile.coord, SIZE);
-            return view.visible(center) ? (
-              <HexCell key={key(tile.coord)} tile={tile} extra={extras.get(key(tile.coord)) ?? ''} center={center} here={same(position, tile.coord)} selected={same(selected, tile.coord)} near={view.lod === 'near'} onSelect={onSelect} />
-            ) : null;
-          })}
-          {/* Camadas por cima de todos os hexes: a seleção e o marcador nunca ficam sob um vizinho. */}
-          {portals.map((p) => (view.visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
-          {merchants.map((m) => (view.visible(axialToPixel(m.coord, SIZE)) ? <MerchantStall key={key(m.coord)} center={axialToPixel(m.coord, SIZE)} size={SIZE} /> : null))}
-          {characters.map((ch) => (view.visible(axialToPixel(ch.position, SIZE)) ? <OtherPlayerMarker key={ch.characterId} ch={ch} center={axialToPixel(ch.position, SIZE)} /> : null))}
-          {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
-          {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
-          {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
-          {journey ? <JourneyGlow testId="journey-marker" coord={position} center={axialToPixel(position, SIZE)} size={SIZE} /> : null}
-          <PlayerMarker center={axialToPixel(position, SIZE)} size={SIZE} k={view.k} />
-        </>
-      )}
-    </MapViewport>
+    <div className="relative flex min-h-0 flex-1">
+      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} /> : null}
+      <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
+        {(view) => (
+          <>
+            <TerrainDefs />
+            {tiles.map((tile) => {
+              const center = axialToPixel(tile.coord, SIZE);
+              return view.visible(center) ? (
+                <HexCell key={key(tile.coord)} tile={tile} extra={extras.get(key(tile.coord)) ?? ''} center={center} here={same(position, tile.coord)} selected={same(selected, tile.coord)} near={view.lod === 'near'} onSelect={onSelect} onHover={setHovered} />
+              ) : null;
+            })}
+            <MapOverlays visible={view.visible} portals={portals} merchants={merchants} characters={characters} destination={destination} selected={selected} journey={journey} position={position} k={view.k} />
+          </>
+        )}
+      </MapViewport>
+    </div>
+  );
+}
+
+/** Tooltip discreto no topo do mapa ao passar o mouse sobre um hexágono (spec 028 FR-005). */
+function HexHoverPill({ tile, extra, distance }: { tile: Tile; extra: string; distance: number }) {
+  const distText = distance === 0 ? 'você está aqui' : `${distance} m`;
+  return (
+    <div data-testid="hex-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">
+      <span className="font-semibold text-amber-200">{tileLabel(tile)}</span>
+      {extra ? <span className="text-amber-300/90">{extra.replace(/^,\s*/, '')}</span> : null}
+      <span className="text-amber-200/60">{formatCoord(tile.coord)}</span>
+      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">{distText}</span>
+    </div>
   );
 }
 
@@ -123,10 +168,11 @@ interface HexCellProps {
   selected: boolean;
   near: boolean;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  onHover(tile: Tile | null): void;
 }
 
 function HexCell(props: HexCellProps) {
-  const { tile, extra, center, here, selected, near, onSelect } = props;
+  const { tile, extra, center, here, selected, near, onSelect, onHover } = props;
   const biome = biomeStyle(tile.terrain);
   const ink = inkFor(biome.fill);
   const texture = `url(#${textureId(tile.terrain)})`;
@@ -138,6 +184,8 @@ function HexCell(props: HexCellProps) {
       tabIndex={0}
       className="hex-cell cursor-pointer"
       onClick={(e) => onSelect(tile, { x: e.clientX, y: e.clientY })}
+      onMouseEnter={() => onHover(tile)}
+      onMouseLeave={() => onHover(null)}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(tile)}
     >
       {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta

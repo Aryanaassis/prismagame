@@ -46,7 +46,7 @@ export function useOverview(loadMap: (scale: 'region' | 'continent') => Promise<
 
 export function ScaleSwitch({ scale, onChange }: { scale: MapScale; onChange(scale: MapScale): void }) {
   return (
-    <div role="group" aria-label="Escala do mapa" className="absolute bottom-2 left-2 z-10 flex overflow-hidden rounded-md border bg-card/90 text-xs shadow">
+    <div role="group" aria-label="Escala do mapa" className="absolute bottom-2 left-2 z-10 flex overflow-hidden rounded-md border bg-card/90 text-xs shadow lg:bottom-auto lg:left-auto lg:right-3 lg:top-16 lg:border-amber-500/35 lg:bg-[#1b1612]/92">
       {SCALES.map((s) => (
         <button
           key={s}

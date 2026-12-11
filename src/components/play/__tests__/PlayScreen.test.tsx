@@ -81,11 +81,23 @@ describe('PlayScreen', () => {
   });
 
   it('desktop (direção do PO): o menu do hexágono flutua junto do mouse; Esc fecha e devolve ao painel', () => {
+    const prevMatchMedia = window.matchMedia;
     const media = { matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() };
     window.matchMedia = jest.fn(() => media) as unknown as typeof window.matchMedia;
     try {
       const s = session();
       render(<PlayScreen session={s} />);
+      // spec 028: atalho 'i' abre Inventário no desktop e 'Escape' fecha
+      fireEvent.keyDown(window, { key: 'i' });
+      expect(screen.getByTestId('pane-inventory')).not.toHaveClass('hidden');
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('pane-inventory')).toHaveClass('hidden');
+      // spec 028: hover no hexágono mostra tooltip sem chamada extra ao servidor
+      fireEvent.mouseEnter(screen.getByLabelText('Planície (1, 0)'));
+      expect(screen.getByTestId('hex-hover-tooltip')).toHaveTextContent(/Planície.*1 m/);
+      fireEvent.mouseLeave(screen.getByLabelText('Planície (1, 0)'));
+      expect(screen.queryByTestId('hex-hover-tooltip')).toBeNull();
+      // menu contextual flutuante junto do mouse
       fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'), { clientX: 300, clientY: 200 });
       const panel = screen.getByRole('dialog', { name: 'Ações do hexágono' });
       expect(panel).toHaveStyle({ left: '308px', top: '200px' });
@@ -96,7 +108,7 @@ describe('PlayScreen', () => {
       // fechado o flutuante, o menu continua no painel ao lado
       expect(screen.getByRole('button', { name: 'Coletar Madeira' })).toBeInTheDocument();
     } finally {
-      delete (window as { matchMedia?: unknown }).matchMedia;
+      window.matchMedia = prevMatchMedia;
     }
   });
 

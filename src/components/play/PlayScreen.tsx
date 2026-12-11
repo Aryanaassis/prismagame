@@ -1,6 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DesktopDock, DesktopMiniJournal, DesktopTopBar, ShortcutHelpModal } from './DesktopHud';
+import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
 import type { Axial, CharacterState, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
@@ -57,6 +60,8 @@ interface SidePanesProps {
   /** Desktop: onde o hexágono foi clicado; o menu dele flutua ali (direção do PO). Null: o menu fica no painel. */
   menuAt: MenuPoint | null;
   onCloseMenu(): void;
+  desktop: boolean;
+  onCloseDrawer(): void;
 }
 
 type Overview = ReturnType<typeof useOverview>;
@@ -67,27 +72,48 @@ type Overview = ReturnType<typeof useOverview>;
  * o conteúdo do bioma (coletas e criaturas). Medido no T-701 da spec 006: com `shrink-0`, em 390×544, o mapa caía
  * para 28 px durante a caçada. Em celular alto e no desktop o painel cabe inteiro e não rola.
  */
-function SidePanes(props: SidePanesProps) {
-  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu } = props;
-  const { catalog } = session;
-  const onMap = screen === 'map';
+function sideAsideClass(desktop: boolean, onMap: boolean, overviewScale: string): string {
+  if (!desktop) return `flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'}`;
+  if (onMap && overviewScale === 'local') return 'contents';
+  return 'fixed bottom-20 right-3 top-28 z-20 flex w-[380px] flex-col overflow-y-auto rounded-xl border border-amber-500/35 bg-[#1b1612]/95 p-3 shadow-2xl backdrop-blur-sm';
+}
+
+function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop'> & { onMap: boolean }) {
+  const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, onMap } = props;
+  if (overview.scale !== 'local') return <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} />;
   const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} /> : null;
+  if (tileMenu && menuAt && onMap) {
+    return (
+      <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-[340px] overflow-y-auto">
+        {tileMenu}
+      </FloatingPanel>
+    );
+  }
+  if (tileMenu) return tileMenu;
+  return <p className={desktop ? 'sr-only' : 'px-1 text-xs text-muted-foreground'}>Selecione um hexágono para ver as ações.</p>;
+}
+
+function SidePanes(props: SidePanesProps) {
+  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer } = props;
+  const onMap = screen === 'map';
+  const mapPaneClass = desktop && onMap && overview.scale === 'local' ? 'contents' : paneClass(screen, 'map');
   return (
-    <aside className={`flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'} lg:col-start-2 lg:row-start-2 lg:flex-1 lg:p-3`}>
-      <div data-testid="pane-map" className={paneClass(screen, 'map')}>
-        <ActiveActions character={character} catalog={catalog} now={now} />
-        {overview.scale !== 'local' ? (
-          <CellPanel scale={overview.scale} cell={overview.cell} catalog={catalog} />
-        ) : tileMenu && menuAt && onMap ? (
-          <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-[340px] overflow-y-auto">
-            {tileMenu}
-          </FloatingPanel>
-        ) : (
-          tileMenu ?? <p className="px-1 text-xs text-muted-foreground">Selecione um hexágono para ver as ações.</p>
-        )}
+    <aside className={sideAsideClass(desktop, onMap, overview.scale)}>
+      {desktop && !onMap ? (
+        <div className="mb-2 flex items-center justify-end">
+          <Button type="button" variant="ghost" size="sm" aria-label="Fechar painel" onClick={onCloseDrawer} className="h-7 gap-1 px-2 text-xs text-amber-200/80 hover:text-amber-100">
+            <X className="h-3.5 w-3.5" /> Fechar (Esc)
+          </Button>
+        </div>
+      ) : null}
+      <div data-testid="pane-map" className={mapPaneClass}>
+        <div className={desktop ? 'fixed right-3 top-28 z-20 w-72' : ''}>
+          <ActiveActions character={character} catalog={session.catalog} now={now} />
+        </div>
+        <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} onMap={onMap} />
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
-        <InventoryScreen character={character} catalog={catalog} now={now} onCraft={(id) => void session.craft(id)} />
+        <InventoryScreen character={character} catalog={session.catalog} now={now} onCraft={(id) => void session.craft(id)} />
       </div>
       <OtherPanes screen={screen} session={session} character={character} journal={journal} />
     </aside>
@@ -201,7 +227,7 @@ function World(props: WorldProps) {
   return (
     <section
       aria-label="Mundo"
-      className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg lg:min-h-0 border bg-background p-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:m-3 lg:mr-0 lg:flex`}
+      className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg border bg-background p-1 lg:flex lg:min-h-0 lg:rounded-none lg:border-0 lg:p-0`}
     >
       <LevelBadge level={level} />
       <ScaleSwitch scale={overview.scale} onChange={overview.setScale} />
@@ -243,36 +269,95 @@ function selectedTile(tiles: readonly Tile[], selected: Tile | null): Tile | nul
 /** Antes do personagem carregar, o mapa agregado não tem posição: fica na escala Local. */
 const NO_CHARACTER = { position: { q: 0, r: 0 }, level: 0 } as CharacterState;
 
+/** Atalhos de teclado do desktop (spec 028 FR-004). */
+function useDesktopShortcuts(enabled: boolean, onToggle: (s: Screen) => void, onClose: () => void, onHelp: () => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveShortcut({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null });
+      if (!action) return;
+      if (action.kind === 'toggle') onToggle(action.screen);
+      else if (action.kind === 'close') onClose();
+      else onHelp();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [enabled, onToggle, onClose, onHelp]);
+}
+
+function CockpitBars(props: {
+  desktop: boolean;
+  character: CharacterState;
+  location: string;
+  connected: boolean;
+  health: ReturnType<typeof healthText> | null;
+  progress: number | null;
+  now: number;
+  screen: Screen;
+  onToggle(s: Screen): void;
+  onOpenHelp(): void;
+}) {
+  const { desktop, character, location, connected, health, progress, now, screen, onToggle, onOpenHelp } = props;
+  if (desktop) {
+    return <DesktopTopBar character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} />;
+  }
+  return <StatusBar name={character.name} location={location} connected={connected} health={health} coins={character.coins} progress={progress} screen={screen} onToggle={onToggle} />;
+}
+
+function CockpitFooter(props: {
+  desktop: boolean;
+  screen: Screen;
+  journal: readonly JournalEntry[];
+  journey: ReturnType<typeof useJourney>;
+  helpOpen: boolean;
+  onChange(s: Screen): void;
+  onToggleJournal(): void;
+  onCloseHelp(): void;
+}) {
+  const { desktop, screen, journal, journey, helpOpen, onChange, onToggleJournal, onCloseHelp } = props;
+  if (!desktop) return <BottomNav screen={screen} onChange={onChange} attention={journey} />;
+  return (
+    <>
+      <DesktopMiniJournal entries={journal} onExpand={onToggleJournal} />
+      <DesktopDock screen={screen} onChange={onChange} />
+      <ShortcutHelpModal open={helpOpen} onClose={onCloseHelp} />
+    </>
+  );
+}
+
+const layoutClasses = (desktop: boolean) => ({
+  root: desktop ? 'relative flex min-h-0 flex-1 flex-col' : 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]',
+  body: desktop ? 'relative flex min-h-0 flex-1' : 'flex min-h-0 flex-col gap-2 p-2',
+});
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
+  const desktop = useDesktop();
   const menu = useTileMenu(setSelected);
   const [screen, setScreen] = useState<Screen>('map');
+  const [helpOpen, setHelpOpen] = useState(false);
   const now = useNow();
   const { character, viewport, catalog, events } = session;
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
   const journey = useJourney(character?.id ?? null, events, screen);
   const overview = useOverview(session.loadMap, character ?? NO_CHARACTER);
+  const toggleScreen = useCallback((s: Screen) => setScreen((prev) => (prev === s ? 'map' : s)), []);
+  const closeAll = useCallback(() => { setHelpOpen(false); menu.close(); setScreen('map'); }, [menu]);
+  useDesktopShortcuts(desktop, toggleScreen, closeAll, useCallback(() => setHelpOpen((v) => !v), []));
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const current = selectedTile(viewport.tiles, selected);
-  // Tela única (DEC-55): celular = coluna (status, conteúdo, barra); desktop = grade com o mapa à esquerda e o painel
-  // de uma tela por vez à direita. `lg:contents` faz do mapa e do painel células da grade no desktop.
+  const location = locationText(character.position, viewport.tiles, terrainLabel);
+  const health = character.health ? healthText(character.health, now) : null;
+  const progress = jobProgress(character, now);
+  const css = layoutClasses(desktop);
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_360px]">
-      <StatusBar
-        name={character.name}
-        location={locationText(character.position, viewport.tiles, terrainLabel)}
-        connected={session.connected}
-        health={character.health ? healthText(character.health, now) : null}
-        coins={character.coins}
-        progress={jobProgress(character, now)}
-        screen={screen}
-        onToggle={(s) => setScreen(screen === s ? 'map' : s)}
-      />
-      <div className="flex min-h-0 flex-col gap-2 p-2 lg:contents">
+    <div className={css.root}>
+      <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} />
+      <div className={css.body}>
         <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} />
-        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} />
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
       </div>
-      <BottomNav screen={screen} onChange={setScreen} attention={journey} />
+      <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />
       <Notifications entries={journal} />
     </div>
   );

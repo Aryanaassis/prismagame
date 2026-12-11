@@ -479,3 +479,11 @@
 - Mundo ao vivo (`prismma_live`) regenerado para `geo-v6-lakes` (2.310.122 hexes, 0 personagens deslocados); servidor reiniciado na porta `8080` e janela visível mantida logada na conta de teste fixa `viajante@prismma.local` (`Viajante`).
 - **II-7 e II-8:** criado `server/scripts/phase2-balance-report.mjs` e gerado `.specify/wiki/phase2-readiness-report.md` (0 violações de conteúdo, 100% receitas/criaturas alcançáveis, tabela de transporte e arbitragem regional, conservação de moeda íntegra com diferença 0).
 - **II-10:** criado CLI operacional `server/src/main/reset-characters.ts` (`--confirm --operator [--dry-run]`) com testes unitários (`reset-characters.test.ts`), pronto para quando o PO autorizar o wipe de encerramento da Fase II.
+
+
+## 2026-12-11 — Spec 028 concluída: cockpit desktop (mapa 100% + HUD flutuante medieval tátil, DEC-91)
+
+- Entregues `src/lib/game-client/desktop-shortcuts.ts` (atalhos `I`, `K`, `G`, `J`, `Esc`, `?` ignorando inputs e modificadores), `src/components/play/DesktopHud.tsx` (placa superior com vida, peso/montaria, moedas e ação em curso; dock flutuante central; diário compacto no canto inferior esquerdo; modal de ajuda) e tooltip de hover em `HexMap.tsx`.
+- Adaptados `PlayScreen.tsx` e `OverviewMap.tsx` para mapa 100% full-bleed no desktop (`lg:`) com janela flutuante à direita recolhível, preservando o layout móvel intacto.
+- Corrigidos dois achados durante a verificação: (1) textura do bioma `LAKE` ausente em `terrain-textures.ts` (regressão da spec 026); (2) janela flutuante direita sobrepunha o seletor `Local / Região / Continente` em `top-20` → ajustada para `top-28`.
+- Evidência: 33/33 suítes (`play` e `game-client`, 241 testes) verdes, Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS, `next build` verde, e prova visual ao vivo em `1280 × 800` (`rolagemDaPagina === 0`, mapa `1280 × 800`, atalhos e gaveta verificados).

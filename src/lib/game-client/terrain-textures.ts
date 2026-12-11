@@ -23,6 +23,7 @@ export const MOTIF_OF: Readonly<Record<string, Motif>> = {
   SWAMP: 'reeds',
   MANGROVE: 'roots',
   RIVER: 'ripples',
+  LAKE: 'ripples',
   GLACIER: 'ice',
   VOLCANIC: 'lava',
   MOUNTAIN: 'peaks',

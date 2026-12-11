@@ -638,6 +638,13 @@
       "title": "Transporte com montarias e veiculos sem teleporte (spec 027, provisoria)",
       "choice": "Tres transportes iniciais em alpha.json: Mula de Carga (pack-mule, MOUNT, speedFactor 0.9, +50 kg), Cavalo de Montaria (riding-horse, MOUNT, speedFactor 0.6, +20 kg) e Carroca de Madeira (wooden-cart, VEHICLE, speedFactor 0.85, +120 kg). Conta no maximo 1 montaria ativa + 1 veiculo ativo (sem empilhar duplicatas). Passo minimo de 100 ms (nunca teleporte, DEC-84).",
       "rationale": "Decisao provisoria sob DEC-65 e DEC-84 para viabilizar o comercio regional entre mercados locais da spec 023; o PO pode ajustar os numeros."
+    },
+    {
+      "id": "DEC-91",
+      "date": "2026-12-11",
+      "title": "Overhaul da interface desktop: mapa 100% + HUD flutuante medieval tatil (spec 028)",
+      "choice": "No desktop (>=1024 px), o mapa ocupa 100% da janela e a interface flutua nas bordas com acabamento medieval tatil (madeira escura, bordas em ambar/latao, placa de status no topo, dock central inferior, janelas flutuantes recolhiveis, diario compacto no canto inferior esquerdo, tooltip no mouse e atalhos de teclado por letras I/K/G/J/C/Esc/?). Celular (<1024 px) permanece intacto. Repeticao automatica de acoes fica fora por enquanto.",
+      "rationale": "Aprovado explicitamente pelo PO em 2026-12-11 apos estudo do layout de The Settlers Online adaptado para RPG hexagonal; detalhes de atalhos registrados sob DEC-65."
     }
   ]
 }

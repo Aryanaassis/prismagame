@@ -84,6 +84,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [019 carga realista](../specs/019-carga-realista/spec.md) | ✅ concluída (degraus 100/200/400 medidos; índice espacial de viewport aplicado) |
 | [026 lagos](../specs/026-lagos/spec.md) | ✅ concluída (bioma `LAKE`, `geo-v6-lakes`, contraste WCAG no cliente) |
 | [027 transporte](../specs/027-transporte-montarias/spec.md) | ✅ concluída (DEC-90: Mula, Cavalo e Carroça; carga e velocidade sem teleporte) |
+| [028 cockpit desktop](../specs/028-cockpit-desktop/spec.md) | ✅ concluída (DEC-91: mapa 100% full-bleed no desktop, HUD flutuante medieval, atalhos e tooltip de hover) |
 
 ---
 
