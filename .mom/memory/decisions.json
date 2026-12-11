@@ -610,6 +610,13 @@
       "title": "Mundo por placas tectonicas e deriva; agua 50%; polos frios; relevo erodido (pedidos do PO)",
       "choice": "1) O relevo nasce de placas tectonicas: supercontinente, 22 placas, deriva longa em 4 fases numa simulacao fechada (toro), sem continente unico. 2) Agua sobe para ~50% do mundo (a faixa da spec 002 passa a 30-50%). 3) A temperatura segue o sol: os dois polos frios, o equador quente; a latitude pesa 85%. 4) Os rios escavam o relevo em 4 rodadas (vales ramificados); montanhas mais altas e em maior area (limiar 0,88). 5) Os biomas estranhos valem por sub-bacia: as fronteiras caem em divisores de agua e rios. 6) Nascimento e Mercador da Orla vao para a floresta em (20, 16) e (20, 18).",
       "rationale": "Pedidos do PO em 2026-12-10 vendo as previas do mundo: placas antes do continente e deriva; agua 50% e mais detalhe; mais deriva e placas mais fragmentadas; polos frios e equador quente; montanhas recortadas como relevo dissecado, mais erosao; neve e biomas sem formas ovais de ruido; montanhas mais altas. Spec 025."
+    },
+    {
+      "id": "DEC-87",
+      "date": "2026-12-10",
+      "title": "Recrutamento do cla: quem abre e fecha; ordem da lista de clas (spec 022 I2)",
+      "choice": "1) Abrir ou fechar o cla para candidaturas usa a permissao EDIT_TEXTS. 2) A lista de clas mostra os que recrutam primeiro, depois por membros e nome, em paginas de 20; o ranking por pontos vem no I6. 3) Aceitar uma candidatura poe no rank padrao, como o convite.",
+      "rationale": "Decisoes provisorias sob a autonomia da DEC-65 (spec 022 I2); o PO pode mudar."
     }
   ]
 }

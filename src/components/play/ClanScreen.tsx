@@ -19,7 +19,7 @@ import {
   permissionBit,
   rankName,
 } from '@/lib/game-client/clan-view';
-import type { ClanCommand, ClanMemberView, ClanScreenData } from '@/lib/game-client/protocol';
+import type { ClanCommand, ClanMemberView, ClanPublicData, ClanScreenData } from '@/lib/game-client/protocol';
 import { FloatingMenu, type FloatingMenuItem, type MenuPoint } from './FloatingMenu';
 import { Ornament } from './Cockpit';
 
@@ -27,14 +27,15 @@ import { Ornament } from './Cockpit';
 const FOUND_COST = 100;
 
 type Act = (action: ClanCommand, body?: object) => Promise<void>;
+type Browse = () => Promise<{ readonly clans: readonly ClanPublicData[]; readonly total: number } | null>;
 type Clan = NonNullable<ClanScreenData['clan']>;
+type ClanApp = Clan['applications'][number];
 
 /**
- * Tela de Clã (Manifesto III 2.4; spec 021 FR-005). Sem clã: os convites recebidos e a fundação. Com clã: Visão Geral
- * (nome, tag, descrição e Mensagem do Dia), Membros (clicar abre o menu flutuante de ações) e Ranks (spec 022). Relê a cada
- * evento de clã (`reloadKey`) e depois de cada comando.
+ * Tela de Clã (Manifesto III 2.4; specs 021 e 022). Sem clã: convites, candidatura pendente ou clãs que recrutam, e a
+ * fundação. Com clã: Visão Geral (textos, texto interno e recrutamento), Membros, Candidaturas e Ranks.
  */
-export function ClanScreen({ me, load, act, reloadKey }: { me: string; load(): Promise<ClanScreenData | null>; act: Act; reloadKey: number }) {
+export function ClanScreen({ me, load, browse, act, reloadKey }: { me: string; load(): Promise<ClanScreenData | null>; browse: Browse; act: Act; reloadKey: number }) {
   const [data, setData] = useState<ClanScreenData | null>(null);
   const reload = useCallback(async () => setData(await load()), [load]);
   useEffect(() => {
@@ -47,16 +48,22 @@ export function ClanScreen({ me, load, act, reloadKey }: { me: string; load(): P
   return (
     <section aria-label="Clã" className="relative flex min-h-0 flex-1 flex-col gap-2 rounded-md border bg-card p-3">
       <Ornament />
-      {data === null ? <p className="text-sm text-muted-foreground">Carregando o clã…</p> : data.clan ? <ClanView clan={data.clan} rankId={data.rankId} me={me} act={run} /> : <NoClan invitations={data.invitations} act={run} />}
+      {data === null ? (
+        <p className="text-sm text-muted-foreground">Carregando o clã…</p>
+      ) : data.clan ? (
+        <ClanView clan={data.clan} rankId={data.rankId} me={me} act={run} />
+      ) : (
+        <NoClan invitations={data.invitations} application={data.application} browse={browse} act={run} />
+      )}
     </section>
   );
 }
 
-function NoClan({ invitations, act }: { invitations: ClanScreenData['invitations']; act: Act }) {
+function NoClan({ invitations, application, browse, act }: { invitations: ClanScreenData['invitations']; application: ClanScreenData['application']; browse: Browse; act: Act }) {
   return (
-    <>
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
       <h2 className="font-headline text-lg font-bold tracking-wide">Clã</h2>
-      <p className="text-sm text-muted-foreground">Você não tem clã. Aceite um convite ou funde o seu.</p>
+      <p className="text-sm text-muted-foreground">Você não tem clã. Aceite um convite, candidate-se ou funde o seu.</p>
       {invitations.length > 0 ? (
         <ul aria-label="Convites recebidos" className="space-y-1">
           {invitations.map((i) => (
@@ -72,8 +79,68 @@ function NoClan({ invitations, act }: { invitations: ClanScreenData['invitations
           ))}
         </ul>
       ) : null}
+      {application ? (
+        <div className="space-y-1 rounded border p-2 text-sm">
+          <p className="font-medium">{`Candidatura enviada a [${application.tag}] ${application.name}`}</p>
+          <p className="text-xs text-muted-foreground">{application.message}</p>
+          <Button size="sm" variant="ghost" onClick={() => void act('withdraw')}>
+            Retirar
+          </Button>
+        </div>
+      ) : (
+        <RecruitingClans browse={browse} act={act} />
+      )}
       <FoundForm act={act} />
-    </>
+    </div>
+  );
+}
+
+function RecruitingClans({ browse, act }: { browse: Browse; act: Act }) {
+  const [clans, setClans] = useState<readonly ClanPublicData[]>([]);
+  const [target, setTarget] = useState<ClanPublicData | null>(null);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    void browse().then((res) => setClans((res?.clans ?? []).filter((c) => c.recruiting)));
+  }, [browse]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!target) return;
+    void act('apply', { clanId: target.id, message }).then(() => {
+      setTarget(null);
+      setMessage('');
+    });
+  };
+  return (
+    <div className="space-y-1 border-t pt-2">
+      <h3 className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Clãs que recrutam</h3>
+      {clans.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhum clã aberto no momento.</p>
+      ) : (
+        <ul aria-label="Clãs que recrutam" className="space-y-1">
+          {clans.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 text-sm">
+              <span className="flex-1 truncate">{`[${c.tag}] ${c.name} · ${c.memberCount} ${c.memberCount === 1 ? 'membro' : 'membros'}`}</span>
+              <Button size="sm" variant="outline" onClick={() => setTarget(c)}>
+                Candidatar-se
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {target ? (
+        <form aria-label={`Candidatar-se a ${target.name}`} onSubmit={submit} className="space-y-1 rounded border p-2">
+          <Textarea aria-label="Recado da candidatura" placeholder="Escreva um recado curto (até 200 caracteres)" value={message} maxLength={200} onChange={(e) => setMessage(e.target.value)} />
+          <div className="flex gap-2">
+            <Button size="sm" type="submit" disabled={message.trim() === ''}>
+              Enviar candidatura
+            </Button>
+            <Button size="sm" type="button" variant="ghost" onClick={() => setTarget(null)}>
+              Cancelar
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
   );
 }
 
@@ -105,14 +172,22 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
       </h2>
       <p className="text-xs text-muted-foreground">{`Seu rank: ${rankId === null ? '—' : rankName(clan.ranks, rankId)}`}</p>
       <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="grid grid-cols-3">
+        <TabsList className="grid grid-cols-4">
           <TabsTrigger value="overview">Visão Geral</TabsTrigger>
           <TabsTrigger value="members">{`Membros (${clan.members.length})`}</TabsTrigger>
+          <TabsTrigger value="applications">{`Candidaturas (${clan.applications.length})`}</TabsTrigger>
           <TabsTrigger value="ranks">Ranks</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-2 overflow-y-auto">
+          {can(ctx, 'EDIT_TEXTS') ? (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={clan.recruiting} onChange={(e) => void act('recruitment', { open: e.target.checked })} />
+              Aberto a candidaturas
+            </label>
+          ) : null}
           <ClanText label="Descrição" value={clan.description} field="description" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
           <ClanText label="Mensagem do Dia" value={clan.motd} field="motd" editable={can(ctx, 'EDIT_MOTD')} act={act} />
+          <ClanText label="Texto interno" value={clan.internalText} field="internalText" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
           <Button variant="ghost" className="w-full" onClick={() => void act('leave')}>
             {clan.members.length === 1 ? 'Sair e desfazer o clã' : 'Sair do clã'}
           </Button>
@@ -120,6 +195,9 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
         <TabsContent value="members" className="min-h-0 space-y-2 overflow-y-auto">
           <Members clan={clan} ctx={ctx} me={me} act={act} />
           {can(ctx, 'INVITE') ? <Invites clan={clan} act={act} /> : null}
+        </TabsContent>
+        <TabsContent value="applications" className="min-h-0 overflow-y-auto">
+          <ApplicationsTab clan={clan} ctx={ctx} act={act} />
         </TabsContent>
         <TabsContent value="ranks" className="min-h-0 overflow-y-auto">
           <RanksEditor key={JSON.stringify(clan.ranks)} ctx={ctx} act={act} />
@@ -129,7 +207,7 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
   );
 }
 
-function ClanText({ label, value, field, editable, act }: { label: string; value: string; field: 'description' | 'motd'; editable: boolean; act: Act }) {
+function ClanText({ label, value, field, editable, act }: { label: string; value: string; field: 'description' | 'motd' | 'internalText'; editable: boolean; act: Act }) {
   const [draft, setDraft] = useState<string | null>(null);
   if (draft !== null) {
     return (
@@ -263,6 +341,50 @@ function RankRow({ rank, grant, onChange, onMove, onRemove }: { rank: DraftRank;
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function ApplicationRow({ app, canAccept, onPick }: { app: ClanApp; canAccept: boolean; onPick(app: ClanApp, at: MenuPoint): void }) {
+  const details = (
+    <>
+      <span className="block font-medium">{app.name}</span>
+      <span className="block text-xs text-muted-foreground">{`${app.message} · ${joinedText(app.at)}`}</span>
+    </>
+  );
+  if (!canAccept) return <div className="rounded border px-2 py-1 text-sm">{details}</div>;
+  return (
+    <button
+      type="button"
+      aria-label={`Candidatura ${app.name}`}
+      aria-haspopup="menu"
+      className="w-full rounded border px-2 py-1 text-left text-sm hover:border-accent/60 hover:bg-accent/10"
+      onClick={(e) => onPick(app, { x: e.clientX, y: e.clientY })}
+    >
+      {details}
+    </button>
+  );
+}
+
+function ApplicationsTab({ clan, ctx, act }: { clan: Clan; ctx: RankContext; act: Act }) {
+  const [menu, setMenu] = useState<{ app: ClanApp; at: MenuPoint } | null>(null);
+  const close = useCallback(() => setMenu(null), []);
+  const canAccept = can(ctx, 'ACCEPT_APPLICATIONS');
+  const items = (a: ClanApp): FloatingMenuItem[] => [
+    { key: 'accept', label: 'Aceitar', onSelect: () => void act('application', { characterId: a.characterId, accept: true }) },
+    { key: 'decline', label: 'Recusar', danger: true, onSelect: () => void act('application', { characterId: a.characterId, accept: false }) },
+  ];
+  if (clan.applications.length === 0) return <p className="text-xs text-muted-foreground">Nenhuma candidatura pendente.</p>;
+  return (
+    <>
+      <ul aria-label="Candidaturas" className="space-y-1">
+        {clan.applications.map((a) => (
+          <li key={a.characterId}>
+            <ApplicationRow app={a} canAccept={canAccept} onPick={(app, at) => setMenu({ app, at })} />
+          </li>
+        ))}
+      </ul>
+      {menu ? <FloatingMenu at={menu.at} title={menu.app.name} items={items(menu.app)} onClose={close} /> : null}
+    </>
   );
 }
 

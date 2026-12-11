@@ -206,7 +206,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';
       const K2 = '00000000-0000-4000-8000-000000000702';
-      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [] });
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [], application: null });
       await uow.run(async (s) => {
         await s.insertClan({ id: K1, name: 'Guardiões da Orla', nameKey: 'guardiões da orla', nameSkeleton: 'guardiões da orla', tag: 'ORLA', founderId: C2, createdAt: 1_000, ranks: DEFAULT_RANKS });
         await s.insertClan({ id: K2, name: 'Arqueiros', nameKey: 'arqueiros', nameSkeleton: 'arqueiros', tag: 'ARQ', founderId: C3, createdAt: 1_500, ranks: DEFAULT_RANKS });
@@ -220,6 +220,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(screen).toEqual({
         rankId: 2,
         invitations: [],
+        application: null,
         clan: {
           id: K1,
           name: 'Guardiões da Orla',
@@ -229,6 +230,9 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
           createdAt: 1_000,
           ranks: DEFAULT_RANKS.ranks,
           defaultRank: 2,
+          recruiting: false,
+          internalText: '',
+          applications: [],
           members: [
             { characterId: C2, rankId: 0, joinedAt: 1_000, name: C2, isOnline: true, busy: false },
             { characterId: C1, rankId: 2, joinedAt: 2_000, name: C1, isOnline: true, busy: false },
@@ -238,7 +242,37 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       });
       expect((await queries.clanScreen(C3)).clan?.invites).toEqual([{ characterId: C1, name: C1 }]);
       await uow.run((s) => s.removeMember(C1));
-      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [{ clanId: K2, name: 'Arqueiros', tag: 'ARQ' }] });
+      expect(await queries.clanScreen(C1)).toEqual({ clan: null, rankId: null, invitations: [{ clanId: K2, name: 'Arqueiros', tag: 'ARQ' }], application: null });
+    });
+
+    it('spec 022 I2: candidaturas na tela de Clã, página pública e lista paginada', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000701';
+      const K2 = '00000000-0000-4000-8000-000000000702';
+      const K3 = '00000000-0000-4000-8000-000000000703';
+      const MISSING = '00000000-0000-4000-8000-000000000799';
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Bravos', nameKey: 'bravos', nameSkeleton: 'bravos', tag: 'BRV', founderId: C2, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.insertClan({ id: K2, name: 'Alvorada', nameKey: 'alvorada', nameSkeleton: 'alvorada', tag: 'ALV', founderId: C3, createdAt: 1_500, ranks: DEFAULT_RANKS });
+        await s.putMember(K1, { characterId: C2, rankId: 0, joinedAt: 1_000 });
+        await s.putMember(K2, { characterId: C3, rankId: 0, joinedAt: 1_500 });
+        await s.setRecruiting(K2, true);
+        await s.setClanTexts(K2, { description: 'Abertos ao norte', internalText: 'Ponto no rio' });
+        await s.putApplication({ clanId: K2, characterId: C1, message: 'Quero ajudar', at: 3_000 });
+      });
+      expect((await queries.clanScreen(C1)).application).toEqual({ clanId: K2, name: 'Alvorada', tag: 'ALV', message: 'Quero ajudar' });
+      const memberView = (await queries.clanScreen(C3)).clan;
+      expect(memberView).toMatchObject({ recruiting: true, internalText: 'Ponto no rio', applications: [{ characterId: C1, name: C1, message: 'Quero ajudar', at: 3_000 }] });
+      expect(await queries.publicClan(K2)).toEqual({ id: K2, name: 'Alvorada', tag: 'ALV', description: 'Abertos ao norte', recruiting: true, memberCount: 1, leader: C3, createdAt: 1_500 });
+      expect(await queries.publicClan(MISSING)).toBeNull();
+      // K2 recruta (vem primeiro); K1 não recruta; página 1 vazia mas com total 2
+      const page0 = await queries.listClans(0);
+      expect(page0.total).toBe(2);
+      expect(page0.clans.map((c) => c.id)).toEqual([K2, K1]);
+      expect(await queries.listClans(1)).toEqual({ clans: [], total: 2 });
+      // clã sem fundador explícito ainda responde na página pública (leader vazio)
+      await uow.run((s) => s.insertClan({ id: K3, name: 'Vazio', nameKey: 'vazio', nameSkeleton: 'vazio', tag: 'VAZ', founderId: C2, createdAt: 2_000, ranks: DEFAULT_RANKS }));
+      expect((await queries.publicClan(K3))?.leader).toBe('');
     });
   });
 }

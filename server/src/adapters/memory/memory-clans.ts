@@ -2,7 +2,7 @@
  * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
-import type { ClanMember, ClanScreen, LockedClan, NewClan } from '../../application/clan-ports';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type LockedClan, type NewClan } from '../../application/clan-ports';
 import { type ClanRanks, FOUNDER_RANK, rankPosition } from '../../domain/clan';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
@@ -16,6 +16,8 @@ export interface ClanRow {
   readonly founderId: string;
   description: string;
   motd: string;
+  recruiting: boolean;
+  internalText: string;
   readonly createdAt: number;
   ranks: ClanRanks;
 }
@@ -38,6 +40,8 @@ export interface ClanState {
   clans: Record<string, ClanRow>;
   clanMembers: Record<string, MemberRow>;
   clanInvites: Record<string, InviteRow>;
+  /** Candidaturas pendentes, pelo personagem: uma por personagem (spec 022 I2). */
+  clanApplications: Record<string, ClanApplication>;
 }
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
@@ -55,14 +59,14 @@ export function lockClan(state: MemoryState, clanId: string): LockedClan | null 
     .map(([characterId, m]) => ({ characterId, rankId: m.rankId, joinedAt: m.joinedAt }))
     .sort((a, b) => a.joinedAt - b.joinedAt || a.characterId.localeCompare(b.characterId));
   const pendingInvites = Object.values(state.clanInvites).filter((i) => i.clanId === clanId).length;
-  return { id: clan.id, name: clan.name, tag: clan.tag, ranks: clan.ranks, members, pendingInvites };
+  return { id: clan.id, name: clan.name, tag: clan.tag, ranks: clan.ranks, members, pendingInvites, recruiting: clan.recruiting };
 }
 
 export function insertClan(state: MemoryState, clan: NewClan): 'OK' | 'NAME_TAKEN' | 'TAG_TAKEN' {
   const all = Object.values(state.clans);
   if (all.some((c) => c.nameKey === clan.nameKey || c.nameSkeleton === clan.nameSkeleton)) return 'NAME_TAKEN';
   if (all.some((c) => c.tag === clan.tag)) return 'TAG_TAKEN';
-  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', createdAt: clan.createdAt, ranks: clan.ranks };
+  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', recruiting: false, internalText: '', createdAt: clan.createdAt, ranks: clan.ranks };
   return 'OK';
 }
 
@@ -70,6 +74,7 @@ export function deleteClan(state: MemoryState, clanId: string): void {
   delete state.clans[clanId];
   for (const [characterId, m] of Object.entries(state.clanMembers)) if (m.clanId === clanId) delete state.clanMembers[characterId];
   for (const [key, i] of Object.entries(state.clanInvites)) if (i.clanId === clanId) delete state.clanInvites[key];
+  for (const [characterId, a] of Object.entries(state.clanApplications)) if (a.clanId === clanId) delete state.clanApplications[characterId];
 }
 
 export function putMember(state: MemoryState, clanId: string, member: ClanMember): void {
@@ -90,11 +95,12 @@ export function setRanks(state: MemoryState, clanId: string, ranks: ClanRanks, r
   for (const [id, m] of Object.entries(state.clanMembers)) if (m.clanId === clanId && gone.has(m.rankId)) state.clanMembers[id] = { ...m, rankId: ranks.defaultRank };
 }
 
-export function setClanTexts(state: MemoryState, clanId: string, texts: { readonly description?: string; readonly motd?: string }): void {
+export function setClanTexts(state: MemoryState, clanId: string, texts: ClanTexts): void {
   const clan = state.clans[clanId];
   if (!clan) return;
   if (texts.description !== undefined) clan.description = texts.description;
   if (texts.motd !== undefined) clan.motd = texts.motd;
+  if (texts.internalText !== undefined) clan.internalText = texts.internalText;
 }
 
 export function characterIdByNameKey(state: MemoryState, nameKey: string): string | null {
@@ -120,6 +126,32 @@ export function dropInvitesOf(state: MemoryState, characterId: string): void {
   for (const [key, i] of Object.entries(state.clanInvites)) if (i.characterId === characterId) delete state.clanInvites[key];
 }
 
+export function setRecruiting(state: MemoryState, clanId: string, open: boolean): void {
+  const clan = state.clans[clanId];
+  if (clan) clan.recruiting = open;
+}
+
+export function putApplication(state: MemoryState, application: ClanApplication): 'OK' | 'ALREADY_APPLIED' {
+  if (state.clanApplications[application.characterId]) return 'ALREADY_APPLIED';
+  if (!state.clans[application.clanId] || !state.characters[application.characterId]) throw new Error('candidatura para clã ou personagem inexistente');
+  state.clanApplications[application.characterId] = { ...application };
+  return 'OK';
+}
+
+export function takeApplication(state: MemoryState, clanId: string, characterId: string): boolean {
+  const row = state.clanApplications[characterId];
+  if (!row || row.clanId !== clanId) return false;
+  delete state.clanApplications[characterId];
+  return true;
+}
+
+export function dropApplicationOf(state: MemoryState, characterId: string): string | null {
+  const row = state.clanApplications[characterId];
+  if (!row) return null;
+  delete state.clanApplications[characterId];
+  return row.clanId;
+}
+
 /**
  * Personagens apagados (eliminação de conta) saem dos clãs: onde era o Líder, assume o Oficial mais antigo (ou o
  * Membro mais antigo); o clã que fica vazio some. Os convites recebidos somem também.
@@ -133,6 +165,7 @@ export function forgetCharacters(state: MemoryState, ids: readonly string[]): vo
     delete state.clanMembers[id];
   }
   for (const [key, i] of Object.entries(state.clanInvites)) if (gone.has(i.characterId)) delete state.clanInvites[key];
+  for (const id of ids) delete state.clanApplications[id];
   for (const clanId of orphaned) {
     const members = Object.entries(state.clanMembers).filter(([, m]) => m.clanId === clanId);
     if (members.length === 0) deleteClan(state, clanId);
@@ -144,17 +177,22 @@ export function forgetCharacters(state: MemoryState, ids: readonly string[]): vo
   }
 }
 
-/** A tela de Clã (spec 021 FR-004) sobre o estado confirmado. */
+function noClanScreen(state: MemoryState, characterId: string): ClanScreen {
+  const invitations = Object.values(state.clanInvites)
+    .filter((i) => i.characterId === characterId)
+    .flatMap((i) => (state.clans[i.clanId] ? [{ clanId: i.clanId, name: state.clans[i.clanId]!.name, tag: state.clans[i.clanId]!.tag }] : []))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const mine = state.clanApplications[characterId];
+  const target = mine ? state.clans[mine.clanId] : undefined;
+  const application = mine && target ? { clanId: mine.clanId, name: target.name, tag: target.tag, message: mine.message } : null;
+  return { clan: null, rankId: null, invitations, application };
+}
+
+/** A tela de Clã (spec 021 FR-004; spec 022 I2) sobre o estado confirmado. */
 export function clanScreen(state: MemoryState, characterId: string): ClanScreen {
   const membership = state.clanMembers[characterId];
   const clan = membership ? state.clans[membership.clanId] : undefined;
-  if (!membership || !clan) {
-    const invitations = Object.values(state.clanInvites)
-      .filter((i) => i.characterId === characterId)
-      .flatMap((i) => (state.clans[i.clanId] ? [{ clanId: i.clanId, name: state.clans[i.clanId]!.name, tag: state.clans[i.clanId]!.tag }] : []))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    return { clan: null, rankId: null, invitations };
-  }
+  if (!membership || !clan) return noClanScreen(state, characterId);
   const name = (id: string) => state.characters[id]?.name ?? id;
   const members = Object.entries(state.clanMembers)
     .filter(([, m]) => m.clanId === clan.id)
@@ -164,6 +202,38 @@ export function clanScreen(state: MemoryState, characterId: string): ClanScreen 
     .filter((i) => i.clanId === clan.id)
     .map((i) => ({ characterId: i.characterId, name: name(i.characterId) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites };
-  return { clan: view, rankId: membership.rankId, invitations: [] };
+  const applications = Object.values(state.clanApplications)
+    .filter((a) => a.clanId === clan.id)
+    .map((a) => ({ characterId: a.characterId, name: name(a.characterId), message: a.message, at: a.at }))
+    .sort((a, b) => a.at - b.at || a.characterId.localeCompare(b.characterId));
+  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications };
+  return { clan: view, rankId: membership.rankId, invitations: [], application: null };
+}
+
+function publicOf(state: MemoryState, clan: ClanRow): ClanPublic {
+  const members = Object.entries(state.clanMembers).filter(([, m]) => m.clanId === clan.id);
+  const leaderId = members.find(([, m]) => m.rankId === FOUNDER_RANK)?.[0];
+  return {
+    id: clan.id,
+    name: clan.name,
+    tag: clan.tag,
+    description: clan.description,
+    recruiting: clan.recruiting,
+    memberCount: members.length,
+    leader: leaderId ? (state.characters[leaderId]?.name ?? leaderId) : '',
+    createdAt: clan.createdAt,
+  };
+}
+
+export function publicClan(state: MemoryState, clanId: string): ClanPublic | null {
+  const clan = state.clans[clanId];
+  return clan ? publicOf(state, clan) : null;
+}
+
+/** Os que recrutam primeiro; depois mais membros; depois o nome (a mesma ordem do PostgreSQL). */
+export function listClans(state: MemoryState, page: number): { clans: ClanPublic[]; total: number } {
+  const all = Object.values(state.clans)
+    .map((c) => publicOf(state, c))
+    .sort((a, b) => Number(b.recruiting) - Number(a.recruiting) || b.memberCount - a.memberCount || a.name.localeCompare(b.name));
+  return { clans: all.slice(page * CLAN_PAGE_SIZE, (page + 1) * CLAN_PAGE_SIZE), total: all.length };
 }

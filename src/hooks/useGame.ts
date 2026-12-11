@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanPublicData, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
@@ -216,9 +216,17 @@ function useLoadMap(api: GameApi, check: (result: ApiResult<unknown>) => boolean
   );
 }
 
-/** Leituras sob demanda: o mapa agregado (spec 012) e a tela de Clã (spec 021). */
+/** Leituras sob demanda: o mapa agregado (spec 012) e a tela de Clã (specs 021 e 022). */
 function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
-  return { loadMap: useLoadMap(api, check, selected), loadClan: useLoadClan(api, check, selected) };
+  return { loadMap: useLoadMap(api, check, selected), loadClan: useLoadClan(api, check, selected), browseClans: useBrowseClans(api, check) };
+}
+
+/** Lista pública de clãs (spec 022 I2); falha vira null. */
+function useBrowseClans(api: GameApi, check: (result: ApiResult<unknown>) => boolean) {
+  return useCallback(async (page = 0): Promise<{ readonly clans: readonly ClanPublicData[]; readonly total: number } | null> => {
+    const result = await api.listClans(page);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check]);
 }
 
 /** Tela de Clã (spec 021): leitura sob demanda; falha vira null (e a mensagem). */

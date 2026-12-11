@@ -19,6 +19,23 @@ export interface LockedClan {
   readonly ranks: ClanRanks;
   readonly members: readonly ClanMember[];
   readonly pendingInvites: number;
+  /** Aceita candidaturas (spec 022 I2). */
+  readonly recruiting: boolean;
+}
+
+/** Os textos do clã; o que vier `undefined` fica como está. */
+export interface ClanTexts {
+  readonly description?: string;
+  readonly motd?: string;
+  /** Só os membros leem (spec 022 I2; Manifesto II 1.6). */
+  readonly internalText?: string;
+}
+
+export interface ClanApplication {
+  readonly clanId: string;
+  readonly characterId: string;
+  readonly message: string;
+  readonly at: number;
 }
 
 export interface NewClan extends ClanIdentity {
@@ -42,7 +59,8 @@ export interface ClanStore {
   removeMember(characterId: string): Promise<void>;
   /** Grava a lista de ranks; os membros dos ranks `removed` passam ao rank padrão (spec 022). */
   setRanks(clanId: string, ranks: ClanRanks, removed: readonly number[]): Promise<void>;
-  setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void>;
+  setClanTexts(clanId: string, texts: ClanTexts): Promise<void>;
+  setRecruiting(clanId: string, open: boolean): Promise<void>;
   /** O personagem com este nome (pela chave de unicidade); null se não há. */
   characterIdByNameKey(nameKey: string): Promise<string | null>;
   putInvite(invite: { clanId: string; characterId: string; invitedBy: string; at: number }): Promise<'OK' | 'ALREADY_INVITED'>;
@@ -50,6 +68,12 @@ export interface ClanStore {
   takeInvite(clanId: string, characterId: string): Promise<boolean>;
   /** Tira todos os convites recebidos pelo personagem (ao entrar num clã). */
   dropInvitesOf(characterId: string): Promise<void>;
+  /** Uma candidatura pendente por personagem, em qualquer clã. */
+  putApplication(application: ClanApplication): Promise<'OK' | 'ALREADY_APPLIED'>;
+  /** Tira a candidatura do personagem a este clã; diz se existia. */
+  takeApplication(clanId: string, characterId: string): Promise<boolean>;
+  /** Tira a candidatura do personagem, onde estiver; devolve o clã dela, ou null se não havia. */
+  dropApplicationOf(characterId: string): Promise<string | null>;
 }
 
 export interface ClanMemberView extends ClanMember {
@@ -72,15 +96,43 @@ export interface ClanView {
   readonly members: readonly ClanMemberView[];
   /** Convites pendentes do clã (só líderes e oficiais os veem na tela). */
   readonly invites: readonly { readonly characterId: string; readonly name: string }[];
+  readonly recruiting: boolean;
+  readonly internalText: string;
+  /** Candidaturas pendentes, das mais antigas para as mais novas. */
+  readonly applications: readonly { readonly characterId: string; readonly name: string; readonly message: string; readonly at: number }[];
 }
+
+/** A página pública do clã (spec 022 I2): o que qualquer um vê. */
+export interface ClanPublic {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly description: string;
+  readonly recruiting: boolean;
+  readonly memberCount: number;
+  /** O nome do Fundador (o Líder). */
+  readonly leader: string;
+  readonly createdAt: number;
+}
+
+export const CLAN_PAGE_SIZE = 20;
 
 /** O que a tela de Clã mostra: o clã do personagem, ou os convites que ele recebeu. */
 export interface ClanScreen {
   readonly clan: ClanView | null;
   readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
+  /** Sem clã: a candidatura pendente, se há. */
+  readonly application: { readonly clanId: string; readonly name: string; readonly tag: string; readonly message: string } | null;
 }
 
 export interface ClanQueries {
   clanScreen(characterId: string): Promise<ClanScreen>;
+  /** A página pública; null se o clã não existe. */
+  publicClan(clanId: string): Promise<ClanPublic | null>;
+  /**
+   * Os clãs, os que recrutam primeiro, depois por membros e nome; página de CLAN_PAGE_SIZE (a partir de 0). O ranking
+   * por pontos vem no I6.
+   */
+  listClans(page: number): Promise<{ readonly clans: readonly ClanPublic[]; readonly total: number }>;
 }

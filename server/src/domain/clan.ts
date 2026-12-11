@@ -14,6 +14,9 @@ export interface ClanRules {
 
 export const DEFAULT_CLAN_RULES: ClanRules = { foundCost: 100, maxInvites: 20, textMax: 500 };
 
+/** Tamanho máximo do texto de uma candidatura (spec 022 I2): um recado curto, não uma carta. */
+export const APPLICATION_MAX = 200;
+
 export type ClanRejection =
   | 'ALREADY_IN_CLAN'
   | 'NOT_IN_CLAN'
@@ -31,7 +34,11 @@ export type ClanRejection =
   | 'NO_INVITE'
   | 'LEADER_MUST_TRANSFER'
   | 'INVALID_RANKS'
-  | 'TOO_MANY_RANKS';
+  | 'TOO_MANY_RANKS'
+  | 'CLAN_NOT_FOUND'
+  | 'RECRUITMENT_CLOSED'
+  | 'ALREADY_APPLIED'
+  | 'NO_APPLICATION';
 
 export interface ClanIdentity {
   readonly name: string;

@@ -5,8 +5,8 @@ import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
-import type { ClanScreen } from '../../application/clan-ports';
-import { clanScreen } from './memory-clans';
+import type { ClanPublic, ClanScreen } from '../../application/clan-ports';
+import { clanScreen, listClans, publicClan } from './memory-clans';
 
 /** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
 function inventoryViews(inventory: Readonly<Record<string, number>>): Pick<CharacterView, 'inventory' | 'stacks'> {
@@ -28,6 +28,14 @@ export class MemoryGameQueries implements GameQueries {
 
   async clanScreen(characterId: string): Promise<ClanScreen> {
     return clanScreen(this.read(), characterId);
+  }
+
+  async publicClan(clanId: string): Promise<ClanPublic | null> {
+    return publicClan(this.read(), clanId);
+  }
+
+  async listClans(page: number): Promise<{ clans: readonly ClanPublic[]; total: number }> {
+    return listClans(this.read(), page);
   }
 
   async catalog(): Promise<Catalog> {

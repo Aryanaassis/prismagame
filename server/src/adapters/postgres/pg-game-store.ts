@@ -5,7 +5,7 @@
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
 import type { ClanRanks } from '../../domain/clan';
-import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
+import type { ClanApplication, ClanMember, ClanTexts, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
 import type { LedgerEntry } from '../../domain/trade';
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
@@ -192,7 +192,7 @@ export class PgGameStore implements GameStore {
     return clans.setRanks(this.tx, clanId, ranks, removed);
   }
 
-  setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {
+  setClanTexts(clanId: string, texts: ClanTexts): Promise<void> {
     return clans.setClanTexts(this.tx, clanId, texts);
   }
 
@@ -210,6 +210,22 @@ export class PgGameStore implements GameStore {
 
   async dropInvitesOf(characterId: string): Promise<void> {
     await this.tx.query('DELETE FROM clan_invites WHERE character_id = $1', [characterId]);
+  }
+
+  setRecruiting(clanId: string, open: boolean): Promise<void> {
+    return clans.setRecruiting(this.tx, clanId, open);
+  }
+
+  putApplication(application: ClanApplication): Promise<'OK' | 'ALREADY_APPLIED'> {
+    return clans.putApplication(this.tx, application);
+  }
+
+  takeApplication(clanId: string, characterId: string): Promise<boolean> {
+    return clans.takeApplication(this.tx, clanId, characterId);
+  }
+
+  dropApplicationOf(characterId: string): Promise<string | null> {
+    return clans.dropApplicationOf(this.tx, characterId);
   }
 
   /** Um comando: os lançamentos e o saldo juntos; o CHECK (coins >= 0) recusa o saldo negativo e desfaz a transação. */

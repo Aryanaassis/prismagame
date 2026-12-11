@@ -65,9 +65,10 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 - **Commits mais recentes:**
   - `e2e028f`: mundo por placas tectônicas, spec 025;
   - `267e699`: primeira versão deste handoff.
-- **Portões no `e2e028f`:**
-  - suíte do servidor: 1039 testes passaram, 1 pulado;
-  - cobertura: 99,71% das linhas e 93,52% dos ramos;
+- **Portões na spec 022 I2:**
+  - suíte do servidor: 1047 testes passaram, 1 pulado;
+  - cobertura: 99,69% das linhas e 93,32% dos ramos;
+  - suíte do cliente: 519 testes passaram;
   - Gauntlet: PASS;
   - ratchet de tipos: 64 erros, igual ao baseline.
 - **Mundo ao vivo** (banco `prismma_live`):
@@ -76,7 +77,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 
 | Spec | Estado |
 |---|---|
-| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | I1 ✅ · **I2 pela metade, no stash** · I3 a I6 por fazer |
+| [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | I1 ✅ · I2 ✅ · I3 a I6 por fazer |
 | [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | DRAFT; **espera o PO** (perguntas abertas) |
 | [024 geografia](../specs/024-geografia-logica/spec.md) · [025 placas](../specs/025-placas-tectonicas/spec.md) | ✅ concluídas |
 | [019 carga realista](../specs/019-carga-realista/spec.md) | Pausada até as features ficarem prontas (DEC-79/80) |
@@ -87,8 +88,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 
 | # | Tarefa | Seção |
 |---|---|---|
-| 1 | Terminar a spec 022 **I2** (recrutamento, página pública, texto interno) | **[runbook-022-i2.md](runbook-022-i2.md)**, com o código de cada passo |
-| 2 | Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas) | 4.2 |
+| 1 | ~~Terminar a spec 022 **I2** (recrutamento, página pública, texto interno)~~ ✅ | **[runbook-022-i2.md](runbook-022-i2.md)** |
+| 2 | **Próximo:** Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas) | 4.2 |
 | 3 | Spec 022 **I3**: circulares | 4.3 |
 | 4 | Spec 022 **I4**: tesouraria e manutenção | 4.3 |
 | 5 | Spec 022 **I5**: diplomacia e o clã no mapa | 4.3 |

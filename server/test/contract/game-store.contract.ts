@@ -602,7 +602,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros-x', nameSkeleton: 'guardiões da orla', tag: 'OUTRA' }))).toBe('NAME_TAKEN');
         expect(await tx((s) => s.membershipOf(C1))).toEqual({ clanId: K1, rankId: 0 });
         expect(await tx((s) => s.membershipOf(C2))).toBeNull();
-        expect(await tx((s) => s.lockClan(K1))).toEqual({ id: K1, name: 'Guardiões da Orla', tag: 'ORLA', ranks: DEFAULT_RANKS, members: [{ characterId: C1, rankId: 0, joinedAt: 1_000 }], pendingInvites: 0 });
+        expect(await tx((s) => s.lockClan(K1))).toEqual({ id: K1, name: 'Guardiões da Orla', tag: 'ORLA', ranks: DEFAULT_RANKS, members: [{ characterId: C1, rankId: 0, joinedAt: 1_000 }], pendingInvites: 0, recruiting: false });
         expect(await tx((s) => s.lockClan(K2))).toBeNull();
       });
 
@@ -619,6 +619,27 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         await tx((s) => s.dropInvitesOf(C2));
         expect(await tx((s) => s.takeInvite(K2, C2))).toBe(false);
         expect((await tx((s) => s.lockClan(K1)))?.pendingInvites).toBe(1);
+      });
+
+      it('spec 022 I2: candidaturas: uma por personagem; tirar diz se existia; recrutar liga e desliga; textos internos', async () => {
+        await found();
+        expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros', nameSkeleton: 'outros', tag: 'OUT' }))).toBe('OK');
+        expect((await tx((s) => s.lockClan(K1)))?.recruiting).toBe(false);
+        await tx((s) => s.setRecruiting(K1, true));
+        expect((await tx((s) => s.lockClan(K1)))?.recruiting).toBe(true);
+        expect(await tx((s) => s.putApplication({ clanId: K1, characterId: C2, message: 'Quero entrar', at: 2_000 }))).toBe('OK');
+        expect(await tx((s) => s.putApplication({ clanId: K2, characterId: C2, message: 'Outro', at: 2_001 }))).toBe('ALREADY_APPLIED');
+        expect(await tx((s) => s.takeApplication(K2, C2))).toBe(false);
+        expect(await tx((s) => s.takeApplication(K1, C2))).toBe(true);
+        expect(await tx((s) => s.takeApplication(K1, C2))).toBe(false);
+        expect(await tx((s) => s.putApplication({ clanId: K1, characterId: C3, message: 'Oi', at: 3_000 }))).toBe('OK');
+        expect(await tx((s) => s.dropApplicationOf(C3))).toBe(K1);
+        expect(await tx((s) => s.dropApplicationOf(C3))).toBeNull();
+        await tx((s) => s.setClanTexts(K1, { internalText: 'Só para nós' }));
+        // apagar o clã apaga as candidaturas para ele
+        expect(await tx((s) => s.putApplication({ clanId: K2, characterId: C3, message: 'Oi', at: 4_000 }))).toBe('OK');
+        await tx((s) => s.deleteClan(K2));
+        expect(await tx((s) => s.dropApplicationOf(C3))).toBeNull();
       });
 
       it('membros: entrar, mudar de rank sem perder a data, sair; um só Líder; nunca em dois clãs', async () => {

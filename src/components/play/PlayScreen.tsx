@@ -157,7 +157,7 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
-        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} act={session.clanAction} reloadKey={clanKey} /> : null}
+        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />

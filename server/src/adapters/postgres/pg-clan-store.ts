@@ -3,12 +3,13 @@
  * comando só; a unicidade (nome por chave e esqueleto, tag, um Fundador por clã) fica nas restrições das migrações 026
  * e 027. Os ranks (spec 022) ficam no clã em triplas [id, nome, permissões].
  */
-import type { ClanMember, ClanScreen, ClanView, LockedClan, NewClan } from '../../application/clan-ports';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanView, type LockedClan, type NewClan } from '../../application/clan-ports';
 import type { ClanRanks } from '../../domain/clan';
 import { EPOCH_MS } from './pg-rows';
 import type { SqlTx } from './sql';
 
 const ms = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RankTriple = [number, string, number];
 const ranksOf = (triples: readonly RankTriple[], defaultRank: number): ClanRanks => ({ ranks: triples.map(([id, name, perms]) => ({ id, name, perms })), defaultRank });
@@ -22,8 +23,9 @@ export async function membershipOf(tx: SqlTx, characterId: string): Promise<{ cl
 
 /** Trava a linha do clã (serializa as mudanças nele) e lê membros e convites no mesmo comando. */
 export async function lockClan(tx: SqlTx, clanId: string): Promise<LockedClan | null> {
-  const { rows } = await tx.query<{ id: string; clan_name: string; tag: string; ranks: RankTriple[]; default_rank: number; members: [string, number, string | number][] | null; invites: number }>(
-    `SELECT c.id, c.clan_name, c.tag, c.ranks, c.default_rank,
+  if (!UUID_RE.test(clanId)) return null;
+  const { rows } = await tx.query<{ id: string; clan_name: string; tag: string; ranks: RankTriple[]; default_rank: number; recruiting: boolean; members: [string, number, string | number][] | null; invites: number }>(
+    `SELECT c.id, c.clan_name, c.tag, c.ranks, c.default_rank, c.recruiting,
             (SELECT json_agg(json_build_array(m.character_id, m.rank_id, ${EPOCH_MS('m.joined_at')}) ORDER BY m.joined_at, m.character_id) FROM clan_members m WHERE m.clan_id = c.id) AS members,
             (SELECT COUNT(*)::int FROM clan_invites i WHERE i.clan_id = c.id) AS invites
        FROM clans c WHERE c.id = $1 FOR UPDATE OF c`,
@@ -32,7 +34,7 @@ export async function lockClan(tx: SqlTx, clanId: string): Promise<LockedClan | 
   const row = rows[0];
   if (!row) return null;
   const members = (row.members ?? []).map(([characterId, rankId, joined]): ClanMember => ({ characterId, rankId, joinedAt: Number(joined) }));
-  return { id: row.id, name: row.clan_name, tag: row.tag, ranks: ranksOf(row.ranks, row.default_rank), members, pendingInvites: row.invites };
+  return { id: row.id, name: row.clan_name, tag: row.tag, ranks: ranksOf(row.ranks, row.default_rank), members, pendingInvites: row.invites, recruiting: row.recruiting };
 }
 
 export async function insertClan(tx: SqlTx, clan: NewClan): Promise<'OK' | 'NAME_TAKEN' | 'TAG_TAKEN'> {
@@ -65,8 +67,13 @@ export async function setRanks(tx: SqlTx, clanId: string, ranks: ClanRanks, remo
   );
 }
 
-export async function setClanTexts(tx: SqlTx, clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {
-  await tx.query('UPDATE clans SET description = COALESCE($2, description), motd = COALESCE($3, motd) WHERE id = $1', [clanId, texts.description ?? null, texts.motd ?? null]);
+export async function setClanTexts(tx: SqlTx, clanId: string, texts: ClanTexts): Promise<void> {
+  await tx.query('UPDATE clans SET description = COALESCE($2, description), motd = COALESCE($3, motd), internal_text = COALESCE($4, internal_text) WHERE id = $1', [
+    clanId,
+    texts.description ?? null,
+    texts.motd ?? null,
+    texts.internalText ?? null,
+  ]);
 }
 
 export async function characterIdByNameKey(tx: SqlTx, nameKey: string): Promise<string | null> {
@@ -85,6 +92,28 @@ export async function putInvite(tx: SqlTx, invite: { clanId: string; characterId
 export async function takeInvite(tx: SqlTx, clanId: string, characterId: string): Promise<boolean> {
   const { rows } = await tx.query('DELETE FROM clan_invites WHERE clan_id = $1 AND character_id = $2 RETURNING clan_id', [clanId, characterId]);
   return rows.length > 0;
+}
+
+export async function setRecruiting(tx: SqlTx, clanId: string, open: boolean): Promise<void> {
+  await tx.query('UPDATE clans SET recruiting = $2 WHERE id = $1', [clanId, open]);
+}
+
+export async function putApplication(tx: SqlTx, a: ClanApplication): Promise<'OK' | 'ALREADY_APPLIED'> {
+  const { rows } = await tx.query(
+    `INSERT INTO clan_applications (character_id, clan_id, message, created_at) VALUES ($1, $2, $3, ${ms('$4')}) ON CONFLICT DO NOTHING RETURNING character_id`,
+    [a.characterId, a.clanId, a.message, a.at],
+  );
+  return rows.length > 0 ? 'OK' : 'ALREADY_APPLIED';
+}
+
+export async function takeApplication(tx: SqlTx, clanId: string, characterId: string): Promise<boolean> {
+  const { rows } = await tx.query('DELETE FROM clan_applications WHERE clan_id = $1 AND character_id = $2 RETURNING character_id', [clanId, characterId]);
+  return rows.length > 0;
+}
+
+export async function dropApplicationOf(tx: SqlTx, characterId: string): Promise<string | null> {
+  const { rows } = await tx.query<{ clan_id: string }>('DELETE FROM clan_applications WHERE character_id = $1 RETURNING clan_id', [characterId]);
+  return rows[0]?.clan_id ?? null;
 }
 
 /**
@@ -109,12 +138,16 @@ export async function forgetCharactersOf(tx: SqlTx, playerId: string): Promise<v
   await tx.query('DELETE FROM clans c WHERE c.id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM clan_members m WHERE m.clan_id = c.id)', [lost]);
 }
 
-/** A tela de Clã (spec 021 FR-004) num comando só: o clã com membros e convites, ou os convites recebidos. */
+/** A tela de Clã (spec 021 FR-004; spec 022 I2) num comando só: o clã com membros, convites e candidaturas, ou convites/candidatura recebidos. */
 export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanScreen> {
-  const { rows } = await tx.query<{ rank_id: number | null; clan: (Omit<ClanView, 'ranks'> & { ranks: RankTriple[] }) | null; invitations: ClanScreen['invitations'] | null }>(
+  const { rows } = await tx.query<{ rank_id: number | null; clan: (Omit<ClanView, 'ranks'> & { ranks: RankTriple[] }) | null; invitations: ClanScreen['invitations'] | null; application: ClanScreen['application'] }>(
     `SELECT m.rank_id,
             (SELECT json_build_object('id', c.id, 'name', c.clan_name, 'tag', c.tag, 'description', c.description, 'motd', c.motd, 'createdAt', ${EPOCH_MS('c.created_at')},
                'ranks', c.ranks, 'defaultRank', c.default_rank,
+               'recruiting', c.recruiting, 'internalText', c.internal_text,
+               'applications', COALESCE((SELECT json_agg(json_build_object('characterId', a.character_id, 'name', ch.char_name, 'message', a.message, 'at', ${EPOCH_MS('a.created_at')})
+                                            ORDER BY a.created_at, a.character_id)
+                                           FROM clan_applications a JOIN characters ch ON ch.id = a.character_id WHERE a.clan_id = c.id), '[]'::json),
                'members', (SELECT json_agg(json_build_object('characterId', x.character_id, 'rankId', x.rank_id, 'joinedAt', ${EPOCH_MS('x.joined_at')}, 'name', ch.char_name,
                                                              'isOnline', ch.is_online, 'busy', ch.busy_job_id IS NOT NULL)
                                            ORDER BY (SELECT e.n FROM jsonb_array_elements(c.ranks) WITH ORDINALITY AS e(r, n) WHERE (e.r->>0)::int = x.rank_id), ch.char_name)
@@ -123,13 +156,44 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
                                       FROM clan_invites i JOIN characters ch ON ch.id = i.character_id WHERE i.clan_id = c.id), '[]'::json))
                FROM clans c WHERE c.id = m.clan_id) AS clan,
             (SELECT json_agg(json_build_object('clanId', c.id, 'name', c.clan_name, 'tag', c.tag) ORDER BY c.clan_name)
-               FROM clan_invites i JOIN clans c ON c.id = i.clan_id WHERE i.character_id = $1 AND m.clan_id IS NULL) AS invitations
+               FROM clan_invites i JOIN clans c ON c.id = i.clan_id WHERE i.character_id = $1 AND m.clan_id IS NULL) AS invitations,
+            (SELECT json_build_object('clanId', c.id, 'name', c.clan_name, 'tag', c.tag, 'message', a.message)
+               FROM clan_applications a JOIN clans c ON c.id = a.clan_id WHERE a.character_id = $1 AND m.clan_id IS NULL) AS application
        FROM (SELECT 1) AS one LEFT JOIN clan_members m ON m.character_id = $1`,
     [characterId],
   );
   const row = rows[0];
-  if (!row?.clan) return { clan: null, rankId: null, invitations: row?.invitations ?? [] };
+  if (!row?.clan) return { clan: null, rankId: null, invitations: row?.invitations ?? [], application: row?.application ?? null };
   const { ranks } = ranksOf(row.clan.ranks, row.clan.defaultRank);
-  const clan = { ...row.clan, ranks, createdAt: Number(row.clan.createdAt), members: row.clan.members.map((m) => ({ ...m, joinedAt: Number(m.joinedAt) })) };
-  return { clan, rankId: row.rank_id, invitations: [] };
+  const clan = {
+    ...row.clan,
+    ranks,
+    createdAt: Number(row.clan.createdAt),
+    members: row.clan.members.map((m) => ({ ...m, joinedAt: Number(m.joinedAt) })),
+    applications: row.clan.applications.map((a) => ({ ...a, at: Number(a.at) })),
+  };
+  return { clan, rankId: row.rank_id, invitations: [], application: null };
+}
+
+const PUBLIC_COLUMNS = `c.id, c.clan_name AS name, c.tag, c.description, c.recruiting, ${EPOCH_MS('c.created_at')} AS created_at,
+    (SELECT COUNT(*)::int FROM clan_members m WHERE m.clan_id = c.id) AS member_count,
+    COALESCE((SELECT ch.char_name FROM clan_members m JOIN characters ch ON ch.id = m.character_id WHERE m.clan_id = c.id AND m.rank_id = 0), '') AS leader`;
+
+type PublicRow = { id: string; name: string; tag: string; description: string; recruiting: boolean; created_at: string | number; member_count: number; leader: string };
+const publicOf = (r: PublicRow): ClanPublic => ({ id: r.id, name: r.name, tag: r.tag, description: r.description, recruiting: r.recruiting, memberCount: r.member_count, leader: r.leader, createdAt: Number(r.created_at) });
+
+export async function publicClan(tx: SqlTx, clanId: string): Promise<ClanPublic | null> {
+  if (!UUID_RE.test(clanId)) return null;
+  const { rows } = await tx.query<PublicRow>(`SELECT ${PUBLIC_COLUMNS} FROM clans c WHERE c.id = $1`, [clanId]);
+  return rows[0] ? publicOf(rows[0]) : null;
+}
+
+export async function listClans(tx: SqlTx, page: number): Promise<{ clans: ClanPublic[]; total: number }> {
+  const { rows } = await tx.query<PublicRow & { total: number }>(
+    `SELECT ${PUBLIC_COLUMNS}, COUNT(*) OVER ()::int AS total FROM clans c
+      ORDER BY c.recruiting DESC, member_count DESC, c.clan_name LIMIT $1 OFFSET $2`,
+    [CLAN_PAGE_SIZE, page * CLAN_PAGE_SIZE],
+  );
+  const total = rows[0]?.total ?? (await tx.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM clans')).rows[0]!.n;
+  return { clans: rows.map(publicOf), total };
 }

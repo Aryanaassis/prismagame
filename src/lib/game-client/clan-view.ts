@@ -94,5 +94,10 @@ export const CLAN_CHANGE_TEXT: Readonly<Record<string, string>> = {
   TRANSFER: 'Clã: nova liderança',
   RANKS: 'Clã: os ranks mudaram',
   TEXTS: 'Clã: mensagem atualizada',
+  APPLIED: 'Clã: nova candidatura',
+  APPLICATION_WITHDRAWN: 'Clã: candidatura retirada',
+  APPLICATION_DECLINED: 'Clã: candidatura recusada',
+  RECRUITING_OPEN: 'Clã: aberto a candidaturas',
+  RECRUITING_CLOSED: 'Clã: fechado a candidaturas',
   DISSOLVED: 'O clã se desfez',
 };

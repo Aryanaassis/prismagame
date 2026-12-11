@@ -1,6 +1,6 @@
 /** Clãs (spec 021 FR-003, SC-001): fundar, convidar, aceitar, recusar, gerir, sair e desfazer; recusas e trilha. */
 import { type MemberAction, type RankInput, bitsOf } from '../../src/domain/clan';
-import { answerInvite, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember } from '../../src/application/clans';
+import { answerApplication, answerInvite, applyToClan, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember, setRecruitment, withdrawApplication } from '../../src/application/clans';
 import { buildWorld, characterSeed } from '../support/world';
 
 function world(coins = 120) {
@@ -163,5 +163,60 @@ describe('clãs (spec 021)', () => {
     expect(await rankOf(w, 'c2')).toBe(2);
     expect(await ranks('c4', [])).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
     expect(w.uow.snapshot().audit.filter((a) => a.action === 'CLAN_RANKS')).toHaveLength(2);
+  });
+
+  it('spec 022 I2: o Recrutador aceita a candidatura e não expulsa; clã fechado recusa; recusas da candidatura', async () => {
+    const w = world();
+    const clanId = await founded(w);
+    await joined(w, clanId, 'c2');
+    // c2 vira Recrutador: só "aceitar candidaturas"
+    const ranks = [{ id: 1, name: 'Oficial', perms: bitsOf('INVITE', 'ACCEPT_APPLICATIONS', 'KICK', 'EDIT_MOTD') }, { name: 'Recrutador', perms: bitsOf('ACCEPT_APPLICATIONS') }, { id: 2, name: 'Membro', perms: 0 }];
+    expect(await editRanks(w.deps, { ...as('c1'), ranks })).toEqual({ ok: true, clanId });
+    expect(await manageMember(w.deps, { ...as('c1'), action: 'SET_RANK', targetCharacterId: 'c2', rankId: 3 })).toEqual({ ok: true, clanId });
+    // fechado
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId, message: 'Oi' })).toEqual({ ok: false, reason: 'RECRUITMENT_CLOSED' });
+    expect(await setRecruitment(w.deps, { ...as('c2'), open: true })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await setRecruitment(w.deps, { ...as('c4'), open: true })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+    expect(await setRecruitment(w.deps, { ...as('c1'), open: true })).toEqual({ ok: true, clanId });
+    // recusas da candidatura
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId: 'nao-existe', message: 'Oi' })).toEqual({ ok: false, reason: 'CLAN_NOT_FOUND' });
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId, message: '   ' })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId, message: 'x'.repeat(201) })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
+    expect(await applyToClan(w.deps, { ...as('c2'), clanId, message: 'Oi' })).toEqual({ ok: false, reason: 'ALREADY_IN_CLAN' });
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId, message: 'Quero caçar com vocês' })).toEqual({ ok: true, clanId });
+    expect(await applyToClan(w.deps, { ...as('c3'), clanId, message: 'De novo' })).toEqual({ ok: false, reason: 'ALREADY_APPLIED' });
+    // sem clã ou sem permissão não responde candidatura
+    expect(await answerApplication(w.deps, { ...as('c4'), targetCharacterId: 'c3', accept: true })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+    expect(await answerApplication(w.deps, { ...as('c2'), targetCharacterId: 'c2', accept: true })).toEqual({ ok: false, reason: 'TARGET_IN_CLAN' });
+    // o Recrutador aceita: entra no rank padrão; e não consegue expulsar
+    expect(await answerApplication(w.deps, { ...as('c2'), targetCharacterId: 'c3', accept: true })).toEqual({ ok: true, clanId });
+    expect(await rankOf(w, 'c3')).toBe(2);
+    expect(await manageMember(w.deps, { ...as('c2'), action: 'KICK', targetCharacterId: 'c3' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await answerApplication(w.deps, { ...as('c3'), targetCharacterId: 'c4', accept: true })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await answerApplication(w.deps, { ...as('c2'), targetCharacterId: 'c3', accept: true })).toEqual({ ok: false, reason: 'TARGET_IN_CLAN' });
+    expect(await answerApplication(w.deps, { ...as('c2'), targetCharacterId: 'c4', accept: true })).toEqual({ ok: false, reason: 'NO_APPLICATION' });
+    expect(w.uow.snapshot().audit.at(-1)).toMatchObject({ action: 'CLAN_JOIN', target: clanId });
+  });
+
+  it('spec 022 I2: retirar a candidatura; recusar; entrar por convite apaga a candidatura; texto interno', async () => {
+    const w = world();
+    const clanId = await founded(w);
+    expect(await setRecruitment(w.deps, { ...as('c1'), open: true })).toEqual({ ok: true, clanId });
+    expect(await withdrawApplication(w.deps, as('c4'))).toEqual({ ok: false, reason: 'NO_APPLICATION' });
+    expect((await applyToClan(w.deps, { ...as('c4'), clanId, message: 'Oi' })).ok).toBe(true);
+    expect(await withdrawApplication(w.deps, as('c4'))).toEqual({ ok: true, clanId });
+    expect((await applyToClan(w.deps, { ...as('c4'), clanId, message: 'Oi' })).ok).toBe(true);
+    expect(await answerApplication(w.deps, { ...as('c1'), targetCharacterId: 'c4', accept: false })).toEqual({ ok: true, clanId });
+    expect(await rankOf(w, 'c4')).toBeNull();
+    // candidatura pendente + convite aceito: a candidatura some
+    expect((await applyToClan(w.deps, { ...as('c4'), clanId, message: 'Oi' })).ok).toBe(true);
+    await joined(w, clanId, 'c4');
+    expect(await withdrawApplication(w.deps, as('c4'))).toEqual({ ok: false, reason: 'NO_APPLICATION' });
+    // texto interno: quem edita textos; Membro não; fechar recrutamento também funciona
+    expect(await editClanTexts(w.deps, { ...as('c1'), internalText: 'Reunião no rio' })).toEqual({ ok: true, clanId });
+    expect(await editClanTexts(w.deps, { ...as('c1'), internalText: 'x'.repeat(501) })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
+    expect(await editClanTexts(w.deps, { ...as('c4'), internalText: 'x' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await setRecruitment(w.deps, { ...as('c1'), open: false })).toEqual({ ok: true, clanId });
+    expect(w.uow.snapshot().clans[clanId]).toMatchObject({ internalText: 'Reunião no rio', recruiting: false });
   });
 });

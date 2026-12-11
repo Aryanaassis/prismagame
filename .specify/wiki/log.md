@@ -401,3 +401,9 @@
 - O relevo nasce de uma simulação de placas numa grade grossa fixa (o mesmo mapa em qualquer raio). A deriva longa juntava tudo de novo: a crosta se perdia ou se empilhava na borda. Fechar a grade num toro e rodar a deriva em 4 fases (placas redesenhadas a cada fase) deu de 2 a 4 continentes em 5 de 6 sementes.
 - Os rios escavam o relevo em 4 rodadas, nunca abaixo do mar (sem esse limite, cada vale virava fiorde). A neve segue o relevo porque a temperatura passou a vir do sol e da altitude; os biomas estranhos valem por sub-bacia. No posto, os empates se desfaziam pela ordem dos índices, e um limiar cortaria a bacia em linha reta: a bacia inteira fica com o posto da sua âncora.
 - Geração do mundo inteiro: 15 s (spec 024) → ~25 s, só uma vez por mundo. O nascimento e o Mercador da Orla foram para a floresta em (20, 16) e (20, 18).
+
+## 2026-12-10 — Spec 022 I2: recrutamento, página pública e texto interno
+
+- Clã aberto ou fechado; candidatura (uma por personagem, recado de até 200 caracteres); quem tem "aceitar candidaturas" aceita ou recusa pelo menu flutuante; entrar por qualquer caminho apaga a candidatura (DEC-87).
+- Página pública `GET /v1/clans/:id` e lista `GET /v1/clans?page=`; texto interno só para os membros; migração 028 aplicada no `prismma_live`.
+- Portões: servidor 1.047 testes (99,69% linhas / 93,32% ramos, com PostgreSQL 16.6 nativo), cliente 519 testes, Gauntlet PASS, ratchet 64, `validate.mjs` PASS, `next build` sem erros. Prova ao vivo: migração 028 verificada no servidor ao vivo (porta 8080); fluxo completo de clã pendente da tarefa 2 (`grant-coins.ts`) para dar 100 moedas à conta de teste.

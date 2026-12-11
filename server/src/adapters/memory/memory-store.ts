@@ -1,6 +1,6 @@
 import type { LedgerEntry } from '../../domain/trade';
 import type { ClanRanks } from '../../domain/clan';
-import type { ClanMember, LockedClan, NewClan } from '../../application/clan-ports';
+import type { ClanApplication, ClanMember, ClanTexts, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
@@ -381,7 +381,7 @@ export class MemoryGameStore implements GameStore {
     clans.setRanks(this.state, clanId, ranks, removed);
   }
 
-  async setClanTexts(clanId: string, texts: { readonly description?: string; readonly motd?: string }): Promise<void> {
+  async setClanTexts(clanId: string, texts: ClanTexts): Promise<void> {
     this.beforeCall('setClanTexts');
     clans.setClanTexts(this.state, clanId, texts);
   }
@@ -404,6 +404,26 @@ export class MemoryGameStore implements GameStore {
   async dropInvitesOf(characterId: string): Promise<void> {
     this.beforeCall('dropInvitesOf');
     clans.dropInvitesOf(this.state, characterId);
+  }
+
+  async setRecruiting(clanId: string, open: boolean): Promise<void> {
+    this.beforeCall('setRecruiting');
+    clans.setRecruiting(this.state, clanId, open);
+  }
+
+  async putApplication(application: ClanApplication): Promise<'OK' | 'ALREADY_APPLIED'> {
+    this.beforeCall('putApplication');
+    return clans.putApplication(this.state, application);
+  }
+
+  async takeApplication(clanId: string, characterId: string): Promise<boolean> {
+    this.beforeCall('takeApplication');
+    return clans.takeApplication(this.state, clanId, characterId);
+  }
+
+  async dropApplicationOf(characterId: string): Promise<string | null> {
+    this.beforeCall('dropApplicationOf');
+    return clans.dropApplicationOf(this.state, characterId);
   }
 
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {

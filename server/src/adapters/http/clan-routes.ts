@@ -5,7 +5,23 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import type { MemberAction, RankInput } from '../../domain/clan';
-import { type ClanActor, type ClanDeps, type ClanResult, answerInvite, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember } from '../../application/clans';
+import {
+  type ClanActor,
+  type ClanDeps,
+  type ClanResult,
+  answerApplication,
+  answerInvite,
+  applyToClan,
+  cancelInvite,
+  editClanTexts,
+  editRanks,
+  foundClan,
+  inviteToClan,
+  leaveClan,
+  manageMember,
+  setRecruitment,
+  withdrawApplication,
+} from '../../application/clans';
 import type { GameQueries } from '../../application/ports';
 import { statusForReason } from './errors';
 import { characterParams } from './schemas';
@@ -39,7 +55,10 @@ const SCHEMAS = {
     },
     ['ranks'],
   ),
-  texts: body({ description: TEXT, motd: TEXT }, []),
+  texts: body({ description: TEXT, motd: TEXT, internalText: TEXT }, []),
+  apply: body({ clanId: ID, message: TEXT }, ['clanId', 'message']),
+  application: body({ characterId: ID, accept: { type: 'boolean' } }, ['characterId', 'accept']),
+  recruitment: body({ open: { type: 'boolean' } }, ['open']),
 };
 
 function reply(res: FastifyReply, result: ClanResult): FastifyReply {
@@ -77,5 +96,26 @@ export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): v
     manageMember(deps.game, { ...who, action: b.action, targetCharacterId: b.characterId, ...(b.rankId === undefined ? {} : { rankId: b.rankId }) }),
   );
   command<{ ranks: RankInput[] }>('ranks', SCHEMAS.ranks, (who, b) => editRanks(deps.game, { ...who, ranks: b.ranks }));
-  command<{ description?: string; motd?: string }>('texts', SCHEMAS.texts, (who, b) => editClanTexts(deps.game, { ...who, ...b }));
+  command<{ description?: string; motd?: string; internalText?: string }>('texts', SCHEMAS.texts, (who, b) => editClanTexts(deps.game, { ...who, ...b }));
+  command<{ clanId: string; message: string }>('apply', SCHEMAS.apply, (who, b) => applyToClan(deps.game, { ...who, ...b }));
+  command<unknown>('withdraw', null, (who) => withdrawApplication(deps.game, who));
+  command<{ characterId: string; accept: boolean }>('application', SCHEMAS.application, (who, b) => answerApplication(deps.game, { ...who, targetCharacterId: b.characterId, accept: b.accept }));
+  command<{ open: boolean }>('recruitment', SCHEMAS.recruitment, (who, b) => setRecruitment(deps.game, { ...who, open: b.open }));
+  registerPublicClanRoutes(app, deps);
+}
+
+const LIST_CLANS_QUERY = { type: 'object', additionalProperties: false, properties: { page: { type: 'string', pattern: '^[0-9]{1,5}$' } } } as const;
+const PUBLIC_CLAN_PARAMS = body({ clanId: ID }, ['clanId']);
+
+/** Página pública e lista paginada de clãs (spec 022 I2): exigem sessão, sem exigir personagem dono. */
+function registerPublicClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): void {
+  app.get<{ Params: { clanId: string } }>('/v1/clans/:clanId', { schema: { params: PUBLIC_CLAN_PARAMS } }, async (request, res) => {
+    if (!(await requireSession(deps.accounts, request, res))) return res;
+    const clan = await deps.queries.publicClan(request.params.clanId);
+    return clan ? res.send(clan) : res.code(404).send({ error: 'CLAN_NOT_FOUND' });
+  });
+  app.get<{ Querystring: { page?: string } }>('/v1/clans', { schema: { querystring: LIST_CLANS_QUERY } }, async (request, res) => {
+    if (!(await requireSession(deps.accounts, request, res))) return res;
+    return res.send(await deps.queries.listClans(Number(request.query.page ?? 0)));
+  });
 }

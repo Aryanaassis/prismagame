@@ -339,7 +339,19 @@ export interface ClanMemberView {
   readonly busy: boolean;
 }
 
-/** A tela de Clã (spec 021): o clã do personagem com membros e convites, ou os convites que ele recebeu. */
+/** A página pública do clã (spec 022 I2): o que qualquer jogador vê. */
+export interface ClanPublicData {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly description: string;
+  readonly recruiting: boolean;
+  readonly memberCount: number;
+  readonly leader: string;
+  readonly createdAt: number;
+}
+
+/** A tela de Clã (specs 021 e 022): o clã do personagem com membros, convites e candidaturas, ou convites/candidatura recebidos. */
 export interface ClanScreenData {
   readonly clan: {
     readonly id: string;
@@ -352,12 +364,16 @@ export interface ClanScreenData {
     readonly defaultRank: number;
     readonly members: readonly ClanMemberView[];
     readonly invites: readonly { readonly characterId: string; readonly name: string }[];
+    readonly recruiting: boolean;
+    readonly internalText: string;
+    readonly applications: readonly { readonly characterId: string; readonly name: string; readonly message: string; readonly at: number }[];
   } | null;
   readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
+  readonly application: { readonly clanId: string; readonly name: string; readonly tag: string; readonly message: string } | null;
 }
 
-export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks';
+export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks' | 'apply' | 'withdraw' | 'application' | 'recruitment';
 
 export interface GameEvent {
   readonly eventId: number;

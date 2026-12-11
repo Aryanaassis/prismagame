@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, CreatureEdit, HuntOptions, ItemEdit, Me, RecipeEdit, TileEdit, Viewport, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanScreenData } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterState, CharacterSummary, CreatureEdit, HuntOptions, ItemEdit, Me, RecipeEdit, TileEdit, Viewport, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanPublicData, ClanScreenData } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -69,6 +69,8 @@ export interface GameApi {
   lodMap(id: string, scale: LodScale): Promise<ApiResult<LodMap>>;
   clan(id: string): Promise<ApiResult<ClanScreenData>>;
   clanAction(id: string, action: ClanCommand, body?: object): Promise<ApiResult<{ clanId: string | null }>>;
+  publicClan(clanId: string): Promise<ApiResult<ClanPublicData>>;
+  listClans(page: number): Promise<ApiResult<{ clans: readonly ClanPublicData[]; total: number }>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -99,6 +101,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     lodMap: (id, scale) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/map?scale=${scale}`),
     clan: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/clan`),
     clanAction: (id, action, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/clan/${action}`, body),
+    publicClan: (clanId) => call(fetchImpl, 'GET', `/v1/clans/${c(clanId)}`),
+    listClans: (page) => call(fetchImpl, 'GET', `/v1/clans?page=${page}`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

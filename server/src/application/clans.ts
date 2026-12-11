@@ -4,6 +4,7 @@
  * CLAN_CHANGED (o id do comando faz as vezes do job).
  */
 import {
+  APPLICATION_MAX,
   type ClanRejection,
   type ClanRules,
   DEFAULT_CLAN_RULES,
@@ -20,7 +21,7 @@ import {
 } from '../domain/clan';
 import { characterNameKey, normalizeCharacterName } from '../domain/identity';
 import type { AuditAction } from './admin-ports';
-import type { LockedClan } from './clan-ports';
+import type { ClanTexts, LockedClan } from './clan-ports';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
 
 export interface ClanDeps {
@@ -88,6 +89,7 @@ export function foundClan(deps: ClanDeps, input: ClanActor & { name: string; tag
     if (inserted !== 'OK') return fail(inserted);
     await cmd.store.putMember(clanId, { characterId: cmd.actor.characterId, rankId: FOUNDER_RANK, joinedAt: cmd.now });
     await cmd.store.dropInvitesOf(cmd.actor.characterId);
+    await cmd.store.dropApplicationOf(cmd.actor.characterId);
     await cmd.store.postLedger(cmd.actor.characterId, [{ delta: -rules.foundCost, source: 'character', sink: `clan:${clanId}`, reason: 'CLAN' }], cmd.commandId, cmd.now);
     await record(cmd, clanId, 'FOUNDED', [cmd.actor.characterId], { action: 'CLAN_FOUND', after: { name: identity.name, tag: identity.tag, cost: rules.foundCost } });
     return { ok: true, clanId };
@@ -134,8 +136,68 @@ export function answerInvite(deps: ClanDeps, input: ClanActor & { clanId: string
     }
     await cmd.store.putMember(clan.id, { characterId: cmd.actor.characterId, rankId: clan.ranks.defaultRank, joinedAt: cmd.now });
     await cmd.store.dropInvitesOf(cmd.actor.characterId);
+    await cmd.store.dropApplicationOf(cmd.actor.characterId);
     await record(cmd, clan.id, 'JOINED', [...memberIds(clan), cmd.actor.characterId], { action: 'CLAN_JOIN', after: { characterId: cmd.actor.characterId } });
     return { ok: true, clanId: clan.id };
+  });
+}
+
+/** Spec 022 I2: candidatar-se a um clã aberto. Uma candidatura por personagem; o texto é um recado curto. */
+export function applyToClan(deps: ClanDeps, input: ClanActor & { clanId: string; message: string }): Promise<ClanResult> {
+  return run(deps, input, async (cmd) => {
+    if (await cmd.store.membershipOf(cmd.actor.characterId)) return fail('ALREADY_IN_CLAN');
+    const clan = await cmd.store.lockClan(input.clanId);
+    if (!clan) return fail('CLAN_NOT_FOUND');
+    if (!clan.recruiting) return fail('RECRUITMENT_CLOSED');
+    const message = clanText(input.message, APPLICATION_MAX);
+    if (message === null || message === '') return fail('INVALID_TEXT');
+    const put = await cmd.store.putApplication({ clanId: clan.id, characterId: cmd.actor.characterId, message, at: cmd.now });
+    if (put !== 'OK') return fail(put);
+    await record(cmd, clan.id, 'APPLIED', [...memberIds(clan), cmd.actor.characterId], null);
+    return { ok: true, clanId: clan.id };
+  });
+}
+
+/** Retirar a própria candidatura (para tentar outro clã). */
+export function withdrawApplication(deps: ClanDeps, input: ClanActor): Promise<ClanResult> {
+  return run(deps, input, async (cmd) => {
+    const clanId = await cmd.store.dropApplicationOf(cmd.actor.characterId);
+    if (!clanId) return fail('NO_APPLICATION');
+    const clan = await cmd.store.lockClan(clanId);
+    await record(cmd, clanId, 'APPLICATION_WITHDRAWN', [...(clan ? memberIds(clan) : []), cmd.actor.characterId], null);
+    return { ok: true, clanId };
+  });
+}
+
+/** Aceitar ou recusar uma candidatura: quem tem "aceitar candidaturas". Aceita, entra no rank padrão. */
+export function answerApplication(deps: ClanDeps, input: ClanActor & { targetCharacterId: string; accept: boolean }): Promise<ClanResult> {
+  return run(deps, input, async (cmd) => {
+    const own = await ownClan(cmd);
+    if (!('clan' in own)) return own;
+    if (!hasPermission(own.clan.ranks, own.rankId, 'ACCEPT_APPLICATIONS')) return fail('NOT_ALLOWED');
+    if (input.accept && (await cmd.store.membershipOf(input.targetCharacterId))) return fail('TARGET_IN_CLAN');
+    if (!(await cmd.store.takeApplication(own.clan.id, input.targetCharacterId))) return fail('NO_APPLICATION');
+    const who = [...memberIds(own.clan), input.targetCharacterId];
+    if (!input.accept) {
+      await record(cmd, own.clan.id, 'APPLICATION_DECLINED', who, null);
+      return { ok: true, clanId: own.clan.id };
+    }
+    await cmd.store.putMember(own.clan.id, { characterId: input.targetCharacterId, rankId: own.clan.ranks.defaultRank, joinedAt: cmd.now });
+    await cmd.store.dropInvitesOf(input.targetCharacterId);
+    await record(cmd, own.clan.id, 'JOINED', who, { action: 'CLAN_JOIN', after: { characterId: input.targetCharacterId, via: 'APPLICATION' } });
+    return { ok: true, clanId: own.clan.id };
+  });
+}
+
+/** Abrir ou fechar o clã para candidaturas: quem tem "editar textos" (decisão provisória, DEC-87). */
+export function setRecruitment(deps: ClanDeps, input: ClanActor & { open: boolean }): Promise<ClanResult> {
+  return run(deps, input, async (cmd) => {
+    const own = await ownClan(cmd);
+    if (!('clan' in own)) return own;
+    if (!hasPermission(own.clan.ranks, own.rankId, 'EDIT_TEXTS')) return fail('NOT_ALLOWED');
+    await cmd.store.setRecruiting(own.clan.id, input.open);
+    await record(cmd, own.clan.id, input.open ? 'RECRUITING_OPEN' : 'RECRUITING_CLOSED', memberIds(own.clan), null);
+    return { ok: true, clanId: own.clan.id };
   });
 }
 
@@ -196,18 +258,29 @@ export function editRanks(deps: ClanDeps, input: ClanActor & { ranks: readonly R
   });
 }
 
-/** Descrição: quem tem "editar textos"; Mensagem do Dia: quem tem "Mensagem do Dia". */
-export function editClanTexts(deps: ClanDeps, input: ClanActor & { description?: string; motd?: string }): Promise<ClanResult> {
+function parseTexts(input: ClanTexts, max: number): ClanTexts | null {
+  const out: { description?: string; motd?: string; internalText?: string } = {};
+  for (const key of ['description', 'motd', 'internalText'] as const) {
+    const raw = input[key];
+    if (raw === undefined) continue;
+    const clean = clanText(raw, max);
+    if (clean === null) return null;
+    out[key] = clean;
+  }
+  return out;
+}
+
+/** Descrição e texto interno: quem tem "editar textos"; Mensagem do Dia: quem tem "Mensagem do Dia". */
+export function editClanTexts(deps: ClanDeps, input: ClanActor & ClanTexts): Promise<ClanResult> {
   const max = (deps.clanRules ?? DEFAULT_CLAN_RULES).textMax;
   return run(deps, input, async (cmd) => {
     const own = await ownClan(cmd);
     if (!('clan' in own)) return own;
-    if (input.description !== undefined && !hasPermission(own.clan.ranks, own.rankId, 'EDIT_TEXTS')) return fail('NOT_ALLOWED');
+    if ((input.description !== undefined || input.internalText !== undefined) && !hasPermission(own.clan.ranks, own.rankId, 'EDIT_TEXTS')) return fail('NOT_ALLOWED');
     if (input.motd !== undefined && !hasPermission(own.clan.ranks, own.rankId, 'EDIT_MOTD')) return fail('NOT_ALLOWED');
-    const description = input.description === undefined ? undefined : clanText(input.description, max);
-    const motd = input.motd === undefined ? undefined : clanText(input.motd, max);
-    if (description === null || motd === null) return fail('INVALID_TEXT');
-    await cmd.store.setClanTexts(own.clan.id, { ...(description === undefined ? {} : { description }), ...(motd === undefined ? {} : { motd }) });
+    const texts = parseTexts(input, max);
+    if (!texts) return fail('INVALID_TEXT');
+    await cmd.store.setClanTexts(own.clan.id, texts);
     await record(cmd, own.clan.id, 'TEXTS', memberIds(own.clan), null);
     return { ok: true, clanId: own.clan.id };
   });

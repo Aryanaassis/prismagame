@@ -639,7 +639,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const { clanId } = founded.json();
     expect([(await clan(bia, 'found', b, { name: 'Guardioes', tag: 'ORLA' })).statusCode]).toEqual([422]);
     expect((await clan(ana, 'invite', a, { name: 'brunhilda' })).statusCode).toBe(200);
-    expect(await screen(bia, b)).toEqual({ clan: null, rankId: null, invitations: [{ clanId, name: 'Guardiões da Orla', tag: 'ORLA' }] });
+    expect(await screen(bia, b)).toEqual({ clan: null, rankId: null, invitations: [{ clanId, name: 'Guardiões da Orla', tag: 'ORLA' }], application: null });
     expect((await clan(bia, 'accept', b, { clanId })).statusCode).toBe(200);
     const denied = await clan(bia, 'texts', b, { description: 'x' });
     expect([denied.statusCode, denied.json()]).toEqual([403, { error: 'NOT_ALLOWED' }]);
@@ -666,6 +666,48 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: `/v1/characters/${bia}/clan`, headers: a })).statusCode).toBe(404);
     expect((await request(app, { method: 'GET', url: `/v1/characters/${bia}/clan` })).statusCode).toBe(401);
     expect((await clan(ana, 'leave', {})).statusCode).toBe(401);
+  });
+
+  it('recrutamento, página pública e texto interno de clã (spec 022 I2)', async () => {
+    const { app, world } = server();
+    const a = { authorization: (await signedIn(app)).bearer };
+    const b = { authorization: (await signedIn(app, 'b@b.co')).bearer };
+    const { characterId: ana } = (await request(app, { method: 'POST', url: '/v1/characters', headers: a, payload: { name: 'Aethelred' } })).json();
+    const { characterId: bia } = (await request(app, { method: 'POST', url: '/v1/characters', headers: b, payload: { name: 'Brunhilda' } })).json();
+    const clan = (id: string, path: string, headers: Record<string, string>, payload?: object) =>
+      request(app, { method: 'POST', url: `/v1/characters/${id}/clan/${path}`, headers, ...(payload ? { payload } : {}) });
+    const screen = async (id: string, headers: Record<string, string>) => (await request(app, { method: 'GET', url: `/v1/characters/${id}/clan`, headers })).json();
+
+    await world.uow.run((s) => s.postLedger(ana, [{ delta: 150, source: 'merchant:m', sink: 'character', reason: 'SELL' }], ana, 0));
+    const { clanId } = (await clan(ana, 'found', a, { name: 'Guardiões da Orla', tag: 'orla' })).json();
+    // fechado → 409; abrir → 200; candidatar-se → 200; repetir → 409
+    const closed = await clan(bia, 'apply', b, { clanId, message: 'Quero entrar' });
+    expect([closed.statusCode, closed.json()]).toEqual([409, { error: 'RECRUITMENT_CLOSED' }]);
+    expect((await clan(ana, 'recruitment', a, { open: true })).statusCode).toBe(200);
+    expect((await clan(bia, 'apply', b, { clanId, message: '   ' })).statusCode).toBe(422);
+    expect((await clan(bia, 'apply', b, { clanId, message: 'Quero ajudar' })).statusCode).toBe(200);
+    const dup = await clan(bia, 'apply', b, { clanId, message: 'De novo' });
+    expect([dup.statusCode, dup.json()]).toEqual([409, { error: 'ALREADY_APPLIED' }]);
+    expect((await screen(ana, a)).clan.applications).toMatchObject([{ characterId: bia, name: 'Brunhilda', message: 'Quero ajudar' }]);
+    expect((await screen(bia, b)).application).toEqual({ clanId, name: 'Guardiões da Orla', tag: 'ORLA', message: 'Quero ajudar' });
+    // página pública e lista paginada
+    const pub = await request(app, { method: 'GET', url: `/v1/clans/${clanId}`, headers: b });
+    expect(pub.statusCode).toBe(200);
+    expect(pub.json()).toMatchObject({ id: clanId, recruiting: true, memberCount: 1, leader: 'Aethelred' });
+    const missing = await request(app, { method: 'GET', url: '/v1/clans/00000000-0000-4000-8000-000000000999', headers: b });
+    expect([missing.statusCode, missing.json()]).toEqual([404, { error: 'CLAN_NOT_FOUND' }]);
+    const list = await request(app, { method: 'GET', url: '/v1/clans?page=0', headers: b });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().total).toBeGreaterThanOrEqual(1);
+    // aceitar candidatura e conferir texto interno
+    expect((await clan(ana, 'texts', a, { internalText: 'Ponto no rio' })).statusCode).toBe(200);
+    expect((await clan(ana, 'application', a, { characterId: bia, accept: true })).statusCode).toBe(200);
+    expect((await screen(bia, b)).clan).toMatchObject({ id: clanId, internalText: 'Ponto no rio' });
+    const noApp = await clan(bia, 'withdraw', b);
+    expect([noApp.statusCode, noApp.json()]).toEqual([404, { error: 'NO_APPLICATION' }]);
+    // sem sessão → 401
+    expect((await request(app, { method: 'GET', url: '/v1/clans' })).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: `/v1/clans/${clanId}` })).statusCode).toBe(401);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

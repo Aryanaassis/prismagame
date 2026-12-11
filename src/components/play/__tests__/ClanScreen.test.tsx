@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ClanScreen } from '../ClanScreen';
-import type { ClanScreenData } from '@/lib/game-client/protocol';
+import type { ClanPublicData, ClanScreenData } from '@/lib/game-client/protocol';
 
-const NONE: ClanScreenData = { clan: null, rankId: null, invitations: [{ clanId: 'k2', name: 'Arqueiros', tag: 'ARQ' }] };
+const NONE: ClanScreenData = { clan: null, rankId: null, invitations: [{ clanId: 'k2', name: 'Arqueiros', tag: 'ARQ' }], application: null };
 const ORLA: ClanScreenData = {
   rankId: 0,
   invitations: [],
+  application: null,
   clan: {
     id: 'k1',
     name: 'Guardiões da Orla',
@@ -24,14 +25,18 @@ const ORLA: ClanScreenData = {
       { characterId: 'b', name: 'Bruna', rankId: 2, joinedAt: 0, isOnline: false, busy: false },
     ],
     invites: [{ characterId: 'c', name: 'Caio' }],
+    recruiting: false,
+    internalText: '',
+    applications: [],
   },
 };
 
-function setup(data: ClanScreenData) {
+function setup(data: ClanScreenData, clans: readonly ClanPublicData[] = []) {
   const load = jest.fn(async () => data);
+  const browse = jest.fn(async () => ({ clans, total: clans.length }));
   const act = jest.fn(async () => undefined);
-  const view = render(<ClanScreen me="eu" load={load} act={act} reloadKey={0} />);
-  return { load, act, view };
+  const view = render(<ClanScreen me="eu" load={load} browse={browse} act={act} reloadKey={0} />);
+  return { load, browse, act, view };
 }
 
 describe('ClanScreen (spec 021 FR-005)', () => {
@@ -135,5 +140,52 @@ describe('ClanScreen (spec 021 FR-005)', () => {
         ],
       }),
     );
+  });
+
+  it('recrutamento (spec 022 I2): sem clã, candidatar-se a clã aberto e retirar candidatura', async () => {
+    const aberto: ClanPublicData = { id: 'k1', name: 'Orla', tag: 'ORLA', description: '', recruiting: true, memberCount: 3, leader: 'Ana', createdAt: 0 };
+    const fechado: ClanPublicData = { id: 'k2', name: 'Fechado', tag: 'FCH', description: '', recruiting: false, memberCount: 1, leader: 'Bia', createdAt: 0 };
+    const { act: run, view } = setup({ clan: null, rankId: null, invitations: [], application: null }, [aberto, fechado]);
+    await screen.findByText('[ORLA] Orla · 3 membros');
+    expect(screen.queryByText(/Fechado/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Candidatar-se' }));
+    fireEvent.change(screen.getByLabelText('Recado da candidatura'), { target: { value: 'Quero ajudar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar candidatura' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('apply', { clanId: 'k1', message: 'Quero ajudar' }));
+    view.unmount();
+
+    const withApp = setup({ clan: null, rankId: null, invitations: [], application: { clanId: 'k1', name: 'Orla', tag: 'ORLA', message: 'Quero ajudar' } });
+    await screen.findByText('Candidatura enviada a [ORLA] Orla');
+    fireEvent.click(screen.getByRole('button', { name: 'Retirar' }));
+    await waitFor(() => expect(withApp.act).toHaveBeenCalledWith('withdraw', undefined));
+  });
+
+  it('recrutamento (spec 022 I2): interruptor, texto interno e aba Candidaturas com e sem permissão', async () => {
+    const comApps: ClanScreenData = {
+      ...ORLA,
+      clan: { ...ORLA.clan!, internalText: 'Ponto no rio', applications: [{ characterId: 'd', name: 'Davi', message: 'Sou lenhador', at: 0 }] },
+    };
+    const { act: run, view } = setup(comApps);
+    await screen.findByText('Ponto no rio');
+    fireEvent.click(screen.getByLabelText('Aberto a candidaturas'));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('recruitment', { open: true }));
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Candidaturas (1)' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Candidatura Davi' }), { clientX: 40, clientY: 50 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Aceitar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('application', { characterId: 'd', accept: true }));
+    view.unmount();
+
+    // sem permissão: vê a lista mas não tem menu nem interruptor
+    const member = setup({ ...comApps, rankId: 2 });
+    await screen.findByText('Ponto no rio');
+    expect(screen.queryByLabelText('Aberto a candidaturas')).toBeNull();
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Candidaturas (1)' }));
+    });
+    expect(screen.getByText('Davi')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Candidatura Davi' })).toBeNull();
+    member.view.unmount();
   });
 });
