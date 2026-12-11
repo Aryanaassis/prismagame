@@ -1,0 +1,101 @@
+/** Adaptador em memória das cidades, eleições e políticas do Prefeito (spec 032). */
+import type { CityStore } from '../../application/city-ports';
+import type { CityRecord } from '../../domain/city';
+import { hexDistance } from '../../domain/hex';
+import type { MemoryState } from './memory-state';
+
+export interface CityState {
+  cities: Record<string, CityRecord>;
+  candidates: Record<string, true>; // `${cityId}:${cycle}:${characterId}`
+  votes: Record<string, string>; // `${cityId}:${cycle}:${playerId}` -> candidateId
+}
+
+export function emptyCityState(): CityState {
+  return { cities: {}, candidates: {}, votes: {} };
+}
+
+function ownerCharIds(state: MemoryState, who: { readonly characterId?: string; readonly playerId?: string }): Set<string> {
+  const ids = new Set<string>();
+  if (who.characterId) ids.add(who.characterId);
+  if (who.playerId) {
+    for (const c of Object.values(state.characters)) if (c.playerId === who.playerId) ids.add(c.id);
+  }
+  return ids;
+}
+
+function applySanctuary(state: MemoryState, center: { readonly q: number; readonly r: number }, radius: number, sanctuary: boolean): void {
+  for (const [k, tile] of Object.entries(state.tiles)) {
+    if ((tile.level ?? 0) === 0 && hexDistance(tile.coord, center) <= radius) state.tiles[k] = { ...tile, sanctuary };
+  }
+}
+
+export function createMemoryCityStore(state: MemoryState, beforeCall: (op: string) => void): CityStore {
+  const cs = () => state.cities;
+  return {
+    async insertCity(city) {
+      beforeCall('insertCity');
+      const taken = Object.values(cs().cities).some((c) => c.name.toLowerCase() === city.name.toLowerCase());
+      if (taken) return 'NAME_TAKEN';
+      cs().cities[city.id] = city;
+      return 'OK';
+    },
+    async lockCity(cityId) {
+      beforeCall('lockCity');
+      return cs().cities[cityId] ?? null;
+    },
+    async listCities() {
+      beforeCall('listCities');
+      return Object.values(cs().cities).sort((a, b) => a.foundedAt - b.foundedAt);
+    },
+    async hasPropertyInCity(who, center, radius) {
+      beforeCall('hasPropertyInCity');
+      const charIds = ownerCharIds(state, who);
+      return Object.values(state.tiles).some(
+        (t) =>
+          (t.level ?? 0) === 0 &&
+          hexDistance(t.coord, center) <= radius &&
+          Boolean(t.owner?.characterId && charIds.has(t.owner.characterId)),
+      );
+    },
+    async addCandidate(cityId, cycle, characterId) {
+      beforeCall('addCandidate');
+      const key = `${cityId}:${cycle}:${characterId}`;
+      if (cs().candidates[key]) return 'ALREADY_CANDIDATE';
+      cs().candidates[key] = true;
+      return 'OK';
+    },
+    async isCandidate(cityId, cycle, characterId) {
+      beforeCall('isCandidate');
+      return Boolean(cs().candidates[`${cityId}:${cycle}:${characterId}`]);
+    },
+    async castVote(cityId, cycle, playerId, candidateId) {
+      beforeCall('castVote');
+      const key = `${cityId}:${cycle}:${playerId}`;
+      if (cs().votes[key]) return 'ALREADY_VOTED';
+      cs().votes[key] = candidateId;
+      return 'OK';
+    },
+    async tallyVotes(cityId, cycle) {
+      beforeCall('tallyVotes');
+      const prefix = `${cityId}:${cycle}:`;
+      const counts = new Map<string, number>();
+      for (const [k, cand] of Object.entries(cs().votes)) {
+        if (k.startsWith(prefix)) counts.set(cand, (counts.get(cand) ?? 0) + 1);
+      }
+      return [...counts.entries()].map(([candidateId, votes]) => ({ candidateId, votes }));
+    },
+    async setPolicy(cityId, policy, center, radius) {
+      beforeCall('setPolicy');
+      const city = cs().cities[cityId];
+      if (!city) throw new Error(`cidade inexistente: ${cityId}`);
+      cs().cities[cityId] = { ...city, ...policy };
+      applySanctuary(state, center, radius, policy.sanctuary);
+    },
+    async advanceElection(cityId, mayorId, nextCycle, nextEndsAt) {
+      beforeCall('advanceElection');
+      const city = cs().cities[cityId];
+      if (!city) throw new Error(`cidade inexistente: ${cityId}`);
+      cs().cities[cityId] = { ...city, mayorId, electionCycle: nextCycle, electionEndsAt: nextEndsAt };
+    },
+  };
+}

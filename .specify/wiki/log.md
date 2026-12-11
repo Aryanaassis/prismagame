@@ -512,3 +512,11 @@
 - Domínio puro `server/src/domain/war.ts` (4/4 testes TDD) + adaptadores `memory-wars.ts` e `pg-war-store.ts` + casos de uso `server/src/application/war.ts` (`declareWar`, `buildControlTower`, `attackControlTower`, `concludeWar`, `listClanWars`) e rotas `/war`, `/war/declare`, `/war/tower` e `/war/attack-tower`.
 - Cliente atualizado (`api.ts`, `view-model.ts`, `useGame.test.tsx`).
 - Evidência: `war.test.ts` (4/4), `war-flow.test.ts` (ciclo completo 50k → torre → destruição → conclusão → trégua 30 d), contrato Memória + PGlite (175/175), `http-api.test.ts` (52/52), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (278 docs) e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 032 concluída: cidades, Prefeito, eleições e impostos (Fase III-4; DEC-95)
+
+- Migração `038_cities_governance.sql` aplicada no `prismma_live`: tabelas `cities`, `city_candidates`, `city_votes` (chave `(city_id, election_cycle, player_id)` garantindo 1 voto por conta `Player` no banco) e motivos `CITY_FOUND` e `MAYOR_FEE` em `coin_ledger`.
+- Domínio puro `server/src/domain/city.ts` (4/4 testes TDD) + adaptadores `memory-cities.ts` e `pg-city-store.ts` + casos de uso `server/src/application/cities.ts` (`foundCity`, `runForMayor`, `voteMayor`, `concludeElection`, `setCityPolicy`, `listCities`) e rotas em `city-routes.ts`.
+- Cliente atualizado (`api.ts`, `view-model.ts`, `useGame.test.tsx`).
+- Evidência: `city.test.ts` (4/4), `city-flow.test.ts` (ciclo completo fundação → candidatura 10k → bloqueio de voto duplo por conta → eleição → Santuário), contrato Memória + PGlite (177/177), `http-api.test.ts` (53/53), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (280 docs) e prova ao vivo em `prismma_live` (`:8080`).

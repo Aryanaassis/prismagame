@@ -81,6 +81,11 @@ export interface GameApi {
   declareWar(id: string, targetClanId: string): Promise<ApiResult<unknown>>;
   buildControlTower(id: string): Promise<ApiResult<unknown>>;
   attackControlTower(id: string, target: Axial): Promise<ApiResult<{ damage: number; healthAfter: number; destroyed: boolean; pointsAwarded: number }>>;
+  listCities(): Promise<ApiResult<{ cities: readonly unknown[] }>>;
+  foundCity(id: string, name: string): Promise<ApiResult<unknown>>;
+  runForMayor(id: string, cityId: string): Promise<ApiResult<{ cycle: number }>>;
+  voteMayor(id: string, cityId: string, candidateId: string): Promise<ApiResult<undefined>>;
+  setCityPolicy(id: string, cityId: string, policy: { landTaxPct: number; marketTaxPct: number; sanctuary: boolean }): Promise<ApiResult<undefined>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -123,6 +128,11 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     declareWar: (id, targetClanId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/declare`, { targetClanId }),
     buildControlTower: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/tower`),
     attackControlTower: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/attack-tower`, { target }),
+    listCities: () => call(fetchImpl, 'GET', '/v1/cities'),
+    foundCity: (id, name) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities`, { name }),
+    runForMayor: (id, cityId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/run`),
+    voteMayor: (id, cityId, candidateId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/cities/${c(cityId)}/vote`, { candidateId }),
+    setCityPolicy: (id, cityId, policy) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/cities/${c(cityId)}/policy`, policy),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

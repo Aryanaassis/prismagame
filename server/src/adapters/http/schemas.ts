@@ -135,6 +135,34 @@ export const attackTowerBody = {
   properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
 } as const;
 
+/** Fundar cidade (spec 032 FR-004). */
+export const foundCityBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name'],
+  properties: { name: { type: 'string', minLength: 1, maxLength: 40 } },
+} as const;
+
+/** Votar para Prefeito (spec 032 FR-004). */
+export const cityVoteBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['candidateId'],
+  properties: { candidateId: { type: 'string', minLength: 1, maxLength: 64 } },
+} as const;
+
+/** Política do Prefeito: taxas 0–25% e Santuário (spec 032 FR-004). */
+export const cityPolicyBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['landTaxPct', 'marketTaxPct', 'sanctuary'],
+  properties: {
+    landTaxPct: { type: 'integer', minimum: 0, maximum: 25 },
+    marketTaxPct: { type: 'integer', minimum: 0, maximum: 25 },
+    sanctuary: { type: 'boolean' },
+  },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

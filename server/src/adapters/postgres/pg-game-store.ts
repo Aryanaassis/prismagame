@@ -21,6 +21,7 @@ import type { Axial } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
+import { createPgCityStore } from './pg-city-store';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -375,6 +376,7 @@ export class PgGameStore implements GameStore {
   putControlTower = (t: ControlTower) => pgWars.putControlTower(this.tx, t);
   lockControlTower = (c: Axial) => pgWars.lockControlTower(this.tx, c);
   updateControlTowerHealth = (c: Axial, h: number) => pgWars.updateControlTowerHealth(this.tx, c, h);
+  get cities() { return createPgCityStore(this.tx); }
   deleteControlTower = (c: Axial) => pgWars.deleteControlTower(this.tx, c);
 
 

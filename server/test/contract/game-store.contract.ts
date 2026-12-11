@@ -766,6 +766,24 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.lockControlTower({ q: 0, r: 0 }))).toBeNull();
     });
 
+    it('Cidades e Eleições (spec 032): persiste cidade, 1 voto por conta Player e Santuário por raio', async () => {
+      const CT = uuid(720);
+      await tx(async (s) => {
+        await s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 1000, 1);
+        expect(await s.cities.insertCity({ id: CT, name: 'Porto Alvo', center: { q: 0, r: 0 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 99_000, foundedAt: 1000 })).toBe('OK');
+        expect(await s.cities.insertCity({ id: uuid(721), name: 'Porto Alvo', center: { q: 5, r: 5 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 99_000, foundedAt: 1000 })).toBe('NAME_TAKEN');
+      });
+      expect(await tx((s) => s.cities.hasPropertyInCity({ characterId: C1 }, { q: 0, r: 0 }, 2))).toBe(true);
+      expect(await tx((s) => s.cities.addCandidate(CT, 1, C1, 2000))).toBe('OK');
+      expect(await tx((s) => s.cities.addCandidate(CT, 1, C1, 2001))).toBe('ALREADY_CANDIDATE');
+      expect(await tx((s) => s.cities.castVote(CT, 1, P1, C1, 3000))).toBe('OK');
+      expect(await tx((s) => s.cities.castVote(CT, 1, P1, C1, 3001))).toBe('ALREADY_VOTED');
+      expect(await tx((s) => s.cities.tallyVotes(CT, 1))).toEqual([{ candidateId: C1, votes: 1 }]);
+      await tx((s) => s.cities.setPolicy(CT, { landTaxPct: 12, marketTaxPct: 7, sanctuary: true }, { q: 0, r: 0 }, 2));
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.sanctuary).toBe(true);
+      expect((await tx((s) => s.cities.lockCity(CT)))?.landTaxPct).toBe(12);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

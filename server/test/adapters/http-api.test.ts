@@ -823,6 +823,18 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([tower.statusCode, tower.json()]).toEqual([422, { error: 'NOT_IN_CLAN' }]);
   });
 
+  it('Cidades e Governança (spec 032 FR-004): exige sessão, lista cidades e valida posse na fundação', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'cidade@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Prefeito' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: '/v1/cities' })).statusCode).toBe(401);
+    const list = await request(app, { method: 'GET', url: '/v1/cities', headers: h });
+    expect([list.statusCode, list.json()]).toEqual([200, { cities: [] }]);
+    const found = await request(app, { method: 'POST', url: `/v1/characters/${cid}/cities`, headers: h, payload: { name: 'Porto Alvo' } });
+    expect([found.statusCode, found.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);
