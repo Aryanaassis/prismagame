@@ -7,6 +7,7 @@ import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
+import { type TransportSpec, effectiveTransport, travelStepMs } from '../domain/transport';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
@@ -20,6 +21,8 @@ export interface WalkRules {
   readonly biomes: ReadonlyMap<string, MovementRule>;
   /** O que cada objeto impede ou liga (spec 008 FR-008; spec 009 FR-009); objeto fora do conteúdo não faz nada. */
   readonly objects: ReadonlyMap<string, ObjectRule>;
+  /** Montarias e veículos (spec 027): reduzem tempo do passo sem teleporte. */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
 
 export interface StartMoveDeps extends WalkRules {
@@ -102,7 +105,12 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
     },
   });
   if (!validation.ok) return validation;
-  const route = validation.stay ? planned([]) : planned(await shortestPath(store, deps, from, destination));
+  let effectiveRules: WalkRules = deps;
+  if (deps.transports && deps.transports.size > 0) {
+    const profile = effectiveTransport(await store.inventoryOf(character.id), deps.transports);
+    if (profile.speedFactor < 1) effectiveRules = { ...deps, moveTimeMs: travelStepMs(deps.moveTimeMs, profile) };
+  }
+  const route = validation.stay ? planned([]) : planned(await shortestPath(store, effectiveRules, from, destination));
   if (!route.ok) return route;
   const path = route.path;
   if (walking) return redirect(store, walking, { path, destination });

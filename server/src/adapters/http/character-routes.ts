@@ -1,6 +1,7 @@
 import { startTrade } from '../../application/trade';
 import { viewMarketQuotes } from '../../application/markets';
 import type { EconomyRules, TradeRequest } from '../../domain/trade';
+import type { TransportSpec } from '../../domain/transport';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
@@ -66,6 +67,8 @@ export interface CharacterRouteDeps {
   readonly dungeons?: DungeonRules;
   /** Moeda e mercadores (spec 020). */
   readonly economy?: EconomyRules;
+  /** Montarias e veículos (spec 027). */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -203,7 +206,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
     const input = { ...request.body, playerId: session.playerId, characterId: request.params.characterId };
-    const result = await startTrade({ ...deps.game, ...(deps.economy ? { economy: deps.economy } : {}) }, input);
+    const result = await startTrade({ ...deps.game, ...(deps.economy ? { economy: deps.economy } : {}), ...(deps.transports ? { transports: deps.transports } : {}) }, input);
     if (!result.ok) return denied(reply, result.reason);
     return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
   });
@@ -259,7 +262,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects };
+      const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects, ...(deps.transports ? { transports: deps.transports } : {}) };
       const { target, level } = request.body;
       const input = { playerId: session.playerId, characterId: request.params.characterId, target, ...(level === undefined ? {} : { level }) };
       const result = await startMove({ ...deps.game, ...walk }, input);

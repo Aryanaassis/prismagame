@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-10, depois do commit `267e699`.
+> **Atualizado em:** 2026-12-10, depois das specs 022, 019, 023, II-5 (dívida declarada), 026 (lagos) e 027 (transporte).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -65,22 +65,24 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 - **Commits mais recentes:**
   - `e2e028f`: mundo por placas tectônicas, spec 025;
   - `267e699`: primeira versão deste handoff.
-- **Portões na spec 022 I2:**
-  - suíte do servidor: 1047 testes passaram, 1 pulado;
-  - cobertura: 99,69% das linhas e 93,32% dos ramos;
-  - suíte do cliente: 519 testes passaram;
-  - Gauntlet: PASS;
-  - ratchet de tipos: 64 erros, igual ao baseline.
+- **Portões atuais (2026-12-10):**
+  - suíte do servidor: 1.084+ testes verdes (com PostgreSQL 16.6 nativo), cobertura ≥ 99% linhas / ≥ 93% ramos;
+  - suíte do cliente: 522/522 testes verdes, `next build` verde com checagem de tipos ativa;
+  - Gauntlet: PASS (0 regressões);
+  - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
+  - `firebase` removido e código morto de `genkit` substituído por stubs locais.
 - **Mundo ao vivo** (banco `prismma_live`):
-  - gerador `geo-v5-plates`, conteúdo `alpha-16`, 2.310.122 hexes;
-  - nascimento em (20, 16); Mercador da Orla em (20, 18).
+  - banco atual rodando com `geo-v5-plates` (para ativar `geo-v6-lakes` no banco ao vivo, rodar `regenerate-world` quando o PO desejar);
+  - nascimento em (20, 16); Mercador da Orla em (20, 18); Mercador da Serra em (70, 18).
 
 | Spec | Estado |
 |---|---|
 | [022 clãs como alianças](../specs/022-clas-alianca/tasks.md) | ✅ concluída (I1–I6) |
 | [023 commodities regionais](../specs/023-commodities-regionais/spec.md) | ✅ concluída (DEC-89: 12 commodities por bioma, mercados locais, imposto de importação) |
 | [024 geografia](../specs/024-geografia-logica/spec.md) · [025 placas](../specs/025-placas-tectonicas/spec.md) | ✅ concluídas |
-| [019 carga realista](../specs/019-carga-realista/spec.md) | ✅ concluída (degraus 100/200/400 medidos; gargalo no pool PG) |
+| [019 carga realista](../specs/019-carga-realista/spec.md) | ✅ concluída (degraus 100/200/400 medidos; índice espacial de viewport aplicado) |
+| [026 lagos](../specs/026-lagos/spec.md) | ✅ concluída (bioma `LAKE`, `geo-v6-lakes`, contraste WCAG no cliente) |
+| [027 transporte](../specs/027-transporte-montarias/spec.md) | ✅ concluída (DEC-90: Mula, Cavalo e Carroça; carga e velocidade sem teleporte) |
 
 ---
 
@@ -96,7 +98,10 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | 6 | ~~Spec 022 **I6**: pontos e ranking~~ ✅ | 4.3 |
 | 7 | ~~Spec 023: commodities regionais e mercados locais~~ ✅ | 4.4 |
 | 8 | ~~Retomar a spec 019 (otimização)~~ ✅ | 4.5 |
-| 9 em diante | **Próximo:** Itens técnicos da Fase II (dívida declarada II-5, lagos II-6) e perguntas ao PO | **7** |
+| 9 | ~~II-5: Dívida declarada do cliente (tipagem 64 → 0, remover `firebase`/`genkit`)~~ ✅ | 7.2 |
+| 10 | ~~II-6: Spec 026 — Lagos como bioma (`LAKE`, `geo-v6-lakes`)~~ ✅ | 7.2 |
+| 11 | ~~II-3: Spec 027 — Transporte (montarias e veículos sem teleporte)~~ ✅ | 7.2 |
+| 12 em diante | **Próximo:** Aguardar decisão do PO sobre PvP/guerra (Fase III) ou mercado de ordens entre jogadores (II-2) | **7** |
 
 **Fim de cada tarefa:**
 1. Marque o `[x]` em `.specify/specs/022-clas-alianca/tasks.md`.

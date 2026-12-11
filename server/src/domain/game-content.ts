@@ -3,6 +3,7 @@
  * Validação pura de integridade referencial: conteúdo inválido NUNCA chega ao banco.
  */
 import { commodityErrors } from './commodities';
+import { type TransportSpec, transportErrors } from './transport';
 import { type EconomyRules, economyErrors } from './trade';
 import { type StructureContent, structureErrors } from './build';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
@@ -145,6 +146,8 @@ export interface GameContent {
   readonly dungeons?: DungeonRules;
   /** Moeda e mercadores (spec 020). */
   readonly economy?: EconomyRules;
+  /** Transporte: montarias e veículos (spec 027). */
+  readonly transports?: readonly TransportSpec[];
   readonly worldRadius: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
@@ -210,6 +213,7 @@ export function validateContent(c: GameContent): string[] {
     errors.push(...economyErrors(c.economy, items));
     if (c.economy.commodities) errors.push(...commodityErrors(c.economy.commodities, items, new Set(c.biomes.map((b) => b.id))));
   }
+  if (c.transports) errors.push(...transportErrors(c.transports, items));
   if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');

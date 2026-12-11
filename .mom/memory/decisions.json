@@ -631,6 +631,13 @@
       "title": "Commodities regionais por bioma, mercado local de jogadores e imposto de importacao (respostas do PO a spec 023)",
       "choice": "1) Q2: 12 commodities especificas por bioma ligadas as atividades centrais do jogo (armas, ferramentas, armaduras, pocoes e comidas): ferro, madeira de lei, obsidiana, silex, couro grosso, seda fina, la das colinas, ambar do pantano, erva glacial, resina do deserto, sal marinho e especiarias. 2) Q3: o mercado de jogadores (ordens de compra e venda) tambem e local por povoado. 3) Q4: cidades e reinos cobram imposto de importacao ajustavel pelo prefeito.",
       "rationale": "Respostas explicitas do PO em 2026-12-10 as perguntas Q2, Q3 e Q4 da spec 023."
+    },
+    {
+      "id": "DEC-90",
+      "date": "2026-12-10",
+      "title": "Transporte com montarias e veiculos sem teleporte (spec 027, provisoria)",
+      "choice": "Tres transportes iniciais em alpha.json: Mula de Carga (pack-mule, MOUNT, speedFactor 0.9, +50 kg), Cavalo de Montaria (riding-horse, MOUNT, speedFactor 0.6, +20 kg) e Carroca de Madeira (wooden-cart, VEHICLE, speedFactor 0.85, +120 kg). Conta no maximo 1 montaria ativa + 1 veiculo ativo (sem empilhar duplicatas). Passo minimo de 100 ms (nunca teleporte, DEC-84).",
+      "rationale": "Decisao provisoria sob DEC-65 e DEC-84 para viabilizar o comercio regional entre mercados locais da spec 023; o PO pode ajustar os numeros."
     }
   ]
 }

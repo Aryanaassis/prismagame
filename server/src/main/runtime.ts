@@ -23,6 +23,7 @@ import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
 import type { PortalWorld } from '../application/explore';
 import { type GameContent, movementRules, objectRules } from '../domain/game-content';
+import { transportCatalog } from '../domain/transport';
 import type { Rng } from '../domain/random';
 import { startPeriodic } from './periodic';
 
@@ -71,7 +72,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}) };
+  const transports = transportCatalog(deps.content.transports);
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -96,6 +98,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}),
     ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}),
     ...(deps.content.economy ? { economy: deps.content.economy } : {}),
+    ...(transports.size > 0 ? { transports } : {}),
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,

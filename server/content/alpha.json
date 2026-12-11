@@ -197,6 +197,24 @@
       "name": "Especiarias",
       "type": "RESOURCE",
       "weightGrams": 250
+    },
+    {
+      "id": "pack-mule",
+      "name": "Mula de Carga",
+      "type": "TRANSPORT",
+      "weightGrams": 0
+    },
+    {
+      "id": "riding-horse",
+      "name": "Cavalo de Montaria",
+      "type": "TRANSPORT",
+      "weightGrams": 0
+    },
+    {
+      "id": "wooden-cart",
+      "name": "Carroça de Madeira",
+      "type": "TRANSPORT",
+      "weightGrams": 0
     }
   ],
   "resources": [
@@ -1603,6 +1621,16 @@
             "itemId": "leather-jerkin",
             "price": 120,
             "stock": 1
+          },
+          {
+            "itemId": "pack-mule",
+            "price": 150,
+            "stock": 2
+          },
+          {
+            "itemId": "wooden-cart",
+            "price": 300,
+            "stock": 1
           }
         ]
       },
@@ -1638,6 +1666,11 @@
             "itemId": "highland-wool",
             "price": 15,
             "stock": 10
+          },
+          {
+            "itemId": "riding-horse",
+            "price": 250,
+            "stock": 2
           }
         ]
       }
@@ -1656,5 +1689,10 @@
       { "id": "sea-salt", "name": "Sal Marinho", "category": "FOOD", "originBiomes": ["ARCHIPELAGO", "RIVER", "MANGROVE"], "basePrice": 10, "rarity": 0.7 },
       { "id": "spices", "name": "Especiarias", "category": "FOOD", "originBiomes": ["DESERT", "SAVANNA", "JUNGLE"], "basePrice": 26, "rarity": 0.35 }
     ]
-  }
+  },
+  "transports": [
+    { "id": "pack-mule", "name": "Mula de Carga", "kind": "MOUNT", "speedFactor": 0.9, "carryBonusGrams": 50000 },
+    { "id": "riding-horse", "name": "Cavalo de Montaria", "kind": "MOUNT", "speedFactor": 0.6, "carryBonusGrams": 20000 },
+    { "id": "wooden-cart", "name": "Carroça de Madeira", "kind": "VEHICLE", "speedFactor": 0.85, "carryBonusGrams": 120000 }
+  ]
 }

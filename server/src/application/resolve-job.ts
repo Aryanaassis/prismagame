@@ -17,6 +17,7 @@ import { completeProspect } from './prospect';
 import { completeTerraform } from './terraform';
 import { completeTrade } from './trade';
 import type { EconomyRules } from '../domain/trade';
+import type { TransportSpec } from '../domain/transport';
 import { completeEnterDungeon, completeLeaveDungeon } from './dungeon';
 import type { DungeonRules } from '../domain/dungeon';
 import type { Terraform } from '../domain/terraform';
@@ -53,6 +54,8 @@ export interface ResolveJobDeps {
   readonly dungeons?: DungeonRules;
   /** Mercadores (spec 020); sem eles, a negociação é cancelada. */
   readonly economy?: EconomyRules;
+  /** Montarias e veículos (spec 027). */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -78,7 +81,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
     if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}) });
     if (job.type === 'ENTER_DUNGEON' || job.type === 'LEAVE_DUNGEON') return completeDungeonJob(store, job, character, now, deps);
-    if (job.type === 'TRADE') return completeTrade(store, { job, character, now, ...(deps.economy ? { rules: deps.economy } : {}) });
+    if (job.type === 'TRADE') return completeTrade(store, { job, character, now, ...(deps.economy ? { rules: deps.economy } : {}), ...(deps.transports ? { transports: deps.transports } : {}) });
     if (job.type === 'TERRAFORM') return completeTerraform(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.terraforming ? { list: deps.terraforming } : {}) });
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });

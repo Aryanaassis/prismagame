@@ -464,3 +464,11 @@
 - `server/content/alpha.json` inclui o 31º bioma de superfície `LAKE` (`Lago`, `traversal: 'WATER'`, `moveCost: 1.2`) com regra para depressões interiores (`elevation: [0.46, 0.88]`, `lake: [0.12, 1]`, `seaLevel: 0.46` mantendo a água total em 30–50%).
 - Cliente (`src/lib/game-client/biomes.ts`) atualizado com `LAKE` (`#236f9e`, sigla `Lg`, contraste WCAG validado).
 - Evidência: `game-content.test.ts` (117/117, incluindo geração do mundo real de raio 620 com 31 biomas), `world-climate.test.ts` + `world-gen.test.ts` verdes, `biomes.test.ts` (5/5), Gauntlet PASS, `validate.mjs` PASS (267 `.md`).
+
+
+## 2026-12-10 — Spec 027 concluída: transporte com montarias e veículos (DEC-84, DEC-90)
+
+- Domínio puro `server/src/domain/transport.ts`: `effectiveTransport()` (no máximo 1 montaria ativa + 1 veículo ativo, sem empilhar duplicatas), `travelStepMs()` (piso de 100 ms, nunca teleporte), `effectiveCarryCapacity()` e `transportErrors()`.
+- Conteúdo `server/content/alpha.json`: `pack-mule` (Mula de Carga, `0.9×`, +50 kg), `riding-horse` (Cavalo de Montaria, `0.6×`, +20 kg) e `wooden-cart` (Carroça de Madeira, `0.85×`, +120 kg) à venda no `Mercador da Orla` e `Mercador da Serra`.
+- Integrado em `start-move.ts` (tempo do passo), `trade.ts` / `resolve-job.ts` (capacidade de carga na compra), `character-routes.ts` e `runtime.ts`.
+- Evidência: `transport.test.ts` (7/7, incluindo SC-001: 100 kg recusados a pé e aceitos com Carroça viajando mais rápido), `server/npm run build` OK, Gauntlet PASS (0 regressões), `validate.mjs` PASS (269 `.md`).
