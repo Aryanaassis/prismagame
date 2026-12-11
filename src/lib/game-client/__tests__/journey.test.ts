@@ -1,4 +1,4 @@
-import { JOURNEY_START, attention, introTarget, journeyKey, onEvent, onOpen, parseJourney } from '../journey';
+import { JOURNEY_START, attention, currentJourneyStep, dismissJourney, introTarget, journeyKey, onEvent, onOpen, parseJourney } from '../journey';
 import type { GameEvent, Tile } from '../protocol';
 
 const ev = (type: GameEvent['type'], payload: GameEvent['payload'] = {}): GameEvent => ({ eventId: 1, type, characterId: 'c1', jobId: 'j', occurredAt: 0, payload });
@@ -45,5 +45,28 @@ describe('Jornada Inaugural (spec 004 FR-016; Manifesto Cap. III Art. 3)', () =>
     expect(onOpen(JOURNEY_START, 'map')).toBe(JOURNEY_START);
     // coleta que rende item sem subir skill: só o Inventário
     expect(onEvent(JOURNEY_START, ev('ACTION_COMPLETED', { itemId: 'wood', quantity: 1, skillGain: 0 })).skills).toBe('idle');
+  });
+
+  it('spec 035: avança pelos 5 marcos orgânicos (Coletar -> Inventário/Skills -> Forjar -> Caçar/Negociar -> Social/Clã) e permite dispensar', () => {
+    expect(currentJourneyStep(JOURNEY_START)?.step).toBe(1);
+    let s = onEvent(JOURNEY_START, gathered);
+    expect(currentJourneyStep(s)?.step).toBe(2);
+    s = onOpen(onOpen(s, 'inventory'), 'skills');
+    expect(currentJourneyStep(s)?.step).toBe(3);
+
+    s = onEvent(s, ev('ACTION_COMPLETED', { recipeId: 'stone-axe', success: true, itemId: 'stone-axe', quantity: 1 }));
+    expect(currentJourneyStep(s)?.step).toBe(4);
+
+    s = onEvent(s, ev('ACTION_COMPLETED', { trade: { side: 'sell', itemId: 'wood', quantity: 1, gross: 10, fee: 1 } }));
+    expect(currentJourneyStep(s)?.step).toBe(5);
+
+    const done = onOpen(s, 'social');
+    expect(currentJourneyStep(done)).toBeNull();
+    expect(parseJourney(JSON.stringify(done))).toEqual(done);
+
+    // Dispensar oculta o guia em qualquer passo
+    const dismissed = dismissJourney(JOURNEY_START);
+    expect(currentJourneyStep(dismissed)).toBeNull();
+    expect(parseJourney(JSON.stringify(dismissed))).toEqual(dismissed);
   });
 });

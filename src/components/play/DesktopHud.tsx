@@ -3,12 +3,13 @@
  * HUD flutuante do desktop (spec 028; DEC-91): acabamento medieval tátil inspirado na clareza do The Settlers Online
  * (sem copiar arte/nomes). Exibido só em `lg:` (>= 1024 px); o celular mantém o cockpit móvel intacto.
  */
-import { Backpack, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
+import { Backpack, Compass, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Screen } from './Cockpit';
 import { SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 import type { JournalEntry } from '@/lib/game-client/journal';
+import type { JourneyStep } from '@/lib/game-client/journey';
 import type { CharacterState } from '@/lib/game-client/protocol';
 import { jobEndsAt } from '@/lib/game-client/view-model';
 
@@ -123,21 +124,25 @@ const DOCK_ITEMS: readonly DockItem[] = [
   { id: 'social', label: 'Social', icon: Users },
 ];
 
-/** Dock flutuante centralizado embaixo no desktop (estilo medieval tátil, com atalhos). */
-export function DesktopDock({ screen, onChange }: { screen: Screen; onChange(screen: Screen): void }) {
+type DockAttention = Partial<Readonly<Record<Screen, boolean>>>;
+
+/** Dock flutuante centralizado embaixo no desktop (estilo medieval tátil, com atalhos e pulsos da Jornada). */
+export function DesktopDock({ screen, onChange, attention = {} }: { screen: Screen; onChange(screen: Screen): void; attention?: DockAttention }) {
   return (
     <nav aria-label="Telas do jogo" className={`fixed bottom-3 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-1 rounded-xl px-2 py-1.5 lg:flex ${SURFACE}`}>
       {DOCK_ITEMS.map(({ id, label, hotkey, icon: Icon }) => {
         const active = screen === id;
+        const news = attention[id] === true;
         return (
           <button
             key={id}
             type="button"
             aria-current={active ? 'page' : undefined}
-            aria-label={label}
+            aria-label={`${label}${news ? ' (novidade)' : ''}`}
+            data-attention={news ? 'true' : undefined}
             title={`${label}${hotkey ? ` (${hotkey})` : ''}`}
             onClick={() => onChange(active && id !== 'map' ? 'map' : id)}
-            className={`group relative flex min-w-[68px] flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[11px] tracking-wide transition disabled:opacity-35 ${active ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50' : 'text-amber-100/75 hover:bg-amber-500/10 hover:text-amber-100'}`}
+            className={`group relative flex min-w-[68px] flex-col items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[11px] tracking-wide transition disabled:opacity-35 ${active ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50' : news ? 'text-amber-300 ring-1 ring-amber-400/60 nav-attention' : 'text-amber-100/75 hover:bg-amber-500/10 hover:text-amber-100'}`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
             <span aria-hidden="true">{label}</span>
@@ -146,6 +151,21 @@ export function DesktopDock({ screen, onChange }: { screen: Screen; onChange(scr
         );
       })}
     </nav>
+  );
+}
+
+/** Guia discreto de 1 linha da Jornada Inaugural fluida (spec 035 FR-003; dispensável). */
+export function JourneyGuide({ step, onDismiss }: { step: JourneyStep | null; onDismiss(): void }) {
+  if (!step) return null;
+  return (
+    <div aria-label="Primeiros passos" className={`fixed left-3 top-[78px] z-20 hidden max-w-md items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-amber-100 lg:flex ${SURFACE}`}>
+      <Compass className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+      <span className="shrink-0 font-semibold text-amber-300">{`${step.step}/${step.total}`}</span>
+      <span className="truncate" title={step.hint}>{step.hint}</span>
+      <button type="button" aria-label="Dispensar guia" onClick={onDismiss} className="ml-1 rounded p-0.5 text-amber-200/70 hover:bg-amber-500/15 hover:text-amber-100">
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }
 

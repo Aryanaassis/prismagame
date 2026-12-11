@@ -91,6 +91,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [032 Cidades e Prefeito](../specs/032-cidades-prefeito/spec.md) | ✅ concluída (Fase III-4, DEC-95: fundação, eleição mensal 1 voto/conta, impostos 0–25% e Santuário pelo Prefeito) |
 | [033 Mercado P2P](../specs/033-mercado-jogadores/spec.md) | ✅ concluída (Fase III-5, DEC-96: ordens locais por cidade sem teleporte, custódia de itens e taxa do Prefeito) |
 | [034 Social e Chat](../specs/034-social-chat/spec.md) | ✅ concluída (Fase III-6, DEC-97: chat regional e de clã, retenção 100 msgs, anti-flood 2 s e aba Social ativa) |
+| [035 Jornada Inaugural](../specs/035-jornada-inaugural/spec.md) | ✅ concluída (Fase III-7, DEC-98: 5 marcos orgânicos, pulsos de atenção no DesktopDock e guia dispensável) |
 
 ---
 

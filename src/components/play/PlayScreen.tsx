@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DesktopDock, DesktopMiniJournal, DesktopTopBar, ShortcutHelpModal } from './DesktopHud';
+import { DesktopDock, DesktopMiniJournal, DesktopTopBar, JourneyGuide, ShortcutHelpModal } from './DesktopHud';
 import { SocialScreen } from './SocialScreen';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
@@ -327,8 +327,9 @@ function CockpitFooter(props: {
   if (!desktop) return <BottomNav screen={screen} onChange={onChange} attention={journey} />;
   return (
     <>
+      <JourneyGuide step={journey.step} onDismiss={journey.dismiss} />
       <DesktopMiniJournal entries={journal} onExpand={onToggleJournal} />
-      <DesktopDock screen={screen} onChange={onChange} />
+      <DesktopDock screen={screen} onChange={onChange} attention={journey} />
       <ShortcutHelpModal open={helpOpen} onClose={onCloseHelp} />
     </>
   );

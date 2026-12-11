@@ -536,3 +536,10 @@
 - Domínio puro `server/src/domain/chat.ts` (3/3 testes TDD) + porta `chat-ports.ts` + adaptadores `memory-chat.ts` e `pg-chat-store.ts` (poda automática para 100 mensagens/canal) + casos de uso `server/src/application/chat.ts` e rotas `GET/POST /v1/characters/:id/chat` em `chat-routes.ts`.
 - Cliente: criada `SocialScreen.tsx` e habilitada a aba **Social** em `Cockpit.tsx`, `DesktopHud.tsx` e `PlayScreen.tsx`.
 - Evidência: `chat.test.ts` (3/3), `chat-flow.test.ts` (isolamento regional, anti-flood 2 s, canal de clã), contrato Memória + PGlite (181/181), `http-api.test.ts` (55/55), `PlayScreen.test.tsx` + `useGame.test.tsx`, Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (284 docs) e prova ao vivo em `prismma_live` (`:8080`).
+
+
+## 2026-12-11 — Spec 035 concluída: Jornada Inaugural fluida (Fase III-7; DEC-98)
+
+- Estendida a máquina de estados pura `src/lib/game-client/journey.ts` (retrocompatível com o `localStorage` anterior) para 5 marcos orgânicos guiados pelos eventos do servidor (1. Coletar → 2. Inventário/Skills → 3. Forjar → 4. Caçar ou Negociar → 5. Social/Clã), com `currentJourneyStep` e `dismissJourney`.
+- Adicionado suporte a pulsos de atenção (`data-attention`) no `DesktopDock` e criada a placa discreta dispensável `JourneyGuide` em `DesktopHud.tsx`, ligada em `useJourney.ts` e `PlayScreen.tsx`.
+- Evidência: cliente Jest 34/34 suítes (260/260 testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (286 docs), `next build` verde e `rolagemDaPagina === 0` em `1280 × 800`.

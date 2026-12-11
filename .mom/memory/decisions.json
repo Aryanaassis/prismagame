@@ -687,6 +687,13 @@
       "title": "Social: chat regional e de cla com moderacao basica (spec 034, Fase III-6, provisoria)",
       "choice": "Dois canais de chat (Regiao local pela celula LOD de raio 5 + nivel, e Cla exclusivo para membros), retencao podada automaticamente as 100 mensagens mais novas por canal (DEC-80), texto higienizado de 1 a 300 caracteres e anti-flood de 2.000 ms por personagem. Habilita a aba Social no cliente desktop e celular.",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; ativa o ultimo icone pendente do dock (Social) com limites seguros de memoria e abuso."
+    },
+    {
+      "id": "DEC-98",
+      "date": "2026-12-11",
+      "title": "Jornada Inaugural fluida em 5 marcos organicos (spec 035, Fase III-7)",
+      "choice": "Estende journey.ts para 5 marcos guiados pelos eventos reais do servidor (1. Coletar, 2. Inventario/Skills, 3. Forjar, 4. Cacar ou Negociar, 5. Social/Cla), ativa pulsos de atencao tambem no DesktopDock e adiciona placa compacta dispensavel de 1 linha (Primeiros Passos) mantendo zero rolagem (DEC-55).",
+      "rationale": "Aprovado explicitamente pelo PO em 2026-12-11 para fechar a experiencia do novo jogador (Manifesto Cap. III Art. 3 e Fase III-7)."
     }
   ]
 }

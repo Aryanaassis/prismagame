@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { JOURNEY_START, attention, journeyKey, onEvent, onOpen, parseJourney, type JourneyState } from '@/lib/game-client/journey';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { JOURNEY_START, attention, currentJourneyStep, dismissJourney, journeyKey, onEvent, onOpen, parseJourney, type JourneyState } from '@/lib/game-client/journey';
 import type { GameEvent } from '@/lib/game-client/protocol';
 
 function load(characterId: string | null): JourneyState {
@@ -44,5 +44,8 @@ export function useJourney(characterId: string | null, events: readonly GameEven
   useEffect(() => {
     if (journey.id) save(journey.id, journey.state);
   }, [journey]);
-  return attention(journey.state);
+  const dismiss = useCallback(() => {
+    setJourney((j) => ({ ...j, state: dismissJourney(j.state) }));
+  }, []);
+  return { ...attention(journey.state), step: currentJourneyStep(journey.state), dismiss };
 }
