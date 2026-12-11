@@ -729,6 +729,13 @@
       "title": "Motor de mapa em HTML5 Canvas 2D com camera rAF direta (spec 040)",
       "choice": "Substitui os ~469 nos SVG com pattern/filter do HexMap por um unico elemento HTML5 Canvas 2D HiDPI com padroes de bioma pre-assados (CanvasPattern), camera em ref via requestAnimationFrame (zero re-renders React ao arrastar/dar zoom) e hit-testing O(1) por pixelToAxial.",
       "rationale": "Ordem direta do PO em 2026-12-11 apos constatar poucos FPS ao arrastar o mapa SVG com o mouse."
+    },
+    {
+      "id": "DEC-104",
+      "date": "2026-12-11",
+      "title": "Movimentacao continua, Path Trace HoMM e camera suave (spec 041)",
+      "choice": "Expoe walkPath (passos reais do A*) no ActiveJob, interpola continuamente o personagem de position para activeJob.target sincronizado com completesAt a 60 FPS sem frear entre passos, substitui snap da camera por follow exponencial suave, desenha o Path Trace real no Canvas e adiciona clique direito para andar direto.",
+      "rationale": "Aprovado pelo PO em 2026-12-11 apos estudo arqueologico (Estudo 13 e Manifesto Cap. III 1.4) para eliminar a movimentacao truncada."
     }
   ]
 }

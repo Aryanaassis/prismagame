@@ -305,6 +305,8 @@ export interface ActiveJobView {
   /** Caminhada (spec 009 FR-012): o destino e a chegada; null nas outras ações. */
   readonly destination: Place | null;
   readonly arrivesAt: number | null;
+  /** Passos restantes do A* (spec 041 FR-001); presente só em caminhadas. */
+  readonly walkPath?: readonly Axial[];
 }
 
 export interface CharacterView extends CharacterSummary {

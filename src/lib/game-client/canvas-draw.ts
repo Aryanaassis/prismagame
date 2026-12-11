@@ -26,12 +26,24 @@ interface BakedWorld {
   readonly h: number;
 }
 
-const WORLD_CACHE = new WeakMap<readonly Tile[], BakedWorld | null>();
+let lastBaked: { sig: string; world: BakedWorld } | null = null;
 const BAKE_SCALE = 2;
 
+function tilesSignature(tiles: readonly Tile[]): string {
+  let h = tiles.length;
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i]!;
+    h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0)) | 0;
+  }
+  const first = tiles[0];
+  const last = tiles[tiles.length - 1];
+  return `${tiles.length}:${h}:${first?.coord.q},${first?.coord.r}:${last?.coord.q},${last?.coord.r}`;
+}
+
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
-  if (WORLD_CACHE.has(tiles)) return WORLD_CACHE.get(tiles) ?? null;
   if (typeof document === 'undefined' || tiles.length === 0) return null;
+  const sig = tilesSignature(tiles);
+  if (lastBaked && lastBaked.sig === sig) return lastBaked.world;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const t of tiles) {
     const c = axialToPixel(t.coord, size);
@@ -46,7 +58,7 @@ function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
   canvas.width = Math.min(4096, Math.ceil(w * BAKE_SCALE));
   canvas.height = Math.min(4096, Math.ceil(h * BAKE_SCALE));
   const ctx = canvas.getContext('2d');
-  if (!ctx) { WORLD_CACHE.set(tiles, null); return null; }
+  if (!ctx) return null;
   const sx = canvas.width / w;
   const sy = canvas.height / h;
   ctx.setTransform(sx, 0, 0, sy, -minX * sx, -minY * sy);
@@ -57,9 +69,9 @@ function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
     ctx.fill();
     if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
   }
-  const baked = { canvas, minX, minY, w, h };
-  WORLD_CACHE.set(tiles, baked);
-  return baked;
+  const world = { canvas, minX, minY, w, h };
+  lastBaked = { sig, world };
+  return world;
 }
 
 const RELATION_COLOR: Readonly<Record<MapRelation, string>> = {
@@ -72,6 +84,7 @@ export interface CanvasMapState {
   readonly playerPixel: Point;
   readonly selected: Axial | null;
   readonly destination: Axial | null;
+  readonly walkPath?: readonly Axial[];
   readonly journey: { readonly target: Axial | null } | null;
   readonly portals: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   readonly merchants: readonly { readonly coord: Axial; readonly name: string }[];
@@ -204,16 +217,36 @@ function drawWorldMarkers(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pul
   }
 }
 
+function drawPathTrace(ctx: Ctx, state: CanvasMapState, now: number) {
+  const { size, playerPixel, destination, walkPath } = state;
+  if (!destination) return;
+  const steps = walkPath && walkPath.length > 0 ? walkPath : [destination];
+  const pts = steps.map((c) => axialToPixel(c, size));
+  ctx.save();
+  ctx.strokeStyle = '#f5d48a';
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([6, 6]);
+  ctx.lineDashOffset = -(now / 55) % 12;
+  ctx.beginPath();
+  ctx.moveTo(playerPixel.x, playerPixel.y);
+  for (const p of pts) ctx.lineTo(p.x, p.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    dot(ctx, pts[i]!, 3.2, { fill: '#f5d48a', stroke: '#3a2410', lw: 1 });
+  }
+  const dst = pts[pts.length - 1]!;
+  ctx.setLineDash([6, 4]);
+  hexPath(ctx, dst.x, dst.y, size - 5);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
   const { size, playerPixel } = state;
-  if (state.destination) {
-    const dst = axialToPixel(state.destination, size);
-    ctx.save();
-    ctx.strokeStyle = '#f5d48a'; ctx.lineWidth = 2.4; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -(frame.now / 65) % 12;
-    ctx.beginPath(); ctx.moveTo(playerPixel.x, playerPixel.y); ctx.lineTo(dst.x, dst.y); ctx.stroke();
-    hexPath(ctx, dst.x, dst.y, size - 5); ctx.stroke();
-    ctx.restore();
-  }
+  drawPathTrace(ctx, state, frame.now);
   if (state.selected) {
     const c = axialToPixel(state.selected, size);
     hexPath(ctx, c.x, c.y, size - 3);

@@ -571,3 +571,9 @@
 - Substituído o mapa SVG (~469 polígonos com pattern/filter) por motor HTML5 `<canvas>` 2D HiDPI (`canvas-terrain.ts`, `canvas-draw.ts`, `HexMap.tsx`) com camada estática pré-assada em offscreen canvas (1 `drawImage` por quadro), câmera em `ref` via `requestAnimationFrame` (0 re-renders React ao arrastar/dar zoom) e hit-test O(1) por `pixelToAxial`.
 - Medido no Chrome (`1280×800`): 0 nós SVG, 100 movimentos de arrasto em `18,8 ms` (`0,188 ms/movimento`), visual verificado em `previas/audit-canvas-map.png`. Jest cliente 38/38 (273/273), `tsc-ratchet` 0/0, Gauntlet PASS, `validate.mjs` PASS.
 
+## 2026-12-11 — Spec 041 concluída: Movimentação Contínua, Path Trace (HoMM) e Câmera Suave (DEC-104)
+
+- Servidor (`movement.ts`, `ports.ts`, `pg-game-queries.ts`): exposto `walkPath` (passos restantes do A*) no `ActiveJob`.
+- Cliente (`walk-motion.ts`, `canvas-draw.ts`, `HexMap.tsx`, `PlayScreen.tsx`): interpolação contínua linear passo a passo a 60 FPS (emendando sem salto nem freada), câmera com follow exponencial suave, Path Trace real hexágono a hexágono, clique direito/duplo clique para andar direto e cache do bitmap por assinatura de terreno.
+- Evidência: servidor 36/36, cliente 32/32, Gauntlet PASS, `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.
+

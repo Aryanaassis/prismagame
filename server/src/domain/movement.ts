@@ -3,7 +3,7 @@
  * O tempo vem do conteúdo (DEC-09), nunca de constante de código: moveTimeMs × custo do bioma (spec 003; DEC-29).
  */
 import type { ActionJob } from './action-job';
-import { hexDistance } from './hex';
+import { type Axial, hexDistance } from './hex';
 import { type Place, WALK_RADIUS, type WalkStep, samePlace } from './walk';
 
 /**
@@ -47,7 +47,17 @@ export function arrivalAt(start: number, path: readonly WalkStep[]): number {
   return path.reduce((t, step) => t + step.durationMs, start);
 }
 
-/** Destino e chegada da caminhada (spec 009 FR-012); null nas outras ações. */
-export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null } {
-  return job.walk ? { destination: job.walk.destination, arrivesAt: arrivalAt(job.completesAt, job.walk.rest) } : { destination: null, arrivesAt: null };
+/** Passos restantes da caminhada no mapa (passo em curso + resto do A*; spec 041 FR-001). */
+export function walkPathOf(target: Axial, rest: readonly WalkStep[]): Axial[] {
+  return [{ q: target.q, r: target.r }, ...rest.map((s) => ({ q: s.q, r: s.r }))];
+}
+
+/** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001); null nas outras ações. */
+export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null; walkPath?: Axial[] } {
+  if (!job.walk) return { destination: null, arrivesAt: null };
+  return {
+    destination: job.walk.destination,
+    arrivesAt: arrivalAt(job.completesAt, job.walk.rest),
+    walkPath: walkPathOf(job.target, job.walk.rest),
+  };
 }

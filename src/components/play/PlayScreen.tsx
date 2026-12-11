@@ -231,6 +231,7 @@ interface WorldProps {
   tiles: readonly Tile[];
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  onQuickMove(tile: Tile): void;
   /** Primeiro olhar da Jornada Inaugural (FR-016). */
   intro: boolean;
   overview: Overview;
@@ -241,16 +242,22 @@ interface WorldProps {
   characters?: readonly VisibleCharacterData[];
 }
 
+function walkProps(character: CharacterState) {
+  const level = character.level ?? 0;
+  const job = character.activeJob;
+  const destination = job?.destination && job.destination.level === level ? job.destination : null;
+  const walkStep = job?.type === 'MOVE' && destination ? { target: job.target, completesAt: job.completesAt } : null;
+  return { level, destination, walkStep, walkPath: job?.walkPath };
+}
+
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, intro, overview, catalog, portals, characters } = props;
+  const { onMap, character, tiles, selected, onSelect, onQuickMove, intro, overview, catalog, portals, characters } = props;
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
-  const job = character.activeJob;
-  const level = character.level ?? 0;
+  const { level, destination, walkStep, walkPath } = walkProps(character);
   const merchants = useMemo(() => merchantMarks(catalog, level), [catalog, level]);
-  const destination = job?.destination && job.destination.level === level ? job.destination : null;
-  // andando, a câmera segue o personagem; ao trocar de nível, recentra (spec 009 FR-012)
-  const homeKey = destination ? `${character.id}@${character.position.q},${character.position.r}` : `${character.id}@${level}`;
+  // só recentra instantaneamente ao trocar personagem/nível; na caminhada a câmera faz follow suave (spec 041 FR-003)
+  const homeKey = `${character.id}@${level}`;
   return (
     <section
       aria-label="Mundo"
@@ -268,9 +275,12 @@ function World(props: WorldProps) {
         position={character.position}
         selected={selected}
         onSelect={onSelect}
+        onQuickMove={onQuickMove}
         homeKey={homeKey}
         journey={intro ? { target: introTarget(tiles, character.position) } : null}
         destination={destination}
+        walkStep={walkStep}
+        walkPath={walkPath}
         portals={wisps}
         merchants={merchants}
         characters={characters}
@@ -360,6 +370,17 @@ const layoutClasses = (desktop: boolean) => ({
 
 const needsClock = (character: CharacterState | null): boolean => Boolean(character?.activeJob || character?.health?.fullAt);
 
+function gameDerived(character: CharacterState, viewport: NonNullable<GameSession['viewport']>, selected: Tile | null, now: number) {
+  return {
+    current: selectedTile(viewport.tiles, selected),
+    location: locationText(character.position, viewport.tiles, terrainLabel),
+    health: character.health ? healthText(character.health, now) : null,
+    progress: jobProgress(character, now),
+  };
+}
+
+const flipScreen = (s: Screen) => (prev: Screen) => (prev === s ? 'map' : s);
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const desktop = useDesktop();
@@ -369,22 +390,21 @@ function GameView({ session }: { session: GameSession }) {
   const { character, viewport, catalog, events } = session;
   const now = useNow(needsClock(character));
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
-  const journey = useJourney(character?.id ?? null, events, screen);
-  const overview = useOverview(session.loadMap, character ?? NO_CHARACTER);
-  const toggleScreen = useCallback((s: Screen) => setScreen((prev) => (prev === s ? 'map' : s)), []);
+  const char = character ?? NO_CHARACTER;
+  const journey = useJourney(character ? character.id : null, events, screen);
+  const overview = useOverview(session.loadMap, char);
+  const toggleScreen = useCallback((s: Screen) => setScreen(flipScreen(s)), []);
   const closeAll = useCallback(() => { setHelpOpen(false); menu.close(); setScreen('map'); }, [menu]);
   useDesktopShortcuts(desktop, toggleScreen, closeAll, useCallback(() => setHelpOpen((v) => !v), []));
+  const quickMove = useCallback((t: Tile) => void session.move(t.coord, char.level), [session, char.level]);
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
-  const current = selectedTile(viewport.tiles, selected);
-  const location = locationText(character.position, viewport.tiles, terrainLabel);
-  const health = character.health ? healthText(character.health, now) : null;
-  const progress = jobProgress(character, now);
+  const { current, location, health, progress } = gameDerived(character, viewport, selected, now);
   const css = layoutClasses(desktop);
   return (
     <div className={css.root}>
       <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} />
       <div className={css.body}>
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />

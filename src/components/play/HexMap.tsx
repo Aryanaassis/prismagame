@@ -3,7 +3,7 @@
  * Mapa hexagonal em HTML5 <canvas> 2D HiDPI com câmera rAF direta (spec 040; DEC-103).
  * Zero nós SVG para hexágonos e zero re-renders React ao arrastar ou dar zoom (60+ FPS travados).
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
 import { Crosshair, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
@@ -16,20 +16,31 @@ import { axialToPixel, pixelToAxial, type Point } from '@/lib/game-client/hex-la
 import { objectName } from '@/lib/game-client/objects';
 import type { Axial, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { formatCoord } from '@/lib/game-client/view-model';
+import { followCamera, idleMotion, sampleMotion, syncMotion, type MotionTrack } from '@/lib/game-client/walk-motion';
 
 const SIZE = 28;
 const WHEEL = 0.0015;
-const GLIDE_MS = 380;
 const DEFAULT_VIEW: ViewSize = { width: 600, height: 600 };
+
+export interface WalkStepInfo {
+  readonly target: Axial;
+  readonly completesAt: number;
+}
 
 export interface HexMapProps {
   tiles: readonly Tile[];
   position: Axial;
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  /** Clique direito ou duplo clique num hexágono para andar direto (spec 041 FR-004). */
+  onQuickMove?(tile: Tile): void;
   homeKey?: string;
   journey?: { target: Axial | null } | null;
   destination?: Axial | null;
+  /** Passo em andamento para interpolação contínua a 60 FPS (spec 041 FR-002). */
+  walkStep?: WalkStepInfo | null;
+  /** Passos restantes do A* para Path Trace estilo HoMM (spec 041 FR-004). */
+  walkPath?: readonly Axial[];
   portals?: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   merchants?: readonly { readonly coord: Axial; readonly name: string }[];
   characters?: readonly VisibleCharacterData[];
@@ -51,15 +62,6 @@ function tileExtras(portals: NonNullable<HexMapProps['portals']>, merchants: Non
   for (const p of portals) map.set(key(p.coord), `, portal: ${p.name}`);
   for (const m of merchants) map.set(key(m.coord), `${map.get(key(m.coord)) ?? ''}, mercador: ${m.name}`);
   return map;
-}
-
-interface GlideState { from: Point; to: Point; startedAt: number }
-
-function glidePos(g: GlideState, now: number): { point: Point; active: boolean } {
-  const elapsed = now - g.startedAt;
-  if (elapsed >= GLIDE_MS) return { point: g.to, active: false };
-  const t = 1 - Math.pow(1 - Math.max(0, elapsed / GLIDE_MS), 3);
-  return { point: { x: g.from.x + (g.to.x - g.from.x) * t, y: g.from.y + (g.to.y - g.from.y) * t }, active: true };
 }
 
 function useCanvasResize(
@@ -99,18 +101,26 @@ interface EngineState {
   homeKey: string;
   journey: HexMapProps['journey'];
   destination: Axial | null;
+  walkStep: WalkStepInfo | null;
+  walkPath?: readonly Axial[];
   portals: NonNullable<HexMapProps['portals']>;
   merchants: NonNullable<HexMapProps['merchants']>;
   characters: NonNullable<HexMapProps['characters']>;
 }
 
-const shouldAnimate = (s: EngineState, gliding: boolean) => gliding || Boolean(s.destination || s.journey || s.portals.length > 0);
+const shouldAnimate = (s: EngineState, moving: boolean) => moving || Boolean(s.destination || s.journey || s.portals.length > 0);
 
 function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
   return {
     tiles: s.tiles, size: SIZE, playerPixel, selected: s.selected,
-    destination: s.destination, journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters,
+    destination: s.destination, ...(s.walkPath ? { walkPath: s.walkPath } : {}),
+    journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters,
   };
+}
+
+function syncEngineMotion(motion: MotionTrack, home: Point, walkStep: WalkStepInfo | null): MotionTrack {
+  const stepTarget = walkStep ? axialToPixel(walkStep.target, SIZE) : null;
+  return syncMotion(motion, { position: home, stepTarget, completesAt: walkStep?.completesAt ?? null, epochNow: Date.now(), perfNow: performance.now() });
 }
 
 function useCanvasEngine(props: EngineState) {
@@ -119,7 +129,9 @@ function useCanvasEngine(props: EngineState) {
   const home = useMemo(() => axialToPixel(props.position, SIZE), [props.position]);
   const camRef = useRef<Camera>(centerOn(home, 1, DEFAULT_VIEW));
   const viewRef = useRef<ViewSize>(DEFAULT_VIEW);
-  const glideRef = useRef<GlideState>({ from: home, to: home, startedAt: 0 });
+  const motionRef = useRef<MotionTrack>(idleMotion(home));
+  const userPannedRef = useRef(false);
+  const lastFrameRef = useRef(0);
   const rafRef = useRef(0);
   const stateRef = useRef(props);
   stateRef.current = props;
@@ -128,39 +140,44 @@ function useCanvasEngine(props: EngineState) {
     rafRef.current = 0;
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
+    const dt = lastFrameRef.current ? now - lastFrameRef.current : 16;
+    lastFrameRef.current = now;
     const s = stateRef.current;
-    const g = glidePos(glideRef.current, now);
-    drawHexMap(ctx, toCanvasState(s, g.point), { cam: camRef.current, view: viewRef.current, dpr: Math.min(window.devicePixelRatio || 1, 2), now });
-    if (shouldAnimate(s, g.active)) rafRef.current = requestAnimationFrame(draw);
+    const m = sampleMotion(motionRef.current, now);
+    if (s.walkStep && !userPannedRef.current) camRef.current = followCamera(camRef.current, m.point, viewRef.current, dt);
+    drawHexMap(ctx, toCanvasState(s, m.point), { cam: camRef.current, view: viewRef.current, dpr: Math.min(window.devicePixelRatio || 1, 2), now });
+    if (shouldAnimate(s, m.moving)) rafRef.current = requestAnimationFrame(draw);
   }, []);
 
   const schedule = useCallback(() => { if (!rafRef.current) rafRef.current = requestAnimationFrame(draw); }, [draw]);
   useCanvasResize(wrapRef, canvasRef, camRef, viewRef, schedule);
 
   useEffect(() => {
-    const prev = glidePos(glideRef.current, performance.now()).point;
-    if (prev.x !== home.x || prev.y !== home.y) glideRef.current = { from: prev, to: home, startedAt: performance.now() };
+    motionRef.current = syncEngineMotion(motionRef.current, home, props.walkStep);
+    if (props.walkStep) userPannedRef.current = false;
     schedule();
-  }, [home, schedule]);
+  }, [home, props.walkStep, schedule]);
 
-  useEffect(() => { camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); }, [props.homeKey, home, schedule]);
+  useEffect(() => { userPannedRef.current = false; camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); }, [props.homeKey, home, schedule]);
   useEffect(() => {
     schedule();
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); rafRef.current = 0; };
-  }, [props.tiles, props.selected, props.destination, props.journey, props.portals, props.merchants, props.characters, schedule]);
+  }, [props.tiles, props.selected, props.destination, props.walkPath, props.journey, props.portals, props.merchants, props.characters, schedule]);
 
-  return { wrapRef, canvasRef, camRef, viewRef, home, schedule };
+  return { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule };
 }
 
 function useCanvasPointer(deps: {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   camRef: MutableRefObject<Camera>;
+  userPannedRef: MutableRefObject<boolean>;
   byKey: Map<string, Tile>;
   schedule: () => void;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  onQuickMove?: (tile: Tile) => void;
   setHovered(tile: Tile | null): void;
 }) {
-  const { canvasRef, camRef, byKey, schedule, onSelect, setHovered } = deps;
+  const { canvasRef, camRef, userPannedRef, byKey, schedule, onSelect, onQuickMove, setHovered } = deps;
   const hoveredRef = useRef<Tile | null>(null);
   const gestureRef = useRef<GestureState>(IDLE);
 
@@ -199,7 +216,7 @@ function useCanvasPointer(deps: {
     }
     const { state, pan, zoom } = pointerMove(gestureRef.current, e.pointerId, p);
     gestureRef.current = state;
-    if (pan) camRef.current = panBy(camRef.current, pan.dx, pan.dy);
+    if (pan) { userPannedRef.current = true; camRef.current = panBy(camRef.current, pan.dx, pan.dy); }
     if (zoom) camRef.current = zoomAt(camRef.current, zoom.anchor, zoom.factor);
     if (pan || zoom) schedule();
   };
@@ -213,12 +230,19 @@ function useCanvasPointer(deps: {
     }
   };
 
+  const quickWalk = (e: MouseEvent<HTMLCanvasElement>) => {
+    if (!onQuickMove) return;
+    e.preventDefault();
+    const hit = tileAt(localPoint(e));
+    if (hit) onQuickMove(hit);
+  };
+
   const onPointerLeave = () => { if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); } };
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onContextMenu: quickWalk, onDoubleClick: quickWalk };
 }
 
 export const HexMap = memo(function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
+  const { tiles, position, selected, onSelect, onQuickMove, homeKey = 'play', journey = null, destination = null, walkStep = null, walkPath, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
   const [hovered, setHovered] = useState<Tile | null>(null);
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
@@ -226,10 +250,10 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
     () => (hovered ? characters.filter((c) => c.position.q === hovered.coord.q && c.position.r === hovered.coord.r) : NO_CHARACTERS),
     [hovered, characters],
   );
-  const { wrapRef, canvasRef, camRef, viewRef, home, schedule } = useCanvasEngine({
-    tiles, position, selected, homeKey, journey, destination, portals, merchants, characters,
+  const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule } = useCanvasEngine({
+    tiles, position, selected, homeKey, journey, destination, walkStep, ...(walkPath ? { walkPath } : {}), portals, merchants, characters,
   });
-  const handlers = useCanvasPointer({ canvasRef, camRef, byKey, schedule, onSelect, setHovered });
+  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, schedule, onSelect, ...(onQuickMove ? { onQuickMove } : {}), setHovered });
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const next = cameraForKey(camRef.current, e.key, viewRef.current, home);
@@ -239,7 +263,7 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
     schedule();
   };
   const zoom = (dir: 1 | -1) => { camRef.current = zoomStep(camRef.current, viewRef.current, dir); schedule(); };
-  const recenter = () => { camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); };
+  const recenter = () => { userPannedRef.current = false; camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); };
 
   return (
     <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>

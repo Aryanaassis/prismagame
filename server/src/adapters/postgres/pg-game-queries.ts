@@ -5,7 +5,7 @@ import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { Cell } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
-import { arrivalAt } from '../../domain/movement';
+import { arrivalAt, walkPathOf } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type SqlDatabase, readOnly } from './sql';
 import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
@@ -319,7 +319,12 @@ function toView(
   };
 }
 
-/** Destino e chegada da caminhada (spec 009 FR-012). */
-function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null } {
-  return c.walk ? { destination: c.walk.destination, arrivesAt: arrivalAt(Number(c.completes_ms), c.walk.rest) } : { destination: null, arrivesAt: null };
+/** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001). */
+function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[] } {
+  if (!c.walk) return { destination: null, arrivesAt: null };
+  return {
+    destination: c.walk.destination,
+    arrivesAt: arrivalAt(Number(c.completes_ms), c.walk.rest),
+    walkPath: walkPathOf({ q: c.job_q ?? 0, r: c.job_r ?? 0 }, c.walk.rest),
+  };
 }

@@ -50,6 +50,8 @@ export interface ActiveJob {
   /** Caminhada (spec 009): o destino e a chegada; null nas outras ações. `target` é o passo em curso. */
   readonly destination?: Place | null;
   readonly arrivesAt?: number | null;
+  /** Passos restantes do A* (spec 041): usados pelo Path Trace estilo HoMM. */
+  readonly walkPath?: readonly Axial[];
 }
 
 export type Quality = 'COMMON' | 'EXCELLENT' | 'MASTERWORK';
