@@ -4,7 +4,7 @@
  * - `claimDueJob` é um UPDATE condicional: sob concorrência, só uma transação vence;
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
-import type { ClanRanks } from '../../domain/clan';
+import type { ClanRanks, RelationKind, RelationStatus } from '../../domain/clan';
 import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
 import type { LedgerEntry } from '../../domain/trade';
@@ -242,6 +242,22 @@ export class PgGameStore implements GameStore {
 
   listClansDueUpkeep(week: number, limit: number): Promise<string[]> {
     return clans.listClansDueUpkeep(this.tx, week, limit);
+  }
+
+  getRelation(clanA: string, clanB: string): Promise<{ kind: RelationKind; status: RelationStatus; proposedBy: string } | null> {
+    return clans.getRelation(this.tx, clanA, clanB);
+  }
+
+  countActiveAllies(clanId: string): Promise<number> {
+    return clans.countActiveAllies(this.tx, clanId);
+  }
+
+  putRelation(rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): Promise<void> {
+    return clans.putRelation(this.tx, rel);
+  }
+
+  deleteRelation(clanA: string, clanB: string): Promise<boolean> {
+    return clans.deleteRelation(this.tx, clanA, clanB);
   }
 
   /** Um comando: os lançamentos e o saldo juntos; o CHECK (coins >= 0) recusa o saldo negativo e desfaz a transação. */

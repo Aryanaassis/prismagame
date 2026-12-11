@@ -2,7 +2,9 @@
  * Portas dos clãs (spec 021 FR-002, FR-004; spec 022). A escrita roda dentro da transação do jogo (o `GameStore` estende
  * `ClanStore`): a fundação paga no mesmo livro-razão das moedas. A leitura (`ClanQueries`) monta a tela.
  */
-import type { ClanIdentity, ClanRankDef, ClanRanks } from '../domain/clan';
+import type { ClanIdentity, ClanRankDef, ClanRanks, MapRelation, RelationKind, RelationStatus } from '../domain/clan';
+import type { Axial } from '../domain/hex';
+import type { Level } from '../domain/walk';
 
 export interface ClanMember {
   readonly characterId: string;
@@ -61,6 +63,26 @@ export interface ClanTreasuryEntry {
   readonly at: number;
 }
 
+/** Relação diplomática vista por um dos clãs (spec 022 I5). */
+export interface ClanRelationView {
+  readonly clanId: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly kind: RelationKind;
+  readonly status: RelationStatus;
+  readonly proposedByMe: boolean;
+  readonly updatedAt: number;
+}
+
+/** Personagem visível no viewport, com tag de clã e relação com o clã de quem olha (spec 022 FR-006). */
+export interface VisibleCharacter {
+  readonly characterId: string;
+  readonly name: string;
+  readonly position: Axial;
+  readonly clanTag: string | null;
+  readonly relation: MapRelation;
+}
+
 export interface NewClan extends ClanIdentity {
   readonly id: string;
   readonly founderId: string;
@@ -108,6 +130,11 @@ export interface ClanStore {
   ): Promise<void>;
   /** Ids de clãs cuja última semana cobrada é menor que `week` (para o processo periódico de manutenção). */
   listClansDueUpkeep(week: number, limit: number): Promise<string[]>;
+  /** Diplomacia entre dois clãs (par ordenado clanA < clanB, spec 022 I5). */
+  getRelation(clanA: string, clanB: string): Promise<{ kind: RelationKind; status: RelationStatus; proposedBy: string } | null>;
+  countActiveAllies(clanId: string): Promise<number>;
+  putRelation(rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): Promise<void>;
+  deleteRelation(clanA: string, clanB: string): Promise<boolean>;
 }
 
 export interface ClanMemberView extends ClanMember {
@@ -140,6 +167,8 @@ export interface ClanView {
   readonly treasury: number;
   readonly arrears: number;
   readonly treasuryLog: readonly ClanTreasuryEntry[];
+  /** Relações diplomáticas (ativas e pendentes, spec 022 I5). */
+  readonly relations: readonly ClanRelationView[];
 }
 
 /** A página pública do clã (spec 022 I2): o que qualquer um vê. */
@@ -175,4 +204,6 @@ export interface ClanQueries {
    * por pontos vem no I6.
    */
   listClans(page: number): Promise<{ readonly clans: readonly ClanPublic[]; readonly total: number }>;
+  /** Outros personagens visíveis no raio (mesmo nível), com tag de clã e relação diplomática (spec 022 FR-006). */
+  charactersInRadius(viewerCharacterId: string, center: Axial, radius: number, level?: Level): Promise<VisibleCharacter[]>;
 }

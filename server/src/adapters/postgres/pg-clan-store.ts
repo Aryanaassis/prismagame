@@ -3,8 +3,10 @@
  * comando só; a unicidade (nome por chave e esqueleto, tag, um Fundador por clã) fica nas restrições das migrações 026
  * e 027. Os ranks (spec 022) ficam no clã em triplas [id, nome, permissões].
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type ClanView, type LockedClan, type NewClan } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks, TREASURY_LOG_LIMIT, upkeepWeekOf } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type ClanView, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, mapRelationOf, upkeepWeekOf } from '../../domain/clan';
+import { type Axial, hexDistance } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import { EPOCH_MS } from './pg-rows';
 import type { SqlTx } from './sql';
 
@@ -155,6 +157,30 @@ export async function listClansDueUpkeep(tx: SqlTx, week: number, limit: number)
   return rows.map((r) => r.id);
 }
 
+export async function getRelation(tx: SqlTx, clanA: string, clanB: string): Promise<{ kind: RelationKind; status: RelationStatus; proposedBy: string } | null> {
+  const { rows } = await tx.query<{ kind: RelationKind; status: RelationStatus; proposed_by: string }>('SELECT kind, status, proposed_by FROM clan_relations WHERE clan_a = $1 AND clan_b = $2', [clanA, clanB]);
+  const r = rows[0];
+  return r ? { kind: r.kind, status: r.status, proposedBy: r.proposed_by } : null;
+}
+
+export async function countActiveAllies(tx: SqlTx, clanId: string): Promise<number> {
+  const { rows } = await tx.query<{ n: number }>("SELECT COUNT(*)::int AS n FROM clan_relations WHERE kind = 'ALLY' AND status = 'ACTIVE' AND (clan_a = $1 OR clan_b = $1)", [clanId]);
+  return rows[0]!.n;
+}
+
+export async function putRelation(tx: SqlTx, rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): Promise<void> {
+  await tx.query(
+    `INSERT INTO clan_relations (clan_a, clan_b, kind, status, proposed_by, updated_at) VALUES ($1, $2, $3, $4, $5, ${ms('$6')})
+     ON CONFLICT (clan_a, clan_b) DO UPDATE SET kind = EXCLUDED.kind, status = EXCLUDED.status, proposed_by = EXCLUDED.proposed_by, updated_at = EXCLUDED.updated_at`,
+    [rel.clanA, rel.clanB, rel.kind, rel.status, rel.proposedBy, rel.at],
+  );
+}
+
+export async function deleteRelation(tx: SqlTx, clanA: string, clanB: string): Promise<boolean> {
+  const { rows } = await tx.query('DELETE FROM clan_relations WHERE clan_a = $1 AND clan_b = $2 RETURNING clan_a', [clanA, clanB]);
+  return rows.length > 0;
+}
+
 /**
  * Eliminação de conta: os personagens saem dos clãs antes de serem apagados. Onde era o Fundador, assume quem tem o
  * rank mais alto (o mais antigo dele); o clã que fica vazio some. Só gasta os comandos extras se algum Líder saiu.
@@ -192,6 +218,9 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
                'treasury', c.treasury, 'arrears', c.arrears,
                'treasuryLog', COALESCE((SELECT json_agg(json_build_object('id', t.id, 'kind', t.kind, 'delta', t.delta, 'characterId', t.character_id, 'characterName', t.character_name, 'at', ${EPOCH_MS('t.occurred_at')}) ORDER BY t.id DESC)
                                           FROM (SELECT * FROM clan_treasury_ledger WHERE clan_id = c.id ORDER BY id DESC LIMIT ${TREASURY_LOG_LIMIT}) t), '[]'::json),
+               'relations', COALESCE((SELECT json_agg(json_build_object('clanId', o.id, 'name', o.clan_name, 'tag', o.tag, 'kind', r.kind, 'status', r.status, 'proposedByMe', r.proposed_by = c.id, 'updatedAt', ${EPOCH_MS('r.updated_at')}) ORDER BY o.clan_name)
+                                        FROM clan_relations r JOIN clans o ON o.id = CASE WHEN r.clan_a = c.id THEN r.clan_b ELSE r.clan_a END
+                                       WHERE r.clan_a = c.id OR r.clan_b = c.id), '[]'::json),
                'members', (SELECT json_agg(json_build_object('characterId', x.character_id, 'rankId', x.rank_id, 'joinedAt', ${EPOCH_MS('x.joined_at')}, 'name', ch.char_name,
                                                              'isOnline', ch.is_online, 'busy', ch.busy_job_id IS NOT NULL)
                                            ORDER BY (SELECT e.n FROM jsonb_array_elements(c.ranks) WITH ORDINALITY AS e(r, n) WHERE (e.r->>0)::int = x.rank_id), ch.char_name)
@@ -219,6 +248,7 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
     treasury: Number(row.clan.treasury),
     arrears: Number(row.clan.arrears),
     treasuryLog: row.clan.treasuryLog.map((t) => ({ ...t, id: Number(t.id), delta: Number(t.delta), at: Number(t.at) })),
+    relations: row.clan.relations.map((r) => ({ ...r, updatedAt: Number(r.updatedAt) })),
   };
   return { clan, rankId: row.rank_id, invitations: [], application: null };
 }
@@ -244,4 +274,36 @@ export async function listClans(tx: SqlTx, page: number): Promise<{ clans: ClanP
   );
   const total = rows[0]?.total ?? (await tx.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM clans')).rows[0]!.n;
   return { clans: rows.map(publicOf), total };
+}
+
+/** Outros personagens visíveis no raio com tag de clã e relação diplomática (spec 022 FR-006). */
+export async function charactersInRadius(tx: SqlTx, viewerCharacterId: string, center: Axial, radius: number, level: Level = 0): Promise<VisibleCharacter[]> {
+  const { rows } = await tx.query<{ id: string; char_name: string; q_coord: number; r_coord: number; viewer_clan: string | null; other_clan: string | null; clan_tag: string | null; rel_kind: RelationKind | null }>(
+    `WITH viewer AS (SELECT clan_id FROM clan_members WHERE character_id = $1)
+     SELECT ch.id, ch.char_name, ch.q_coord, ch.r_coord,
+            (SELECT clan_id FROM viewer) AS viewer_clan,
+            m.clan_id AS other_clan,
+            c.tag AS clan_tag,
+            r.kind AS rel_kind
+       FROM characters ch
+       LEFT JOIN clan_members m ON m.character_id = ch.id
+       LEFT JOIN clans c ON c.id = m.clan_id
+       LEFT JOIN clan_relations r ON r.status = 'ACTIVE'
+         AND ((r.clan_a = (SELECT clan_id FROM viewer) AND r.clan_b = m.clan_id)
+           OR (r.clan_b = (SELECT clan_id FROM viewer) AND r.clan_a = m.clan_id))
+      WHERE ch.id <> $1 AND ch.level = $2
+        AND ch.q_coord BETWEEN $3 AND $4
+        AND ch.r_coord BETWEEN $5 AND $6
+      ORDER BY ch.char_name`,
+    [viewerCharacterId, level, center.q - radius, center.q + radius, center.r - radius, center.r + radius],
+  );
+  return rows
+    .filter((r) => hexDistance(center, { q: r.q_coord, r: r.r_coord }) <= radius)
+    .map((r) => ({
+      characterId: r.id,
+      name: r.char_name,
+      position: { q: r.q_coord, r: r.r_coord },
+      clanTag: r.clan_tag,
+      relation: mapRelationOf(r.viewer_clan, r.other_clan, r.rel_kind),
+    }));
 }

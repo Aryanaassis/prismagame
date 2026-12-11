@@ -708,6 +708,16 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await screen(bia, b)).clan).toMatchObject({ id: clanId, internalText: 'Ponto no rio', treasury: 20, arrears: 0, circulars: [{ authorName: 'Aethelred', body: 'Reunião geral' }] });
     expect((await clan(bia, 'circular', b, { body: 'Sem permissão' })).statusCode).toBe(403);
     expect((await clan(bia, 'withdraw-treasury', b, { characterId: bia, amount: 5 })).statusCode).toBe(403);
+    // diplomacia via HTTP (I5): segundo clã propõe e aceita
+    expect((await clan(bia, 'leave', b)).statusCode).toBe(200);
+    await world.uow.run((s) => s.postLedger(bia, [{ delta: 150, source: 'merchant:m', sink: 'character', reason: 'SELL' }], bia, 0));
+    const { clanId: arqId } = (await clan(bia, 'found', b, { name: 'Arqueiros', tag: 'ARQ' })).json();
+    expect((await clan(ana, 'diplomacy', a, { clanId: arqId, kind: 'ALLY' })).statusCode).toBe(200);
+    expect((await clan(bia, 'diplomacy-accept', b, { clanId })).statusCode).toBe(200);
+    expect((await screen(ana, a)).clan.relations).toMatchObject([{ clanId: arqId, tag: 'ARQ', kind: 'ALLY', status: 'ACTIVE' }]);
+    const vp = await request(app, { method: 'GET', url: `/v1/characters/${ana}/viewport?radius=5`, headers: a });
+    expect(vp.json().characters).toMatchObject([{ characterId: bia, clanTag: 'ARQ', relation: 'ALLY' }]);
+    expect((await clan(bia, 'diplomacy-end', b, { clanId })).statusCode).toBe(200);
     const noApp = await clan(bia, 'withdraw', b);
     expect([noApp.statusCode, noApp.json()]).toEqual([404, { error: 'NO_APPLICATION' }]);
     // sem sessão → 401

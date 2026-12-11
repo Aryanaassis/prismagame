@@ -104,5 +104,6 @@ export const CLAN_CHANGE_TEXT: Readonly<Record<string, string>> = {
   TREASURY_WITHDRAW: 'Clã: saque da tesouraria',
   UPKEEP_PAID: 'Clã: manutenção semanal paga',
   UPKEEP_ARREARS: 'Clã: manutenção em atraso',
+  DIPLOMACY: 'Clã: diplomacia atualizada',
   DISSOLVED: 'O clã se desfez',
 };

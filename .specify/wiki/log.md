@@ -424,3 +424,9 @@
 - Migração `031_clan_treasury.sql`: colunas `clans.treasury`, `clans.arrears`, `clans.last_upkeep_week`, tabela `clan_treasury_ledger` e ação `CLAN_TREASURY` em `admin_audit`.
 - Comandos `POST /v1/characters/:id/clan/deposit` e `withdraw-treasury` (permissão `TREASURY`) lançam no livro-razão e na trilha na mesma transação; manutenção semanal (20 moedas por membro, domingos 00:00 UTC) roda no processo periódico em `runtime.ts`, idempotente por semana. Sem saldo, o clã entra em atraso (`CLAN_IN_ARREARS`) e não pode convidar, aceitar candidaturas nem sacar até um depósito cobrir a dívida.
 - SC-003 provado: em 2.000 movimentos sorteados (depósito, saque e manutenção), a soma dos saldos de personagens e tesouraria fecha exatamente com o livro-razão e o extrato. Aba **Tesouraria** adicionada na Tela de Clã.
+
+## 2026-12-10 — Spec 022 I5: diplomacia e o clã no mapa
+
+- Migração `032_clan_diplomacy.sql`: tabela `clan_relations` (par ordenado `clan_a < clan_b`) e ação `CLAN_DIPLOMACY` em `admin_audit`.
+- Comandos `diplomacy` (propor Aliança/Pacto ou declarar Hostil unilateral), `diplomacy-accept` e `diplomacy-end` (permissão `DIPLOMACY`, teto de 10 alianças).
+- Viewport (`GET /v1/characters/:id/viewport`) passa a devolver `characters` visíveis no raio com `clanTag` e `relation` (`OWN`, `ALLY`, `NAP`, `HOSTILE`, `NEUTRAL`), desenhados no `HexMap` nas cores da DEC-83. Aba **Diplomacia** adicionada na Tela de Clã.

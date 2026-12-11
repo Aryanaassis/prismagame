@@ -1,5 +1,5 @@
 import type { LedgerEntry } from '../../domain/trade';
-import type { ClanRanks } from '../../domain/clan';
+import type { ClanRanks, RelationKind, RelationStatus } from '../../domain/clan';
 import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -443,6 +443,26 @@ export class MemoryGameStore implements GameStore {
   async listClansDueUpkeep(week: number, limit: number): Promise<string[]> {
     this.beforeCall('listClansDueUpkeep');
     return clans.listClansDueUpkeep(this.state, week, limit);
+  }
+
+  async getRelation(clanA: string, clanB: string): Promise<{ kind: RelationKind; status: RelationStatus; proposedBy: string } | null> {
+    this.beforeCall('getRelation');
+    return clans.getRelation(this.state, clanA, clanB);
+  }
+
+  async countActiveAllies(clanId: string): Promise<number> {
+    this.beforeCall('countActiveAllies');
+    return clans.countActiveAllies(this.state, clanId);
+  }
+
+  async putRelation(rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): Promise<void> {
+    this.beforeCall('putRelation');
+    clans.putRelation(this.state, rel);
+  }
+
+  async deleteRelation(clanA: string, clanB: string): Promise<boolean> {
+    this.beforeCall('deleteRelation');
+    return clans.deleteRelation(this.state, clanA, clanB);
   }
 
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {

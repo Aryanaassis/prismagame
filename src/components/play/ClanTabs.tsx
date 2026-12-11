@@ -1,11 +1,12 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type RankContext, can, joinedText } from '@/lib/game-client/clan-view';
-import type { ClanCommand, ClanScreenData } from '@/lib/game-client/protocol';
+import type { ClanCommand, ClanPublicData, ClanScreenData } from '@/lib/game-client/protocol';
 
 type Act = (action: ClanCommand, body?: object) => Promise<void>;
+type Browse = () => Promise<{ readonly clans: readonly ClanPublicData[]; readonly total: number } | null>;
 type Clan = NonNullable<ClanScreenData['clan']>;
 
 const KIND_LABEL: Readonly<Record<'DEPOSIT' | 'WITHDRAW' | 'UPKEEP', string>> = {
@@ -76,5 +77,83 @@ function TreasuryLog({ entries }: { entries: Clan['treasuryLog'] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const REL_LABEL: Readonly<Record<'ALLY' | 'NAP' | 'HOSTILE', string>> = {
+  ALLY: 'Aliança',
+  NAP: 'Pacto',
+  HOSTILE: 'Hostil',
+};
+
+function RelationRow({ r, canEdit, act }: { r: Clan['relations'][number]; canEdit: boolean; act: Act }) {
+  return (
+    <li className="flex items-center gap-2 rounded border px-2 py-1 text-xs">
+      <span className="flex-1 truncate">{`[${r.tag}] ${r.name} · ${REL_LABEL[r.kind]}${r.status === 'PENDING' ? ' (pendente)' : ''}`}</span>
+      {canEdit && r.status === 'PENDING' && !r.proposedByMe ? (
+        <Button size="sm" onClick={() => void act('diplomacy-accept', { clanId: r.clanId })}>
+          Aceitar
+        </Button>
+      ) : null}
+      {canEdit && (r.kind !== 'HOSTILE' || r.proposedByMe) ? (
+        <Button size="sm" variant="ghost" onClick={() => void act('diplomacy-end', { clanId: r.clanId })}>
+          Encerrar
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+/** Aba Diplomacia do clã (spec 022 I5): relações ativas/pendentes, aceitar/desfazer e propor nova relação. */
+export function DiplomacyTab({ clan, ctx, browse, act }: { clan: Clan; ctx: RankContext; browse: Browse; act: Act }) {
+  const canEdit = can(ctx, 'DIPLOMACY');
+  return (
+    <div className="space-y-2">
+      {canEdit ? <ProposeRelationForm myClanId={clan.id} browse={browse} act={act} /> : null}
+      {clan.relations.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhuma relação diplomática.</p>
+      ) : (
+        <ul aria-label="Relações diplomáticas" className="space-y-1">
+          {clan.relations.map((r) => (
+            <RelationRow key={r.clanId} r={r} canEdit={canEdit} act={act} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ProposeRelationForm({ myClanId, browse, act }: { myClanId: string; browse: Browse; act: Act }) {
+  const [others, setOthers] = useState<readonly ClanPublicData[]>([]);
+  const [target, setTarget] = useState('');
+  const [kind, setKind] = useState<'ALLY' | 'NAP' | 'HOSTILE'>('ALLY');
+  useEffect(() => {
+    void browse().then((res) => {
+      const list = (res?.clans ?? []).filter((c) => c.id !== myClanId);
+      setOthers(list);
+      if (list[0]) setTarget((cur) => cur || list[0]!.id);
+    });
+  }, [browse, myClanId]);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (target) void act('diplomacy', { clanId: target, kind });
+  };
+  if (others.length === 0) return null;
+  return (
+    <form aria-label="Propor diplomacia" onSubmit={submit} className="flex flex-wrap gap-2">
+      <select aria-label="Clã alvo" value={target} onChange={(e) => setTarget(e.target.value)} className="rounded border bg-background px-2 py-1 text-xs">
+        {others.map((c) => (
+          <option key={c.id} value={c.id}>{`[${c.tag}] ${c.name}`}</option>
+        ))}
+      </select>
+      <select aria-label="Tipo de relação" value={kind} onChange={(e) => setKind(e.target.value as 'ALLY' | 'NAP' | 'HOSTILE')} className="rounded border bg-background px-2 py-1 text-xs">
+        <option value="ALLY">Aliança</option>
+        <option value="NAP">Pacto</option>
+        <option value="HOSTILE">Hostil</option>
+      </select>
+      <Button size="sm" type="submit">
+        Enviar
+      </Button>
+    </form>
   );
 }

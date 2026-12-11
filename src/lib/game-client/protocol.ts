@@ -169,6 +169,18 @@ export interface Viewport {
   readonly tiles: readonly Tile[];
   /** Portais vagantes no raio (spec 014 FR-005). Ausente em servidores anteriores ou sem portais no conteúdo. */
   readonly portals?: readonly Portal[];
+  /** Outros personagens visíveis no raio com tag de clã e relação diplomática (spec 022 FR-006). */
+  readonly characters?: readonly VisibleCharacterData[];
+}
+
+export type MapRelation = 'OWN' | 'ALLY' | 'NAP' | 'HOSTILE' | 'NEUTRAL';
+
+export interface VisibleCharacterData {
+  readonly characterId: string;
+  readonly name: string;
+  readonly position: Axial;
+  readonly clanTag: string | null;
+  readonly relation: MapRelation;
 }
 
 /** Portal vagante (spec 014): id da célula, tipo, onde está agora e quando anda para o hexágono seguinte. */
@@ -371,13 +383,14 @@ export interface ClanScreenData {
     readonly treasury: number;
     readonly arrears: number;
     readonly treasuryLog: readonly { readonly id: number; readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP'; readonly delta: number; readonly characterId: string | null; readonly characterName: string; readonly at: number }[];
+    readonly relations: readonly { readonly clanId: string; readonly name: string; readonly tag: string; readonly kind: 'ALLY' | 'NAP' | 'HOSTILE'; readonly status: 'PENDING' | 'ACTIVE'; readonly proposedByMe: boolean; readonly updatedAt: number }[];
   } | null;
   readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
   readonly application: { readonly clanId: string; readonly name: string; readonly tag: string; readonly message: string } | null;
 }
 
-export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks' | 'apply' | 'withdraw' | 'application' | 'recruitment' | 'circular' | 'deposit' | 'withdraw-treasury';
+export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks' | 'apply' | 'withdraw' | 'application' | 'recruitment' | 'circular' | 'deposit' | 'withdraw-treasury' | 'diplomacy' | 'diplomacy-accept' | 'diplomacy-end';
 
 export interface GameEvent {
   readonly eventId: number;

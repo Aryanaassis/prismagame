@@ -218,6 +218,7 @@ function World(props: WorldProps) {
         destination={destination}
         portals={wisps}
         merchants={merchants}
+        characters={viewport.characters}
       />
       )}
     </section>

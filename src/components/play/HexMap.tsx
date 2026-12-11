@@ -7,7 +7,7 @@ import { textureId } from '@/lib/game-client/terrain-textures';
 import { TerrainDefs } from '@/components/map/TerrainDefs';
 import { ObjectGlyph } from '@/components/map/ObjectGlyph';
 import { objectName } from '@/lib/game-client/objects';
-import type { Axial, Tile } from '@/lib/game-client/protocol';
+import type { Axial, MapRelation, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
 import { CoordLabel, HexFocusRing, JourneyGlow, MerchantStall, PlayerMarker, PortalWisp, SelectionRing, formatCoord } from '@/components/map/hex-parts';
 
@@ -29,10 +29,20 @@ export interface HexMapProps {
   portals?: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   /** Mercadores à vista (spec 020), com o nome para o leitor de tela. */
   merchants?: readonly { readonly coord: Axial; readonly name: string }[];
+  /** Outros personagens visíveis com tag de clã e cor de relação diplomática (spec 022 FR-006). */
+  characters?: readonly VisibleCharacterData[];
 }
 
 const NO_PORTALS: NonNullable<HexMapProps['portals']> = [];
 const NO_MERCHANTS: NonNullable<HexMapProps['merchants']> = [];
+const NO_CHARACTERS: NonNullable<HexMapProps['characters']> = [];
+const RELATION_COLOR: Readonly<Record<MapRelation, string>> = {
+  OWN: '#3b82f6',
+  ALLY: '#22c55e',
+  NAP: '#06b6d4',
+  HOSTILE: '#ef4444',
+  NEUTRAL: '#94a3b8',
+};
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
 const key = ({ q, r }: Axial) => `${q},${r}`;
 
@@ -54,7 +64,7 @@ function tileExtras(portals: NonNullable<HexMapProps['portals']>, merchants: Non
 }
 
 export function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS, merchants = NO_MERCHANTS } = props;
+  const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
   const describe = useCallback(
@@ -78,6 +88,7 @@ export function HexMap(props: HexMapProps) {
           {/* Camadas por cima de todos os hexes: a seleção e o marcador nunca ficam sob um vizinho. */}
           {portals.map((p) => (view.visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
           {merchants.map((m) => (view.visible(axialToPixel(m.coord, SIZE)) ? <MerchantStall key={key(m.coord)} center={axialToPixel(m.coord, SIZE)} size={SIZE} /> : null))}
+          {characters.map((ch) => (view.visible(axialToPixel(ch.position, SIZE)) ? <OtherPlayerMarker key={ch.characterId} ch={ch} center={axialToPixel(ch.position, SIZE)} /> : null))}
           {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
           {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
           {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
@@ -86,6 +97,20 @@ export function HexMap(props: HexMapProps) {
         </>
       )}
     </MapViewport>
+  );
+}
+
+function OtherPlayerMarker({ ch, center }: { ch: VisibleCharacterData; center: Point }) {
+  const color = RELATION_COLOR[ch.relation];
+  return (
+    <g data-testid={`map-char-${ch.characterId}`} data-relation={ch.relation} pointerEvents="none">
+      <circle cx={center.x} cy={center.y - 4} r={5} fill={color} stroke="#0f172a" strokeWidth={1.5} />
+      {ch.clanTag ? (
+        <text x={center.x} y={center.y - 11} textAnchor="middle" fontSize={8} fontWeight="bold" fill={color}>
+          {`[${ch.clanTag}]`}
+        </text>
+      ) : null}
+    </g>
   );
 }
 

@@ -2,8 +2,10 @@
  * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type LockedClan, type NewClan } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, TREASURY_LOG_LIMIT, rankPosition, upkeepWeekOf } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanRelationView, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type LockedClan, type NewClan, type VisibleCharacter } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, clanPair, mapRelationOf, rankPosition, upkeepWeekOf } from '../../domain/clan';
+import { type Axial, hexDistance } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
 
@@ -38,6 +40,15 @@ export interface InviteRow {
   readonly at: number;
 }
 
+export interface RelationRow {
+  readonly clanA: string;
+  readonly clanB: string;
+  readonly kind: RelationKind;
+  readonly status: RelationStatus;
+  readonly proposedBy: string;
+  readonly updatedAt: number;
+}
+
 /** A parte do estado dos clãs: clãs por id, membros pelo personagem, convites por "clã|personagem". */
 export interface ClanState {
   clans: Record<string, ClanRow>;
@@ -51,6 +62,8 @@ export interface ClanState {
   /** Extrato da tesouraria por clã, do mais novo ao mais antigo (spec 022 I4). */
   clanTreasuryLog: Record<string, ClanTreasuryEntry[]>;
   nextTreasuryId: number;
+  /** Relações diplomáticas pelo par ordenado "clanA|clanB" (spec 022 I5). */
+  clanRelations: Record<string, RelationRow>;
 }
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
@@ -86,6 +99,7 @@ export function deleteClan(state: MemoryState, clanId: string): void {
   for (const [characterId, a] of Object.entries(state.clanApplications)) if (a.clanId === clanId) delete state.clanApplications[characterId];
   delete state.clanCirculars[clanId];
   delete state.clanTreasuryLog[clanId];
+  for (const [key, r] of Object.entries(state.clanRelations)) if (r.clanA === clanId || r.clanB === clanId) delete state.clanRelations[key];
 }
 
 export function putMember(state: MemoryState, clanId: string, member: ClanMember): void {
@@ -203,6 +217,39 @@ export function listClansDueUpkeep(state: MemoryState, week: number, limit: numb
     .slice(0, limit);
 }
 
+const relKey = (a: string, b: string) => `${a}|${b}`;
+
+export function getRelation(state: MemoryState, clanA: string, clanB: string): { kind: RelationKind; status: RelationStatus; proposedBy: string } | null {
+  const row = state.clanRelations[relKey(clanA, clanB)];
+  return row ? { kind: row.kind, status: row.status, proposedBy: row.proposedBy } : null;
+}
+
+export function countActiveAllies(state: MemoryState, clanId: string): number {
+  return Object.values(state.clanRelations).filter((r) => r.kind === 'ALLY' && r.status === 'ACTIVE' && (r.clanA === clanId || r.clanB === clanId)).length;
+}
+
+export function putRelation(state: MemoryState, rel: { clanA: string; clanB: string; kind: RelationKind; status: RelationStatus; proposedBy: string; at: number }): void {
+  state.clanRelations[relKey(rel.clanA, rel.clanB)] = { clanA: rel.clanA, clanB: rel.clanB, kind: rel.kind, status: rel.status, proposedBy: rel.proposedBy, updatedAt: rel.at };
+}
+
+export function deleteRelation(state: MemoryState, clanA: string, clanB: string): boolean {
+  const key = relKey(clanA, clanB);
+  if (!state.clanRelations[key]) return false;
+  delete state.clanRelations[key];
+  return true;
+}
+
+function relationsOf(state: MemoryState, clanId: string): ClanRelationView[] {
+  return Object.values(state.clanRelations)
+    .filter((r) => r.clanA === clanId || r.clanB === clanId)
+    .flatMap((r) => {
+      const otherId = r.clanA === clanId ? r.clanB : r.clanA;
+      const other = state.clans[otherId];
+      return other ? [{ clanId: otherId, name: other.name, tag: other.tag, kind: r.kind, status: r.status, proposedByMe: r.proposedBy === clanId, updatedAt: r.updatedAt }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Personagens apagados (eliminação de conta) saem dos clãs: onde era o Líder, assume o Oficial mais antigo (ou o
  * Membro mais antigo); o clã que fica vazio some. Os convites recebidos somem também.
@@ -264,7 +311,8 @@ export function clanScreen(state: MemoryState, characterId: string): ClanScreen 
     .sort((a, b) => a.at - b.at || a.characterId.localeCompare(b.characterId));
   const circulars = [...(state.clanCirculars[clan.id] ?? [])];
   const treasuryLog = (state.clanTreasuryLog[clan.id] ?? []).slice(0, TREASURY_LOG_LIMIT);
-  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications, circulars, treasury: clan.treasury, arrears: clan.arrears, treasuryLog };
+  const relations = relationsOf(state, clan.id);
+  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications, circulars, treasury: clan.treasury, arrears: clan.arrears, treasuryLog, relations };
   return { clan: view, rankId: membership.rankId, invitations: [], application: null };
 }
 
@@ -294,4 +342,24 @@ export function listClans(state: MemoryState, page: number): { clans: ClanPublic
     .map((c) => publicOf(state, c))
     .sort((a, b) => Number(b.recruiting) - Number(a.recruiting) || b.memberCount - a.memberCount || a.name.localeCompare(b.name));
   return { clans: all.slice(page * CLAN_PAGE_SIZE, (page + 1) * CLAN_PAGE_SIZE), total: all.length };
+}
+
+/** Outros personagens visíveis no raio com tag de clã e relação diplomática (spec 022 FR-006). */
+export function charactersInRadius(state: MemoryState, viewerCharacterId: string, center: Axial, radius: number, level: Level = 0): VisibleCharacter[] {
+  const viewerClanId = state.clanMembers[viewerCharacterId]?.clanId ?? null;
+  return Object.values(state.characters)
+    .filter((c) => c.id !== viewerCharacterId && c.level === level && hexDistance(center, c.position) <= radius)
+    .map((c) => {
+      const otherClanId = state.clanMembers[c.id]?.clanId ?? null;
+      const clanTag = otherClanId ? (state.clans[otherClanId]?.tag ?? null) : null;
+      const activeKind = viewerClanId && otherClanId && viewerClanId !== otherClanId ? activeRelationKind(state, viewerClanId, otherClanId) : null;
+      return { characterId: c.id, name: c.name, position: c.position, clanTag, relation: mapRelationOf(viewerClanId, otherClanId, activeKind) };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function activeRelationKind(state: MemoryState, a: string, b: string): RelationKind | null {
+  const [lo, hi] = clanPair(a, b);
+  const rel = state.clanRelations[relKey(lo, hi)];
+  return rel && rel.status === 'ACTIVE' ? rel.kind : null;
 }

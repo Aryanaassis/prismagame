@@ -237,6 +237,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
           treasury: 0,
           arrears: 0,
           treasuryLog: [],
+          relations: [],
           members: [
             { characterId: C2, rankId: 0, joinedAt: 1_000, name: C2, isOnline: true, busy: false },
             { characterId: C1, rankId: 2, joinedAt: 2_000, name: C1, isOnline: true, busy: false },
@@ -294,6 +295,23 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       await uow.run((s) => s.updateTreasury(K1, { treasury: 80, arrears: 0 }, [{ kind: 'DEPOSIT', delta: 80, characterId: C1, at: 2_000 }]));
       const screen = await queries.clanScreen(C1);
       expect(screen.clan).toMatchObject({ treasury: 80, arrears: 0, treasuryLog: [{ kind: 'DEPOSIT', delta: 80, characterId: C1, characterName: C1, at: 2_000 }] });
+    });
+
+    it('spec 022 I5: diplomacia na tela de Clã e personagens visíveis no raio com tag e relação', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000721';
+      const K2 = '00000000-0000-4000-8000-000000000722';
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Orla', nameKey: 'orla', nameSkeleton: 'orla', tag: 'ORLA', founderId: C1, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.insertClan({ id: K2, name: 'Arqueiros', nameKey: 'arqueiros', nameSkeleton: 'arqueiros', tag: 'ARQ', founderId: C2, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.putMember(K1, { characterId: C1, rankId: 0, joinedAt: 1_000 });
+        await s.putMember(K2, { characterId: C2, rankId: 0, joinedAt: 1_000 });
+        await s.putRelation({ clanA: K1, clanB: K2, kind: 'ALLY', status: 'ACTIVE', proposedBy: K1, at: 2_000 });
+      });
+      expect((await queries.clanScreen(C1)).clan?.relations).toEqual([{ clanId: K2, name: 'Arqueiros', tag: 'ARQ', kind: 'ALLY', status: 'ACTIVE', proposedByMe: true, updatedAt: 2_000 }]);
+      const visible = await queries.charactersInRadius(C1, { q: 0, r: 0 }, 5, 0);
+      expect(visible.find((v) => v.characterId === C2)).toMatchObject({ clanTag: 'ARQ', relation: 'ALLY' });
+      expect(visible.find((v) => v.characterId === C3)).toMatchObject({ clanTag: null, relation: 'NEUTRAL' });
     });
   });
 }

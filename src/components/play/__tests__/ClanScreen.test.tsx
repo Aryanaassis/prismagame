@@ -32,6 +32,7 @@ const ORLA: ClanScreenData = {
     treasury: 0,
     arrears: 0,
     treasuryLog: [],
+    relations: [],
   },
 };
 
@@ -246,5 +247,26 @@ describe('ClanScreen (spec 021 FR-005)', () => {
     });
     expect(screen.queryByLabelText('Valor do saque')).toBeNull();
     member.view.unmount();
+  });
+
+  it('diplomacia (spec 022 I5): propor, aceitar e encerrar relação com permissão DIPLOMACY', async () => {
+    const outro: ClanPublicData = { id: 'k2', name: 'Arqueiros', tag: 'ARQ', description: '', recruiting: true, memberCount: 2, leader: 'Bia', createdAt: 0 };
+    const comRel: ClanScreenData = {
+      ...ORLA,
+      clan: { ...ORLA.clan!, relations: [{ clanId: 'k2', name: 'Arqueiros', tag: 'ARQ', kind: 'ALLY', status: 'PENDING', proposedByMe: false, updatedAt: 0 }] },
+    };
+    const { act: run, view } = setup(comRel, [outro]);
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Diplomacia' }));
+    });
+    expect(screen.getByText('[ARQ] Arqueiros · Aliança (pendente)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('diplomacy-accept', { clanId: 'k2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('diplomacy-end', { clanId: 'k2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('diplomacy', { clanId: 'k2', kind: 'ALLY' }));
+    view.unmount();
   });
 });

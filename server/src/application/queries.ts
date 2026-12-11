@@ -8,6 +8,7 @@ import { type Cell, type CellCount, type CellSummary, LOD_RADIUS, type LodScale,
 import type { PlayerRole } from './identity-ports';
 import { type PortalWorld, portalsNear } from './explore';
 import { type Portal, isWildCounts, portalSlot } from '../domain/portals';
+import type { VisibleCharacter } from './clan-ports';
 import type { CharacterSummary, CharacterView, GameQueries, TileView } from './ports';
 
 export const VIEWPORT_DEFAULT_RADIUS = 20;
@@ -60,17 +61,17 @@ export async function viewport(
   queries: GameQueries,
   input: { playerId: string; characterId: string; radius?: number },
   extra?: ViewportPortals,
-): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; characters: VisibleCharacter[]; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
   const seen = await ownedCharacter(queries, input.playerId, input.characterId);
   if (!seen.ok) return seen;
   // o nível do personagem: na caverna, vê-se a caverna (spec 009 FR-008)
   const { position: center, level } = seen.character;
-  const tiles = await queries.tilesInRadius(center, radius, level);
-  if (!extra) return { ok: true, center, level, radius, tiles };
+  const [tiles, characters] = await Promise.all([queries.tilesInRadius(center, radius, level), queries.charactersInRadius(input.characterId, center, radius, level)]);
+  if (!extra) return { ok: true, center, level, radius, tiles, characters };
   const portals = level === 0 ? await portalsNear(queries, extra.portals, center, radius, extra.now()) : [];
-  return { ok: true, center, level, radius, tiles, portals };
+  return { ok: true, center, level, radius, tiles, characters, portals };
 }
 
 /**

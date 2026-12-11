@@ -4,7 +4,8 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
-import type { MemberAction, RankInput } from '../../domain/clan';
+import type { MemberAction, RankInput, RelationKind } from '../../domain/clan';
+import { acceptRelation, endRelation, proposeRelation } from '../../application/clan-diplomacy';
 import {
   type ClanActor,
   type ClanDeps,
@@ -64,6 +65,7 @@ const SCHEMAS = {
   circular: body({ body: TEXT }, ['body']),
   deposit: body({ amount: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } }, ['amount']),
   withdrawTreasury: body({ characterId: ID, amount: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } }, ['characterId', 'amount']),
+  diplomacy: body({ clanId: ID, kind: { type: 'string', enum: ['ALLY', 'NAP', 'HOSTILE'] } }, ['clanId', 'kind']),
 };
 
 function reply(res: FastifyReply, result: ClanResult): FastifyReply {
@@ -111,6 +113,9 @@ export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): v
   command<{ characterId: string; amount: number }>('withdraw-treasury', SCHEMAS.withdrawTreasury, (who, b) =>
     withdrawFromTreasury(deps.game, { ...who, targetCharacterId: b.characterId, amount: b.amount }),
   );
+  command<{ clanId: string; kind: RelationKind }>('diplomacy', SCHEMAS.diplomacy, (who, b) => proposeRelation(deps.game, { ...who, targetClanId: b.clanId, kind: b.kind }));
+  command<{ clanId: string }>('diplomacy-accept', SCHEMAS.clan, (who, b) => acceptRelation(deps.game, { ...who, targetClanId: b.clanId }));
+  command<{ clanId: string }>('diplomacy-end', SCHEMAS.clan, (who, b) => endRelation(deps.game, { ...who, targetClanId: b.clanId }));
   registerPublicClanRoutes(app, deps);
 }
 

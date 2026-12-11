@@ -22,7 +22,7 @@ import {
 import type { ClanCommand, ClanMemberView, ClanPublicData, ClanScreenData } from '@/lib/game-client/protocol';
 import { FloatingMenu, type FloatingMenuItem, type MenuPoint } from './FloatingMenu';
 import { Ornament } from './Cockpit';
-import { TreasuryTab } from './ClanTabs';
+import { DiplomacyTab, TreasuryTab } from './ClanTabs';
 
 /** Taxa de fundação (DEC-82); o servidor confere. */
 const FOUND_COST = 100;
@@ -52,7 +52,7 @@ export function ClanScreen({ me, load, browse, act, reloadKey }: { me: string; l
       {data === null ? (
         <p className="text-sm text-muted-foreground">Carregando o clã…</p>
       ) : data.clan ? (
-        <ClanView clan={data.clan} rankId={data.rankId} me={me} act={run} />
+        <ClanView clan={data.clan} rankId={data.rankId} me={me} browse={browse} act={run} />
       ) : (
         <NoClan invitations={data.invitations} application={data.application} browse={browse} act={run} />
       )}
@@ -164,7 +164,26 @@ function FoundForm({ act }: { act: Act }) {
   );
 }
 
-function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null; me: string; act: Act }) {
+function OverviewTab({ clan, ctx, act }: { clan: Clan; ctx: RankContext; act: Act }) {
+  return (
+    <>
+      {can(ctx, 'EDIT_TEXTS') ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={clan.recruiting} onChange={(e) => void act('recruitment', { open: e.target.checked })} />
+          Aberto a candidaturas
+        </label>
+      ) : null}
+      <ClanText label="Descrição" value={clan.description} field="description" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
+      <ClanText label="Mensagem do Dia" value={clan.motd} field="motd" editable={can(ctx, 'EDIT_MOTD')} act={act} />
+      <ClanText label="Texto interno" value={clan.internalText} field="internalText" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
+      <Button variant="ghost" className="w-full" onClick={() => void act('leave')}>
+        {clan.members.length === 1 ? 'Sair e desfazer o clã' : 'Sair do clã'}
+      </Button>
+    </>
+  );
+}
+
+function ClanView({ clan, rankId, me, browse, act }: { clan: Clan; rankId: number | null; me: string; browse: Browse; act: Act }) {
   const ctx: RankContext = { ranks: clan.ranks, viewer: rankId };
   return (
     <>
@@ -173,27 +192,17 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
       </h2>
       <p className="text-xs text-muted-foreground">{`Seu rank: ${rankId === null ? '—' : rankName(clan.ranks, rankId)}`}</p>
       <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="grid grid-cols-6 text-[11px]">
+        <TabsList className="flex flex-wrap gap-1 h-auto text-[11px]">
           <TabsTrigger value="overview">Geral</TabsTrigger>
           <TabsTrigger value="members">{`Membros (${clan.members.length})`}</TabsTrigger>
           <TabsTrigger value="applications">{`Candidaturas (${clan.applications.length})`}</TabsTrigger>
           <TabsTrigger value="circulars">Circulares</TabsTrigger>
+          <TabsTrigger value="diplomacy">Diplomacia</TabsTrigger>
           <TabsTrigger value="treasury">Tesouraria</TabsTrigger>
           <TabsTrigger value="ranks">Ranks</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-2 overflow-y-auto">
-          {can(ctx, 'EDIT_TEXTS') ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={clan.recruiting} onChange={(e) => void act('recruitment', { open: e.target.checked })} />
-              Aberto a candidaturas
-            </label>
-          ) : null}
-          <ClanText label="Descrição" value={clan.description} field="description" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
-          <ClanText label="Mensagem do Dia" value={clan.motd} field="motd" editable={can(ctx, 'EDIT_MOTD')} act={act} />
-          <ClanText label="Texto interno" value={clan.internalText} field="internalText" editable={can(ctx, 'EDIT_TEXTS')} act={act} />
-          <Button variant="ghost" className="w-full" onClick={() => void act('leave')}>
-            {clan.members.length === 1 ? 'Sair e desfazer o clã' : 'Sair do clã'}
-          </Button>
+          <OverviewTab clan={clan} ctx={ctx} act={act} />
         </TabsContent>
         <TabsContent value="members" className="min-h-0 space-y-2 overflow-y-auto">
           <Members clan={clan} ctx={ctx} me={me} act={act} />
@@ -204,6 +213,9 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
         </TabsContent>
         <TabsContent value="circulars" className="min-h-0 space-y-2 overflow-y-auto">
           <CircularsTab clan={clan} ctx={ctx} act={act} />
+        </TabsContent>
+        <TabsContent value="diplomacy" className="min-h-0 space-y-2 overflow-y-auto">
+          <DiplomacyTab clan={clan} ctx={ctx} browse={browse} act={act} />
         </TabsContent>
         <TabsContent value="treasury" className="min-h-0 space-y-2 overflow-y-auto">
           <TreasuryTab clan={clan} ctx={ctx} act={act} />

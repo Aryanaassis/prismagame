@@ -49,6 +49,24 @@ export function upkeepOutcome(treasury: number, arrears: number, memberCount: nu
   return { treasury, arrears: arrears + due, paidUpkeep: 0 };
 }
 
+/** Diplomacia entre clãs (spec 022 I5; DEC-83): Aliança e Pacto com aceite; Hostil unilateral; até 10 alianças. */
+export type RelationKind = 'ALLY' | 'NAP' | 'HOSTILE';
+export type RelationStatus = 'PENDING' | 'ACTIVE';
+export type MapRelation = 'OWN' | 'ALLY' | 'NAP' | 'HOSTILE' | 'NEUTRAL';
+export const MAX_ALLIES = 10;
+
+/** Par canônico ordenado para indexar a relação entre dois clãs. */
+export function clanPair(a: string, b: string): [string, string] {
+  return a < b ? [a, b] : [b, a];
+}
+
+/** Relação de mapa de um personagem visto com o clã de quem olha (FR-006). */
+export function mapRelationOf(viewerClanId: string | null, otherClanId: string | null, activeKind: RelationKind | null): MapRelation {
+  if (!viewerClanId || !otherClanId) return 'NEUTRAL';
+  if (viewerClanId === otherClanId) return 'OWN';
+  return activeKind ?? 'NEUTRAL';
+}
+
 export type ClanRejection =
   | 'ALREADY_IN_CLAN'
   | 'NOT_IN_CLAN'
@@ -72,7 +90,11 @@ export type ClanRejection =
   | 'ALREADY_APPLIED'
   | 'NO_APPLICATION'
   | 'CLAN_IN_ARREARS'
-  | 'INVALID_AMOUNT';
+  | 'INVALID_AMOUNT'
+  | 'SAME_CLAN'
+  | 'TOO_MANY_ALLIES'
+  | 'NO_RELATION'
+  | 'RELATION_EXISTS';
 
 export interface ClanIdentity {
   readonly name: string;
