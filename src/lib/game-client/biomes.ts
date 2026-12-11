@@ -18,6 +18,7 @@ export const BIOMES: Readonly<Record<string, BiomeStyle>> = {
   SWAMP: { name: 'Pântano', fill: '#4b5d3a', abbr: 'Pt' },
   MANGROVE: { name: 'Manguezal', fill: '#3e6b55', abbr: 'Mg' },
   RIVER: { name: 'Rio', fill: '#3d8fd1', abbr: 'Ri' },
+  LAKE: { name: 'Lago', fill: '#236f9e', abbr: 'Lg' },
   GLACIER: { name: 'Geleira', fill: '#c9e6f2', abbr: 'Gl' },
   VOLCANIC: { name: 'Vulcânico', fill: '#8a2f1d', abbr: 'Vu' },
   MOUNTAIN: { name: 'Montanha', fill: '#7a6f62', abbr: 'Mo', image: '/biomes/mountain.png' },

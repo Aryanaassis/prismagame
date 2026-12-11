@@ -3,9 +3,9 @@ import { hexDistance } from '../../src/domain/hex';
 import { ALPHA, MINI_ALPHA } from '../support/alpha';
 
 describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
-  it('é válido: 30 biomas de superfície (DEC-21) e 4 de caverna (DEC-64), 4 recursos (o minério na spec 015), 1 ferramenta inicial (Machado Primitivo)', () => {
+  it('é válido: 31 biomas de superfície (DEC-21 + spec 026 LAKE) e 4 de caverna (DEC-64), 4 recursos (o minério na spec 015), 1 ferramenta inicial (Machado Primitivo)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
-    expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(30);
+    expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(31);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
     // 4 coletáveis e os 2 dos baús da masmorra (spec 018)
     expect(ALPHA.resources).toHaveLength(6);
@@ -202,8 +202,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'DUNGEON_WALL']);
   });
 
-  it('SC-001: o mundo padrão tem os 30 biomas e 30–50% de água (DEC-86)', () => {
-    expect(new Set(WORLD.map((h) => h.biome)).size).toBe(30);
+  it('SC-001: o mundo padrão tem os 31 biomas (incluindo LAKE) e 30–50% de água (DEC-86; spec 026)', () => {
+    expect(new Set(WORLD.map((h) => h.biome)).size).toBe(31);
     const water = new Set(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
     const share = WORLD.filter((h) => water.has(h.biome)).length / WORLD.length;
     expect(share).toBeGreaterThanOrEqual(0.3);
@@ -220,12 +220,12 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const rules = movementRules(ALPHA.biomes);
     expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
     expect(rules.get('WATER')?.requiresVessel).toBe(true);
-    expect(rules.size).toBe(36);
+    expect(rules.size).toBe(37);
     expect(rules.get('FLOOR_WOOD')).toEqual({ requiresVessel: false, moveCost: 0.8 });
   });
 
-  it('só Mar e Arquipélago exigem embarcação (DEC-22; spec 002 Q2)', () => {
-    expect(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id).sort()).toEqual(['ARCHIPELAGO', 'WATER']);
+  it('só Mar, Arquipélago e Lago exigem embarcação (DEC-22; spec 002 Q2; spec 026)', () => {
+    expect(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id).sort()).toEqual(['ARCHIPELAGO', 'LAKE', 'WATER']);
   });
 
   it('validateWorld acusa nascimento na água, sob objeto sólido e fora do mundo', () => {

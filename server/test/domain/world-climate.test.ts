@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { DEFAULT_CLIMATE, type HexGrid, accumulate, drainage, hexGrid, neighbors, windDirection, westerlyWeight } from '../../src/domain/world-climate';
+import { DEFAULT_CLIMATE, type HexGrid, accumulate, detectLakes, drainage, hexGrid, neighbors, windDirection, westerlyWeight } from '../../src/domain/world-climate';
 import { generateFields, type WorldGenParams } from '../../src/domain/world-gen';
 
 /** O mundo da Alfa em escala menor: mesmas formas, raio 120 (as frequências crescem na mesma razão). */
@@ -150,6 +150,39 @@ describe('geografia com lógica (spec 024)', () => {
         }
       });
       expect([w.seed, mean(banks) > mean(around)]).toEqual([w.seed, true]);
+    }
+  });
+
+  it('spec 026: depressão interior tem lakeDepth > 0 e detectLakes a marca como lago', () => {
+    const g: HexGrid = hexGrid(2);
+    const elevation = g.coords.map((c) => {
+      if (c.q === 0 && c.r === 0) return 0.3;
+      const dist = Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r));
+      return dist === 2 ? 0.0 : 0.8;
+    });
+    const land = Uint8Array.from(elevation, (e) => (e > 0.1 ? 1 : 0));
+    const drain = drainage(g, elevation, land);
+    const lakes = detectLakes(drain, land, 0.01);
+    const centre = g.at(0, 0);
+    expect(drain.lakeDepth[centre]).toBeCloseTo(0.5, 5);
+    expect(lakes[centre]).toBe(1);
+  });
+
+  it('spec 026 SC-001: todas as sementes geram lagos interiores (LAKE) fora da borda oceânica', () => {
+    for (const w of worlds) {
+      let lakeCount = 0;
+      let lakeOnBorder = 0;
+      for (let i = 0; i < w.isLand.length; i++) {
+        if (!w.isLand[i]) continue;
+        const elev = w.fields.elevation[i] as number;
+        const lake = w.fields.lake[i] as number;
+        if (elev >= 0.46 && elev < 0.88 && lake >= 0.12) {
+          lakeCount += 1;
+          const c = w.grid.coords[i]!;
+          if (Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(c.q + c.r)) === RADIUS) lakeOnBorder += 1;
+        }
+      }
+      expect([w.seed, lakeCount > 0, lakeOnBorder]).toEqual([w.seed, true, 0]);
     }
   });
 });

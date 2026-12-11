@@ -13,9 +13,9 @@ import { createNoise2D, fbm, type Noise2D, rankNormalize } from './world-noise';
 import { DEFAULT_TECTONICS, type TectonicParams, simScale, simulateTectonics, tectonicSampler } from './world-tectonics';
 
 /** Muda sempre que o algoritmo muda: fica gravado com o mundo e impede misturar mundos (FR-008). */
-export const GENERATOR_VERSION = 'geo-v5-plates';
+export const GENERATOR_VERSION = 'geo-v6-lakes';
 
-export const FIELD_NAMES = ['elevation', 'moisture', 'temperature', 'weirdness', 'river'] as const;
+export const FIELD_NAMES = ['elevation', 'moisture', 'temperature', 'weirdness', 'river', 'lake'] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 export type Fields = Readonly<Record<FieldName, number>>;
 /** Intervalo [min, max) sobre o posto normalizado; max = 1 é inclusivo. */
@@ -65,10 +65,10 @@ export interface GeneratedHex {
 
 const inRange = (value: number, [min, max]: FieldRange) => value >= min && (value < max || (max === 1 && value === 1));
 
-export function classify(fields: Fields, rules: readonly BiomeRule[]): string {
+export function classify(fields: Omit<Fields, 'lake'> & Partial<Pick<Fields, 'lake'>>, rules: readonly BiomeRule[]): string {
   for (const rule of rules) {
     const conditions = Object.entries(rule.when ?? {}) as [FieldName, FieldRange][];
-    if (conditions.every(([field, range]) => inRange(fields[field], range))) return rule.biome;
+    if (conditions.every(([field, range]) => inRange(fields[field] ?? 0, range))) return rule.biome;
   }
   throw new Error('nenhuma regra casou: falta a regra padrão');
 }
@@ -82,7 +82,7 @@ export const toPlane = ({ q, r }: Axial) => ({ x: q + r / 2, y: (r * Math.sqrt(3
 export function generateWorld(p: WorldGenParams): GeneratedHex[] {
   const { grid, fields } = generateFields(p);
   // um objeto de campos só, reaproveitado: montar um por hex custava 11 s dos 30 s do mundo inteiro (medido, spec 024)
-  const values: Record<FieldName, number> = { elevation: 0, moisture: 0, temperature: 0, weirdness: 0, river: 0 };
+  const values: Record<FieldName, number> = { elevation: 0, moisture: 0, temperature: 0, weirdness: 0, river: 0, lake: 0 };
   return grid.coords.map((coord, i) => {
     for (const f of FIELD_NAMES) values[f] = fields[f][i] as number;
     return { coord, biome: classify(values, p.rules) };
@@ -271,7 +271,7 @@ export function generateFields(p: WorldGenParams): WorldFields {
   const drain = drainage(grid, routingElevation(p, grid, elevation, isLand, climate), isLand);
   const flow = accumulate(drain, Float64Array.from(wind.rain, (r, i) => (isLand[i] ? r + climate.rainBase : 0)));
   const anchor = basinAnchors(p, grid, drain, isLand, climate);
-  const raw: Record<Exclude<FieldName, 'elevation'>, number[]> = {
+  const raw: Record<Exclude<FieldName, 'elevation' | 'lake'>, number[]> = {
     moisture: rawMoisture(p, grid, isLand, wind, flow, climate),
     temperature: rawTemperature(p, grid, elevation, climate),
     weirdness: anchorNoise(p, grid, anchor),
@@ -279,8 +279,9 @@ export function generateFields(p: WorldGenParams): WorldFields {
     river: Array.from(flow, (f) => -f),
   };
   const landFlags = Array.from(isLand, (v) => v === 1);
-  const fields = { elevation } as Record<FieldName, number[]>;
-  for (const field of FIELD_NAMES) if (field !== 'elevation') fields[field] = rankWithin(raw[field], landFlags);
+  const lake = Array.from(drain.lakeDepth, (d, i) => (isLand[i] && d > 0 ? Math.min(1, d / 0.05) : 0));
+  const fields = { elevation, lake } as Record<FieldName, number[]>;
+  for (const field of FIELD_NAMES) if (field !== 'elevation' && field !== 'lake') fields[field] = rankWithin(raw[field], landFlags);
   // a sub-bacia inteira fica com o posto da sua âncora: no posto, os empates se desfazem pela ordem dos índices, e um
   // limiar cortaria a bacia em linha reta
   const weird = fields.weirdness;

@@ -178,6 +178,8 @@ export interface Drainage {
   readonly downstream: Int32Array;
   /** Ordem de visita, do mar para as cabeceiras. */
   readonly order: Int32Array;
+  /** Profundidade preenchida pelo priority-flood em depressões interiores de terra (spec 026). */
+  readonly lakeDepth: Float64Array;
 }
 
 /** Número pseudoaleatório em [0, 1) de um inteiro (finalizador do murmur3): o sorteio do caminho é determinístico. */
@@ -248,7 +250,22 @@ export function drainage(grid: HexGrid, elevation: ArrayLike<number>, isLand: Ui
     }
     if (isLand[i] && best >= 0 && !isOutlet(grid, i)) downstream[i] = best;
   }
-  return { downstream, order };
+  const lakeDepth = new Float64Array(grid.coords.length);
+  for (let i = 0; i < grid.coords.length; i++) {
+    if (!isLand[i]) continue;
+    const diff = (level[i] as number) - (elevation[i] as number);
+    if (diff > 0) lakeDepth[i] = diff;
+  }
+  return { downstream, order, lakeDepth };
+}
+
+/** Marca hexágonos de depressões interiores com lâmina d'água >= minDepth (spec 026). */
+export function detectLakes(drain: Drainage, isLand: Uint8Array, minDepth = 0.002): Uint8Array {
+  const lakes = new Uint8Array(isLand.length);
+  for (let i = 0; i < isLand.length; i++) {
+    if (isLand[i] && (drain.lakeDepth[i] as number) >= minDepth) lakes[i] = 1;
+  }
+  return lakes;
 }
 
 const isOutlet = (grid: HexGrid, i: number) => {

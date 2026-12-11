@@ -455,3 +455,12 @@
 - Removido `firebase` (não utilizado) de `package.json` e substituído o código morto de `genkit` em `src/ai/` por stubs locais usando `zod`.
 - Corrigidos todos os 64 erros de TypeScript do cliente legado; catraca (`ferramentas/tsc-baseline.json`) reduzida de 64 para **0**; `typescript.ignoreBuildErrors: true` removido de `next.config.ts`.
 - Evidência: `tsc-ratchet` PASS (0/0), Gauntlet PASS (0 regressões), `validate.mjs` PASS (265 `.md`), Jest cliente 77/77 suítes (522/522 testes), `next build` verde com checagem de tipos ativa.
+
+
+## 2026-12-10 — Spec 026 concluída: lagos como bioma (`LAKE`, `geo-v6-lakes`)
+
+- `drainage()` em `server/src/domain/world-climate.ts` passa a expor `lakeDepth: Float64Array` (profundidade preenchida pelo *priority-flood* em depressões interiores de terra) e `detectLakes()`.
+- `server/src/domain/world-gen.ts` adiciona o campo `lake` e avança `GENERATOR_VERSION` para `geo-v6-lakes`.
+- `server/content/alpha.json` inclui o 31º bioma de superfície `LAKE` (`Lago`, `traversal: 'WATER'`, `moveCost: 1.2`) com regra para depressões interiores (`elevation: [0.46, 0.88]`, `lake: [0.12, 1]`, `seaLevel: 0.46` mantendo a água total em 30–50%).
+- Cliente (`src/lib/game-client/biomes.ts`) atualizado com `LAKE` (`#236f9e`, sigla `Lg`, contraste WCAG validado).
+- Evidência: `game-content.test.ts` (117/117, incluindo geração do mundo real de raio 620 com 31 biomas), `world-climate.test.ts` + `world-gen.test.ts` verdes, `biomes.test.ts` (5/5), Gauntlet PASS, `validate.mjs` PASS (267 `.md`).

@@ -500,6 +500,12 @@
       "moveCost": 2
     },
     {
+      "id": "LAKE",
+      "name": "Lago",
+      "traversal": "WATER",
+      "moveCost": 1.2
+    },
+    {
       "id": "GLACIER",
       "name": "Geleira",
       "traversal": "LAND",
@@ -1113,14 +1119,14 @@
     "weirdnessFrequency": 0.02032,
     "riverFrequency": 0.00203,
     "temperatureLatitudeWeight": 0.85,
-    "seaLevel": 0.5,
+    "seaLevel": 0.46,
     "rules": [
       {
         "biome": "WATER",
         "when": {
           "elevation": [
             0,
-            0.46
+            0.42
           ]
         }
       },
@@ -1128,8 +1134,8 @@
         "biome": "ARCHIPELAGO",
         "when": {
           "elevation": [
-            0.46,
-            0.5
+            0.42,
+            0.46
           ]
         }
       },
@@ -1182,10 +1188,23 @@
         }
       },
       {
+        "biome": "LAKE",
+        "when": {
+          "elevation": [
+            0.46,
+            0.88
+          ],
+          "lake": [
+            0.12,
+            1
+          ]
+        }
+      },
+      {
         "biome": "RIVER",
         "when": {
           "elevation": [
-            0.5,
+            0.46,
             0.85
           ],
           "river": [
@@ -1198,7 +1217,7 @@
         "biome": "MANGROVE",
         "when": {
           "elevation": [
-            0.5,
+            0.46,
             0.58
           ],
           "moisture": [
@@ -1215,7 +1234,7 @@
         "biome": "SWAMP",
         "when": {
           "elevation": [
-            0.5,
+            0.46,
             0.58
           ],
           "moisture": [
