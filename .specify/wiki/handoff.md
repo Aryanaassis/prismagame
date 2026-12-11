@@ -27,7 +27,16 @@
 
 ## 1. Ritual de início (faça sempre, ~5 min)
 
-Os comandos são para o **Git Bash**. A raiz do projeto é `D:\Prismma Game 2`.
+**Atalho:** um comando faz todas as verificações abaixo e diz o que fazer em cada falha:
+
+```bash
+export PATH="$(cygpath "$LOCALAPPDATA")/Programs/node-portable/node-v22.23.5-win-x64:$PATH"
+cd "/d/Prismma Game 2" && node ferramentas/handoff-check.mjs     # esperado: VEREDITO: PASS
+```
+
+Se der `FAIL`, resolva os itens marcados `FALHOU` antes de trabalhar. Os itens `AVISO` (cliente, janela) não impedem o trabalho, mas o PO quer o jogo aberto (seção 6.1).
+
+**Verificação manual** (a mesma coisa, passo a passo), no **Git Bash**. A raiz do projeto é `D:\Prismma Game 2`.
 
 ```bash
 # 1. Node portátil (não há Node global nem Docker na máquina)
@@ -78,7 +87,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 
 | # | Tarefa | Seção |
 |---|---|---|
-| 1 | Terminar a spec 022 **I2** (recrutamento, página pública, texto interno) | 4.1 |
+| 1 | Terminar a spec 022 **I2** (recrutamento, página pública, texto interno) | **[runbook-022-i2.md](runbook-022-i2.md)**, com o código de cada passo |
 | 2 | Destravar a prova ao vivo dos clãs (a conta de teste não tem moedas) | 4.2 |
 | 3 | Spec 022 **I3**: circulares | 4.3 |
 | 4 | Spec 022 **I4**: tesouraria e manutenção | 4.3 |
@@ -86,6 +95,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | 6 | Spec 022 **I6**: pontos e ranking | 4.3 |
 | 7 | Spec 023: só depois de o PO responder as perguntas abertas | 4.4 |
 | 8 | Retomar a spec 019 (otimização) | 4.5 |
+| 9 em diante | Tudo o que falta até o lançamento (Fases II a IV do Manifesto VI) | **7** |
 
 **Fim de cada tarefa:**
 1. Marque o `[x]` em `.specify/specs/022-clas-alianca/tasks.md`.
@@ -98,6 +108,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 4. Passo a passo
 
 ### 4.1 Spec 022 I2: recrutamento, página pública, texto interno
+
+> **Use o [runbook-022-i2.md](runbook-022-i2.md).** Ele traz o código de cada camada, os testes prontos, o que conferir e o que fazer em cada falha. O resumo abaixo é só o mapa.
 
 **Objetivo**, pelas seções Escopo 2 e 3 de [`spec.md`](../specs/022-clas-alianca/spec.md):
 - o clã fica aberto ou fechado para candidaturas;
@@ -353,14 +365,17 @@ curl -s -X POST http://127.0.0.1:9444/foto --data '{"arquivo":"C:/caminho/absolu
 
 ### 6.4 Commit e push
 
-- **Autor:** use o nome e o e-mail que o PO já configurou para os commits deste projeto. Copie-os de um commit anterior com `git log -1 --format='%an <%ae>'` e passe-os com `-c user.name=... -c user.email=...`. Não escreva o e-mail em nenhum arquivo do repositório.
+- **Autor:** o mesmo dos commits anteriores do projeto. O comando abaixo o copia do último commit (`$(git log -1 --format=%an)` e `%ae`), sem você digitar nada. Não escreva o e-mail em nenhum arquivo do repositório.
 - **Mensagem:** em português, no padrão Conventional Commits, terminada pela linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Comandos:**
 
 ```bash
 cd "/d/Prismma Game 2"
 git -c "safe.directory=D:/Prismma Game 2" add <arquivos específicos>     # nunca "git add -A": previas/ não entra
-git -c "safe.directory=D:/Prismma Game 2" -c user.name="<nome>" -c user.email="<e-mail>" commit -F <arquivo-da-mensagem>
+git -c "safe.directory=D:/Prismma Game 2" \
+    -c user.name="$(git -c "safe.directory=D:/Prismma Game 2" log -1 --format=%an)" \
+    -c user.email="$(git -c "safe.directory=D:/Prismma Game 2" log -1 --format=%ae)" \
+    commit -F <arquivo-com-a-mensagem>
 timeout 120 git -c "safe.directory=D:/Prismma Game 2" -c credential.interactive=never push origin main
 ```
 
@@ -389,3 +404,114 @@ Nenhuma é urgente:
 - **Lagos:** não existem como bioma próprio.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.
 - **Geração do mundo inteiro:** leva ~25 s, uma vez por mundo.
+
+---
+
+## 7. Rota até o projeto pronto (lançamento)
+
+> **O que é "pronto":** a Fase IV do [Manifesto VI](../../docs/), o roadmap oficial do produto: "o mundo canônico é iniciado; todas as funcionalidades planejadas estão ativas". Cada fase é um **portão**: só se abre a seguinte quando **todos** os critérios de saída da atual estão provados.
+> **Como ler esta seção:** cada item diz o que é, se já existe spec, o que só o PO decide (🟥) e como provar que terminou. Faça os itens **na ordem** das tabelas. Para todo item sem spec, siga a receita 7.5.
+
+### 7.1 Onde estamos no roadmap
+
+| Fase (Manifesto VI) | Estado |
+|---|---|
+| **I. Alfa Interna**: ciclo de ação confiável, editores de mapa e item, cobertura acima de 80%, loop coletar → skill → coletar mais rápido | ✅ portão fechado (spec 001, concluída em 2026-12-08) |
+| **II. Beta Fechado**: forja, caçadas PvE, mercadores, clãs básicos | **em andamento**: forja ✅ (005), caçadas ✅ (006), mercador ✅ (020), clãs básicos ✅ (021); falta o que está em 7.2 |
+| **III. Beta Aberto**: PvP em zonas, posse de hexágono, escala para milhares, Jornada Inaugural | não começou (7.3) |
+| **IV. Lançamento** | não começou (7.4) |
+
+### 7.2 Fechar a Fase II (Beta Fechado)
+
+**Funcionalidades e trabalho técnico** (o agente faz):
+
+| # | Item | Spec | Como provar que terminou |
+|---|---|---|---|
+| II-1 | Clãs como alianças, I2 a I6 | 022 (existe) | os SC-001 a SC-006 da spec 022 marcados; prova ao vivo |
+| II-2 | Commodities regionais e mercados locais | 023 (DRAFT) | 🟥 o PO responde Q2 a Q4; depois, os SC da spec |
+| II-3 | Transporte: veículos e montarias (a única forma de levar carga longe, DEC-84) | **nova** (7.5) | carga levada entre dois mercados por montaria, medida em tempo e peso |
+| II-4 | 200 jogadores simultâneos estáveis | 019 (existe, pausada) | `server/scripts/load.mjs` com 200 jogadores: os orçamentos de latência da spec 019 cumpridos e medidos |
+| II-5 | Dívida declarada (`AGENTS.md`, seção 6) | sem spec: tarefas | ratchet de tipos de 64 a **0**; `genkit` e `firebase` removidos se não usados; o conteúdo duplicado `lib/data.ts` × `lib/game-catalog.ts` unificado; `next.config.ts` sem ignorar erros de build |
+| II-6 | Lagos como bioma (pendência da spec 025) | nova, pequena | lagos aparecem nas depressões e os rios entram e saem deles |
+
+**Critérios de saída que dependem de pessoas** (o agente prepara; o PO conduz 🟥):
+
+| # | Critério do Manifesto VI | O que o agente faz | O que o PO faz 🟥 |
+|---|---|---|---|
+| II-7 | Progressão de combate e criação "justa", sem explorações óbvias | roda simulações de equilíbrio (há `server/scripts/ecology-balance.mjs` e `simulate-*.mjs` como modelo) e escreve um relatório com números | convida os 100 a 200 jogadores, lê o feedback e aprova |
+| II-8 | Economia inicial estável (sem hiperinflação nem deflação) | um painel/relatório da massa de moeda pelo livro-razão (spec 020): emissão, sumidouros e saldo total por dia | aprova o relatório depois de semanas de jogo |
+| II-9 | Bugs críticos resolvidos | corrige cada bug reportado com teste de regressão | define o que é "crítico" e onde os bugs são reportados |
+| II-10 | Data wipe no fim da fase | usa `dist/main/regenerate-world.js` e um script de reset de personagens (a escrever, com `--confirm`) | autoriza o dia do wipe |
+
+**Portão II → III:** todos os itens II-1 a II-10 provados, mais uma decisão `DEC-xx` "Fase II concluída", registrada com a aprovação explícita do PO.
+
+### 7.3 Fase III (Beta Aberto)
+
+| # | Item | Spec | 🟥 O PO decide antes |
+|---|---|---|---|
+| III-1 | PvP em tempo real em zonas designadas (Manifesto IV, Lei da Espada) | nova | quais zonas, perda ao morrer, proteção do novato |
+| III-2 | Posse de hexágono por jogador ou clã (sistema político) | nova | o custo de reivindicar, o limite por clã, o que a posse dá |
+| III-3 | Guerra de clãs com Torres de Controle, trégua e território (fora do escopo da 022; Manifesto IV 4.3) | nova, depois de III-1 e III-2 | regras de declaração, trégua e vitória |
+| III-4 | Cidades, prefeito e imposto (Manifesto IV 3.2; Q4 da 023) | nova | se o imposto existe e quem o fixa |
+| III-5 | Mercado entre jogadores (ordens de compra e venda) por povoado (Q3 da 023) | nova | se é local por povoado |
+| III-6 | Social: chat e fórum do clã | nova | moderação e o que fica guardado |
+| III-7 | Jornada Inaugural fluida (a experiência do novo jogador) | nova | o roteiro dos primeiros 30 minutos |
+| III-8 | Polimento da UI (Manifesto III), incluindo a arte pintada do mapa (pendência da 025) | uma por tela | o estilo visual (as referências dele, sem copiar) |
+| III-9 | Escala para milhares de jogadores | 019, continuação | o orçamento de custo do servidor |
+
+**Critérios de saída da Fase III:**
+- **milhares de jogadores simultâneos sem degradação crítica:** medido com `load.mjs` ampliado;
+- **economia de mercado entre jogadores que não colapsa:** relatório do livro-razão;
+- **Jornada Inaugural fluida:** o PO aprova 🟥;
+- **uma semana sem bug que quebre o jogo:** registro de bugs;
+- **data wipe final e definitivo** 🟥.
+
+### 7.4 Fase IV (Lançamento)
+
+| # | Item | O que fazer |
+|---|---|---|
+| IV-1 | Fluxo de trabalho do Manifesto VI, Artigo 3: `master`, `develop`, `feature/*` e PR com revisão | 🟥 hoje o PO autoriza push direto na `main`. Antes do lançamento, propor a troca para o fluxo do Manifesto, com proteção de branch |
+| IV-2 | CI e CD com servidor de staging | GitHub Actions: testes a cada push; implantação em staging a cada merge na `develop` |
+| IV-3 | Hospedagem de produção, backup e restauração | 🟥 onde hospedar e quanto custa; o agente prepara o ensaio de restauração (há `server/scripts/backup-drill.sh`) |
+| IV-4 | Telemetria e alertas (`docs/plano-telemetria-metricas.md`) | métricas de latência, erros e economia, com alertas |
+| IV-5 | Segurança | 🟥 o PO troca as chaves Pixellab e Brave expostas; o agente faz a revisão de segurança (`/security-review`) e corrige o que achar |
+| IV-6 | Mundo canônico | regenerar o mundo final com a semente escolhida pelo PO 🟥 (há a prévia em PNG, 6.5) e abrir |
+
+**Projeto pronto =**
+- IV-1 a IV-6 feitos;
+- todas as specs do índice em `AGENTS.md`, seção 7, concluídas;
+- o PO declara o lançamento numa `DEC` 🟥.
+
+### 7.5 Receita para um item que ainda não tem spec
+
+1. **Fonte:** leia no Manifesto (`docs/Manifesto do Mundo Vindouro Capítulo *.txt`) o trecho do item. O Manifesto manda sobre o protótipo (`AGENTS.md`, seção 1).
+2. **Spec nova:** crie `.specify/specs/0NN-nome-curto/spec.md`, usando como modelo [`025-placas-tectonicas/spec.md`](../specs/025-placas-tectonicas/spec.md).
+   - **Seções obrigatórias:** User Stories, Acceptance Scenarios (Gherkin), Functional Requirements e Success Criteria.
+   - **Cabeçalho:** `Status: DRAFT`.
+3. **Perguntas ao PO:** tudo o que está marcado 🟥 vira "Perguntas abertas (decisão do PO)", numeradas.
+   - **Sem resposta:** se não houver resposta e a regra for reversível, decida de forma provisória, registre a `DEC-xx` e marque a spec `APPROVED (decisão provisória)` (autonomia da DEC-65).
+   - **Irreversível** (dinheiro, wipe, regra de jogo central): **espere o PO**.
+4. **Tarefas:** crie `tasks.md` na pasta da spec, com incrementos I1, I2…, cada um pequeno e entregável. Use [`022-clas-alianca/tasks.md`](../specs/022-clas-alianca/tasks.md) como modelo.
+5. **Cada incremento** segue o roteiro do [runbook-022-i2.md](runbook-022-i2.md):
+   1. migração;
+   2. domínio puro com testes;
+   3. adaptadores de memória e PostgreSQL, com contrato;
+   4. casos de uso;
+   5. HTTP;
+   6. cliente;
+   7. portões;
+   8. prova ao vivo;
+   9. registro e commit.
+6. **Ao concluir a spec:**
+   - marque os SC;
+   - mude o Status para `concluída em AAAA-MM-DD`;
+   - acrescente-a ao índice do `AGENTS.md`, seção 7;
+   - atualize este handoff: seções 2, 3 e 7.
+
+### 7.6 Quando parar e chamar o PO
+
+- Um item 🟥 sem resposta, e a decisão não é reversível.
+- Um portão de fase: nunca declare uma fase concluída sem a aprovação dele.
+- Qualquer ação destrutiva no banco `prismma_live` fora do fluxo de regenerar o mundo (6.5).
+- Qualquer custo em dinheiro: hospedagem, serviços pagos, chaves.
+- Algo que contradiz o Manifesto ou uma `DEC` anterior.
