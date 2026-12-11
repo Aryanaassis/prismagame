@@ -412,3 +412,9 @@
 
 - Criado `server/src/main/grant-coins.ts` + `server/src/application/dev-coins.ts` + migração `029_dev_grant_coins.sql` (DEC-88): exige `--confirm` e `--operator`, credita moedas pelo livro-razão (`DEV_GRANT`) e audita em `admin_audit`.
 - Prova ao vivo concluída em `prismma_live` (porta 8080) com duas contas de teste (`ClaProvaA` e `ClaProvaB`): crédito de 200 moedas, fundação do clã, abertura de recrutamento, texto interno, listagem pública, candidatura, aceite e limpeza final.
+
+## 2026-12-10 — Spec 022 I3: circulares do clã
+
+- Migração `030_clan_circulars.sql`: tabela `clan_circulars` com `author_name` preservado mesmo se o autor sair; podadas às 50 mais novas por clã.
+- Comando `POST /v1/characters/:id/clan/circular` (permissão `CIRCULAR`, até 1.000 caracteres); gera evento `CLAN_CHANGED` (`CIRCULAR`) para todos os membros e aparece na aba **Circulares** da Tela de Clã.
+- Portões: contrato memória + PGlite, casos de uso, HTTP, cliente, Gauntlet PASS e ratchet 64/64.

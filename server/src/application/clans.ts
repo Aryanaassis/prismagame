@@ -5,6 +5,7 @@
  */
 import {
   APPLICATION_MAX,
+  CIRCULAR_MAX,
   type ClanRejection,
   type ClanRules,
   DEFAULT_CLAN_RULES,
@@ -282,6 +283,20 @@ export function editClanTexts(deps: ClanDeps, input: ClanActor & ClanTexts): Pro
     if (!texts) return fail('INVALID_TEXT');
     await cmd.store.setClanTexts(own.clan.id, texts);
     await record(cmd, own.clan.id, 'TEXTS', memberIds(own.clan), null);
+    return { ok: true, clanId: own.clan.id };
+  });
+}
+
+/** Spec 022 I3: envia uma circular a todos os membros (permissão CIRCULAR); aparece no diário e na caixa (50 últimas). */
+export function sendCircular(deps: ClanDeps, input: ClanActor & { body: string }): Promise<ClanResult> {
+  return run(deps, input, async (cmd) => {
+    const own = await ownClan(cmd);
+    if (!('clan' in own)) return own;
+    if (!hasPermission(own.clan.ranks, own.rankId, 'CIRCULAR')) return fail('NOT_ALLOWED');
+    const body = clanText(input.body, CIRCULAR_MAX);
+    if (body === null || body === '') return fail('INVALID_TEXT');
+    await cmd.store.addCircular({ clanId: own.clan.id, authorId: cmd.actor.characterId, body, at: cmd.now });
+    await record(cmd, own.clan.id, 'CIRCULAR', memberIds(own.clan), null);
     return { ok: true, clanId: own.clan.id };
   });
 }

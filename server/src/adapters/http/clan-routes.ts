@@ -19,6 +19,7 @@ import {
   inviteToClan,
   leaveClan,
   manageMember,
+  sendCircular,
   setRecruitment,
   withdrawApplication,
 } from '../../application/clans';
@@ -59,6 +60,7 @@ const SCHEMAS = {
   apply: body({ clanId: ID, message: TEXT }, ['clanId', 'message']),
   application: body({ characterId: ID, accept: { type: 'boolean' } }, ['characterId', 'accept']),
   recruitment: body({ open: { type: 'boolean' } }, ['open']),
+  circular: body({ body: TEXT }, ['body']),
 };
 
 function reply(res: FastifyReply, result: ClanResult): FastifyReply {
@@ -101,6 +103,7 @@ export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): v
   command<unknown>('withdraw', null, (who) => withdrawApplication(deps.game, who));
   command<{ characterId: string; accept: boolean }>('application', SCHEMAS.application, (who, b) => answerApplication(deps.game, { ...who, targetCharacterId: b.characterId, accept: b.accept }));
   command<{ open: boolean }>('recruitment', SCHEMAS.recruitment, (who, b) => setRecruitment(deps.game, { ...who, open: b.open }));
+  command<{ body: string }>('circular', SCHEMAS.circular, (who, b) => sendCircular(deps.game, { ...who, body: b.body }));
   registerPublicClanRoutes(app, deps);
 }
 

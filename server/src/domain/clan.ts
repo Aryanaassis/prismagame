@@ -17,6 +17,10 @@ export const DEFAULT_CLAN_RULES: ClanRules = { foundCost: 100, maxInvites: 20, t
 /** Tamanho máximo do texto de uma candidatura (spec 022 I2): um recado curto, não uma carta. */
 export const APPLICATION_MAX = 200;
 
+/** Circulares do clã (spec 022 I3; DEC-83): até 1.000 caracteres, guardadas as 50 últimas por clã. */
+export const CIRCULAR_MAX = 1000;
+export const CIRCULAR_LIMIT = 50;
+
 export type ClanRejection =
   | 'ALREADY_IN_CLAN'
   | 'NOT_IN_CLAN'

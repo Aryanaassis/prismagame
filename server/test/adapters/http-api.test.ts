@@ -701,8 +701,10 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(list.json().total).toBeGreaterThanOrEqual(1);
     // aceitar candidatura e conferir texto interno
     expect((await clan(ana, 'texts', a, { internalText: 'Ponto no rio' })).statusCode).toBe(200);
+    expect((await clan(ana, 'circular', a, { body: 'Reunião geral' })).statusCode).toBe(200);
     expect((await clan(ana, 'application', a, { characterId: bia, accept: true })).statusCode).toBe(200);
-    expect((await screen(bia, b)).clan).toMatchObject({ id: clanId, internalText: 'Ponto no rio' });
+    expect((await screen(bia, b)).clan).toMatchObject({ id: clanId, internalText: 'Ponto no rio', circulars: [{ authorName: 'Aethelred', body: 'Reunião geral' }] });
+    expect((await clan(bia, 'circular', b, { body: 'Sem permissão' })).statusCode).toBe(403);
     const noApp = await clan(bia, 'withdraw', b);
     expect([noApp.statusCode, noApp.json()]).toEqual([404, { error: 'NO_APPLICATION' }]);
     // sem sessão → 401

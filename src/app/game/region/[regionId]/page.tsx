@@ -9,7 +9,7 @@ import Link from 'next/link';
 // This page is now a fallback. The main region view is handled in /game.
 // We keep this to handle direct navigation but redirect.
 
-export default function RegionRedirectPage({ params }: { params: { regionId: string } }) {
+export default function RegionRedirectPage() {
   const router = useRouter();
 
   React.useEffect(() => {

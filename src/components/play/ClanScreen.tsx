@@ -172,10 +172,11 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
       </h2>
       <p className="text-xs text-muted-foreground">{`Seu rank: ${rankId === null ? '—' : rankName(clan.ranks, rankId)}`}</p>
       <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="grid grid-cols-4">
-          <TabsTrigger value="overview">Visão Geral</TabsTrigger>
+        <TabsList className="grid grid-cols-5 text-xs">
+          <TabsTrigger value="overview">Geral</TabsTrigger>
           <TabsTrigger value="members">{`Membros (${clan.members.length})`}</TabsTrigger>
           <TabsTrigger value="applications">{`Candidaturas (${clan.applications.length})`}</TabsTrigger>
+          <TabsTrigger value="circulars">Circulares</TabsTrigger>
           <TabsTrigger value="ranks">Ranks</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-2 overflow-y-auto">
@@ -198,6 +199,9 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
         </TabsContent>
         <TabsContent value="applications" className="min-h-0 overflow-y-auto">
           <ApplicationsTab clan={clan} ctx={ctx} act={act} />
+        </TabsContent>
+        <TabsContent value="circulars" className="min-h-0 space-y-2 overflow-y-auto">
+          <CircularsTab clan={clan} ctx={ctx} act={act} />
         </TabsContent>
         <TabsContent value="ranks" className="min-h-0 overflow-y-auto">
           <RanksEditor key={JSON.stringify(clan.ranks)} ctx={ctx} act={act} />
@@ -385,6 +389,39 @@ function ApplicationsTab({ clan, ctx, act }: { clan: Clan; ctx: RankContext; act
       </ul>
       {menu ? <FloatingMenu at={menu.at} title={menu.app.name} items={items(menu.app)} onClose={close} /> : null}
     </>
+  );
+}
+
+function CircularsTab({ clan, ctx, act }: { clan: Clan; ctx: RankContext; act: Act }) {
+  const [body, setBody] = useState('');
+  const canSend = can(ctx, 'CIRCULAR');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void act('circular', { body }).then(() => setBody(''));
+  };
+  return (
+    <div className="space-y-2">
+      {canSend ? (
+        <form aria-label="Nova circular" onSubmit={submit} className="space-y-1">
+          <Textarea aria-label="Texto da circular" placeholder="Mensagem a todos os membros (até 1.000 caracteres)" value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} />
+          <Button size="sm" type="submit" disabled={body.trim() === ''}>
+            Enviar circular
+          </Button>
+        </form>
+      ) : null}
+      {clan.circulars.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nenhuma circular ainda.</p>
+      ) : (
+        <ul aria-label="Circulares" className="space-y-1">
+          {clan.circulars.map((c) => (
+            <li key={c.id} className="rounded border px-2 py-1 text-sm">
+              <span className="block text-xs text-muted-foreground">{`${c.authorName} · ${joinedText(c.at)}`}</span>
+              <p className="whitespace-pre-wrap">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

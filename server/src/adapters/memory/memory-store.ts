@@ -426,6 +426,11 @@ export class MemoryGameStore implements GameStore {
     return clans.dropApplicationOf(this.state, characterId);
   }
 
+  async addCircular(circular: { clanId: string; authorId: string; body: string; at: number }): Promise<number> {
+    this.beforeCall('addCircular');
+    return clans.addCircular(this.state, circular);
+  }
+
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {
     this.beforeCall('postLedger');
     const character = this.requireCharacter(characterId);

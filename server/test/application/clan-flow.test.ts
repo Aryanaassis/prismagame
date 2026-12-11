@@ -1,6 +1,6 @@
 /** Clãs (spec 021 FR-003, SC-001): fundar, convidar, aceitar, recusar, gerir, sair e desfazer; recusas e trilha. */
 import { type MemberAction, type RankInput, bitsOf } from '../../src/domain/clan';
-import { answerApplication, answerInvite, applyToClan, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember, setRecruitment, withdrawApplication } from '../../src/application/clans';
+import { answerApplication, answerInvite, applyToClan, cancelInvite, editClanTexts, editRanks, foundClan, inviteToClan, leaveClan, manageMember, sendCircular, setRecruitment, withdrawApplication } from '../../src/application/clans';
 import { buildWorld, characterSeed } from '../support/world';
 
 function world(coins = 120) {
@@ -218,5 +218,19 @@ describe('clãs (spec 021)', () => {
     expect(await editClanTexts(w.deps, { ...as('c4'), internalText: 'x' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
     expect(await setRecruitment(w.deps, { ...as('c1'), open: false })).toEqual({ ok: true, clanId });
     expect(w.uow.snapshot().clans[clanId]).toMatchObject({ internalText: 'Reunião no rio', recruiting: false });
+  });
+
+  it('spec 022 I3: circular exige permissão CIRCULAR, valida texto e avisa todos os membros', async () => {
+    const w = world();
+    const clanId = await founded(w);
+    await joined(w, clanId, 'c2');
+    expect(await sendCircular(w.deps, { ...as('c3'), body: 'Oi' })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+    expect(await sendCircular(w.deps, { ...as('c2'), body: 'Oi' })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
+    expect(await sendCircular(w.deps, { ...as('c1'), body: '   ' })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
+    expect(await sendCircular(w.deps, { ...as('c1'), body: 'x'.repeat(1001) })).toEqual({ ok: false, reason: 'INVALID_TEXT' });
+    expect(await sendCircular(w.deps, { ...as('c1'), body: 'Reunião geral às 20h' })).toEqual({ ok: true, clanId });
+    const events = w.uow.snapshot().events.filter((e) => e.type === 'CLAN_CHANGED' && e.payload.change === 'CIRCULAR');
+    expect(events.map((e) => e.characterId).sort()).toEqual(['c1', 'c2']);
+    expect(w.uow.snapshot().clanCirculars[clanId]).toMatchObject([{ authorId: 'c1', body: 'Reunião geral às 20h' }]);
   });
 });

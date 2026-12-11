@@ -99,5 +99,6 @@ export const CLAN_CHANGE_TEXT: Readonly<Record<string, string>> = {
   APPLICATION_DECLINED: 'Clã: candidatura recusada',
   RECRUITING_OPEN: 'Clã: aberto a candidaturas',
   RECRUITING_CLOSED: 'Clã: fechado a candidaturas',
+  CIRCULAR: 'Clã: nova circular',
   DISSOLVED: 'O clã se desfez',
 };

@@ -4,7 +4,7 @@
  * e 027. Os ranks (spec 022) ficam no clã em triplas [id, nome, permissões].
  */
 import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanView, type LockedClan, type NewClan } from '../../application/clan-ports';
-import type { ClanRanks } from '../../domain/clan';
+import { CIRCULAR_LIMIT, type ClanRanks } from '../../domain/clan';
 import { EPOCH_MS } from './pg-rows';
 import type { SqlTx } from './sql';
 
@@ -116,6 +116,19 @@ export async function dropApplicationOf(tx: SqlTx, characterId: string): Promise
   return rows[0]?.clan_id ?? null;
 }
 
+export async function addCircular(tx: SqlTx, input: { clanId: string; authorId: string; body: string; at: number }): Promise<number> {
+  const { rows } = await tx.query<{ id: string | number }>(
+    `INSERT INTO clan_circulars (clan_id, author_id, author_name, body, created_at)
+     VALUES ($1, $2, COALESCE((SELECT char_name FROM characters WHERE id = $2), $2::text), $3, ${ms('$4')}) RETURNING id`,
+    [input.clanId, input.authorId, input.body, input.at],
+  );
+  await tx.query(
+    `DELETE FROM clan_circulars WHERE clan_id = $1 AND id NOT IN (SELECT id FROM clan_circulars WHERE clan_id = $1 ORDER BY id DESC LIMIT $2)`,
+    [input.clanId, CIRCULAR_LIMIT],
+  );
+  return Number(rows[0]!.id);
+}
+
 /**
  * Eliminação de conta: os personagens saem dos clãs antes de serem apagados. Onde era o Fundador, assume quem tem o
  * rank mais alto (o mais antigo dele); o clã que fica vazio some. Só gasta os comandos extras se algum Líder saiu.
@@ -148,6 +161,8 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
                'applications', COALESCE((SELECT json_agg(json_build_object('characterId', a.character_id, 'name', ch.char_name, 'message', a.message, 'at', ${EPOCH_MS('a.created_at')})
                                             ORDER BY a.created_at, a.character_id)
                                            FROM clan_applications a JOIN characters ch ON ch.id = a.character_id WHERE a.clan_id = c.id), '[]'::json),
+               'circulars', COALESCE((SELECT json_agg(json_build_object('id', x.id, 'authorId', x.author_id, 'authorName', x.author_name, 'body', x.body, 'at', ${EPOCH_MS('x.created_at')}) ORDER BY x.id DESC)
+                                        FROM (SELECT * FROM clan_circulars WHERE clan_id = c.id ORDER BY id DESC LIMIT ${CIRCULAR_LIMIT}) x), '[]'::json),
                'members', (SELECT json_agg(json_build_object('characterId', x.character_id, 'rankId', x.rank_id, 'joinedAt', ${EPOCH_MS('x.joined_at')}, 'name', ch.char_name,
                                                              'isOnline', ch.is_online, 'busy', ch.busy_job_id IS NOT NULL)
                                            ORDER BY (SELECT e.n FROM jsonb_array_elements(c.ranks) WITH ORDINALITY AS e(r, n) WHERE (e.r->>0)::int = x.rank_id), ch.char_name)
@@ -171,6 +186,7 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
     createdAt: Number(row.clan.createdAt),
     members: row.clan.members.map((m) => ({ ...m, joinedAt: Number(m.joinedAt) })),
     applications: row.clan.applications.map((a) => ({ ...a, at: Number(a.at) })),
+    circulars: row.clan.circulars.map((x) => ({ ...x, id: Number(x.id), at: Number(x.at) })),
   };
   return { clan, rankId: row.rank_id, invitations: [], application: null };
 }

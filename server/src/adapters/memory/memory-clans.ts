@@ -2,8 +2,8 @@
  * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type LockedClan, type NewClan } from '../../application/clan-ports';
-import { type ClanRanks, FOUNDER_RANK, rankPosition } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type LockedClan, type NewClan } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, rankPosition } from '../../domain/clan';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
 
@@ -42,6 +42,9 @@ export interface ClanState {
   clanInvites: Record<string, InviteRow>;
   /** Candidaturas pendentes, pelo personagem: uma por personagem (spec 022 I2). */
   clanApplications: Record<string, ClanApplication>;
+  /** Circulares por clã, das mais novas para as mais antigas (spec 022 I3). */
+  clanCirculars: Record<string, ClanCircular[]>;
+  nextCircularId: number;
 }
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
@@ -75,6 +78,7 @@ export function deleteClan(state: MemoryState, clanId: string): void {
   for (const [characterId, m] of Object.entries(state.clanMembers)) if (m.clanId === clanId) delete state.clanMembers[characterId];
   for (const [key, i] of Object.entries(state.clanInvites)) if (i.clanId === clanId) delete state.clanInvites[key];
   for (const [characterId, a] of Object.entries(state.clanApplications)) if (a.clanId === clanId) delete state.clanApplications[characterId];
+  delete state.clanCirculars[clanId];
 }
 
 export function putMember(state: MemoryState, clanId: string, member: ClanMember): void {
@@ -152,6 +156,17 @@ export function dropApplicationOf(state: MemoryState, characterId: string): stri
   return row.clanId;
 }
 
+export function addCircular(state: MemoryState, input: { clanId: string; authorId: string; body: string; at: number }): number {
+  if (!state.clans[input.clanId]) throw new Error(`clã inexistente: ${input.clanId}`);
+  const id = state.nextCircularId++;
+  const authorName = state.characters[input.authorId]?.name ?? input.authorId;
+  const list = state.clanCirculars[input.clanId] ?? [];
+  list.unshift({ id, authorId: input.authorId, authorName, body: input.body, at: input.at });
+  if (list.length > CIRCULAR_LIMIT) list.length = CIRCULAR_LIMIT;
+  state.clanCirculars[input.clanId] = list;
+  return id;
+}
+
 /**
  * Personagens apagados (eliminação de conta) saem dos clãs: onde era o Líder, assume o Oficial mais antigo (ou o
  * Membro mais antigo); o clã que fica vazio some. Os convites recebidos somem também.
@@ -165,7 +180,12 @@ export function forgetCharacters(state: MemoryState, ids: readonly string[]): vo
     delete state.clanMembers[id];
   }
   for (const [key, i] of Object.entries(state.clanInvites)) if (gone.has(i.characterId)) delete state.clanInvites[key];
-  for (const id of ids) delete state.clanApplications[id];
+  for (const id of ids) {
+    delete state.clanApplications[id];
+    for (const list of Object.values(state.clanCirculars)) {
+      for (let i = 0; i < list.length; i++) if (list[i]!.authorId === id) list[i] = { ...list[i]!, authorId: null };
+    }
+  }
   for (const clanId of orphaned) {
     const members = Object.entries(state.clanMembers).filter(([, m]) => m.clanId === clanId);
     if (members.length === 0) deleteClan(state, clanId);
@@ -206,7 +226,8 @@ export function clanScreen(state: MemoryState, characterId: string): ClanScreen 
     .filter((a) => a.clanId === clan.id)
     .map((a) => ({ characterId: a.characterId, name: name(a.characterId), message: a.message, at: a.at }))
     .sort((a, b) => a.at - b.at || a.characterId.localeCompare(b.characterId));
-  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications };
+  const circulars = [...(state.clanCirculars[clan.id] ?? [])];
+  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications, circulars };
   return { clan: view, rankId: membership.rankId, invitations: [], application: null };
 }
 

@@ -38,6 +38,15 @@ export interface ClanApplication {
   readonly at: number;
 }
 
+/** Circular do clã (spec 022 I3): mensagem enviada a todos os membros. */
+export interface ClanCircular {
+  readonly id: number;
+  readonly authorId: string | null;
+  readonly authorName: string;
+  readonly body: string;
+  readonly at: number;
+}
+
 export interface NewClan extends ClanIdentity {
   readonly id: string;
   readonly founderId: string;
@@ -74,6 +83,8 @@ export interface ClanStore {
   takeApplication(clanId: string, characterId: string): Promise<boolean>;
   /** Tira a candidatura do personagem, onde estiver; devolve o clã dela, ou null se não havia. */
   dropApplicationOf(characterId: string): Promise<string | null>;
+  /** Grava uma circular e mantém só as CIRCULAR_LIMIT mais novas do clã (spec 022 I3). */
+  addCircular(circular: { clanId: string; authorId: string; body: string; at: number }): Promise<number>;
 }
 
 export interface ClanMemberView extends ClanMember {
@@ -100,6 +111,8 @@ export interface ClanView {
   readonly internalText: string;
   /** Candidaturas pendentes, das mais antigas para as mais novas. */
   readonly applications: readonly { readonly characterId: string; readonly name: string; readonly message: string; readonly at: number }[];
+  /** Circulares do clã, das mais novas para as mais antigas (até 50, spec 022 I3). */
+  readonly circulars: readonly ClanCircular[];
 }
 
 /** A página pública do clã (spec 022 I2): o que qualquer um vê. */

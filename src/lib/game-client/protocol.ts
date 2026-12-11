@@ -367,13 +367,14 @@ export interface ClanScreenData {
     readonly recruiting: boolean;
     readonly internalText: string;
     readonly applications: readonly { readonly characterId: string; readonly name: string; readonly message: string; readonly at: number }[];
+    readonly circulars: readonly { readonly id: number; readonly authorId: string | null; readonly authorName: string; readonly body: string; readonly at: number }[];
   } | null;
   readonly rankId: number | null;
   readonly invitations: readonly { readonly clanId: string; readonly name: string; readonly tag: string }[];
   readonly application: { readonly clanId: string; readonly name: string; readonly tag: string; readonly message: string } | null;
 }
 
-export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks' | 'apply' | 'withdraw' | 'application' | 'recruitment';
+export type ClanCommand = 'found' | 'invite' | 'cancel-invite' | 'accept' | 'decline' | 'leave' | 'manage' | 'texts' | 'ranks' | 'apply' | 'withdraw' | 'application' | 'recruitment' | 'circular';
 
 export interface GameEvent {
   readonly eventId: number;

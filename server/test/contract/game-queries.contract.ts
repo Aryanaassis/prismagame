@@ -233,6 +233,7 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
           recruiting: false,
           internalText: '',
           applications: [],
+          circulars: [],
           members: [
             { characterId: C2, rankId: 0, joinedAt: 1_000, name: C2, isOnline: true, busy: false },
             { characterId: C1, rankId: 2, joinedAt: 2_000, name: C1, isOnline: true, busy: false },
@@ -273,6 +274,20 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       // clã sem fundador explícito ainda responde na página pública (leader vazio)
       await uow.run((s) => s.insertClan({ id: K3, name: 'Vazio', nameKey: 'vazio', nameSkeleton: 'vazio', tag: 'VAZ', founderId: C2, createdAt: 2_000, ranks: DEFAULT_RANKS }));
       expect((await queries.publicClan(K3))?.leader).toBe('');
+    });
+
+    it('spec 022 I3: circulares aparecem das mais novas às mais antigas e guardam só as 50 últimas', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000711';
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Orla', nameKey: 'orla', nameSkeleton: 'orla', tag: 'ORLA', founderId: C1, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.putMember(K1, { characterId: C1, rankId: 0, joinedAt: 1_000 });
+        for (let i = 1; i <= 52; i++) await s.addCircular({ clanId: K1, authorId: C1, body: `Aviso ${i}`, at: 1_000 + i });
+      });
+      const circulars = (await queries.clanScreen(C1)).clan?.circulars ?? [];
+      expect(circulars).toHaveLength(50);
+      expect(circulars[0]).toMatchObject({ authorId: C1, authorName: C1, body: 'Aviso 52', at: 1_052 });
+      expect(circulars.at(-1)).toMatchObject({ body: 'Aviso 3', at: 1_003 });
     });
   });
 }

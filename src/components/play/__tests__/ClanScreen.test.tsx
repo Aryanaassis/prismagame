@@ -28,6 +28,7 @@ const ORLA: ClanScreenData = {
     recruiting: false,
     internalText: '',
     applications: [],
+    circulars: [],
   },
 };
 
@@ -186,6 +187,32 @@ describe('ClanScreen (spec 021 FR-005)', () => {
     });
     expect(screen.getByText('Davi')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Candidatura Davi' })).toBeNull();
+    member.view.unmount();
+  });
+
+  it('circulares (spec 022 I3): quem tem permissão envia; todos leem a caixa', async () => {
+    const comCirc: ClanScreenData = {
+      ...ORLA,
+      clan: { ...ORLA.clan!, circulars: [{ id: 1, authorId: 'eu', authorName: 'Aventureira', body: 'Reunião às 20h', at: 0 }] },
+    };
+    const { act: run, view } = setup(comCirc);
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Circulares' }));
+    });
+    expect(screen.getByText('Reunião às 20h')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Texto da circular'), { target: { value: 'Caçada amanhã' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar circular' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('circular', { body: 'Caçada amanhã' }));
+    view.unmount();
+
+    const member = setup({ ...comCirc, rankId: 2 });
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Circulares' }));
+    });
+    expect(screen.getByText('Reunião às 20h')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Texto da circular')).toBeNull();
     member.view.unmount();
   });
 });
