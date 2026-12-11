@@ -37,6 +37,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly level: Level;
   /** Saldo de moedas (spec 020): só muda por `postLedger`. */
   readonly coins: number;
+  /** Último golpe PvP desferido em epoch ms (spec 029; Manifesto IV 1.2). */
+  readonly lastPvpAt?: number;
 }
 
 /** Um hexágono lido para o caminho (spec 009 FR-002): sem trava, nos dois níveis. */
@@ -108,7 +110,7 @@ export interface NewCharacter {
 
 /** ACTION_PROGRESS: um passo da caminhada (spec 009 FR-007). */
 /** CLAN_CHANGED (spec 021): algo mudou no clã; o `jobId` é o id do comando, e o cliente relê a tela de Clã. */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED';
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT';
 
 export interface GameEvent {
   readonly type: GameEventType;
@@ -163,6 +165,10 @@ export interface GameStore extends ClanStore {
   setCharacterBusy(characterId: string, jobId: string | null): Promise<void>;
   /** Grava a vida e a hora da gravação, base da regeneração (spec 006 FR-006); personagem inexistente lança. */
   setHealth(characterId: string, current: number, updatedAt: number): Promise<void>;
+  /** Registra o instante do último golpe PvP do personagem (spec 029; Manifesto IV 1.2). */
+  setLastPvpAt(characterId: string, at: number): Promise<void>;
+  /** Liga ou desliga o estado de Santuário num hexágono (spec 029; Manifesto IV 1.4 Regra 3). */
+  setTileSanctuary(coord: Axial, sanctuary: boolean, level?: Level): Promise<void>;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */

@@ -777,6 +777,26 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(world.scheduler.scheduled).toHaveLength(1);
   });
 
+  it('PvP direto (spec 029 FR-006): exige sessão, valida corpo e aplica proteções de presença/novato/alvo', async () => {
+    const { app, world } = server();
+    const s1 = await signedIn(app, 'pvp1@b.co');
+    const a = { authorization: s1.bearer };
+    const b = { authorization: (await signedIn(app, 'pvp2@b.co')).bearer };
+    const c1 = (await request(app, { method: 'POST', url: '/v1/characters', headers: a, payload: { name: 'Guerreiro' } })).json().characterId;
+    const c2 = (await request(app, { method: 'POST', url: '/v1/characters', headers: b, payload: { name: 'Alvo' } })).json().characterId;
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${c1}/pvp/attack`, payload: { targetCharacterId: c2 } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${c1}/pvp/attack`, headers: a, payload: { targetCharacterId: '' } })).statusCode).toBe(400);
+    // Sem WS, recusa OFFLINE; online no spawn, recusa NOVICE_PROTECTED
+    const off = await request(app, { method: 'POST', url: `/v1/characters/${c1}/pvp/attack`, headers: a, payload: { targetCharacterId: c2 } });
+    expect([off.statusCode, off.json()]).toEqual([422, { error: 'OFFLINE' }]);
+    const p1 = (await world.uow.run((s) => s.lockCharacter(c1)))!.playerId;
+    await world.uow.run((s) => s.setPlayerOnline(p1, true));
+    const nov = await request(app, { method: 'POST', url: `/v1/characters/${c1}/pvp/attack`, headers: a, payload: { targetCharacterId: c2 } });
+    expect([nov.statusCode, nov.json()]).toEqual([422, { error: 'NOVICE_PROTECTED' }]);
+    const miss = await request(app, { method: 'POST', url: `/v1/characters/${c1}/pvp/attack`, headers: a, payload: { targetCharacterId: '00000000-0000-4000-8000-000000000999' } });
+    expect([miss.statusCode, miss.json()]).toEqual([404, { error: 'TARGET_NOT_FOUND' }]);
+  });
+
   it('coordenadas fora do esquema são 400', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app);

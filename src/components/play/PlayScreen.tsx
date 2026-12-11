@@ -124,6 +124,7 @@ function SidePanes(props: SidePanesProps) {
 function TileActions({ session, character, current, now }: { session: GameSession; character: CharacterState; current: Tile; now: number }) {
   const { catalog } = session;
   if (!catalog) return null;
+  const targets = (session.viewport?.characters ?? []).filter((c) => c.position.q === current.coord.q && c.position.r === current.coord.r);
   return (
     <TileMenu
       tile={current}
@@ -143,6 +144,8 @@ function TileActions({ session, character, current, now }: { session: GameSessio
       trade={merchantOption(current.coord, character, catalog)}
       onTrade={(request) => void session.trade(request)}
       onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
+      pvpTargets={targets}
+      onAttack={(targetId) => void session.pvpAttack(targetId)}
     />
   );
 }

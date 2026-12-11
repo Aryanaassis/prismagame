@@ -253,6 +253,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),
     terraform: () => command((id) => api.terraform(id)),
     trade: (request: TradeRequest) => command((id) => api.trade(id, request)),
+    pvpAttack: (targetCharacterId: string) => command((id) => api.pvpAttack(id, targetCharacterId)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),

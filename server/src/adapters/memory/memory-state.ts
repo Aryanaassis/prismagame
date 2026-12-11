@@ -61,6 +61,8 @@ export interface CharacterRow {
   health: HealthSnapshot;
   /** Saldo de moedas (spec 020). */
   coins: number;
+  /** Último golpe PvP em epoch ms (spec 029). */
+  lastPvpAt?: number;
 }
 
 /** Um lançamento do livro-razão em memória (spec 020 FR-002). */

@@ -46,6 +46,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     prospect: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     terraform: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     trade: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    pvpAttack: jest.fn(() => ok({ hit: true, damage: 10, defenderHealthAfter: 90, defeated: false, coinLoot: 0, interrupted: false })),
     clan: jest.fn(() => ok({ clan: null, rankId: null, invitations: [], application: null })),
     clanAction: jest.fn(() => ok({ clanId: null })),
     publicClan: jest.fn(() => ok({ id: 'k1', name: 'Orla', tag: 'ORLA', description: '', recruiting: true, memberCount: 1, leader: 'Ana', createdAt: 0 })),

@@ -3,15 +3,21 @@
  * spec 011 FR-004). Nada se cria nem some (conservação de itens).
  */
 import type { ActionJob } from '../domain/action-job';
+import { interruptionRefund } from '../domain/pvp';
 import type { GameStore } from './ports';
 
-export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS' | 'DUNGEON_CLOSED' | 'MISSING_ITEMS' | 'NOT_ENOUGH_COINS' | 'OUT_OF_STOCK' | 'OVERWEIGHT';
+export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS' | 'DUNGEON_CLOSED' | 'MISSING_ITEMS' | 'NOT_ENOUGH_COINS' | 'OUT_OF_STOCK' | 'OVERWEIGHT' | 'PVP_INTERRUPTED';
 
 export async function cancelJob(store: GameStore, job: ActionJob, now: number, reason: CancelReason): Promise<'CANCELLED'> {
   await store.finishJob(job.id, 'CANCELLED');
   await store.setCharacterBusy(job.characterId, null);
-  const refunded = job.craft?.consumed ?? job.build?.consumed ?? null;
-  if (refunded) await store.changeInventory(job.characterId, { remove: [], add: [...refunded] });
+  const committed = job.craft?.consumed ?? job.build?.consumed ?? null;
+  const refunded = committed
+    ? reason === 'PVP_INTERRUPTED'
+      ? interruptionRefund(committed).refunded
+      : committed
+    : null;
+  if (refunded && refunded.length > 0) await store.changeInventory(job.characterId, { remove: [], add: [...refunded] });
   const payload = refunded ? { reason, refunded } : { reason };
   await store.appendEvent({ type: 'ACTION_CANCELLED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
   return 'CANCELLED';

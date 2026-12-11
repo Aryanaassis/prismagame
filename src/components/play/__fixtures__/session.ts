@@ -56,6 +56,7 @@ export function session(overrides: Partial<GameSession> = {}): GameSession {
     craft: jest.fn(async () => undefined),
     move: jest.fn(async () => undefined),
     hunt: jest.fn(async () => undefined),
+    pvpAttack: jest.fn(async () => undefined),
     explore: jest.fn(async () => undefined),
     prospect: jest.fn(async () => undefined),
     terraform: jest.fn(async () => undefined),

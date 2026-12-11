@@ -1,8 +1,8 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Coins, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, TreePine, type LucideIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Coins, Crosshair, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
-import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest } from '@/lib/game-client/protocol';
+import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
@@ -245,7 +245,27 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined }: {
+function pvpAction(t: VisibleCharacterData, dist: number): CommandAction {
+  const blocked = t.relation === 'OWN' ? 'Mesmo clã' : t.relation === 'ALLY' ? 'Aliado' : dist > 1 ? 'Longe (> 1 m)' : undefined;
+  const target = t.clanTag ? `${t.name} [${t.clanTag}]` : t.name;
+  return { label: `Atacar ${target}`, target, enabled: !blocked, hint: blocked };
+}
+
+function PvpCommands({ targets, tile, character, onAttack }: { targets: readonly VisibleCharacterData[]; tile: Tile; character: CharacterState; onAttack(targetId: string): void }) {
+  if (targets.length === 0) return null;
+  const dq = tile.coord.q - character.position.q;
+  const dr = tile.coord.r - character.position.r;
+  const dist = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+  return (
+    <Group title="Combate PvP">
+      {targets.map((t) => (
+        <Command key={t.characterId} action={pvpAction(t, dist)} icon={Swords} onRun={() => onAttack(t.characterId)} />
+      ))}
+    </Group>
+  );
+}
+
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -270,6 +290,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Mercador neste hexágono (spec 020); null sem mercador. */
   trade?: MerchantOption | null;
   onTrade?(request: TradeRequest): void;
+  /** Outros personagens visíveis neste hexágono (spec 029 FR-007). */
+  pvpTargets?: readonly VisibleCharacterData[];
+  onAttack?(targetId: string): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -293,7 +316,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
       <TradeCommands option={trade} onTrade={onTrade} />
       <DungeonCommand option={dungeon} onDungeon={onDungeon} />
       <ExploreCommand option={explore} onExplore={onExplore} />

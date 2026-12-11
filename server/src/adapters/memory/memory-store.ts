@@ -48,6 +48,7 @@ export class MemoryGameStore implements GameStore {
       // nasce cheia: a hora da gravação não muda a vida enquanto ela está no máximo
       health: { current: c.healthMax, max: c.healthMax, updatedAt: 0 },
       coins: 0,
+      lastPvpAt: 0,
     };
     return 'OK';
   }
@@ -96,7 +97,7 @@ export class MemoryGameStore implements GameStore {
     const row = this.state.characters[characterId];
     if (!row) return null;
     const { name: _name, ...record } = row;
-    return { ...record, tools: this.toolsOf(characterId) };
+    return { ...record, lastPvpAt: row.lastPvpAt ?? 0, tools: this.toolsOf(characterId) };
   }
 
   async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
@@ -107,8 +108,8 @@ export class MemoryGameStore implements GameStore {
   private tileAt(coord: Axial, level: Level): TileState | null {
     const tile = this.state.tiles[tileKey(coord, level)];
     if (!tile) return null;
-    const { level: _level, ...state } = tile;
-    return { ...state, object: tile.object ?? null };
+    const { level: _level, sanctuary, ...state } = tile;
+    return { ...state, object: tile.object ?? null, ...(sanctuary ? { sanctuary: true } : {}) };
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
@@ -141,6 +142,19 @@ export class MemoryGameStore implements GameStore {
     this.beforeCall('setHealth');
     const row = this.requireCharacter(characterId);
     row.health = { ...row.health, current, updatedAt };
+  }
+
+  async setLastPvpAt(characterId: string, at: number): Promise<void> {
+    this.beforeCall('setLastPvpAt');
+    this.requireCharacter(characterId).lastPvpAt = at;
+  }
+
+  async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
+    this.beforeCall('setTileSanctuary');
+    const key = tileKey(coord, level);
+    const tile = this.state.tiles[key];
+    if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
+    this.state.tiles[key] = { ...tile, sanctuary };
   }
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {

@@ -721,6 +721,17 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       });
     });
 
+    it('PvP (spec 029): setLastPvpAt e setTileSanctuary persistem e falham se inexistente', async () => {
+      expect((await tx((s) => s.lockCharacter(C1)))?.lastPvpAt).toBe(0);
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.sanctuary).toBeUndefined();
+      await tx((s) => s.setLastPvpAt(C1, 123_456));
+      await tx((s) => s.setTileSanctuary({ q: 0, r: 0 }, true));
+      expect((await tx((s) => s.lockCharacter(C1)))?.lastPvpAt).toBe(123_456);
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.sanctuary).toBe(true);
+      await expect(tx((s) => s.setLastPvpAt(uuid(999), 1))).rejects.toThrow(/inexistente/);
+      await expect(tx((s) => s.setTileSanctuary({ q: 99, r: 99 }, true))).rejects.toThrow(/inexistente/);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

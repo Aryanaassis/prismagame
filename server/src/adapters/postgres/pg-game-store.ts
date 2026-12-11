@@ -108,7 +108,7 @@ export class PgGameStore implements GameStore {
   /** Personagem, skills e ferramentas num só comando (spec 019: eram três idas e voltas em toda ação). */
   async lockCharacter(characterId: string): Promise<CharacterRecord | null> {
     const { rows } = await this.tx.query<CharacterRow & { skills: Array<[string, number, boolean]>; tools: Array<[string, Quality, number | null]> }>(
-      `SELECT c.id, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.busy_job_id, c.inventory_weight_current, c.inventory_weight_max, c.coins, ${healthColumns('c.')},
+      `SELECT c.id, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.busy_job_id, c.inventory_weight_current, c.inventory_weight_max, c.coins, c.last_pvp_at, ${healthColumns('c.')},
               (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.id), '[]')
                  FROM character_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.character_id = c.id) AS skills,
               (SELECT COALESCE(json_agg(json_build_array(t.tag, t.quality, t.speed) ORDER BY t.tag, t.quality, t.speed), '[]')
@@ -127,12 +127,12 @@ export class PgGameStore implements GameStore {
   }
 
   async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
-    const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number> }>(
-      'SELECT terrain_type, object_id, resources FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
+    const { rows } = await this.tx.query<{ terrain_type: string; object_id: string | null; resources: Record<string, number>; sanctuary: boolean }>(
+      'SELECT terrain_type, object_id, resources, sanctuary FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
       [coord.q, coord.r, level],
     );
     const row = rows[0];
-    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources } : null;
+    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, ...(row.sanctuary ? { sanctuary: true } : {}), resources: row.resources } : null;
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
@@ -312,6 +312,16 @@ export class PgGameStore implements GameStore {
   async setHealth(characterId: string, current: number, updatedAt: number): Promise<void> {
     const { rows } = await this.tx.query(`UPDATE characters SET health_current = $2, health_updated_at = ${ms('$3')} WHERE id = $1 RETURNING id`, [characterId, current, updatedAt]);
     if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+  }
+
+  async setLastPvpAt(characterId: string, at: number): Promise<void> {
+    const { rows } = await this.tx.query('UPDATE characters SET last_pvp_at = $2 WHERE id = $1 RETURNING id', [characterId, at]);
+    if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+  }
+
+  async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
+    const { rows } = await this.tx.query('UPDATE hex_tiles SET sanctuary = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, sanctuary]);
+    if (rows.length === 0) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
   }
 
 

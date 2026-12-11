@@ -230,3 +230,17 @@ describe('prospecção no diário (spec 015 FR-005)', () => {
     expect(jobLabel({ jobId: 'j', type: 'PROSPECT', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 }, catalog)).toBe('Prospectando');
   });
 });
+
+
+describe('PvP direto no diário (spec 029 FR-007)', () => {
+  it('traduz golpe acertado, erro, derrota com saque e interrupção de ação', () => {
+    const hit = event({ type: 'PVP_HIT', characterId: 'c1', payload: { attackerId: 'c1', defenderId: 'c2', hit: true, damage: 21, defeated: false, coinLoot: 0 } });
+    expect(journalEntry(hit, catalog)).toMatchObject({ tone: 'success', text: 'PvP: golpe acertou causando 21 de dano', notify: true });
+    const miss = event({ type: 'PVP_HIT', characterId: 'c2', payload: { attackerId: 'c1', defenderId: 'c2', hit: false, damage: 0, defeated: false, coinLoot: 0 } });
+    expect(journalEntry(miss, catalog)).toMatchObject({ tone: 'info', text: 'PvP: você esquivou de um golpe', notify: true });
+    const defeat = event({ type: 'PVP_HIT', characterId: 'c1', payload: { attackerId: 'c1', defenderId: 'c2', hit: true, damage: 21, defeated: true, coinLoot: 7 } });
+    expect(journalEntry(defeat, catalog)).toMatchObject({ tone: 'success', text: 'PvP: você derrotou o adversário com 21 de dano (7 moedas)', notify: true });
+    const interrupted = event({ type: 'ACTION_CANCELLED', payload: { reason: 'PVP_INTERRUPTED', refunded: [{ itemId: 'wood', quality: 'COMMON', quantity: 2 }] } });
+    expect(journalEntry(interrupted, catalog)?.text).toContain('interrompido por um ataque PvP');
+  });
+});

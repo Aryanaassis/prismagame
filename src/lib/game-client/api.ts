@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketQuotesData, Me, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketQuotesData, Me, PvpAttackResult, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -74,6 +74,7 @@ export interface GameApi {
   clanRankings(page: number): Promise<ApiResult<{ entries: readonly ClanRankingData[]; total: number }>>;
   characterRankings(page: number): Promise<ApiResult<{ entries: readonly CharacterRankingData[]; total: number }>>;
   marketQuotes(id: string, merchantId: string): Promise<ApiResult<MarketQuotesData>>;
+  pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
 }
 
@@ -109,6 +110,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     clanRankings: (page) => call(fetchImpl, 'GET', `/v1/rankings/clans?page=${page}`),
     characterRankings: (page) => call(fetchImpl, 'GET', `/v1/rankings/characters?page=${page}`),
     marketQuotes: (id, merchantId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/markets/${c(merchantId)}`),
+    pvpAttack: (id, targetCharacterId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/pvp/attack`, { targetCharacterId }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
   };
 }

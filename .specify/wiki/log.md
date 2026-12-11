@@ -487,3 +487,11 @@
 - Adaptados `PlayScreen.tsx` e `OverviewMap.tsx` para mapa 100% full-bleed no desktop (`lg:`) com janela flutuante à direita recolhível, preservando o layout móvel intacto.
 - Corrigidos dois achados durante a verificação: (1) textura do bioma `LAKE` ausente em `terrain-textures.ts` (regressão da spec 026); (2) janela flutuante direita sobrepunha o seletor `Local / Região / Continente` em `top-20` → ajustada para `top-28`.
 - Evidência: 33/33 suítes (`play` e `game-client`, 241 testes) verdes, Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS, `next build` verde, e prova visual ao vivo em `1280 × 800` (`rolagemDaPagina === 0`, mapa `1280 × 800`, atalhos e gaveta verificados).
+
+
+## 2026-12-11 — Spec 029 concluída: PvP direto e Protocolo de Prioridade (Fase III-1; DEC-92)
+
+- Migração `035_pvp_sanctuary.sql` aplicada no `prismma_live`: `hex_tiles.sanctuary` (padrão `FALSE`, emenda DEC-38/42), `characters.last_pvp_at` (tick de 2 s, Manifesto IV 1.2) e motivo `PVP_LOOT` em `coin_ledger`.
+- Domínio puro `server/src/domain/pvp.ts` (13/13 testes TDD) + caso de uso `server/src/application/pvp.ts` (travamento determinístico sem deadlock, Protocolo de Prioridade Art. 1.4 Regras 1–2 devolvendo `floor(qty / 2)` dos insumos comprometidos, derrota com 1 de vida, retorno ao spawn e transferência de 10% das moedas pelo livro-razão) + rota `POST /v1/characters/:characterId/pvp/attack`.
+- Cliente integrado (`protocol.ts`, `api.ts`, `useGame.ts`, `journal.ts`, `view-model.ts`, `SidePanels.tsx`, `PlayScreen.tsx`): grupo **Combate PvP** no menu do hexágono com bloqueio para mesmo clã, Aliados e distância > 1 m, além de narração no Diário.
+- Evidência: `pvp.test.ts` (13/13), `pvp-flow.test.ts` (5/5), contrato Memória + PGlite (171/171), `http-api.test.ts` (50/50), cliente Jest (242+ testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS, `next build` verde, e prova ao vivo em `prismma_live` (`:8080`).

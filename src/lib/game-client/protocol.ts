@@ -332,8 +332,18 @@ export interface Catalog {
   }[];
 }
 
-/** CLAN_CHANGED (spec 021): algo mudou no clã; a tela de Clã relê. */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED';
+/** CLAN_CHANGED (spec 021): algo mudou no clã; PVP_HIT (spec 029): golpe PvP direto. */
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT';
+
+/** Resultado de um golpe PvP direto (spec 029 FR-006). */
+export interface PvpAttackResult {
+  readonly hit: boolean;
+  readonly damage: number;
+  readonly defenderHealthAfter: number;
+  readonly defeated: boolean;
+  readonly coinLoot: number;
+  readonly interrupted: boolean;
+}
 
 /** Um rank do clã (spec 022): a ordem da lista é a hierarquia; `perms` é a máscara de bits de CLAN_PERMISSIONS. */
 export interface ClanRankDef {

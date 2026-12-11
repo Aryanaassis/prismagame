@@ -23,6 +23,7 @@ export interface CharacterRow {
   health_max: number;
   /** Epoch ms (bigint chega como texto). */
   health_updated_ms: string | number;
+  last_pvp_at?: string | number;
 }
 
 /** Colunas da vida (spec 006 FR-006), com a hora em milissegundos; `p` é o prefixo da tabela (ex.: 'c.'). */
@@ -159,6 +160,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     inventoryWeightMax: row.inventory_weight_max,
     coins: Number(row.coins),
     health: toHealth(row),
+    lastPvpAt: Number(row.last_pvp_at ?? 0),
   };
 }
 

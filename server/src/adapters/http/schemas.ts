@@ -104,6 +104,14 @@ export const prospectBody = {
   properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
 } as const;
 
+/** Ataque PvP direto (spec 029 FR-006). */
+export const pvpAttackBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['targetCharacterId'],
+  properties: { targetCharacterId: { type: 'string', minLength: 1, maxLength: 64 } },
+} as const;
+
 /** Explorar um portal (spec 014 FR-006): o id é o da célula, "P<i>.<j>". */
 export const exploreBody = {
   type: 'object',

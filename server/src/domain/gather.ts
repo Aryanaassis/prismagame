@@ -24,6 +24,8 @@ export interface TileState {
   readonly terrain?: string;
   /** Objeto sobre o chão (spec 008 FR-002); os recursos são o estado dele. Ausente ou nulo: nenhum. */
   readonly object?: string | null;
+  /** Hexágono sob estado de Santuário (spec 029; Manifesto IV 1.4 Regra 3). */
+  readonly sanctuary?: boolean;
   readonly resources: Readonly<Record<string, number>>;
 }
 

@@ -39,6 +39,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   NOT_ENOUGH_COINS: 'faltaram moedas',
   OUT_OF_STOCK: 'o mercador esgotou',
   OVERWEIGHT: 'o inventário ficou pesado demais',
+  PVP_INTERRUPTED: 'interrompido por um ataque PvP (50% dos insumos perdidos)',
 };
 
 const coordText = formatCoord;
@@ -164,10 +165,27 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   return `Começou: coletar ${resourceInfo(payload.resourceId, catalog).item ?? payload.resourceId}`;
 }
 
+function pvpText(payload: GameEvent['payload'], characterId: string): Pick<JournalEntry, 'tone' | 'text'> {
+  const isAttacker = payload.attackerId === characterId;
+  if (payload.hit !== true) return { tone: 'info', text: isAttacker ? 'PvP: seu golpe errou o alvo' : 'PvP: você esquivou de um golpe' };
+  const dmg = Number(payload.damage ?? 0);
+  const loot = Number(payload.coinLoot ?? 0);
+  if (payload.defeated === true) {
+    const coins = loot > 0 ? ` (${loot} moedas)` : '';
+    return isAttacker
+      ? { tone: 'success', text: `PvP: você derrotou o adversário com ${dmg} de dano${coins}` }
+      : { tone: 'warning', text: `PvP: você foi derrotado (${dmg} de dano)${coins} e voltou ao nascimento` };
+  }
+  return isAttacker
+    ? { tone: 'success', text: `PvP: golpe acertou causando ${dmg} de dano` }
+    : { tone: 'warning', text: `PvP: você sofreu ${dmg} de dano` };
+}
+
 export function journalEntry(event: GameEvent, catalog: Catalog | null): JournalEntry | null {
   // cada passo da caminhada (spec 009 FR-007) só atualiza o mapa; o diário conta a partida e a chegada
   if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
+  if (event.type === 'PVP_HIT') return { ...base, ...pvpText(event.payload, event.characterId), notify: true };
   if (event.type === 'CLAN_CHANGED') return { ...base, tone: 'info', text: CLAN_CHANGE_TEXT[String(event.payload.change)] ?? 'Clã: mudança', notify: event.payload.change === 'INVITED' };
   if (event.type === 'ACTION_CANCELLED') {
     const reason = typeof event.payload.reason === 'string' ? CANCEL_REASONS[event.payload.reason] : undefined;

@@ -20,6 +20,7 @@ import type { Terraform } from '../../domain/terraform';
 import { startCraft } from '../../application/start-craft';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
+import { attackCharacter } from '../../application/pvp';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
@@ -28,7 +29,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -284,6 +285,26 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
   registerMarketRoutes(app, deps);
+  registerPvpRoutes(app, deps);
+}
+
+/** Ataque PvP direto em tempo real (spec 029 FR-006; Manifesto IV Art. 1). */
+function registerPvpRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  app.post<{ Params: CharacterParams; Body: { targetCharacterId: string } }>(
+    '/v1/characters/:characterId/pvp/attack',
+    { schema: { params: characterParams, body: pvpAttackBody } },
+    async (request, reply) => {
+      const session = await requireSession(deps.accounts, request, reply);
+      if (!session) return reply;
+      const result = await attackCharacter(
+        { uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, rng: deps.game.rng, combat: deps.combat, spawn: deps.template.spawn },
+        { playerId: session.playerId, characterId: request.params.characterId, targetCharacterId: request.body.targetCharacterId },
+      );
+      if (!result.ok) return denied(reply, result.reason);
+      const { ok: _ok, ...body } = result;
+      return reply.send(body);
+    },
+  );
 }
 
 /** Cotações locais de mercados regionais (spec 023 FR-004, SC-002): só responde com o personagem no local. */
