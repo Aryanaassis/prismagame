@@ -72,8 +72,9 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
 - **Mundo ao vivo** (banco `prismma_live`):
-  - banco atual rodando com `geo-v5-plates` (para ativar `geo-v6-lakes` no banco ao vivo, rodar `regenerate-world` quando o PO desejar);
-  - nascimento em (20, 16); Mercador da Orla em (20, 18); Mercador da Serra em (70, 18).
+  - gerador `geo-v6-lakes` ativo (2.310.122 hexes, 31 biomas de superfície incluindo `LAKE`);
+  - nascimento em (20, 16); Mercador da Orla em (20, 18); Mercador da Serra em (70, 18);
+  - conta de teste fixa para a janela visível: `viajante@prismma.local` / `SenhaTeste123!` (personagem `Viajante`), preservada entre reinícios e regenerações do mundo.
 
 | Spec | Estado |
 |---|---|
@@ -101,7 +102,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | 9 | ~~II-5: Dívida declarada do cliente (tipagem 64 → 0, remover `firebase`/`genkit`)~~ ✅ | 7.2 |
 | 10 | ~~II-6: Spec 026 — Lagos como bioma (`LAKE`, `geo-v6-lakes`)~~ ✅ | 7.2 |
 | 11 | ~~II-3: Spec 027 — Transporte (montarias e veículos sem teleporte)~~ ✅ | 7.2 |
-| 12 em diante | **Próximo:** Aguardar decisão do PO sobre PvP/guerra (Fase III) ou mercado de ordens entre jogadores (II-2) | **7** |
+| 12 | ~~II-7, II-8, II-10 (parte do agente): relatório de prontidão e script `reset-characters.ts`~~ ✅ | 7.2 |
+| 13 em diante | **Portão II → III:** aguarda revisão do PO (II-7 a II-10) ou abertura da Fase III (7.3) | **7** |
 
 **Fim de cada tarefa:**
 1. Marque o `[x]` em `.specify/specs/022-clas-alianca/tasks.md`.

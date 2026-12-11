@@ -472,3 +472,10 @@
 - Conteúdo `server/content/alpha.json`: `pack-mule` (Mula de Carga, `0.9×`, +50 kg), `riding-horse` (Cavalo de Montaria, `0.6×`, +20 kg) e `wooden-cart` (Carroça de Madeira, `0.85×`, +120 kg) à venda no `Mercador da Orla` e `Mercador da Serra`.
 - Integrado em `start-move.ts` (tempo do passo), `trade.ts` / `resolve-job.ts` (capacidade de carga na compra), `character-routes.ts` e `runtime.ts`.
 - Evidência: `transport.test.ts` (7/7, incluindo SC-001: 100 kg recusados a pé e aceitos com Carroça viajando mais rápido), `server/npm run build` OK, Gauntlet PASS (0 regressões), `validate.mjs` PASS (269 `.md`).
+
+
+## 2026-12-10 — Mundo ao vivo em `geo-v6-lakes` e entregáveis finais da Fase II (II-7, II-8, II-10)
+
+- Mundo ao vivo (`prismma_live`) regenerado para `geo-v6-lakes` (2.310.122 hexes, 0 personagens deslocados); servidor reiniciado na porta `8080` e janela visível mantida logada na conta de teste fixa `viajante@prismma.local` (`Viajante`).
+- **II-7 e II-8:** criado `server/scripts/phase2-balance-report.mjs` e gerado `.specify/wiki/phase2-readiness-report.md` (0 violações de conteúdo, 100% receitas/criaturas alcançáveis, tabela de transporte e arbitragem regional, conservação de moeda íntegra com diferença 0).
+- **II-10:** criado CLI operacional `server/src/main/reset-characters.ts` (`--confirm --operator [--dry-run]`) com testes unitários (`reset-characters.test.ts`), pronto para quando o PO autorizar o wipe de encerramento da Fase II.
