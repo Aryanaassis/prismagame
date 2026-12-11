@@ -2,6 +2,7 @@
  * Moeda e mercador (spec 020; Manifesto IV Art. 3): a moeda nasce da venda de troféus a um NPC (fonte) e some na compra
  * e na taxa de 5% sobre toda transação (sumidouros). Todo saldo muda por lançamento com fonte e destino (DEC-48).
  */
+import type { CommodityDef } from './commodities';
 import { type InventoryStack, pickInputs } from './craft';
 import { type Axial, hexDistance } from './hex';
 
@@ -25,6 +26,10 @@ export interface Merchant {
   readonly at: Axial;
   readonly buys: readonly MerchantBuy[];
   readonly sells: readonly MerchantSell[];
+  /** Biomas locais da província do mercado (spec 023). */
+  readonly localBiomes?: readonly string[];
+  /** Imposto de importação ajustável pelo prefeito (spec 023 Q4, DEC-89). */
+  readonly importTaxRate?: number;
 }
 
 export interface EconomyRules {
@@ -34,6 +39,8 @@ export interface EconomyRules {
   /** Período do estoque: o que se vendeu num período não conta no seguinte. */
   readonly restockMs: number;
   readonly merchants: readonly Merchant[];
+  /** Commodities regionais por bioma (spec 023, DEC-89). */
+  readonly commodities?: readonly CommodityDef[];
 }
 
 export type TradeSide = 'sell' | 'buy';

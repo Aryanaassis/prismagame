@@ -125,6 +125,78 @@
       "name": "Minério de Cobre",
       "type": "RESOURCE",
       "weightGrams": 1500
+    },
+    {
+      "id": "iron-ore",
+      "name": "Minério de Ferro",
+      "type": "RESOURCE",
+      "weightGrams": 1500
+    },
+    {
+      "id": "hardwood",
+      "name": "Madeira de Lei",
+      "type": "RESOURCE",
+      "weightGrams": 1200
+    },
+    {
+      "id": "obsidian-shard",
+      "name": "Lasca de Obsidiana",
+      "type": "RESOURCE",
+      "weightGrams": 900
+    },
+    {
+      "id": "fine-flint",
+      "name": "Sílex Fino",
+      "type": "RESOURCE",
+      "weightGrams": 800
+    },
+    {
+      "id": "thick-hide",
+      "name": "Couro Grosso",
+      "type": "RESOURCE",
+      "weightGrams": 1100
+    },
+    {
+      "id": "fine-silk",
+      "name": "Seda Fina",
+      "type": "RESOURCE",
+      "weightGrams": 300
+    },
+    {
+      "id": "highland-wool",
+      "name": "Lã das Colinas",
+      "type": "RESOURCE",
+      "weightGrams": 600
+    },
+    {
+      "id": "swamp-amber",
+      "name": "Âmbar do Pântano",
+      "type": "RESOURCE",
+      "weightGrams": 400
+    },
+    {
+      "id": "frost-herb",
+      "name": "Erva Glacial",
+      "type": "RESOURCE",
+      "weightGrams": 200
+    },
+    {
+      "id": "desert-resin",
+      "name": "Resina do Deserto",
+      "type": "RESOURCE",
+      "weightGrams": 350
+    },
+    {
+      "id": "sea-salt",
+      "name": "Sal Marinho",
+      "type": "RESOURCE",
+      "weightGrams": 500
+    },
+    {
+      "id": "spices",
+      "name": "Especiarias",
+      "type": "RESOURCE",
+      "weightGrams": 250
     }
   ],
   "resources": [
@@ -1469,6 +1541,11 @@
           "q": 20,
           "r": 18
         },
+        "localBiomes": [
+          "FOREST",
+          "PLAINS"
+        ],
+        "importTaxRate": 0,
         "buys": [
           {
             "itemId": "boar-hide",
@@ -1509,7 +1586,56 @@
             "stock": 1
           }
         ]
+      },
+      {
+        "id": "mercador-da-serra",
+        "name": "Mercador da Serra",
+        "at": {
+          "q": 70,
+          "r": 18
+        },
+        "localBiomes": [
+          "MOUNTAIN",
+          "HILLS"
+        ],
+        "importTaxRate": 0.05,
+        "buys": [
+          {
+            "itemId": "hardwood",
+            "price": 24
+          },
+          {
+            "itemId": "sea-salt",
+            "price": 18
+          }
+        ],
+        "sells": [
+          {
+            "itemId": "iron-ore",
+            "price": 22,
+            "stock": 10
+          },
+          {
+            "itemId": "highland-wool",
+            "price": 15,
+            "stock": 10
+          }
+        ]
       }
+    ],
+    "commodities": [
+      { "id": "iron-ore", "name": "Minério de Ferro", "category": "WEAPONS", "originBiomes": ["MOUNTAIN", "HILLS", "CANYON"], "basePrice": 22, "rarity": 0.45 },
+      { "id": "hardwood", "name": "Madeira de Lei", "category": "TOOLS", "originBiomes": ["FOREST", "JUNGLE", "TAIGA"], "basePrice": 14, "rarity": 0.65 },
+      { "id": "obsidian-shard", "name": "Lasca de Obsidiana", "category": "WEAPONS", "originBiomes": ["VOLCANIC", "OBSIDIAN_FIELDS", "ASHLANDS"], "basePrice": 30, "rarity": 0.25 },
+      { "id": "fine-flint", "name": "Sílex Fino", "category": "TOOLS", "originBiomes": ["STEPPE", "PLAINS", "MESA"], "basePrice": 12, "rarity": 0.7 },
+      { "id": "thick-hide", "name": "Couro Grosso", "category": "ARMOR", "originBiomes": ["TUNDRA", "TAIGA"], "basePrice": 18, "rarity": 0.5 },
+      { "id": "fine-silk", "name": "Seda Fina", "category": "ARMOR", "originBiomes": ["FOREST", "SWAMP", "MANGROVE"], "basePrice": 25, "rarity": 0.4 },
+      { "id": "highland-wool", "name": "Lã das Colinas", "category": "ARMOR", "originBiomes": ["HILLS", "SAVANNA"], "basePrice": 15, "rarity": 0.6 },
+      { "id": "swamp-amber", "name": "Âmbar do Pântano", "category": "POTIONS", "originBiomes": ["SWAMP", "MANGROVE", "MUSHROOM_FOREST"], "basePrice": 24, "rarity": 0.35 },
+      { "id": "frost-herb", "name": "Erva Glacial", "category": "POTIONS", "originBiomes": ["GLACIER", "TUNDRA"], "basePrice": 20, "rarity": 0.4 },
+      { "id": "desert-resin", "name": "Resina do Deserto", "category": "POTIONS", "originBiomes": ["DESERT", "WASTELAND", "BADLANDS"], "basePrice": 22, "rarity": 0.4 },
+      { "id": "sea-salt", "name": "Sal Marinho", "category": "FOOD", "originBiomes": ["ARCHIPELAGO", "RIVER", "MANGROVE"], "basePrice": 10, "rarity": 0.7 },
+      { "id": "spices", "name": "Especiarias", "category": "FOOD", "originBiomes": ["DESERT", "SAVANNA", "JUNGLE"], "basePrice": 26, "rarity": 0.35 }
     ]
   }
 }

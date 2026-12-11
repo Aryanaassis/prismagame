@@ -255,3 +255,10 @@ export const skillParams = {
   required: ['characterId', 'skillId'],
   properties: { characterId: ID, skillId: ID },
 } as const;
+
+export const marketParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['characterId', 'merchantId'],
+  properties: { characterId: ID, merchantId: ID },
+} as const;

@@ -1,4 +1,5 @@
 import { startTrade } from '../../application/trade';
+import { viewMarketQuotes } from '../../application/markets';
 import type { EconomyRules, TradeRequest } from '../../domain/trade';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
@@ -26,7 +27,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, prospectBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { buildBody, characterParams, craftBody, createCharacterBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -279,6 +280,18 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(204).send();
     },
   );
+  registerMarketRoutes(app, deps);
+}
+
+/** Cotações locais de mercados regionais (spec 023 FR-004, SC-002): só responde com o personagem no local. */
+function registerMarketRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  app.get<{ Params: { characterId: string; merchantId: string } }>('/v1/characters/:characterId/markets/:merchantId', { schema: { params: marketParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await viewMarketQuotes(deps.queries, deps.economy, { playerId: session.playerId, characterId: request.params.characterId, merchantId: request.params.merchantId });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.send(result.market);
+  });
 }
 
 /** Sem regras de portal: nenhuma célula tem lugar. */

@@ -624,6 +624,13 @@
       "title": "Moeda de desenvolvimento por CLI do operador (grant-coins.ts)",
       "choice": "Comando operacional server/src/main/grant-coins.ts (fora da API HTTP, exige --confirm e --operator) que credita moedas pelo livro-razao com motivo DEV_GRANT (migracao 029) e registra na trilha de auditoria.",
       "rationale": "Destrava a prova ao vivo dos clas em contas de teste sem quebrar a conservacao da moeda (DEC-48) e sem tocar na conta do PO. Provisoria sob DEC-65."
+    },
+    {
+      "id": "DEC-89",
+      "date": "2026-12-10",
+      "title": "Commodities regionais por bioma, mercado local de jogadores e imposto de importacao (respostas do PO a spec 023)",
+      "choice": "1) Q2: 12 commodities especificas por bioma ligadas as atividades centrais do jogo (armas, ferramentas, armaduras, pocoes e comidas): ferro, madeira de lei, obsidiana, silex, couro grosso, seda fina, la das colinas, ambar do pantano, erva glacial, resina do deserto, sal marinho e especiarias. 2) Q3: o mercado de jogadores (ordens de compra e venda) tambem e local por povoado. 3) Q4: cidades e reinos cobram imposto de importacao ajustavel pelo prefeito.",
+      "rationale": "Respostas explicitas do PO em 2026-12-10 as perguntas Q2, Q3 e Q4 da spec 023."
     }
   ]
 }

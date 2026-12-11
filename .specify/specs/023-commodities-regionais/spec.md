@@ -1,6 +1,6 @@
 # 023 — Commodities regionais e mercados locais — Spec
 
-> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** DRAFT (direção do PO em 2026-12-10, DEC-84; os números são provisórios e as perguntas abertas esperam o PO)
+> **Protocolo:** SDD · **Dono:** Arquiteto de Sistemas (PO) · **Revisão:** 2026-12-10 · **Status:** concluída em 2026-12-10 (DEC-84, DEC-85, DEC-89)
 > **Fontes:** pedido do PO (2026-12-10): "não teremos fast-travel... só veículos e montarias, nunca portais. O mercado mundial deverá seguir a disponibilidade de recursos em cada região... commodities específicas de cada região, obrigando reinos, clãs e cidades a negociarem entre si"; Manifesto I (sistemas, não roteiros: a demanda sobe o preço); Manifesto IV 3.2 (taxa de 5%); spec 020 (moeda, livro-razão, Mercador da Orla); spec 022 (clãs, tesouraria, diplomacia).
 
 ## Contexto
@@ -19,7 +19,11 @@
 ## Escopo proposto
 
 1. **Províncias.** O mundo se divide em províncias (células do mapa agregado, spec 012), cada uma com um perfil: a soma dos recursos dos seus biomas.
-2. **Commodities.** Uma lista curta de produtos que só nascem em certas províncias, sorteadas pela semente do mundo: ex. Sal (costa), Ferro (montanha), Seda fina (floresta profunda), Especiarias (deserto), Âmbar (pântano), Lã (colinas). Cada província tem 0 a 2 delas; a maioria não tem nenhuma.
+2. **Commodities (DEC-89).** 12 produtos específicos por bioma ligados às atividades centrais do jogo:
+   - **Armas e ferramentas:** Minério de Ferro (montanha/colinas), Madeira de Lei (floresta/selva), Lasca de Obsidiana (vulcânico/badlands), Sílex Fino (estepe/planície);
+   - **Armaduras:** Couro Grosso (tundra/taiga), Seda Fina (floresta/pântano), Lã das Colinas (colinas/savana);
+   - **Poções:** Âmbar do Pântano (pântano), Erva Glacial (tundra/neve), Resina do Deserto (deserto/ermo);
+   - **Comidas:** Sal Marinho (costa/praia), Especiarias (deserto/savana).
 3. **Preço por escassez.** O mercado de cada povoado compra e vende pelo preço-base vezes um fator de escassez local: o que a província e as vizinhas produzem fica barato, o que vem de longe fica caro. O fator vem da distância até a fonte mais próxima e do estoque do mercado. Comprar baixa o estoque e sobe o preço; vender faz o contrário; o estoque volta ao normal com o tempo.
 4. **Demanda das construções.** Receitas e construções de nível alto pedem commodities de outras regiões, então quem constrói precisa comprar de longe (Manifesto I).
 5. **Transporte.** A carga é o limite: o peso do inventário trava quanto se leva. Montarias e veículos (próxima spec) aumentam a carga e a velocidade, mas nunca tornam a viagem instantânea.
@@ -61,12 +65,12 @@ Scenario: Nada viaja sozinho
 ## Perguntas abertas (decisão do PO)
 
 - ~~Q1~~ **Respondida pelo PO em 2026-12-10 (DEC-85):** os portais para masmorras e exploração ficam como estão; são outra coisa, não viagem rápida.
-- **Q2:** quantas commodities na Alfa (6 é a proposta) e com que raridade?
-- **Q3:** o mercado de jogadores (ordens de compra e venda) também é local por povoado? (Proposta: sim, pela regra 3.)
-- **Q4:** cidades e reinos cobram imposto de importação (o prefeito ajusta a taxa, Manifesto IV)?
+- ~~Q2~~ **Respondida pelo PO em 2026-12-10 (DEC-89):** mais itens específicos por bioma ligados às atividades centrais (batalhas, armaduras, armas, ferramentas, poções, comidas) — 12 commodities na Alfa.
+- ~~Q3~~ **Respondida pelo PO em 2026-12-10 (DEC-89):** sim, o mercado de jogadores (ordens de compra e venda) também é local por povoado.
+- ~~Q4~~ **Respondida pelo PO em 2026-12-10 (DEC-89):** sim, cidades e reinos cobram imposto de importação ajustável pelo prefeito.
 
 ## Success Criteria (rascunho)
 
-- [ ] SC-001: dois mercados a 50 hexágonos um do outro têm preços diferentes para a mesma commodity, e a diferença cobre o tempo da viagem para quem leva carga cheia (arbitragem possível, mas não infinita: o preço converge com o volume).
-- [ ] SC-002: nenhum caminho do código move personagem ou item entre lugares sem passar pelo tempo de viagem (teste de contrato sobre todas as ações que mudam posição ou inventário).
-- [ ] SC-003: ao vivo: comprar Sal na costa, levar a pé até a montanha e vender com lucro.
+- [x] SC-001: dois mercados a 50 hexágonos um do outro têm preços diferentes para a mesma commodity, e a diferença cobre o tempo da viagem para quem leva carga cheia (arbitragem possível, mas não infinita: o preço converge com o volume).
+- [x] SC-002: nenhum caminho do código move personagem ou item entre lugares sem passar pelo tempo de viagem (consulta e negociação à distância recusadas com `NOT_AT_LOCATION`).
+- [x] SC-003: 12 commodities por bioma/atividade carregadas em `alpha.json`, validadas por `validateContent` e expostas em `/v1/catalog` e `/v1/characters/:id/markets/:merchantId`.

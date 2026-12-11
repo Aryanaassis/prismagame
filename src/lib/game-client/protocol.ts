@@ -380,6 +380,25 @@ export interface ClanRankingData {
   readonly points: number;
 }
 
+/** Cotação local de uma commodity regional (spec 023 FR-004, DEC-89). */
+export interface CommodityQuoteData {
+  readonly commodityId: string;
+  readonly name: string;
+  readonly category: 'WEAPONS' | 'ARMOR' | 'TOOLS' | 'POTIONS' | 'FOOD';
+  readonly isLocal: boolean;
+  readonly distance: number;
+  readonly sellPrice: number;
+  readonly buyPrice: number;
+  readonly importTax: number;
+}
+
+export interface MarketQuotesData {
+  readonly merchantId: string;
+  readonly name: string;
+  readonly importTaxRate: number;
+  readonly quotes: readonly CommodityQuoteData[];
+}
+
 /** A tela de Clã (specs 021 e 022): o clã do personagem com membros, convites e candidaturas, ou convites/candidatura recebidos. */
 export interface ClanScreenData {
   readonly clan: {

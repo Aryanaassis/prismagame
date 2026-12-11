@@ -52,6 +52,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     listClans: jest.fn(() => ok({ clans: [], total: 0 })),
     clanRankings: jest.fn(() => ok({ entries: [], total: 0 })),
     characterRankings: jest.fn(() => ok({ entries: [], total: 0 })),
+    marketQuotes: jest.fn(() => ok({ merchantId: 'mercador', name: 'Mercador', importTaxRate: 0, quotes: [] })),
     enterDungeon: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     leaveDungeon: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     hunts: jest.fn(() => ok({ biome: 'FOREST', creatures: [] })),

@@ -442,3 +442,9 @@
 - Orçamentos por rota definidos em `server/load-budgets.json`, carga em degraus em `server/scripts/load.mjs` e resumo de perfil em `server/scripts/cpu-summary.mjs`.
 - Medido no PostgreSQL 16.6 nativo (`serve-measure.mjs`): 100 jogadores (124,8 req/s, HTTP p95 1.188 ms), 200 (229,2 req/s, p95 1.424 ms), 400 (134,0 req/s, p95 9.111 ms). Pico de memória (incluindo carga inicial do mundo): RSS 825,3 MB, Heap 273,1 MB.
 - Diagnóstico (DEC-79): Node ficou **79,8% ocioso** (event loop p95 13,9 ms); o gargalo é contenção do pool PG (espera p95 1.381 ms em 20 conexões) e `GET viewport` (p95 1.840 → 9.765 ms, com 2 consultas paralelas e sem índice espacial em `characters`). Tabela completa e top 10 funções em `.specify/specs/019-carga-realista/spec.md`.
+
+## 2026-12-10 — Spec 023 concluída: commodities regionais e mercados locais (DEC-89)
+
+- Respostas do PO registradas em `DEC-89`: 12 commodities específicas por bioma ligadas a armas, ferramentas, armaduras, poções e comidas; mercado de jogadores local por povoado; imposto de importação ajustável pelo prefeito.
+- Domínio puro `server/src/domain/commodities.ts` (escassez por distância, reação ao volume com decaimento temporal, imposto de importação e validação FR-002); SC-001 provado (arbitragem positiva a 50 hexágonos que converge com o volume).
+- Conteúdo `alpha.json` ampliado com as 12 commodities e o `Mercador da Serra` (50 hexes da Orla); rota `GET /v1/characters/:id/markets/:merchantId` exige presença no local (`NOT_AT_LOCATION`, SC-002); cliente `protocol.ts` e `api.ts` atualizados. Portões verdes (`tsc`, Gauntlet PASS, ratchet 64/64).

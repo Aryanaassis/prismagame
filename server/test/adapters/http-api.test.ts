@@ -15,7 +15,13 @@ const ECONOMY = {
   feeRate: 0.05,
   tradeMs: 2_000,
   restockMs: 3_600_000,
-  merchants: [{ id: 'mercador', name: 'Mercador', at: { q: 1, r: 0 }, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] }],
+  merchants: [
+    { id: 'mercador', name: 'Mercador', at: { q: 1, r: 0 }, localBiomes: ['FOREST'], importTaxRate: 0, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] },
+    { id: 'serra', name: 'Mercador da Serra', at: { q: 51, r: 0 }, localBiomes: ['MOUNTAIN'], importTaxRate: 0.1, buys: [], sells: [] },
+  ],
+  commodities: [
+    { id: 'wood', name: 'Madeira de Lei', category: 'TOOLS' as const, originBiomes: ['FOREST'], basePrice: 14, rarity: 0.6 },
+  ],
 };
 const apps: FastifyInstance[] = [];
 afterAll(async () => {
@@ -732,6 +738,13 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     // sem sessão → 401
     expect((await request(app, { method: 'GET', url: '/v1/clans' })).statusCode).toBe(401);
     expect((await request(app, { method: 'GET', url: `/v1/clans/${clanId}` })).statusCode).toBe(401);
+    // spec 023 (SC-002): cotação local funciona junto ao mercador e recusa à distância (NOT_AT_LOCATION)
+    const localQ = await request(app, { method: 'GET', url: `/v1/characters/${ana}/markets/mercador`, headers: a });
+    expect(localQ.statusCode).toBe(200);
+    expect(localQ.json().quotes).toMatchObject([{ commodityId: 'wood', isLocal: true, importTax: 0 }]);
+    const farQ = await request(app, { method: 'GET', url: `/v1/characters/${ana}/markets/serra`, headers: a });
+    expect([farQ.statusCode, farQ.json()]).toEqual([422, { error: 'NOT_AT_LOCATION' }]);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${ana}/markets/mercador` })).statusCode).toBe(401);
   });
 
   it('mapa agregado (spec 012 FR-003): escala válida, só o dono', async () => {

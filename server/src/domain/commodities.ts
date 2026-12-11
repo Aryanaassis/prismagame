@@ -1,0 +1,118 @@
+/**
+ * Commodities regionais e preço por escassez (spec 023; DEC-84, DEC-89):
+ * cada bioma produz itens ligados às atividades centrais do jogo (armas, ferramentas, armaduras, poções e comidas).
+ * O preço de um mercado local depende da distância até a fonte mais próxima, do volume recente e do imposto de importação.
+ */
+import { type Axial, hexDistance } from './hex';
+
+export type CommodityCategory = 'WEAPONS' | 'ARMOR' | 'TOOLS' | 'POTIONS' | 'FOOD';
+
+export interface CommodityDef {
+  readonly id: string;
+  readonly name: string;
+  readonly category: CommodityCategory;
+  /** Biomas onde esta commodity nasce (pelo menos 1). */
+  readonly originBiomes: readonly string[];
+  /** Preço-base em moedas antes da escassez local e do volume. */
+  readonly basePrice: number;
+  /** Raridade em (0, 1]: menor = mais rara. */
+  readonly rarity: number;
+}
+
+export interface RegionalMarket {
+  readonly id: string;
+  readonly name: string;
+  readonly at: Axial;
+  /** Biomas presentes na província do mercado (commodities deles são locais). */
+  readonly localBiomes: readonly string[];
+  /** Imposto de importação em [0, 0.5] cobrado sobre itens importados (Q4, DEC-89). */
+  readonly importTaxRate: number;
+}
+
+export interface CommodityQuote {
+  readonly commodityId: string;
+  readonly name: string;
+  readonly category: CommodityCategory;
+  readonly isLocal: boolean;
+  readonly distance: number;
+  /** Quanto o mercado paga ao comprar do jogador (antes da taxa geral de 5%). */
+  readonly sellPrice: number;
+  /** Quanto o mercado cobra ao vender ao jogador (antes da taxa geral de 5%). */
+  readonly buyPrice: number;
+  /** Imposto de importação incluído no preço de venda do mercado (0 para itens locais). */
+  readonly importTax: number;
+}
+
+const LOCAL_FACTOR = 0.85;
+const DISTANCE_DIVISOR = 40;
+const MAX_DISTANCE_BONUS = 1.5;
+const VOLUME_STEP = 0.015;
+const SPREAD = 0.12;
+
+/** Fator de escassez geográfica: 0,85 no bioma de origem; cresce com a distância até a fonte mais próxima. */
+export function scarcityFactor(distance: number): number {
+  if (distance <= 0) return LOCAL_FACTOR;
+  return 1 + Math.min(MAX_DISTANCE_BONUS, distance / DISTANCE_DIVISOR);
+}
+
+/**
+ * Fator de volume: `netVolume > 0` (muitas vendas ao mercado) derruba o preço; `netVolume < 0` (muitas compras) sobe.
+ * Decai exponencialmente no tempo até voltar a 1.
+ */
+export function volumeFactor(netVolume: number): number {
+  return Math.max(0.5, Math.min(2.0, 1 - netVolume * VOLUME_STEP));
+}
+
+/** Volume residual após `elapsedMs` (meia-vida de 1 hora por padrão). */
+export function decayedVolume(netVolume: number, elapsedMs: number, halfLifeMs = 3_600_000): number {
+  if (netVolume === 0 || elapsedMs <= 0) return netVolume;
+  return netVolume * Math.pow(0.5, elapsedMs / halfLifeMs);
+}
+
+/** Menor distância em hexágonos entre `at` e qualquer mercado/fonte que tenha um dos biomas de origem (0 se local). */
+export function distanceToOrigin(def: CommodityDef, market: RegionalMarket, allMarkets: readonly RegionalMarket[]): number {
+  if (def.originBiomes.some((b) => market.localBiomes.includes(b))) return 0;
+  let best = 50;
+  for (const other of allMarkets) {
+    if (other.id === market.id) continue;
+    if (def.originBiomes.some((b) => other.localBiomes.includes(b))) {
+      best = Math.min(best, hexDistance(market.at, other.at));
+    }
+  }
+  return best;
+}
+
+/** Cotação de uma commodity num mercado: sempre `sellPrice < buyPrice` (sem laço degenerado no mesmo mercado). */
+export function quoteCommodity(def: CommodityDef, market: RegionalMarket, distance: number, netVolume = 0): CommodityQuote {
+  const isLocal = distance <= 0;
+  const mid = Math.max(2, Math.round(def.basePrice * scarcityFactor(distance) * volumeFactor(netVolume)));
+  const sellPrice = Math.max(1, Math.floor(mid * (1 - SPREAD)));
+  const rawBuy = Math.max(sellPrice + 1, Math.ceil(mid * (1 + SPREAD)));
+  const importTax = isLocal ? 0 : Math.floor(rawBuy * market.importTaxRate);
+  return {
+    commodityId: def.id,
+    name: def.name,
+    category: def.category,
+    isLocal,
+    distance: Math.max(0, distance),
+    sellPrice,
+    buyPrice: rawBuy + importTax,
+    importTax,
+  };
+}
+
+/** FR-002: valida referências de item e biomas de origem das commodities do conteúdo. */
+export function commodityErrors(commodities: readonly CommodityDef[], items: ReadonlySet<string>, biomes: ReadonlySet<string>): string[] {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const c of commodities) {
+    if (seen.has(c.id)) errors.push(`commodity ${c.id}: id repetido`);
+    seen.add(c.id);
+    if (!items.has(c.id)) errors.push(`commodity ${c.id}: item inexistente`);
+    if (c.originBiomes.length === 0) errors.push(`commodity ${c.id}: sem bioma de origem`);
+    for (const b of c.originBiomes) if (!biomes.has(b)) errors.push(`commodity ${c.id}: bioma desconhecido ${b}`);
+    if (!(Number.isInteger(c.basePrice) && c.basePrice > 0)) errors.push(`commodity ${c.id}: basePrice inválido`);
+    if (!(c.rarity > 0 && c.rarity <= 1)) errors.push(`commodity ${c.id}: rarity fora de (0, 1]`);
+  }
+  return errors;
+}
