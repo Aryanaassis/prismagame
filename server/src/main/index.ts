@@ -11,6 +11,7 @@ import { PRODUCTION_SCRYPT, scryptHasher } from '../adapters/crypto/scrypt-hashe
 import { sessionTokens } from '../adapters/crypto/session-tokens';
 import { loadContent } from '../adapters/postgres/content-loader';
 import { migrate } from '../adapters/postgres/migrate';
+import { CachedIdentityUnitOfWork } from '../adapters/cache/cached-identity';
 import { PgIdentityUnitOfWork } from '../adapters/postgres/pg-identity-store';
 import { PgAdminUnitOfWork } from '../adapters/postgres/pg-admin-store';
 import { PgGameQueries } from '../adapters/postgres/pg-game-queries';
@@ -33,7 +34,7 @@ async function main(): Promise<void> {
   const clock: Clock = { now: () => Date.now() };
   const ids: IdGenerator = { newId: () => randomUUID() };
 
-  const pool = new Pool({ connectionString: config.databaseUrl, max: 20 });
+  const pool = new Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
   const db = pgDatabase(pool);
   await migrate(db);
   const content = readContent();
@@ -46,7 +47,7 @@ async function main(): Promise<void> {
     uow: new PgUnitOfWork(db),
     queries: new PgGameQueries(db),
     admin: new PgAdminUnitOfWork(db),
-    accounts: { identity: new PgIdentityUnitOfWork(db), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
+    accounts: { identity: new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: config.sessionCacheTtlMs }), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
     clock,
     ids,
     rng: cryptoRng,

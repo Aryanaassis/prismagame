@@ -18,6 +18,10 @@ export interface AppConfig {
   readonly outboxIntervalMs: number;
   /** Processo de renascimento dos objetos (spec 010 FR-003; DEC-68 Q6). */
   readonly regrowIntervalMs: number;
+  /** Tamanho máximo do pool PostgreSQL (spec 037 FR-003). */
+  readonly pgPoolMax: number;
+  /** TTL do cache de sessões em memória; 0 desliga (spec 037 FR-001/003). */
+  readonly sessionCacheTtlMs: number;
 }
 
 export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; errors: string[] };
@@ -62,6 +66,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): ConfigResult {
     reconcileIntervalMs: intVar(env, 'RECONCILE_INTERVAL_MS', 2_000, errors),
     outboxIntervalMs: intVar(env, 'OUTBOX_INTERVAL_MS', 200, errors),
     regrowIntervalMs: intVar(env, 'REGROW_INTERVAL_MS', 10_000, errors),
+    pgPoolMax: intVar(env, 'PG_POOL_MAX', 20, errors, 1, 200),
+    sessionCacheTtlMs: intVar(env, 'SESSION_CACHE_TTL_MS', 5_000, errors, 0, 60_000),
   };
   return errors.length > 0 ? { ok: false, errors } : { ok: true, config };
 }

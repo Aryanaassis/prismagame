@@ -1,5 +1,5 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
-import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView } from '../../application/ports';
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView, ViewportSnapshot } from '../../application/ports';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
@@ -143,5 +143,15 @@ export class MemoryGameQueries implements GameQueries {
         const at = regrowing[key]?.at;
         return { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources }, ...(at === undefined ? {} : { regrowsAt: at }) };
       });
+  }
+
+  async viewportSnapshot(characterId: string, radius: number): Promise<ViewportSnapshot | null> {
+    const ch = this.read().characters[characterId];
+    if (!ch) return null;
+    const [tiles, characters] = await Promise.all([
+      this.tilesInRadius(ch.position, radius, ch.level),
+      this.charactersInRadius(characterId, ch.position, radius, ch.level),
+    ]);
+    return { playerId: ch.playerId, position: ch.position, level: ch.level, tiles, characters };
   }
 }

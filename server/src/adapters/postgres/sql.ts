@@ -8,7 +8,8 @@ export interface SqlResult<Row> {
 }
 
 export interface SqlTx {
-  query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<SqlResult<Row>>;
+  /** `name` opcional ativa prepared statement no driver `pg` (spec 037), evitando replanejamento a cada chamada. */
+  query<Row = Record<string, unknown>>(text: string, params?: unknown[], name?: string): Promise<SqlResult<Row>>;
 }
 
 export interface SqlDatabase {
@@ -26,14 +27,22 @@ export function readOnly<T>(db: SqlDatabase, work: (tx: SqlTx) => Promise<T>): P
   return db.read ? db.read(work) : db.transaction(work);
 }
 
+function makeTx(runner: { query(q: unknown, values?: unknown[]): Promise<unknown> }): SqlTx {
+  return {
+    query: (text, params, name) =>
+      (name ? runner.query({ name, text, ...(params ? { values: params } : {}) }) : runner.query(text, params)) as never,
+  };
+}
+
 /** Adapta um Pool do `pg`: uma conexão dedicada por transação, BEGIN/COMMIT/ROLLBACK explícitos. */
 export function pgDatabase(pool: Pool): SqlDatabase {
+  const poolTx = makeTx(pool);
   return {
     async transaction<T>(work: (tx: SqlTx) => Promise<T>): Promise<T> {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const result = await work({ query: (text, params) => client.query(text, params) as never });
+        const result = await work(makeTx(client));
         await client.query('COMMIT');
         return result;
       } catch (error) {
@@ -44,7 +53,7 @@ export function pgDatabase(pool: Pool): SqlDatabase {
       }
     },
     read<T>(work: (tx: SqlTx) => Promise<T>): Promise<T> {
-      return work({ query: (text, params) => pool.query(text, params) as never });
+      return work(poolTx);
     },
   };
 }

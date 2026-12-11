@@ -167,12 +167,22 @@ function report(enrolled, target) {
   return violations.length === 0;
 }
 
+const ENROLL_BATCH = Math.max(1, Number(process.env.ENROLL_BATCH ?? 25));
+
+async function enrollAll(target) {
+  const players = [];
+  for (let i = 0; i < target; i += ENROLL_BATCH) {
+    const size = Math.min(ENROLL_BATCH, target - i);
+    const results = await Promise.allSettled(Array.from({ length: size }, (_, k) => enroll(i + k)));
+    for (const r of results) if (r.status === 'fulfilled') players.push(r.value);
+  }
+  return players;
+}
+
 let allOk = true;
 for (const target of STEPS) {
   stats = emptyStats();
-  const players = (await Promise.allSettled(Array.from({ length: target }, (_, i) => enroll(i))))
-    .filter((r) => r.status === 'fulfilled')
-    .map((r) => r.value);
+  const players = await enrollAll(target);
   const until = Date.now() + SECONDS * 1_000;
   await Promise.all(players.map((p) => play(p, until)));
   for (const p of players) p.ws.close();

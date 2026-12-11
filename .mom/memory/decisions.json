@@ -701,6 +701,13 @@
       "title": "Telas de Mundo no cliente: Cidades, Mercado P2P e Guerra (spec 036, Fase III-8)",
       "choice": "Integra Cidades/Prefeito e Mercado P2P como abas dentro da tela Social (Chat | Cidades | Mercado) e Guerra de Clas como aba dentro da tela de Cla, preservando a barra canonica de 5 icones e a regra de tela unica (DEC-55).",
       "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; torna 100% das mecanicas da Fase III (specs 031-033) operaveis pela interface visual."
+    },
+    {
+      "id": "DEC-100",
+      "date": "2026-12-11",
+      "title": "Escala do servidor em TypeScript: cache de sessao, viewport unificado e pool configuravel (spec 037, Fase III-9)",
+      "choice": "Executa o passo 2 da DEC-79 atacando diretamente a contencao do pool PostgreSQL medida na spec 019: cache limitado de sessoes com invalidacao imediata, consulta unica para GET /viewport, PG_POOL_MAX configuravel e inscricao em lotes no load.mjs.",
+      "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; ataca o gargalo real medido (espera no pool) mantendo Clean Architecture e medicao antes x depois (DEC-80)."
     }
   ]
 }

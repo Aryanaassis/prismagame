@@ -17,6 +17,7 @@ import { PRODUCTION_SCRYPT, scryptHasher } from '../dist/adapters/crypto/scrypt-
 import { sessionTokens } from '../dist/adapters/crypto/session-tokens.js';
 import { loadContent } from '../dist/adapters/postgres/content-loader.js';
 import { migrate } from '../dist/adapters/postgres/migrate.js';
+import { CachedIdentityUnitOfWork } from '../dist/adapters/cache/cached-identity.js';
 import { PgIdentityUnitOfWork } from '../dist/adapters/postgres/pg-identity-store.js';
 import { PgAdminUnitOfWork } from '../dist/adapters/postgres/pg-admin-store.js';
 import { PgGameQueries } from '../dist/adapters/postgres/pg-game-queries.js';
@@ -27,7 +28,8 @@ import { readContent, startRuntime } from '../dist/main/runtime.js';
 
 const clock = { now: () => Date.now() };
 const ids = { newId: () => randomUUID() };
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 20 });
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.PG_POOL_MAX ?? 20) });
+const sessionCacheTtlMs = Number(process.env.SESSION_CACHE_TTL_MS ?? 5_000);
 
 // Instrumentação do pool (spec 019): espera por conexão, comandos e duração de cada transação, e leituras avulsas.
 const pstats = { acquire: [], txMs: [], txQueries: [], reads: 0 };
@@ -93,7 +95,7 @@ const runtime = await startRuntime({
   uow: new PgUnitOfWork(db),
   queries: new PgGameQueries(db),
   admin: new PgAdminUnitOfWork(db),
-  accounts: { identity: new PgIdentityUnitOfWork(db), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
+  accounts: { identity: new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: sessionCacheTtlMs }), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
   clock,
   ids,
   rng: cryptoRng,

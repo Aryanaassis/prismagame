@@ -1,5 +1,6 @@
 /** GameQueries sobre PostgreSQL: leituras sem lock, numa transação curta (snapshot consistente). */
-import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView } from '../../application/ports';
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView, ViewportSnapshot } from '../../application/ports';
+import { type RelationKind, mapRelationOf } from '../../domain/clan';
 import type { CharacterSkill } from '../../domain/skills';
 import type { Axial } from '../../domain/hex';
 import type { Cell } from '../../domain/lod';
@@ -140,6 +141,7 @@ export class PgGameQueries implements GameQueries {
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
+        'get_char_view_v1',
       );
       const c = rows[0];
       if (!c) return null;
@@ -181,16 +183,111 @@ export class PgGameQueries implements GameQueries {
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius, level],
       );
-      return rows.map((r) => ({
-        coord: { q: r.q_coord, r: r.r_coord },
-        terrain: r.terrain_type,
-        object: r.object_id,
-        resources: r.resources,
-        ...(r.regrows_at === null ? {} : { regrowsAt: Number(r.regrows_at) }),
-      }));
+      return rows.map(toTileView);
+    });
+  }
+
+  viewportSnapshot(characterId: string, radius: number): Promise<ViewportSnapshot | null> {
+    return readOnly(this.db, async (tx) => {
+      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v1');
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        playerId: row.player_id,
+        position: { q: row.q_coord, r: row.r_coord },
+        level: row.level as Level,
+        tiles: row.tiles.map(toTileView),
+        characters: row.chars.map(toVisibleChar),
+      };
     });
   }
 }
+
+interface TileRow {
+  q_coord: number;
+  r_coord: number;
+  terrain_type: string;
+  object_id: string | null;
+  resources: Record<string, number>;
+  regrows_at: string | number | null;
+}
+
+interface CharSnapRow {
+  id: string;
+  char_name: string;
+  q_coord: number;
+  r_coord: number;
+  viewer_clan: string | null;
+  other_clan: string | null;
+  clan_tag: string | null;
+  rel_kind: RelationKind | null;
+}
+
+interface ViewportSnapshotRow {
+  player_id: string;
+  q_coord: number;
+  r_coord: number;
+  level: number;
+  tiles: TileRow[];
+  chars: CharSnapRow[];
+}
+
+const toTileView = (r: TileRow): TileView => ({
+  coord: { q: r.q_coord, r: r.r_coord },
+  terrain: r.terrain_type,
+  object: r.object_id,
+  resources: r.resources,
+  ...(r.regrows_at === null ? {} : { regrowsAt: Number(r.regrows_at) }),
+});
+
+const toVisibleChar = (r: CharSnapRow): VisibleCharacter => ({
+  characterId: r.id,
+  name: r.char_name,
+  position: { q: r.q_coord, r: r.r_coord },
+  clanTag: r.clan_tag,
+  relation: mapRelationOf(r.viewer_clan, r.other_clan, r.rel_kind),
+});
+
+const VIEWPORT_SNAPSHOT_SQL = `WITH me AS (
+  SELECT id, player_id, q_coord, r_coord, level FROM characters WHERE id = $1
+),
+viewer AS (
+  SELECT clan_id FROM clan_members WHERE character_id = $1
+),
+t AS (
+  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at
+    FROM me JOIN hex_tiles h ON h.level = me.level
+   WHERE h.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
+     AND h.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int
+     AND (abs(h.q_coord - me.q_coord) + abs(h.r_coord - me.r_coord) + abs(h.q_coord + h.r_coord - me.q_coord - me.r_coord)) <= 2 * $2::int
+   ORDER BY h.q_coord, h.r_coord
+),
+nearby AS (
+  SELECT ch.id, ch.char_name, ch.q_coord, ch.r_coord
+    FROM me JOIN characters ch ON ch.level = me.level AND ch.id <> me.id
+   WHERE ch.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
+     AND ch.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int
+     AND (abs(ch.q_coord - me.q_coord) + abs(ch.r_coord - me.r_coord) + abs(ch.q_coord + ch.r_coord - me.q_coord - me.r_coord)) <= 2 * $2::int
+   LIMIT 100
+),
+c AS (
+  SELECT ch.id, ch.char_name, ch.q_coord, ch.r_coord,
+         (SELECT clan_id FROM viewer) AS viewer_clan,
+         m.clan_id AS other_clan,
+         cl.tag AS clan_tag,
+         r.kind AS rel_kind
+    FROM nearby ch
+    LEFT JOIN clan_members m ON m.character_id = ch.id
+    LEFT JOIN clans cl ON cl.id = m.clan_id
+    LEFT JOIN clan_relations r ON r.status = 'ACTIVE'
+      AND ((r.clan_a = (SELECT clan_id FROM viewer) AND r.clan_b = m.clan_id)
+        OR (r.clan_b = (SELECT clan_id FROM viewer) AND r.clan_a = m.clan_id))
+   ORDER BY ch.char_name
+)
+SELECT me.player_id, me.q_coord, me.r_coord, me.level,
+       COALESCE((SELECT json_agg(t) FROM t), '[]'::json) AS tiles,
+       COALESCE((SELECT json_agg(c) FROM c), '[]'::json) AS chars
+  FROM me`;
 
 function toView(
   c: CharacterViewRow,

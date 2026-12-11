@@ -549,3 +549,8 @@
 - Painéis `CitiesPanel`, `P2pMarketPanel` e `WarPanel`; abas Chat | Cidades | Mercado no Social e aba Guerra no Clã (tela única, DEC-55).
 - Evidência: cliente Jest 37/37 suítes (270/270), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.
 
+## 2026-12-11 — Spec 037 concluída: Escala do Servidor (Fase III-9; DEC-100)
+
+- Implementado `CachedIdentityUnitOfWork` (teto 10.000 entradas, TTL configurável `SESSION_CACHE_TTL_MS`, invalidação imediata em logout/erase/setRole), `viewportSnapshot` unificado em 1 consulta SQL preparada com `LIMIT 100` antes das junções de clã, `PG_POOL_MAX` configurável e `ENROLL_BATCH` em `load.mjs`.
+- Medição antes × depois no PostgreSQL 16.6 nativo (2,31M hexes): 200 jog. 253 → 364 req/s (+44%), viewport p50 881 → 226 ms (3,9×), espera no pool p50 66 → 20 ms (3,2×); 400 jog. 134 → 313 req/s (2,3×), HTTP p95 9.111 → 2.816 ms (3,2×), 0 erros 5xx (antes 17), heap pico 273 → 120 MB (-56%).
+

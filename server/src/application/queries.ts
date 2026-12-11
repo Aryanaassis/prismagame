@@ -64,14 +64,29 @@ export async function viewport(
 ): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; characters: VisibleCharacter[]; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
-  const seen = await ownedCharacter(queries, input.playerId, input.characterId);
+  const base = await loadViewportBase(queries, input.playerId, input.characterId, radius);
+  if (!base.ok) return base;
+  if (!extra) return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters };
+  const portals = base.level === 0 ? await portalsNear(queries, extra.portals, base.center, radius, extra.now()) : [];
+  return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters, portals };
+}
+
+async function loadViewportBase(
+  queries: GameQueries,
+  playerId: string,
+  characterId: string,
+  radius: number,
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; tiles: TileView[]; characters: VisibleCharacter[] } | Denied> {
+  if (queries.viewportSnapshot) {
+    const snap = await queries.viewportSnapshot(characterId, radius);
+    if (!snap || snap.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
+    return { ok: true, center: snap.position, level: snap.level, tiles: snap.tiles, characters: snap.characters };
+  }
+  const seen = await ownedCharacter(queries, playerId, characterId);
   if (!seen.ok) return seen;
-  // o nível do personagem: na caverna, vê-se a caverna (spec 009 FR-008)
   const { position: center, level } = seen.character;
-  const [tiles, characters] = await Promise.all([queries.tilesInRadius(center, radius, level), queries.charactersInRadius(input.characterId, center, radius, level)]);
-  if (!extra) return { ok: true, center, level, radius, tiles, characters };
-  const portals = level === 0 ? await portalsNear(queries, extra.portals, center, radius, extra.now()) : [];
-  return { ok: true, center, level, radius, tiles, characters, portals };
+  const [tiles, characters] = await Promise.all([queries.tilesInRadius(center, radius, level), queries.charactersInRadius(characterId, center, radius, level)]);
+  return { ok: true, center, level, tiles, characters };
 }
 
 /**

@@ -11,7 +11,7 @@ import type { InventoryStack } from '../domain/craft';
 import type { LedgerEntry } from '../domain/trade';
 import type { TileOwner } from '../domain/territory';
 import type { ClanWar, ControlTower } from '../domain/war';
-import type { ClanQueries, ClanStore } from './clan-ports';
+import type { ClanQueries, ClanStore, VisibleCharacter } from './clan-ports';
 import type { CityStore } from './city-ports';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChatStore } from './chat-ports';
@@ -386,6 +386,15 @@ export interface CatalogBiome {
   readonly moveCost: number;
 }
 
+/** Leitura unificada do viewport numa única ida ao banco (spec 037 FR-002). */
+export interface ViewportSnapshot {
+  readonly playerId: string;
+  readonly position: Axial;
+  readonly level: Level;
+  readonly tiles: TileView[];
+  readonly characters: VisibleCharacter[];
+}
+
 /** Consultas sem lock (lado de leitura). Autorização fica na aplicação, não aqui. */
 export interface GameQueries extends ClanQueries {
   /** Catálogo público vigente (reflete edições do admin), ordenado por id. */
@@ -394,6 +403,8 @@ export interface GameQueries extends ClanQueries {
   getCharacter(characterId: string): Promise<CharacterView | null>;
   /** Hexágonos existentes do nível a até `radius` passos de `center`, ordenados por (q, r). */
   tilesInRadius(center: Axial, radius: number, level?: Level): Promise<TileView[]>;
+  /** Viewport completo (dono, posição, hexes e personagens visíveis) numa única ida (spec 037). */
+  viewportSnapshot?(characterId: string, radius: number): Promise<ViewportSnapshot | null>;
   /** Contagens (n > 0) das células pedidas de raio `radius`, no nível, ordenadas por (i, j, kind, key) (spec 012 FR-002). */
   lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]>;
 }

@@ -93,6 +93,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [034 Social e Chat](../specs/034-social-chat/spec.md) | ✅ concluída (Fase III-6, DEC-97: chat regional e de clã, retenção 100 msgs, anti-flood 2 s e aba Social ativa) |
 | [035 Jornada Inaugural](../specs/035-jornada-inaugural/spec.md) | ✅ concluída (Fase III-7, DEC-98: 5 marcos orgânicos, pulsos de atenção no DesktopDock e guia dispensável) |
 | [036 Telas de Mundo](../specs/036-telas-mundo-ui/spec.md) | ✅ concluída (Fase III-8, DEC-99: abas Cidades e Mercado no Social, aba Guerra no Clã) |
+| [037 Escala do Servidor](../specs/037-escala-servidor/spec.md) | ✅ concluída (Fase III-9, DEC-100: cache de sessão, viewport unificado com prepared statement, PG_POOL_MAX e medição antes × depois até 400 jog.) |
 
 ---
 
