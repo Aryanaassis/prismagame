@@ -12,6 +12,7 @@ import type { JournalEntry } from '@/lib/game-client/journal';
 import type { JourneyStep } from '@/lib/game-client/journey';
 import type { CharacterState } from '@/lib/game-client/protocol';
 import { jobEndsAt } from '@/lib/game-client/view-model';
+import { jobActionLabel } from '@/lib/game-client/vfx';
 
 function formatCountdown(ms: number): string {
   const sec = Math.ceil(Math.max(0, ms) / 1000);
@@ -69,7 +70,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
         ) : null}
       </div>
       <div className="pointer-events-auto flex items-center gap-2">
-        {job ? <ActiveJobPill label={job.type} remaining={formatCountdown(remainingMs)} progress={progress} /> : null}
+        {job ? <ActiveJobPill label={jobActionLabel(job.type)} remaining={formatCountdown(remainingMs)} progress={progress} /> : null}
         <div className={`flex items-center gap-1 rounded-lg px-1.5 py-1 ${SURFACE}`}>
           <Button type="button" variant="ghost" size="icon" aria-label="Atalhos (?)" title="Atalhos (?)" onClick={onOpenHelp}>
             <HelpCircle className="h-4 w-4 text-amber-200/80" />
@@ -121,7 +122,7 @@ const DOCK_ITEMS: readonly DockItem[] = [
   { id: 'skills', label: 'Skills', hotkey: 'K', icon: Sparkles },
   { id: 'clan', label: 'Clã', hotkey: 'G', icon: Shield },
   { id: 'journal', label: 'Diário', hotkey: 'J', icon: ScrollText },
-  { id: 'social', label: 'Social', icon: Users },
+  { id: 'social', label: 'Social', hotkey: 'C', icon: Users },
 ];
 
 type DockAttention = Partial<Readonly<Record<Screen, boolean>>>;

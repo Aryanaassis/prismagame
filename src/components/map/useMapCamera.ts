@@ -111,19 +111,25 @@ function usePointerGestures(svgRef: RefObject<SVGSVGElement | null>, local: (e: 
   const swallowClick = useRef(false);
   const longPress = useLongPress();
   const [tip, setTip] = useState<string | null>(null);
+  const lastTip = useRef<string | null>(null);
+  const updateTip = (next: string | null) => {
+    if (next === lastTip.current) return;
+    lastTip.current = next;
+    setTip(next);
+  };
 
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     swallowClick.current = false;
     const p = local(e);
     gesture.current = pointerDown(gesture.current, e.pointerId, p);
-    if (e.pointerType !== 'mouse') longPress.start(() => !gesture.current.dragging && setTip(describeAt(p)));
+    if (e.pointerType !== 'mouse') longPress.start(() => !gesture.current.dragging && updateTip(describeAt(p)));
   };
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     const p = local(e);
     if (!gesture.current.pointers[e.pointerId]) {
-      if (e.pointerType === 'mouse') setTip(describeAt(p));
+      if (e.pointerType === 'mouse') updateTip(describeAt(p));
       return;
     }
     const { state, pan, zoom, startedDrag } = pointerMove(gesture.current, e.pointerId, p);

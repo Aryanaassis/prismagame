@@ -715,6 +715,13 @@
       "title": "Servidor universal multi-core e multi-servidor (spec 038)",
       "choice": "Adiciona barramento universal de eventos e controle (Local / IPC multi-core / Redis Pub/Sub multi-servidor), eleicao de lider via pg_try_advisory_lock para laços periodicos, papeis SERVER_ROLE (all|api|worker), replica de leitura DATABASE_READ_URL, cache de catalogo com invalidacao distribuida e launcher multi-core cluster.ts (WORKERS=auto|N).",
       "rationale": "Ordem explicita do PO em 2026-12-11 para aproveitar paralelizacao maxima em varios processadores e varios servidores compartilhando o mesmo mundo."
+    },
+    {
+      "id": "DEC-102",
+      "date": "2026-12-11",
+      "title": "Overhaul de performance na janela, movimentos fluidos, VFX e QoL (spec 039)",
+      "choice": "Elimina re-renders desnecessarios do mapa SVG (memoizacao de HexCell/HexGrid/World, useNow condicional e dedupe de tooltip no pointermove), adiciona deslizamento GPU do personagem e outros jogadores com linha de rota, popups VFX para acoes/PvP, atalho C para Social e seletores por nome em Guerra e Mercado P2P.",
+      "rationale": "Ordem do PO em 2026-12-11 na revisao da Fase III para performance extrema na janela, fluidez visual e QoL profundo."
     }
   ]
 }

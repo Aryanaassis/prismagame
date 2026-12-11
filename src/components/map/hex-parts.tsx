@@ -22,10 +22,36 @@ export function HexFocusRing({ center, size }: { center: Point; size: number }) 
   return <polygon className="hex-focus" points={hexPolygon(center, size - 4)} fill="none" stroke={SELECTION_RING.light} strokeWidth={2} strokeDasharray="5 3" pointerEvents="none" />;
 }
 
-/** Marcador do personagem: nunca some, nem longe (raio mínimo de 7 px na tela). */
+/** Marcador do personagem: nunca some, nem longe (raio mínimo de 7 px na tela), com deslizamento suave GPU (spec 039). */
 export function PlayerMarker({ center, size, k }: { center: Point; size: number; k: number }) {
   const r = Math.max(size / 3, 7 / k);
-  return <circle data-testid="player-marker" cx={center.x} cy={center.y} r={r} fill="#f8fafc" stroke={SELECTION_RING.dark} strokeWidth={2 / Math.max(k, 0.5)} pointerEvents="none" />;
+  const stroke = 2 / Math.max(k, 0.5);
+  return (
+    <g className="player-token" style={{ transform: `translate(${center.x}px, ${center.y}px)` }} pointerEvents="none">
+      <circle className="player-halo" cx={0} cy={0} r={r * 1.45} fill="none" stroke="#ffae42" strokeWidth={stroke * 0.8} opacity={0.55} />
+      <circle data-testid="player-marker" cx={0} cy={0} r={r} fill="#f8fafc" stroke={SELECTION_RING.dark} strokeWidth={stroke} />
+    </g>
+  );
+}
+
+/** Linha tracejada fluida ligando o personagem ao destino da caminhada (spec 039 FR-002). */
+export function WalkTrail({ from, to }: { from: Point; to: Point }) {
+  return (
+    <line
+      data-testid="walk-trail"
+      className="walk-trail"
+      x1={from.x}
+      y1={from.y}
+      x2={to.x}
+      y2={to.y}
+      stroke="#f5d48a"
+      strokeWidth={2.5}
+      strokeDasharray="6 6"
+      strokeLinecap="round"
+      opacity={0.75}
+      pointerEvents="none"
+    />
+  );
 }
 
 /** Coordenada "q,r" no topo do hexágono: só no zoom de perto (LoD 'near'). */

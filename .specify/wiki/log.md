@@ -559,3 +559,10 @@
 - Criados `ClusterBus` (`localClusterBus`, `ipcClusterBus` e `redisClusterBus`), `pgAdvisoryLock` (eleição de líder sem SPOF para laços periódicos), `CachedGameQueries` (cache de catálogo com invalidação distribuída), suporte a `DATABASE_READ_URL`, `SERVER_ROLE=all|api|worker`, `WORKERS=auto|N` e launcher `server/src/main/cluster.ts`.
 - Medido em 4 workers paralelos no PostgreSQL 16.6 nativo: 100 jog. 227,5 req/s, HTTP p95 436 ms (-17% sobre 1 worker), `POST move` p95 174 ms, 2.295/2.295 eventos entregues entre processos com 0 timeouts e 0 erros 5xx.
 
+## 2026-12-11 — Spec 039 concluída: Overhaul de Performance na Janela, Movimentos Fluidos, VFX e QoL (DEC-102)
+
+- Performance na janela: memoização de `HexMap` e `HexCell`, `useNow` condicional (0 re-renders/s ocioso) e dedupe de `setTip` no `onPointerMove` em `useMapCamera.ts`.
+- Fluidez e VFX: deslizamento GPU de `PlayerMarker` (com halo suave) e `OtherPlayerMarker`, `WalkTrail` até o destino, e camada `FloatingEffects` (`vfx.ts`) para coleta, forja, moedas, skill e PvP.
+- QoL: atalho `C` para Social, rótulos em PT-BR no `ActiveJobPill`, `HexHoverPill` com recursos e jogadores no hex, seletores por nome em `P2pMarketPanel` (+ filtro) e `WarPanel`.
+- Evidência: Jest cliente 38/38 suítes (273/273), `tsc-ratchet` 0/0, Gauntlet PASS, auditoria visual ao vivo 1280×800 e 390×844 com `rolagemDaPagina === 0` em todas as telas.
+

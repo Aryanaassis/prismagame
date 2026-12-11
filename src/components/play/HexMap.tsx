@@ -1,6 +1,6 @@
 'use client';
 import type { MenuPoint } from './FloatingMenu';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { axialToPixel, hexPolygon, type Point } from '@/lib/game-client/hex-layout';
 import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { biomeStyle, inkFor } from '@/lib/game-client/biomes';
@@ -10,7 +10,7 @@ import { ObjectGlyph } from '@/components/map/ObjectGlyph';
 import { objectName } from '@/lib/game-client/objects';
 import type { Axial, MapRelation, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { MapViewport } from '@/components/map/MapViewport';
-import { CoordLabel, HexFocusRing, JourneyGlow, MerchantStall, PlayerMarker, PortalWisp, SelectionRing, formatCoord } from '@/components/map/hex-parts';
+import { CoordLabel, HexFocusRing, JourneyGlow, MerchantStall, PlayerMarker, PortalWisp, SelectionRing, WalkTrail, formatCoord } from '@/components/map/hex-parts';
 
 const SIZE = 28;
 
@@ -90,6 +90,7 @@ function MapOverlays({
       {portals.map((p) => (visible(axialToPixel(p.coord, SIZE)) ? <PortalWisp key={key(p.coord)} center={axialToPixel(p.coord, SIZE)} size={SIZE} kind={p.kind} /> : null))}
       {merchants.map((m) => (visible(axialToPixel(m.coord, SIZE)) ? <MerchantStall key={key(m.coord)} center={axialToPixel(m.coord, SIZE)} size={SIZE} /> : null))}
       {characters.map((ch) => (visible(axialToPixel(ch.position, SIZE)) ? <OtherPlayerMarker key={ch.characterId} ch={ch} center={axialToPixel(ch.position, SIZE)} /> : null))}
+      {destination ? <WalkTrail from={axialToPixel(position, SIZE)} to={axialToPixel(destination, SIZE)} /> : null}
       {destination ? <DestinationMarker center={axialToPixel(destination, SIZE)} size={SIZE} /> : null}
       {selected ? <SelectionRing center={axialToPixel(selected, SIZE)} size={SIZE} /> : null}
       {journey?.target ? <JourneyGlow testId="journey-target" coord={journey.target} center={axialToPixel(journey.target, SIZE)} size={SIZE} /> : null}
@@ -99,11 +100,15 @@ function MapOverlays({
   );
 }
 
-export function HexMap(props: HexMapProps) {
+export const HexMap = memo(function HexMap(props: HexMapProps) {
   const { tiles, position, selected, onSelect, homeKey = 'play', journey = null, destination = null, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
   const [hovered, setHovered] = useState<Tile | null>(null);
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
+  const hoveredChars = useMemo(
+    () => (hovered ? characters.filter((c) => c.position.q === hovered.coord.q && c.position.r === hovered.coord.r) : NO_CHARACTERS),
+    [hovered, characters],
+  );
   const describe = useCallback(
     (c: Axial) => {
       const tile = byKey.get(key(c));
@@ -113,7 +118,7 @@ export function HexMap(props: HexMapProps) {
   );
   return (
     <div className="relative flex min-h-0 flex-1">
-      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} /> : null}
+      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} chars={hoveredChars} /> : null}
       <MapViewport label="Mapa" size={SIZE} home={axialToPixel(position, SIZE)} homeKey={homeKey} homeLabel="Centrar em mim" describe={describe}>
         {(view) => (
           <>
@@ -130,15 +135,18 @@ export function HexMap(props: HexMapProps) {
       </MapViewport>
     </div>
   );
-}
+});
 
-/** Tooltip discreto no topo do mapa ao passar o mouse sobre um hexágono (spec 028 FR-005). */
-function HexHoverPill({ tile, extra, distance }: { tile: Tile; extra: string; distance: number }) {
+/** Tooltip discreto no topo do mapa ao passar o mouse sobre um hexágono (spec 028 FR-005; enriquecido na spec 039). */
+function HexHoverPill({ tile, extra, distance, chars }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[] }) {
   const distText = distance === 0 ? 'você está aqui' : `${distance} m`;
+  const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ');
   return (
     <div data-testid="hex-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">
       <span className="font-semibold text-amber-200">{tileLabel(tile)}</span>
+      {stock ? <span className="text-emerald-300/90">{stock}</span> : null}
       {extra ? <span className="text-amber-300/90">{extra.replace(/^,\s*/, '')}</span> : null}
+      {chars.length > 0 ? <span className="text-sky-300">{chars.map((c) => (c.clanTag ? `[${c.clanTag}] ${c.name}` : c.name)).join(', ')}</span> : null}
       <span className="text-amber-200/60">{formatCoord(tile.coord)}</span>
       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">{distText}</span>
     </div>
@@ -148,10 +156,10 @@ function HexHoverPill({ tile, extra, distance }: { tile: Tile; extra: string; di
 function OtherPlayerMarker({ ch, center }: { ch: VisibleCharacterData; center: Point }) {
   const color = RELATION_COLOR[ch.relation];
   return (
-    <g data-testid={`map-char-${ch.characterId}`} data-relation={ch.relation} pointerEvents="none">
-      <circle cx={center.x} cy={center.y - 4} r={5} fill={color} stroke="#0f172a" strokeWidth={1.5} />
+    <g data-testid={`map-char-${ch.characterId}`} data-relation={ch.relation} className="other-token" style={{ transform: `translate(${center.x}px, ${center.y}px)` }} pointerEvents="none">
+      <circle cx={0} cy={-4} r={5} fill={color} stroke="#0f172a" strokeWidth={1.5} />
       {ch.clanTag ? (
-        <text x={center.x} y={center.y - 11} textAnchor="middle" fontSize={8} fontWeight="bold" fill={color}>
+        <text x={0} y={-11} textAnchor="middle" fontSize={8} fontWeight="bold" fill={color}>
           {`[${ch.clanTag}]`}
         </text>
       ) : null}
@@ -171,11 +179,12 @@ interface HexCellProps {
   onHover(tile: Tile | null): void;
 }
 
-function HexCell(props: HexCellProps) {
+const HexCell = memo(function HexCell(props: HexCellProps) {
   const { tile, extra, center, here, selected, near, onSelect, onHover } = props;
   const biome = biomeStyle(tile.terrain);
   const ink = inkFor(biome.fill);
   const texture = `url(#${textureId(tile.terrain)})`;
+  const points = useMemo(() => hexPolygon(center, SIZE), [center]);
   return (
     <g
       role="gridcell"
@@ -190,14 +199,14 @@ function HexCell(props: HexCellProps) {
     >
       {/* Mapa contínuo (spec 007 FR-001): sem sigla nem rejunte. O contorno de 1 px na própria textura tapa a fresta
           do antisserrilhado entre vizinhos; o terreno segue no nome acessível e no menu do hexágono. */}
-      <polygon points={hexPolygon(center, SIZE)} fill={texture} stroke={texture} strokeWidth={1} />
+      <polygon points={points} fill={texture} stroke={texture} strokeWidth={1} />
       {/* O objeto sobre o chão (spec 008 FR-010) substitui o antigo esmaecer de hexágono sem estoque. */}
       {tile.object ? <ObjectGlyph id={tile.object} center={center} size={SIZE} /> : null}
       {near ? <CoordLabel center={center} size={SIZE} coord={tile.coord} ink={ink} /> : null}
       <HexFocusRing center={center} size={SIZE} />
     </g>
   );
-}
+});
 
 /** Destino da caminhada: anel tracejado, por baixo da seleção (spec 009 FR-012). */
 function DestinationMarker({ center, size }: { center: Point; size: number }) {

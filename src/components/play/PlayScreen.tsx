@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DesktopDock, DesktopMiniJournal, DesktopTopBar, JourneyGuide, ShortcutHelpModal } from './DesktopHud';
+import { FloatingEffects } from './FloatingEffects';
 import { SocialScreen } from './SocialScreen';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
@@ -28,13 +29,15 @@ import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
 import { CellPanel, OverviewMap, ScaleSwitch, useOverview } from './OverviewMap';
 
-/** Relógio de parede para a contagem regressiva (só exibição; o servidor decide o fim da ação). */
-function useNow(intervalMs = 250): number {
+/** Relógio de parede só quando há contagem ativa (ação ou regeneração de vida; spec 039 FR-001). */
+function useNow(active: boolean, intervalMs = 250): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(id);
-  }, [intervalMs]);
+  }, [active, intervalMs]);
   return now;
 }
 
@@ -172,10 +175,13 @@ function useTileMenu(setSelected: (tile: Tile) => void) {
   const [at, setAt] = useState<MenuPoint | null>(null);
   const desktop = useDesktop();
   const close = useCallback(() => setAt(null), []);
-  const select = (tile: Tile, point?: MenuPoint) => {
-    setSelected(tile);
-    setAt(desktop && point ? point : null);
-  };
+  const select = useCallback(
+    (tile: Tile, point?: MenuPoint) => {
+      setSelected(tile);
+      setAt(desktop && point ? point : null);
+    },
+    [desktop, setSelected],
+  );
   return { at, close, select };
 }
 
@@ -189,10 +195,10 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
-        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower }} /> : null}
+        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower, browseClans: session.browseClans }} /> : null}
       </div>
       <div data-testid="pane-social" className={paneClass(screen, 'social')}>
-        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character.id)} /> : null}
+        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character)} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />
@@ -207,11 +213,12 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
   );
 }
 
-/** Cidades e Mercado P2P da tela Social (spec 036), ligados à sessão. */
-function worldPanels(session: GameSession, me: string) {
+/** Cidades e Mercado P2P da tela Social (spec 036/039), ligados à sessão. */
+function worldPanels(session: GameSession, character: CharacterState) {
+  const me = character.id;
   return {
     cities: { me, load: session.loadCities, found: session.foundCity, run: session.runForMayor, vote: session.voteMayor, setPolicy: session.setCityPolicy },
-    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder },
+    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory },
   };
 }
 
@@ -348,14 +355,16 @@ const layoutClasses = (desktop: boolean) => ({
   body: desktop ? 'relative flex min-h-0 flex-1' : 'flex min-h-0 flex-col gap-2 p-2',
 });
 
+const needsClock = (character: CharacterState | null): boolean => Boolean(character?.activeJob || character?.health?.fullAt);
+
 function GameView({ session }: { session: GameSession }) {
   const [selected, setSelected] = useState<Tile | null>(null);
   const desktop = useDesktop();
   const menu = useTileMenu(setSelected);
   const [screen, setScreen] = useState<Screen>('map');
   const [helpOpen, setHelpOpen] = useState(false);
-  const now = useNow();
   const { character, viewport, catalog, events } = session;
+  const now = useNow(needsClock(character));
   const journal = useMemo(() => events.map((e) => journalEntry(e, catalog)).filter((e): e is JournalEntry => e !== null), [events, catalog]);
   const journey = useJourney(character?.id ?? null, events, screen);
   const overview = useOverview(session.loadMap, character ?? NO_CHARACTER);
@@ -376,6 +385,7 @@ function GameView({ session }: { session: GameSession }) {
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />
+      <FloatingEffects events={events} catalog={catalog} />
       <Notifications entries={journal} />
     </div>
   );
