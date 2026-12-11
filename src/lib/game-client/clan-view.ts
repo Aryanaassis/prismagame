@@ -100,5 +100,9 @@ export const CLAN_CHANGE_TEXT: Readonly<Record<string, string>> = {
   RECRUITING_OPEN: 'Clã: aberto a candidaturas',
   RECRUITING_CLOSED: 'Clã: fechado a candidaturas',
   CIRCULAR: 'Clã: nova circular',
+  TREASURY_DEPOSIT: 'Clã: depósito na tesouraria',
+  TREASURY_WITHDRAW: 'Clã: saque da tesouraria',
+  UPKEEP_PAID: 'Clã: manutenção semanal paga',
+  UPKEEP_ARREARS: 'Clã: manutenção em atraso',
   DISSOLVED: 'O clã se desfez',
 };

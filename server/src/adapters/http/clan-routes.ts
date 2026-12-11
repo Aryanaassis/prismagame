@@ -23,6 +23,7 @@ import {
   setRecruitment,
   withdrawApplication,
 } from '../../application/clans';
+import { depositToTreasury, withdrawFromTreasury } from '../../application/clan-treasury';
 import type { GameQueries } from '../../application/ports';
 import { statusForReason } from './errors';
 import { characterParams } from './schemas';
@@ -61,6 +62,8 @@ const SCHEMAS = {
   application: body({ characterId: ID, accept: { type: 'boolean' } }, ['characterId', 'accept']),
   recruitment: body({ open: { type: 'boolean' } }, ['open']),
   circular: body({ body: TEXT }, ['body']),
+  deposit: body({ amount: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } }, ['amount']),
+  withdrawTreasury: body({ characterId: ID, amount: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } }, ['characterId', 'amount']),
 };
 
 function reply(res: FastifyReply, result: ClanResult): FastifyReply {
@@ -104,6 +107,10 @@ export function registerClanRoutes(app: FastifyInstance, deps: ClanRouteDeps): v
   command<{ characterId: string; accept: boolean }>('application', SCHEMAS.application, (who, b) => answerApplication(deps.game, { ...who, targetCharacterId: b.characterId, accept: b.accept }));
   command<{ open: boolean }>('recruitment', SCHEMAS.recruitment, (who, b) => setRecruitment(deps.game, { ...who, open: b.open }));
   command<{ body: string }>('circular', SCHEMAS.circular, (who, b) => sendCircular(deps.game, { ...who, body: b.body }));
+  command<{ amount: number }>('deposit', SCHEMAS.deposit, (who, b) => depositToTreasury(deps.game, { ...who, amount: b.amount }));
+  command<{ characterId: string; amount: number }>('withdraw-treasury', SCHEMAS.withdrawTreasury, (who, b) =>
+    withdrawFromTreasury(deps.game, { ...who, targetCharacterId: b.characterId, amount: b.amount }),
+  );
   registerPublicClanRoutes(app, deps);
 }
 

@@ -3,8 +3,8 @@
  * comando só; a unicidade (nome por chave e esqueleto, tag, um Fundador por clã) fica nas restrições das migrações 026
  * e 027. Os ranks (spec 022) ficam no clã em triplas [id, nome, permissões].
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanView, type LockedClan, type NewClan } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type ClanView, type LockedClan, type NewClan } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, TREASURY_LOG_LIMIT, upkeepWeekOf } from '../../domain/clan';
 import { EPOCH_MS } from './pg-rows';
 import type { SqlTx } from './sql';
 
@@ -24,8 +24,8 @@ export async function membershipOf(tx: SqlTx, characterId: string): Promise<{ cl
 /** Trava a linha do clã (serializa as mudanças nele) e lê membros e convites no mesmo comando. */
 export async function lockClan(tx: SqlTx, clanId: string): Promise<LockedClan | null> {
   if (!UUID_RE.test(clanId)) return null;
-  const { rows } = await tx.query<{ id: string; clan_name: string; tag: string; ranks: RankTriple[]; default_rank: number; recruiting: boolean; members: [string, number, string | number][] | null; invites: number }>(
-    `SELECT c.id, c.clan_name, c.tag, c.ranks, c.default_rank, c.recruiting,
+  const { rows } = await tx.query<{ id: string; clan_name: string; tag: string; ranks: RankTriple[]; default_rank: number; recruiting: boolean; treasury: string | number; arrears: string | number; last_upkeep_week: number; members: [string, number, string | number][] | null; invites: number }>(
+    `SELECT c.id, c.clan_name, c.tag, c.ranks, c.default_rank, c.recruiting, c.treasury, c.arrears, c.last_upkeep_week,
             (SELECT json_agg(json_build_array(m.character_id, m.rank_id, ${EPOCH_MS('m.joined_at')}) ORDER BY m.joined_at, m.character_id) FROM clan_members m WHERE m.clan_id = c.id) AS members,
             (SELECT COUNT(*)::int FROM clan_invites i WHERE i.clan_id = c.id) AS invites
        FROM clans c WHERE c.id = $1 FOR UPDATE OF c`,
@@ -34,14 +34,14 @@ export async function lockClan(tx: SqlTx, clanId: string): Promise<LockedClan | 
   const row = rows[0];
   if (!row) return null;
   const members = (row.members ?? []).map(([characterId, rankId, joined]): ClanMember => ({ characterId, rankId, joinedAt: Number(joined) }));
-  return { id: row.id, name: row.clan_name, tag: row.tag, ranks: ranksOf(row.ranks, row.default_rank), members, pendingInvites: row.invites, recruiting: row.recruiting };
+  return { id: row.id, name: row.clan_name, tag: row.tag, ranks: ranksOf(row.ranks, row.default_rank), members, pendingInvites: row.invites, recruiting: row.recruiting, treasury: Number(row.treasury), arrears: Number(row.arrears), lastUpkeepWeek: Number(row.last_upkeep_week) };
 }
 
 export async function insertClan(tx: SqlTx, clan: NewClan): Promise<'OK' | 'NAME_TAKEN' | 'TAG_TAKEN'> {
   const { rows } = await tx.query(
-    `INSERT INTO clans (id, clan_name, name_key, name_skeleton, tag, founder_id, created_at, ranks, default_rank)
-     VALUES ($1, $2, $3, $4, $5, $6, ${ms('$7')}, $8::jsonb, $9) ON CONFLICT DO NOTHING RETURNING id`,
-    [clan.id, clan.name, clan.nameKey, clan.nameSkeleton, clan.tag, clan.founderId, clan.createdAt, triplesOf(clan.ranks), clan.ranks.defaultRank],
+    `INSERT INTO clans (id, clan_name, name_key, name_skeleton, tag, founder_id, created_at, ranks, default_rank, last_upkeep_week)
+     VALUES ($1, $2, $3, $4, $5, $6, ${ms('$7')}, $8::jsonb, $9, $10) ON CONFLICT DO NOTHING RETURNING id`,
+    [clan.id, clan.name, clan.nameKey, clan.nameSkeleton, clan.tag, clan.founderId, clan.createdAt, triplesOf(clan.ranks), clan.ranks.defaultRank, clan.lastUpkeepWeek ?? upkeepWeekOf(clan.createdAt)],
   );
   if (rows.length > 0) return 'OK';
   const name = await tx.query('SELECT 1 FROM clans WHERE name_key = $1 OR name_skeleton = $2', [clan.nameKey, clan.nameSkeleton]);
@@ -129,6 +129,32 @@ export async function addCircular(tx: SqlTx, input: { clanId: string; authorId: 
   return Number(rows[0]!.id);
 }
 
+export async function updateTreasury(
+  tx: SqlTx,
+  clanId: string,
+  next: { treasury: number; arrears: number; lastUpkeepWeek?: number },
+  entries: readonly { kind: ClanTreasuryEntry['kind']; delta: number; characterId: string | null; at: number }[],
+): Promise<void> {
+  await tx.query('UPDATE clans SET treasury = $2, arrears = $3, last_upkeep_week = COALESCE($4, last_upkeep_week) WHERE id = $1', [
+    clanId,
+    next.treasury,
+    next.arrears,
+    next.lastUpkeepWeek ?? null,
+  ]);
+  for (const e of entries) {
+    await tx.query(
+      `INSERT INTO clan_treasury_ledger (clan_id, kind, delta, character_id, character_name, occurred_at)
+       VALUES ($1, $2, $3, $4, COALESCE((SELECT char_name FROM characters WHERE id = $4), ''), ${ms('$5')})`,
+      [clanId, e.kind, e.delta, e.characterId, e.at],
+    );
+  }
+}
+
+export async function listClansDueUpkeep(tx: SqlTx, week: number, limit: number): Promise<string[]> {
+  const { rows } = await tx.query<{ id: string }>('SELECT id FROM clans WHERE last_upkeep_week < $1 ORDER BY id LIMIT $2', [week, limit]);
+  return rows.map((r) => r.id);
+}
+
 /**
  * Eliminação de conta: os personagens saem dos clãs antes de serem apagados. Onde era o Fundador, assume quem tem o
  * rank mais alto (o mais antigo dele); o clã que fica vazio some. Só gasta os comandos extras se algum Líder saiu.
@@ -163,6 +189,9 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
                                            FROM clan_applications a JOIN characters ch ON ch.id = a.character_id WHERE a.clan_id = c.id), '[]'::json),
                'circulars', COALESCE((SELECT json_agg(json_build_object('id', x.id, 'authorId', x.author_id, 'authorName', x.author_name, 'body', x.body, 'at', ${EPOCH_MS('x.created_at')}) ORDER BY x.id DESC)
                                         FROM (SELECT * FROM clan_circulars WHERE clan_id = c.id ORDER BY id DESC LIMIT ${CIRCULAR_LIMIT}) x), '[]'::json),
+               'treasury', c.treasury, 'arrears', c.arrears,
+               'treasuryLog', COALESCE((SELECT json_agg(json_build_object('id', t.id, 'kind', t.kind, 'delta', t.delta, 'characterId', t.character_id, 'characterName', t.character_name, 'at', ${EPOCH_MS('t.occurred_at')}) ORDER BY t.id DESC)
+                                          FROM (SELECT * FROM clan_treasury_ledger WHERE clan_id = c.id ORDER BY id DESC LIMIT ${TREASURY_LOG_LIMIT}) t), '[]'::json),
                'members', (SELECT json_agg(json_build_object('characterId', x.character_id, 'rankId', x.rank_id, 'joinedAt', ${EPOCH_MS('x.joined_at')}, 'name', ch.char_name,
                                                              'isOnline', ch.is_online, 'busy', ch.busy_job_id IS NOT NULL)
                                            ORDER BY (SELECT e.n FROM jsonb_array_elements(c.ranks) WITH ORDINALITY AS e(r, n) WHERE (e.r->>0)::int = x.rank_id), ch.char_name)
@@ -187,6 +216,9 @@ export async function clanScreen(tx: SqlTx, characterId: string): Promise<ClanSc
     members: row.clan.members.map((m) => ({ ...m, joinedAt: Number(m.joinedAt) })),
     applications: row.clan.applications.map((a) => ({ ...a, at: Number(a.at) })),
     circulars: row.clan.circulars.map((x) => ({ ...x, id: Number(x.id), at: Number(x.at) })),
+    treasury: Number(row.clan.treasury),
+    arrears: Number(row.clan.arrears),
+    treasuryLog: row.clan.treasuryLog.map((t) => ({ ...t, id: Number(t.id), delta: Number(t.delta), at: Number(t.at) })),
   };
   return { clan, rankId: row.rank_id, invitations: [], application: null };
 }

@@ -21,6 +21,7 @@ export type AuditAction =
   | 'CLAN_TRANSFER'
   | 'CLAN_DISSOLVE'
   | 'CLAN_RANKS'
+  | 'CLAN_TREASURY'
   | 'DEV_GRANT';
 
 export interface AuditEntry {

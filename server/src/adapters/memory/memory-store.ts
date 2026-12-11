@@ -1,6 +1,6 @@
 import type { LedgerEntry } from '../../domain/trade';
 import type { ClanRanks } from '../../domain/clan';
-import type { ClanApplication, ClanMember, ClanTexts, LockedClan, NewClan } from '../../application/clan-ports';
+import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
@@ -429,6 +429,20 @@ export class MemoryGameStore implements GameStore {
   async addCircular(circular: { clanId: string; authorId: string; body: string; at: number }): Promise<number> {
     this.beforeCall('addCircular');
     return clans.addCircular(this.state, circular);
+  }
+
+  async updateTreasury(
+    clanId: string,
+    next: { treasury: number; arrears: number; lastUpkeepWeek?: number },
+    entries: readonly { kind: ClanTreasuryEntry['kind']; delta: number; characterId: string | null; at: number }[],
+  ): Promise<void> {
+    this.beforeCall('updateTreasury');
+    clans.updateTreasury(this.state, clanId, next, entries);
+  }
+
+  async listClansDueUpkeep(week: number, limit: number): Promise<string[]> {
+    this.beforeCall('listClansDueUpkeep');
+    return clans.listClansDueUpkeep(this.state, week, limit);
   }
 
   async postLedger(characterId: string, entries: readonly LedgerEntry[], jobId: string, at: number): Promise<void> {

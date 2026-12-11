@@ -5,7 +5,7 @@
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
 import type { ClanRanks } from '../../domain/clan';
-import type { ClanApplication, ClanMember, ClanTexts, LockedClan, NewClan } from '../../application/clan-ports';
+import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
 import type { LedgerEntry } from '../../domain/trade';
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
@@ -230,6 +230,18 @@ export class PgGameStore implements GameStore {
 
   addCircular(circular: { clanId: string; authorId: string; body: string; at: number }): Promise<number> {
     return clans.addCircular(this.tx, circular);
+  }
+
+  updateTreasury(
+    clanId: string,
+    next: { treasury: number; arrears: number; lastUpkeepWeek?: number },
+    entries: readonly { kind: ClanTreasuryEntry['kind']; delta: number; characterId: string | null; at: number }[],
+  ): Promise<void> {
+    return clans.updateTreasury(this.tx, clanId, next, entries);
+  }
+
+  listClansDueUpkeep(week: number, limit: number): Promise<string[]> {
+    return clans.listClansDueUpkeep(this.tx, week, limit);
   }
 
   /** Um comando: os lançamentos e o saldo juntos; o CHECK (coins >= 0) recusa o saldo negativo e desfaz a transação. */

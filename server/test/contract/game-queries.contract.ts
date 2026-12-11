@@ -234,6 +234,9 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
           internalText: '',
           applications: [],
           circulars: [],
+          treasury: 0,
+          arrears: 0,
+          treasuryLog: [],
           members: [
             { characterId: C2, rankId: 0, joinedAt: 1_000, name: C2, isOnline: true, busy: false },
             { characterId: C1, rankId: 2, joinedAt: 2_000, name: C1, isOnline: true, busy: false },
@@ -288,6 +291,9 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(circulars).toHaveLength(50);
       expect(circulars[0]).toMatchObject({ authorId: C1, authorName: C1, body: 'Aviso 52', at: 1_052 });
       expect(circulars.at(-1)).toMatchObject({ body: 'Aviso 3', at: 1_003 });
+      await uow.run((s) => s.updateTreasury(K1, { treasury: 80, arrears: 0 }, [{ kind: 'DEPOSIT', delta: 80, characterId: C1, at: 2_000 }]));
+      const screen = await queries.clanScreen(C1);
+      expect(screen.clan).toMatchObject({ treasury: 80, arrears: 0, treasuryLog: [{ kind: 'DEPOSIT', delta: 80, characterId: C1, characterName: C1, at: 2_000 }] });
     });
   });
 }

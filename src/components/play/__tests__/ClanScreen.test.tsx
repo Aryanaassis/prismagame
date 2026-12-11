@@ -29,6 +29,9 @@ const ORLA: ClanScreenData = {
     internalText: '',
     applications: [],
     circulars: [],
+    treasury: 0,
+    arrears: 0,
+    treasuryLog: [],
   },
 };
 
@@ -213,6 +216,35 @@ describe('ClanScreen (spec 021 FR-005)', () => {
     });
     expect(screen.getByText('Reunião às 20h')).toBeInTheDocument();
     expect(screen.queryByLabelText('Texto da circular')).toBeNull();
+    member.view.unmount();
+  });
+
+  it('tesouraria (spec 022 I4): saldo, atraso, depósito, saque com permissão e extrato', async () => {
+    const comTes: ClanScreenData = {
+      ...ORLA,
+      clan: { ...ORLA.clan!, treasury: 80, arrears: 40, treasuryLog: [{ id: 1, kind: 'DEPOSIT', delta: 80, characterId: 'eu', characterName: 'Aventureira', at: 0 }] },
+    };
+    const { act: run, view } = setup(comTes);
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Tesouraria' }));
+    });
+    expect(screen.getByText('Tesouraria: 80 moedas')).toBeInTheDocument();
+    expect(screen.getByText(/Em atraso: 40 moedas/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Valor do depósito'), { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Depositar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('deposit', { amount: 50 }));
+    fireEvent.change(screen.getByLabelText('Valor do saque'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sacar' }));
+    await waitFor(() => expect(run).toHaveBeenCalledWith('withdraw-treasury', { characterId: 'eu', amount: 20 }));
+    view.unmount();
+
+    const member = setup({ ...comTes, rankId: 2 });
+    await screen.findByText('Protegemos a orla');
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Tesouraria' }));
+    });
+    expect(screen.queryByLabelText('Valor do saque')).toBeNull();
     member.view.unmount();
   });
 });

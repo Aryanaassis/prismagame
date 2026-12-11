@@ -602,7 +602,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         expect(await tx((s) => s.insertClan({ ...orla, id: K2, name: 'Outros', nameKey: 'outros-x', nameSkeleton: 'guardiões da orla', tag: 'OUTRA' }))).toBe('NAME_TAKEN');
         expect(await tx((s) => s.membershipOf(C1))).toEqual({ clanId: K1, rankId: 0 });
         expect(await tx((s) => s.membershipOf(C2))).toBeNull();
-        expect(await tx((s) => s.lockClan(K1))).toEqual({ id: K1, name: 'Guardiões da Orla', tag: 'ORLA', ranks: DEFAULT_RANKS, members: [{ characterId: C1, rankId: 0, joinedAt: 1_000 }], pendingInvites: 0, recruiting: false });
+        expect(await tx((s) => s.lockClan(K1))).toEqual({ id: K1, name: 'Guardiões da Orla', tag: 'ORLA', ranks: DEFAULT_RANKS, members: [{ characterId: C1, rankId: 0, joinedAt: 1_000 }], pendingInvites: 0, recruiting: false, treasury: 0, arrears: 0, lastUpkeepWeek: -1 });
         expect(await tx((s) => s.lockClan(K2))).toBeNull();
       });
 
@@ -640,6 +640,14 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         expect(await tx((s) => s.putApplication({ clanId: K2, characterId: C3, message: 'Oi', at: 4_000 }))).toBe('OK');
         await tx((s) => s.deleteClan(K2));
         expect(await tx((s) => s.dropApplicationOf(C3))).toBeNull();
+      });
+
+      it('spec 022 I4: tesouraria, dívida e lista de clãs com manutenção vencida', async () => {
+        await found();
+        await tx((s) => s.updateTreasury(K1, { treasury: 50, arrears: 20, lastUpkeepWeek: 10 }, [{ kind: 'DEPOSIT', delta: 50, characterId: C1, at: 5_000 }]));
+        expect(await tx((s) => s.lockClan(K1))).toMatchObject({ treasury: 50, arrears: 20, lastUpkeepWeek: 10 });
+        expect(await tx((s) => s.listClansDueUpkeep(10, 10))).toEqual([]);
+        expect(await tx((s) => s.listClansDueUpkeep(11, 10))).toEqual([K1]);
       });
 
       it('membros: entrar, mudar de rank sem perder a data, sair; um só Líder; nunca em dois clãs', async () => {

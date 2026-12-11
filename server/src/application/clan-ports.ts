@@ -21,6 +21,10 @@ export interface LockedClan {
   readonly pendingInvites: number;
   /** Aceita candidaturas (spec 022 I2). */
   readonly recruiting: boolean;
+  /** Tesouraria e dívida de manutenção (spec 022 I4). */
+  readonly treasury: number;
+  readonly arrears: number;
+  readonly lastUpkeepWeek: number;
 }
 
 /** Os textos do clã; o que vier `undefined` fica como está. */
@@ -47,11 +51,22 @@ export interface ClanCircular {
   readonly at: number;
 }
 
+/** Lançamento do extrato da tesouraria do clã (spec 022 I4). */
+export interface ClanTreasuryEntry {
+  readonly id: number;
+  readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP';
+  readonly delta: number;
+  readonly characterId: string | null;
+  readonly characterName: string;
+  readonly at: number;
+}
+
 export interface NewClan extends ClanIdentity {
   readonly id: string;
   readonly founderId: string;
   readonly createdAt: number;
   readonly ranks: ClanRanks;
+  readonly lastUpkeepWeek?: number;
 }
 
 export interface ClanStore {
@@ -85,6 +100,14 @@ export interface ClanStore {
   dropApplicationOf(characterId: string): Promise<string | null>;
   /** Grava uma circular e mantém só as CIRCULAR_LIMIT mais novas do clã (spec 022 I3). */
   addCircular(circular: { clanId: string; authorId: string; body: string; at: number }): Promise<number>;
+  /** Atualiza tesouraria, dívida e semana de manutenção, e grava lançamentos no extrato do clã (spec 022 I4). */
+  updateTreasury(
+    clanId: string,
+    next: { treasury: number; arrears: number; lastUpkeepWeek?: number },
+    entries: readonly { kind: ClanTreasuryEntry['kind']; delta: number; characterId: string | null; at: number }[],
+  ): Promise<void>;
+  /** Ids de clãs cuja última semana cobrada é menor que `week` (para o processo periódico de manutenção). */
+  listClansDueUpkeep(week: number, limit: number): Promise<string[]>;
 }
 
 export interface ClanMemberView extends ClanMember {
@@ -113,6 +136,10 @@ export interface ClanView {
   readonly applications: readonly { readonly characterId: string; readonly name: string; readonly message: string; readonly at: number }[];
   /** Circulares do clã, das mais novas para as mais antigas (até 50, spec 022 I3). */
   readonly circulars: readonly ClanCircular[];
+  /** Tesouraria, dívida em atraso e extrato recente (spec 022 I4). */
+  readonly treasury: number;
+  readonly arrears: number;
+  readonly treasuryLog: readonly ClanTreasuryEntry[];
 }
 
 /** A página pública do clã (spec 022 I2): o que qualquer um vê. */

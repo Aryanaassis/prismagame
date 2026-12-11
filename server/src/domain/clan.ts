@@ -21,6 +21,34 @@ export const APPLICATION_MAX = 200;
 export const CIRCULAR_MAX = 1000;
 export const CIRCULAR_LIMIT = 50;
 
+/** Manutenção semanal do clã (spec 022 I4; Manifesto IV 3.2): 20 moedas por membro, aos domingos 00:00 UTC. */
+export const UPKEEP_PER_MEMBER = 20;
+export const TREASURY_LOG_LIMIT = 50;
+const DAY_MS = 86_400_000;
+const WEEK_MS = 7 * DAY_MS;
+/** 1970-01-04 00:00:00 UTC foi domingo (3 dias após a época Unix). */
+const FIRST_SUNDAY_MS = 3 * DAY_MS;
+
+/** Índice inteiro da semana UTC (vira exatamente aos domingos 00:00 UTC). */
+export function upkeepWeekOf(now: number): number {
+  return Math.floor((now - FIRST_SUNDAY_MS) / WEEK_MS);
+}
+
+/** Resultado puro de um depósito: se houver dívida e o saldo novo cobrir, quita a dívida no ato. */
+export function depositOutcome(treasury: number, arrears: number, amount: number): { treasury: number; arrears: number; paidUpkeep: number } {
+  const next = treasury + amount;
+  if (arrears > 0 && next >= arrears) return { treasury: next - arrears, arrears: 0, paidUpkeep: arrears };
+  return { treasury: next, arrears, paidUpkeep: 0 };
+}
+
+/** Resultado puro da manutenção semanal (Manifesto IV 3.2): sem saldo, a tesouraria fica intacta e o clã entra em atraso. */
+export function upkeepOutcome(treasury: number, arrears: number, memberCount: number): { treasury: number; arrears: number; paidUpkeep: number } {
+  const due = memberCount * UPKEEP_PER_MEMBER;
+  if (due <= 0) return { treasury, arrears, paidUpkeep: 0 };
+  if (arrears === 0 && treasury >= due) return { treasury: treasury - due, arrears: 0, paidUpkeep: due };
+  return { treasury, arrears: arrears + due, paidUpkeep: 0 };
+}
+
 export type ClanRejection =
   | 'ALREADY_IN_CLAN'
   | 'NOT_IN_CLAN'
@@ -42,7 +70,9 @@ export type ClanRejection =
   | 'CLAN_NOT_FOUND'
   | 'RECRUITMENT_CLOSED'
   | 'ALREADY_APPLIED'
-  | 'NO_APPLICATION';
+  | 'NO_APPLICATION'
+  | 'CLAN_IN_ARREARS'
+  | 'INVALID_AMOUNT';
 
 export interface ClanIdentity {
   readonly name: string;

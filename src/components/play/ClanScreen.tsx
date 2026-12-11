@@ -22,6 +22,7 @@ import {
 import type { ClanCommand, ClanMemberView, ClanPublicData, ClanScreenData } from '@/lib/game-client/protocol';
 import { FloatingMenu, type FloatingMenuItem, type MenuPoint } from './FloatingMenu';
 import { Ornament } from './Cockpit';
+import { TreasuryTab } from './ClanTabs';
 
 /** Taxa de fundação (DEC-82); o servidor confere. */
 const FOUND_COST = 100;
@@ -172,11 +173,12 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
       </h2>
       <p className="text-xs text-muted-foreground">{`Seu rank: ${rankId === null ? '—' : rankName(clan.ranks, rankId)}`}</p>
       <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="grid grid-cols-5 text-xs">
+        <TabsList className="grid grid-cols-6 text-[11px]">
           <TabsTrigger value="overview">Geral</TabsTrigger>
           <TabsTrigger value="members">{`Membros (${clan.members.length})`}</TabsTrigger>
           <TabsTrigger value="applications">{`Candidaturas (${clan.applications.length})`}</TabsTrigger>
           <TabsTrigger value="circulars">Circulares</TabsTrigger>
+          <TabsTrigger value="treasury">Tesouraria</TabsTrigger>
           <TabsTrigger value="ranks">Ranks</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-2 overflow-y-auto">
@@ -202,6 +204,9 @@ function ClanView({ clan, rankId, me, act }: { clan: Clan; rankId: number | null
         </TabsContent>
         <TabsContent value="circulars" className="min-h-0 space-y-2 overflow-y-auto">
           <CircularsTab clan={clan} ctx={ctx} act={act} />
+        </TabsContent>
+        <TabsContent value="treasury" className="min-h-0 space-y-2 overflow-y-auto">
+          <TreasuryTab clan={clan} ctx={ctx} act={act} />
         </TabsContent>
         <TabsContent value="ranks" className="min-h-0 overflow-y-auto">
           <RanksEditor key={JSON.stringify(clan.ranks)} ctx={ctx} act={act} />

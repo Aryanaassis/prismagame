@@ -103,6 +103,7 @@ export function inviteToClan(deps: ClanDeps, input: ClanActor & { targetName: st
     const own = await ownClan(cmd);
     if (!('clan' in own)) return own;
     if (!hasPermission(own.clan.ranks, own.rankId, 'INVITE')) return fail('NOT_ALLOWED');
+    if (own.clan.arrears > 0) return fail('CLAN_IN_ARREARS');
     const target = await cmd.store.characterIdByNameKey(characterNameKey(normalizeCharacterName(input.targetName.trim())));
     if (!target) return fail('TARGET_NOT_FOUND');
     if (await cmd.store.membershipOf(target)) return fail('TARGET_IN_CLAN');
@@ -176,6 +177,7 @@ export function answerApplication(deps: ClanDeps, input: ClanActor & { targetCha
     const own = await ownClan(cmd);
     if (!('clan' in own)) return own;
     if (!hasPermission(own.clan.ranks, own.rankId, 'ACCEPT_APPLICATIONS')) return fail('NOT_ALLOWED');
+    if (input.accept && own.clan.arrears > 0) return fail('CLAN_IN_ARREARS');
     if (input.accept && (await cmd.store.membershipOf(input.targetCharacterId))) return fail('TARGET_IN_CLAN');
     if (!(await cmd.store.takeApplication(own.clan.id, input.targetCharacterId))) return fail('NO_APPLICATION');
     const who = [...memberIds(own.clan), input.targetCharacterId];

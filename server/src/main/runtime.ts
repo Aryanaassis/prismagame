@@ -17,6 +17,7 @@ import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
 import { closeExpiredDungeons } from '../application/dungeon';
+import { chargeClanUpkeep } from '../application/clan-treasury';
 import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
@@ -150,6 +151,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
       // as masmorras vencidas fecham no mesmo ritmo (spec 018 FR-005)
       const dungeons = await closeExpiredDungeons({ uow, clock, ids });
       if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
+      // manutenção semanal de clãs (spec 022 I4): idempotente por semana UTC
+      const upkeep = await chargeClanUpkeep({ uow, clock, ids });
+      if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
     },
     deps.regrowIntervalMs ?? 10_000,
     (error) => log.error({ err: error }, 'renascimento de objetos falhou'),

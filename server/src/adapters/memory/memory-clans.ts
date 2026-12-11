@@ -2,8 +2,8 @@
  * Clãs em memória (specs 021 e 022): o mesmo contrato do adaptador Postgres, sobre o estado de trabalho da transação.
  * Funções sobre o estado; a MemoryGameStore delega a elas.
  */
-import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type LockedClan, type NewClan } from '../../application/clan-ports';
-import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, rankPosition } from '../../domain/clan';
+import { CLAN_PAGE_SIZE, type ClanApplication, type ClanCircular, type ClanMember, type ClanPublic, type ClanScreen, type ClanTexts, type ClanTreasuryEntry, type LockedClan, type NewClan } from '../../application/clan-ports';
+import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, TREASURY_LOG_LIMIT, rankPosition, upkeepWeekOf } from '../../domain/clan';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
 
@@ -18,6 +18,9 @@ export interface ClanRow {
   motd: string;
   recruiting: boolean;
   internalText: string;
+  treasury: number;
+  arrears: number;
+  lastUpkeepWeek: number;
   readonly createdAt: number;
   ranks: ClanRanks;
 }
@@ -45,6 +48,9 @@ export interface ClanState {
   /** Circulares por clã, das mais novas para as mais antigas (spec 022 I3). */
   clanCirculars: Record<string, ClanCircular[]>;
   nextCircularId: number;
+  /** Extrato da tesouraria por clã, do mais novo ao mais antigo (spec 022 I4). */
+  clanTreasuryLog: Record<string, ClanTreasuryEntry[]>;
+  nextTreasuryId: number;
 }
 
 const inviteKey = (clanId: string, characterId: string) => `${clanId}|${characterId}`;
@@ -62,14 +68,14 @@ export function lockClan(state: MemoryState, clanId: string): LockedClan | null 
     .map(([characterId, m]) => ({ characterId, rankId: m.rankId, joinedAt: m.joinedAt }))
     .sort((a, b) => a.joinedAt - b.joinedAt || a.characterId.localeCompare(b.characterId));
   const pendingInvites = Object.values(state.clanInvites).filter((i) => i.clanId === clanId).length;
-  return { id: clan.id, name: clan.name, tag: clan.tag, ranks: clan.ranks, members, pendingInvites, recruiting: clan.recruiting };
+  return { id: clan.id, name: clan.name, tag: clan.tag, ranks: clan.ranks, members, pendingInvites, recruiting: clan.recruiting, treasury: clan.treasury, arrears: clan.arrears, lastUpkeepWeek: clan.lastUpkeepWeek };
 }
 
 export function insertClan(state: MemoryState, clan: NewClan): 'OK' | 'NAME_TAKEN' | 'TAG_TAKEN' {
   const all = Object.values(state.clans);
   if (all.some((c) => c.nameKey === clan.nameKey || c.nameSkeleton === clan.nameSkeleton)) return 'NAME_TAKEN';
   if (all.some((c) => c.tag === clan.tag)) return 'TAG_TAKEN';
-  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', recruiting: false, internalText: '', createdAt: clan.createdAt, ranks: clan.ranks };
+  state.clans[clan.id] = { id: clan.id, name: clan.name, nameKey: clan.nameKey, nameSkeleton: clan.nameSkeleton, tag: clan.tag, founderId: clan.founderId, description: '', motd: '', recruiting: false, internalText: '', treasury: 0, arrears: 0, lastUpkeepWeek: clan.lastUpkeepWeek ?? upkeepWeekOf(clan.createdAt), createdAt: clan.createdAt, ranks: clan.ranks };
   return 'OK';
 }
 
@@ -79,6 +85,7 @@ export function deleteClan(state: MemoryState, clanId: string): void {
   for (const [key, i] of Object.entries(state.clanInvites)) if (i.clanId === clanId) delete state.clanInvites[key];
   for (const [characterId, a] of Object.entries(state.clanApplications)) if (a.clanId === clanId) delete state.clanApplications[characterId];
   delete state.clanCirculars[clanId];
+  delete state.clanTreasuryLog[clanId];
 }
 
 export function putMember(state: MemoryState, clanId: string, member: ClanMember): void {
@@ -167,6 +174,35 @@ export function addCircular(state: MemoryState, input: { clanId: string; authorI
   return id;
 }
 
+export function updateTreasury(
+  state: MemoryState,
+  clanId: string,
+  next: { treasury: number; arrears: number; lastUpkeepWeek?: number },
+  entries: readonly { kind: ClanTreasuryEntry['kind']; delta: number; characterId: string | null; at: number }[],
+): void {
+  const clan = state.clans[clanId];
+  if (!clan) throw new Error(`clã inexistente: ${clanId}`);
+  if (next.treasury < 0 || next.arrears < 0) throw new Error('tesouraria ou dívida negativa');
+  clan.treasury = next.treasury;
+  clan.arrears = next.arrears;
+  if (next.lastUpkeepWeek !== undefined) clan.lastUpkeepWeek = next.lastUpkeepWeek;
+  const log = state.clanTreasuryLog[clanId] ?? [];
+  for (const e of entries) {
+    const id = state.nextTreasuryId++;
+    const characterName = e.characterId ? (state.characters[e.characterId]?.name ?? e.characterId) : '';
+    log.unshift({ id, kind: e.kind, delta: e.delta, characterId: e.characterId, characterName, at: e.at });
+  }
+  state.clanTreasuryLog[clanId] = log;
+}
+
+export function listClansDueUpkeep(state: MemoryState, week: number, limit: number): string[] {
+  return Object.values(state.clans)
+    .filter((c) => c.lastUpkeepWeek < week)
+    .map((c) => c.id)
+    .sort()
+    .slice(0, limit);
+}
+
 /**
  * Personagens apagados (eliminação de conta) saem dos clãs: onde era o Líder, assume o Oficial mais antigo (ou o
  * Membro mais antigo); o clã que fica vazio some. Os convites recebidos somem também.
@@ -227,7 +263,8 @@ export function clanScreen(state: MemoryState, characterId: string): ClanScreen 
     .map((a) => ({ characterId: a.characterId, name: name(a.characterId), message: a.message, at: a.at }))
     .sort((a, b) => a.at - b.at || a.characterId.localeCompare(b.characterId));
   const circulars = [...(state.clanCirculars[clan.id] ?? [])];
-  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications, circulars };
+  const treasuryLog = (state.clanTreasuryLog[clan.id] ?? []).slice(0, TREASURY_LOG_LIMIT);
+  const view = { id: clan.id, name: clan.name, tag: clan.tag, description: clan.description, motd: clan.motd, createdAt: clan.createdAt, ranks: clan.ranks.ranks, defaultRank: clan.ranks.defaultRank, members, invites, recruiting: clan.recruiting, internalText: clan.internalText, applications, circulars, treasury: clan.treasury, arrears: clan.arrears, treasuryLog };
   return { clan: view, rankId: membership.rankId, invitations: [], application: null };
 }
 

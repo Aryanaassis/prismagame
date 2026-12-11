@@ -418,3 +418,9 @@
 - Migração `030_clan_circulars.sql`: tabela `clan_circulars` com `author_name` preservado mesmo se o autor sair; podadas às 50 mais novas por clã.
 - Comando `POST /v1/characters/:id/clan/circular` (permissão `CIRCULAR`, até 1.000 caracteres); gera evento `CLAN_CHANGED` (`CIRCULAR`) para todos os membros e aparece na aba **Circulares** da Tela de Clã.
 - Portões: contrato memória + PGlite, casos de uso, HTTP, cliente, Gauntlet PASS e ratchet 64/64.
+
+## 2026-12-10 — Spec 022 I4: tesouraria e manutenção semanal
+
+- Migração `031_clan_treasury.sql`: colunas `clans.treasury`, `clans.arrears`, `clans.last_upkeep_week`, tabela `clan_treasury_ledger` e ação `CLAN_TREASURY` em `admin_audit`.
+- Comandos `POST /v1/characters/:id/clan/deposit` e `withdraw-treasury` (permissão `TREASURY`) lançam no livro-razão e na trilha na mesma transação; manutenção semanal (20 moedas por membro, domingos 00:00 UTC) roda no processo periódico em `runtime.ts`, idempotente por semana. Sem saldo, o clã entra em atraso (`CLAN_IN_ARREARS`) e não pode convidar, aceitar candidaturas nem sacar até um depósito cobrir a dívida.
+- SC-003 provado: em 2.000 movimentos sorteados (depósito, saque e manutenção), a soma dos saldos de personagens e tesouraria fecha exatamente com o livro-razão e o extrato. Aba **Tesouraria** adicionada na Tela de Clã.
