@@ -23,6 +23,7 @@ import type { ClanCommand, ClanMemberView, ClanPublicData, ClanScreenData } from
 import { FloatingMenu, type FloatingMenuItem, type MenuPoint } from './FloatingMenu';
 import { Ornament } from './Cockpit';
 import { DiplomacyTab, TreasuryTab } from './ClanTabs';
+import { WarPanel, type WarPanelProps } from './WarPanel';
 
 /** Taxa de fundação (DEC-82); o servidor confere. */
 const FOUND_COST = 100;
@@ -36,7 +37,7 @@ type ClanApp = Clan['applications'][number];
  * Tela de Clã (Manifesto III 2.4; specs 021 e 022). Sem clã: convites, candidatura pendente ou clãs que recrutam, e a
  * fundação. Com clã: Visão Geral (textos, texto interno e recrutamento), Membros, Candidaturas e Ranks.
  */
-export function ClanScreen({ me, load, browse, act, reloadKey }: { me: string; load(): Promise<ClanScreenData | null>; browse: Browse; act: Act; reloadKey: number }) {
+export function ClanScreen({ me, load, browse, act, reloadKey, war }: { me: string; load(): Promise<ClanScreenData | null>; browse: Browse; act: Act; reloadKey: number; war?: WarPanelProps }) {
   const [data, setData] = useState<ClanScreenData | null>(null);
   const reload = useCallback(async () => setData(await load()), [load]);
   useEffect(() => {
@@ -52,7 +53,7 @@ export function ClanScreen({ me, load, browse, act, reloadKey }: { me: string; l
       {data === null ? (
         <p className="text-sm text-muted-foreground">Carregando o clã…</p>
       ) : data.clan ? (
-        <ClanView clan={data.clan} rankId={data.rankId} me={me} browse={browse} act={run} />
+        <ClanView clan={data.clan} rankId={data.rankId} me={me} browse={browse} act={run} war={war} />
       ) : (
         <NoClan invitations={data.invitations} application={data.application} browse={browse} act={run} />
       )}
@@ -183,7 +184,10 @@ function OverviewTab({ clan, ctx, act }: { clan: Clan; ctx: RankContext; act: Ac
   );
 }
 
-function ClanView({ clan, rankId, me, browse, act }: { clan: Clan; rankId: number | null; me: string; browse: Browse; act: Act }) {
+interface ClanViewProps { clan: Clan; rankId: number | null; me: string; browse: Browse; act: Act; war?: WarPanelProps | undefined }
+
+function ClanView(props: ClanViewProps) {
+  const { clan, rankId, me, browse, act, war } = props;
   const ctx: RankContext = { ranks: clan.ranks, viewer: rankId };
   return (
     <>
@@ -200,6 +204,7 @@ function ClanView({ clan, rankId, me, browse, act }: { clan: Clan; rankId: numbe
           <TabsTrigger value="diplomacy">Diplomacia</TabsTrigger>
           <TabsTrigger value="treasury">Tesouraria</TabsTrigger>
           <TabsTrigger value="ranks">Ranks</TabsTrigger>
+          {war ? <TabsTrigger value="war">Guerra</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="overview" className="space-y-2 overflow-y-auto">
           <OverviewTab clan={clan} ctx={ctx} act={act} />
@@ -223,6 +228,11 @@ function ClanView({ clan, rankId, me, browse, act }: { clan: Clan; rankId: numbe
         <TabsContent value="ranks" className="min-h-0 overflow-y-auto">
           <RanksEditor key={JSON.stringify(clan.ranks)} ctx={ctx} act={act} />
         </TabsContent>
+        {war ? (
+          <TabsContent value="war" className="flex min-h-0 flex-1 flex-col">
+            <WarPanel {...war} />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </>
   );

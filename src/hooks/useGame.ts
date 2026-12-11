@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, GameEvent, HuntOptions, Level, LodMap, LodScale, TradeRequest, ClanCommand, ClanPublicData, ClanScreenData, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
@@ -216,7 +216,7 @@ function useLoadMap(api: GameApi, check: (result: ApiResult<unknown>) => boolean
   );
 }
 
-/** Leituras sob demanda: o mapa agregado (spec 012), Clã (021/022) e Social/Chat (034). */
+/** Leituras sob demanda: o mapa agregado (spec 012), Clã (021/022), Social/Chat (034) e Mundo (036). */
 function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
   return {
     loadMap: useLoadMap(api, check, selected),
@@ -224,7 +224,29 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     browseClans: useBrowseClans(api, check),
     loadChat: useLoadChat(api, check, selected),
     sendChat: useSendChat(api, check, selected),
+    ...useWorldLoaders(api, check, selected),
   };
+}
+
+/** Leituras de Cidades, Mercado P2P e Guerra de Clãs (spec 036). */
+function useWorldLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  const loadCities = useCallback(async (): Promise<readonly CityData[] | null> => {
+    const result = await api.listCities();
+    return check(result) && result.ok ? result.data.cities : null;
+  }, [api, check]);
+  const loadCityOrders = useCallback(async (cityId: string): Promise<readonly MarketOrderData[] | null> => {
+    const id = selected.current;
+    if (!id) return null;
+    const result = await api.listCityOrders(id, cityId);
+    return check(result) && result.ok ? result.data.orders : null;
+  }, [api, check, selected]);
+  const loadWars = useCallback(async (): Promise<readonly ClanWarData[] | null> => {
+    const id = selected.current;
+    if (!id) return null;
+    const result = await api.listWars(id);
+    return check(result) && result.ok ? result.data.wars : null;
+  }, [api, check, selected]);
+  return { loadCities, loadCityOrders, loadWars };
 }
 
 function useLoadChat(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
@@ -282,6 +304,16 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),
+    foundCity: (name: string) => command((id) => api.foundCity(id, name)),
+    runForMayor: (cityId: string) => command((id) => api.runForMayor(id, cityId)),
+    voteMayor: (cityId: string, candidateId: string) => command((id) => api.voteMayor(id, cityId, candidateId)),
+    setCityPolicy: (cityId: string, policy: CityPolicyInput) => command((id) => api.setCityPolicy(id, cityId, policy)),
+    postSellOrder: (cityId: string, order: { itemId: string; quality: Quality; quantity: number; unitPrice: number }) =>
+      command((id) => api.postSellOrder(id, cityId, order)),
+    buyOrder: (cityId: string, orderId: string, quantity: number) => command((id) => api.buyOrder(id, cityId, orderId, quantity)),
+    cancelOrder: (cityId: string, orderId: string) => command((id) => api.cancelOrder(id, cityId, orderId)),
+    declareWar: (targetClanId: string) => command((id) => api.declareWar(id, targetClanId)),
+    buildControlTower: () => command((id) => api.buildControlTower(id)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

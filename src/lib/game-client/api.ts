@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketQuotesData, Me, PvpAttackResult, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -77,17 +77,17 @@ export interface GameApi {
   pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
   claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
   abandonHex(id: string): Promise<ApiResult<undefined>>;
-  listWars(id: string): Promise<ApiResult<{ wars: readonly unknown[] }>>;
-  declareWar(id: string, targetClanId: string): Promise<ApiResult<unknown>>;
-  buildControlTower(id: string): Promise<ApiResult<unknown>>;
+  listWars(id: string): Promise<ApiResult<{ wars: readonly ClanWarData[] }>>;
+  declareWar(id: string, targetClanId: string): Promise<ApiResult<ClanWarData>>;
+  buildControlTower(id: string): Promise<ApiResult<ControlTowerData>>;
   attackControlTower(id: string, target: Axial): Promise<ApiResult<{ damage: number; healthAfter: number; destroyed: boolean; pointsAwarded: number }>>;
-  listCities(): Promise<ApiResult<{ cities: readonly unknown[] }>>;
-  foundCity(id: string, name: string): Promise<ApiResult<unknown>>;
+  listCities(): Promise<ApiResult<{ cities: readonly CityData[] }>>;
+  foundCity(id: string, name: string): Promise<ApiResult<CityData>>;
   runForMayor(id: string, cityId: string): Promise<ApiResult<{ cycle: number }>>;
   voteMayor(id: string, cityId: string, candidateId: string): Promise<ApiResult<undefined>>;
-  setCityPolicy(id: string, cityId: string, policy: { landTaxPct: number; marketTaxPct: number; sanctuary: boolean }): Promise<ApiResult<undefined>>;
-  listCityOrders(id: string, cityId: string): Promise<ApiResult<{ orders: readonly unknown[] }>>;
-  postSellOrder(id: string, cityId: string, order: { itemId: string; quality: string; quantity: number; unitPrice: number }): Promise<ApiResult<unknown>>;
+  setCityPolicy(id: string, cityId: string, policy: CityPolicyInput): Promise<ApiResult<undefined>>;
+  listCityOrders(id: string, cityId: string): Promise<ApiResult<{ orders: readonly MarketOrderData[] }>>;
+  postSellOrder(id: string, cityId: string, order: { itemId: string; quality: Quality; quantity: number; unitPrice: number }): Promise<ApiResult<MarketOrderData>>;
   buyOrder(id: string, cityId: string, orderId: string, quantity: number): Promise<ApiResult<{ gross: number; fee: number; sellerNet: number; remaining: number }>>;
   cancelOrder(id: string, cityId: string, orderId: string): Promise<ApiResult<{ refunded: number }>>;
   listChat(id: string, channel: ChatChannel): Promise<ApiResult<{ channelKey: string; messages: readonly ChatMessageData[] }>>;

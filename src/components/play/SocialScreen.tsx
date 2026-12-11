@@ -6,10 +6,41 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ChatChannel, ChatMessageData } from '@/lib/game-client/protocol';
+import { CitiesPanel, type CitiesPanelProps } from './CitiesPanel';
+import { P2pMarketPanel, type P2pMarketPanelProps } from './P2pMarketPanel';
 
-interface SocialScreenProps {
+interface ChatProps {
   load(channel: ChatChannel): Promise<readonly ChatMessageData[] | null>;
   send(channel: ChatChannel, body: string): Promise<boolean>;
+}
+
+interface SocialScreenProps extends ChatProps {
+  /** Spec 036: sem eles, a tela mostra só o chat. */
+  cities?: CitiesPanelProps;
+  market?: P2pMarketPanelProps;
+}
+
+type SocialTab = 'chat' | 'cities' | 'market';
+const TABS: readonly [SocialTab, string][] = [['chat', 'Chat'], ['cities', 'Cidades'], ['market', 'Mercado']];
+
+/** Tela Social (spec 036): Chat | Cidades | Mercado, uma por vez (DEC-55). */
+export function SocialScreen({ load, send, cities, market }: SocialScreenProps) {
+  const [tab, setTab] = useState<SocialTab>('chat');
+  if (!cities && !market) return <ChatScreen load={load} send={send} />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div role="tablist" aria-label="Seções sociais" className="flex gap-1">
+        {TABS.map(([id, label]) => (
+          <Button key={id} type="button" size="sm" role="tab" aria-selected={tab === id} variant={tab === id ? 'secondary' : 'ghost'} onClick={() => setTab(id)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      {tab === 'chat' ? <ChatScreen load={load} send={send} /> : null}
+      {tab === 'cities' && cities ? <CitiesPanel {...cities} /> : null}
+      {tab === 'market' && market ? <P2pMarketPanel {...market} /> : null}
+    </div>
+  );
 }
 
 function ChatFeed({ messages, loading }: { messages: readonly ChatMessageData[]; loading: boolean }) {
@@ -29,7 +60,7 @@ function ChatFeed({ messages, loading }: { messages: readonly ChatMessageData[];
   );
 }
 
-export function SocialScreen({ load, send }: SocialScreenProps) {
+function ChatScreen({ load, send }: ChatProps) {
   const [channel, setChannel] = useState<ChatChannel>('local');
   const [messages, setMessages] = useState<readonly ChatMessageData[]>([]);
   const [draft, setDraft] = useState('');

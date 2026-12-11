@@ -543,3 +543,9 @@
 - Estendida a máquina de estados pura `src/lib/game-client/journey.ts` (retrocompatível com o `localStorage` anterior) para 5 marcos orgânicos guiados pelos eventos do servidor (1. Coletar → 2. Inventário/Skills → 3. Forjar → 4. Caçar ou Negociar → 5. Social/Clã), com `currentJourneyStep` e `dismissJourney`.
 - Adicionado suporte a pulsos de atenção (`data-attention`) no `DesktopDock` e criada a placa discreta dispensável `JourneyGuide` em `DesktopHud.tsx`, ligada em `useJourney.ts` e `PlayScreen.tsx`.
 - Evidência: cliente Jest 34/34 suítes (260/260 testes), Gauntlet PASS (0 regressões), `tsc-ratchet` PASS (0/0), `validate.mjs` PASS (286 docs), `next build` verde e `rolagemDaPagina === 0` em `1280 × 800`.
+## 2026-12-11 — Spec 036 concluída: Telas de Mundo (Fase III-8; DEC-99)
+
+- Tipos `CityData`, `MarketOrderData`, `ClanWarData` no protocolo e na API; leituras e comandos novos em `useGame.ts`.
+- Painéis `CitiesPanel`, `P2pMarketPanel` e `WarPanel`; abas Chat | Cidades | Mercado no Social e aba Guerra no Clã (tela única, DEC-55).
+- Evidência: cliente Jest 37/37 suítes (270/270), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.
+

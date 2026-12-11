@@ -356,6 +356,67 @@ export interface ChatMessageData {
   readonly sentAt: number;
 }
 
+/** Cidade de jogadores e política do Prefeito (spec 032 / 036). */
+export interface CityData {
+  readonly id: string;
+  readonly name: string;
+  readonly center: Axial;
+  readonly radius: number;
+  readonly mayorId: string | null;
+  readonly landTaxPct: number;
+  readonly marketTaxPct: number;
+  readonly sanctuary: boolean;
+  readonly electionCycle: number;
+  readonly electionEndsAt: number;
+  readonly foundedAt: number;
+}
+
+export interface CityPolicyInput {
+  readonly landTaxPct: number;
+  readonly marketTaxPct: number;
+  readonly sanctuary: boolean;
+}
+
+/** Ordem de venda no Mercado P2P local por cidade (spec 033 / 036). */
+export type OrderStatus = 'OPEN' | 'FILLED' | 'CANCELLED';
+export interface MarketOrderData {
+  readonly id: string;
+  readonly cityId: string;
+  readonly sellerId: string;
+  readonly itemId: string;
+  readonly quality: Quality;
+  readonly quantity: number;
+  readonly remaining: number;
+  readonly unitPrice: number;
+  readonly status: OrderStatus;
+  readonly createdAt: number;
+}
+
+/** Guerra de Clãs e Torre de Controle (spec 031 / 036). */
+export type WarStatus = 'WARMUP' | 'ACTIVE' | 'ENDED';
+export interface ClanWarData {
+  readonly id: string;
+  readonly attackerClanId: string;
+  readonly defenderClanId: string;
+  readonly declaredAt: number;
+  readonly startsAt: number;
+  readonly endsAt: number;
+  readonly scoreAttacker: number;
+  readonly scoreDefender: number;
+  readonly status: WarStatus;
+  readonly winnerClanId: string | null;
+  readonly truceUntil: number;
+}
+
+export interface ControlTowerData {
+  readonly coord: Axial;
+  readonly clanId: string;
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly value: number;
+  readonly builtAt: number;
+}
+
 /** Um rank do clã (spec 022): a ordem da lista é a hierarquia; `perms` é a máscara de bits de CLAN_PERMISSIONS. */
 export interface ClanRankDef {
   readonly id: number;

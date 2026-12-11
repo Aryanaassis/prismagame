@@ -189,10 +189,10 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
-        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} /> : null}
+        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower }} /> : null}
       </div>
       <div data-testid="pane-social" className={paneClass(screen, 'social')}>
-        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} /> : null}
+        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character.id)} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />
@@ -205,6 +205,14 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
       </div>
     </>
   );
+}
+
+/** Cidades e Mercado P2P da tela Social (spec 036), ligados à sessão. */
+function worldPanels(session: GameSession, me: string) {
+  return {
+    cities: { me, load: session.loadCities, found: session.foundCity, run: session.runForMayor, vote: session.voteMayor, setPolicy: session.setCityPolicy },
+    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder },
+  };
 }
 
 interface WorldProps {

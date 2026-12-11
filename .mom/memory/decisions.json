@@ -694,6 +694,13 @@
       "title": "Jornada Inaugural fluida em 5 marcos organicos (spec 035, Fase III-7)",
       "choice": "Estende journey.ts para 5 marcos guiados pelos eventos reais do servidor (1. Coletar, 2. Inventario/Skills, 3. Forjar, 4. Cacar ou Negociar, 5. Social/Cla), ativa pulsos de atencao tambem no DesktopDock e adiciona placa compacta dispensavel de 1 linha (Primeiros Passos) mantendo zero rolagem (DEC-55).",
       "rationale": "Aprovado explicitamente pelo PO em 2026-12-11 para fechar a experiencia do novo jogador (Manifesto Cap. III Art. 3 e Fase III-7)."
+    },
+    {
+      "id": "DEC-99",
+      "date": "2026-12-11",
+      "title": "Telas de Mundo no cliente: Cidades, Mercado P2P e Guerra (spec 036, Fase III-8)",
+      "choice": "Integra Cidades/Prefeito e Mercado P2P como abas dentro da tela Social (Chat | Cidades | Mercado) e Guerra de Clas como aba dentro da tela de Cla, preservando a barra canonica de 5 icones e a regra de tela unica (DEC-55).",
+      "rationale": "PO delegou sequencia de maior eficiencia em 2026-12-11; torna 100% das mecanicas da Fase III (specs 031-033) operaveis pela interface visual."
     }
   ]
 }
