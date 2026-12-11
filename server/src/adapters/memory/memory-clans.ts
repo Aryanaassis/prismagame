@@ -358,7 +358,8 @@ export function charactersInRadius(state: MemoryState, viewerCharacterId: string
       const activeKind = viewerClanId && otherClanId && viewerClanId !== otherClanId ? activeRelationKind(state, viewerClanId, otherClanId) : null;
       return { characterId: c.id, name: c.name, position: c.position, clanTag, relation: mapRelationOf(viewerClanId, otherClanId, activeKind) };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 100);
 }
 
 function activeRelationKind(state: MemoryState, a: string, b: string): RelationKind | null {

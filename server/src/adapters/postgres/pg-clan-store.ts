@@ -294,7 +294,8 @@ export async function charactersInRadius(tx: SqlTx, viewerCharacterId: string, c
       WHERE ch.id <> $1 AND ch.level = $2
         AND ch.q_coord BETWEEN $3 AND $4
         AND ch.r_coord BETWEEN $5 AND $6
-      ORDER BY ch.char_name`,
+      ORDER BY ch.char_name
+      LIMIT 100`,
     [viewerCharacterId, level, center.q - radius, center.q + radius, center.r - radius, center.r + radius],
   );
   return rows
