@@ -28,13 +28,16 @@ export function createDeduper(capacity = 1000): (eventId: number) => boolean {
   };
 }
 
+const VALID_TYPES = new Set(['ACTION_STARTED', 'ACTION_PROGRESS', 'ACTION_COMPLETED', 'ACTION_CANCELLED', 'CLAN_CHANGED', 'PVP_HIT']);
+
 export function parseEvent(raw: unknown): GameEvent | null {
   if (typeof raw !== 'string') return null;
   try {
     const e = JSON.parse(raw) as Partial<GameEvent>;
     const valid =
       typeof e.eventId === 'number' &&
-      (e.type === 'ACTION_STARTED' || e.type === 'ACTION_COMPLETED' || e.type === 'ACTION_CANCELLED') &&
+      typeof e.type === 'string' &&
+      VALID_TYPES.has(e.type) &&
       typeof e.characterId === 'string' &&
       typeof e.jobId === 'string';
     return valid ? (e as GameEvent) : null;

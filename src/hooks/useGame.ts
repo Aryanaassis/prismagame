@@ -78,6 +78,20 @@ function useRefreshOnRegrowth(viewport: Viewport | null, refresh: () => Promise<
   }, [viewport, refresh]);
 }
 
+/** Aplica o passo de caminhada direto do evento WebSocket do servidor (0 ms de latência; spec 041). */
+function applyWalkProgress(prev: CharacterState | null, event: GameEvent): CharacterState | null {
+  if (!prev || prev.id !== event.characterId) return prev;
+  const p = event.payload as { at?: { q: number; r: number; level?: number }; next?: { q: number; r: number }; completesAt?: number; arrivesAt?: number };
+  if (!p.at || typeof p.at.q !== 'number' || typeof p.at.r !== 'number') return prev;
+  const nextPos = { q: p.at.q, r: p.at.r };
+  const job = prev.activeJob;
+  const restPath = job?.walkPath ? job.walkPath.slice(1) : undefined;
+  const activeJob = job && p.next && typeof p.completesAt === 'number'
+    ? { ...job, target: { q: p.next.q, r: p.next.r }, completesAt: p.completesAt, ...(typeof p.arrivesAt === 'number' ? { arrivesAt: p.arrivesAt } : {}), ...(restPath ? { walkPath: restPath } : {}) }
+    : job;
+  return { ...prev, position: nextPos, ...(typeof p.at.level === 'number' ? { level: p.at.level } : {}), activeJob };
+}
+
 /** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
 function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -85,15 +99,27 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [hunts, setHunts] = useState<HuntOptions | null>(null);
 
+  const viewportCenter = useRef<Axial | null>(null);
   const refreshWorld = useCallback(async () => {
     const id = selected.current;
     if (!id) return;
     const [c, v, h] = await Promise.all([api.character(id), api.viewport(id, radius), api.hunts(id)]);
     if (check(c)) setCharacter(c.data);
-    if (check(v)) setViewport(v.data);
+    if (check(v)) { viewportCenter.current = v.data.center; setViewport(v.data); }
     // servidor anterior à Lei da Espada não tem a rota: sem caça, sem mensagem de erro (o personagem já trata o 401)
     setHunts(h.ok ? h.data : null);
   }, [api, check, radius, selected]);
+
+  const applyProgress = useCallback((event: GameEvent) => {
+    setCharacter((prev) => applyWalkProgress(prev, event));
+    const at = (event.payload as { at?: Axial }).at;
+    const vc = viewportCenter.current;
+    const id = selected.current;
+    if (id && at && vc && Math.abs(at.q - vc.q) + Math.abs(at.r - vc.r) >= 8) {
+      viewportCenter.current = at;
+      void api.viewport(id, radius).then((v) => { if (v.ok) setViewport(v.data); });
+    }
+  }, [api, radius, selected]);
 
   const ensureCatalog = useCallback(async () => {
     if (catalog) return;
@@ -110,7 +136,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   useRefreshWhenReady(hunts, refreshWorld);
   useRefreshOnRegrowth(viewport, refreshWorld);
 
-  return { catalog, character, viewport, hunts, refreshWorld, ensureCatalog, clear };
+  return { catalog, character, viewport, hunts, refreshWorld, applyProgress, ensureCatalog, clear };
 }
 
 /**
@@ -119,12 +145,12 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
  */
 function useEventFeed(
   active: boolean,
-  deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void>; onSessionEnded: () => void },
+  deps: { openEvents: GameDeps['openEvents']; selected: MutableRefObject<string | null>; refreshWorld: () => Promise<void>; applyProgress: (e: GameEvent) => void; onSessionEnded: () => void },
 ) {
   const [connected, setConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<GameEvent | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
-  const { openEvents, selected, refreshWorld, onSessionEnded } = deps;
+  const { openEvents, selected, refreshWorld, applyProgress, onSessionEnded } = deps;
 
   useEffect(() => {
     if (!active) return undefined;
@@ -133,6 +159,10 @@ function useEventFeed(
         if (event.characterId !== selected.current) return;
         setLastEvent(event);
         setEvents((list) => appendEvent(list, event));
+        if (event.type === 'ACTION_PROGRESS') {
+          applyProgress(event);
+          return;
+        }
         // o clã não muda o mundo: a tela de Clã relê sozinha (spec 021)
         if (event.type !== 'CLAN_CHANGED') void refreshWorld();
       },
@@ -143,7 +173,7 @@ function useEventFeed(
       onDisconnected: () => setConnected(false),
       onSessionEnded,
     });
-  }, [active, openEvents, refreshWorld, selected, onSessionEnded]);
+  }, [active, openEvents, refreshWorld, applyProgress, selected, onSessionEnded]);
 
   return { connected, lastEvent, events };
 }
@@ -157,7 +187,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
   const world = useWorld(api, viewportRadius, selected, check);
   // Logout em outra aba, conta eliminada ou sessão expirada: o servidor fecha o fluxo (4001) e a tela volta ao login.
   const sessionEnded = useCallback(() => setPhase('signedOut'), [setPhase]);
-  const feed = useEventFeed(fb.phase === 'playing', { openEvents, selected, refreshWorld: world.refreshWorld, onSessionEnded: sessionEnded });
+  const feed = useEventFeed(fb.phase === 'playing', { openEvents, selected, refreshWorld: world.refreshWorld, applyProgress: world.applyProgress, onSessionEnded: sessionEnded });
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
 
   const refreshCharacters = useCallback(async () => {

@@ -85,7 +85,7 @@ function sideAsideClass(desktop: boolean, onMap: boolean, overviewScale: string)
 function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop'> & { onMap: boolean }) {
   const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, onMap } = props;
   if (overview.scale !== 'local') return <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} />;
-  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} /> : null;
+  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} onDone={onCloseMenu} /> : null;
   if (tileMenu && menuAt && onMap) {
     return (
       <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-[340px] overflow-y-auto">
@@ -124,11 +124,12 @@ function SidePanes(props: SidePanesProps) {
   );
 }
 
-/** O menu do hexágono selecionado, com as ações ligadas à sessão. */
-function TileActions({ session, character, current, now }: { session: GameSession; character: CharacterState; current: Tile; now: number }) {
+/** O menu do hexágono selecionado, com as ações ligadas à sessão; fecha o menu flutuante ao disparar uma ação. */
+function TileActions({ session, character, current, now, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; onDone(): void }) {
   const { catalog } = session;
   if (!catalog) return null;
   const targets = (session.viewport?.characters ?? []).filter((c) => c.position.q === current.coord.q && c.position.r === current.coord.r);
+  const run = (fn: () => Promise<void>) => { onDone(); void fn(); };
   return (
     <TileMenu
       tile={current}
@@ -136,22 +137,22 @@ function TileActions({ session, character, current, now }: { session: GameSessio
       catalog={catalog}
       hunts={session.hunts}
       now={now}
-      onGather={(id) => void session.gather(id, current.coord)}
-      onMove={(t, level) => void session.move(t.coord, level)}
-      onHunt={(id) => void session.hunt(id)}
-      onBuild={(id) => void session.build(id, current.coord)}
+      onGather={(id) => run(() => session.gather(id, current.coord))}
+      onMove={(t, level) => run(() => session.move(t.coord, level))}
+      onHunt={(id) => run(() => session.hunt(id))}
+      onBuild={(id) => run(() => session.build(id, current.coord))}
       explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
-      onExplore={(id) => void session.explore(id)}
-      onProspect={() => void session.prospect(current.coord)}
-      onTerraform={() => void session.terraform()}
+      onExplore={(id) => run(() => session.explore(id))}
+      onProspect={() => run(() => session.prospect(current.coord))}
+      onTerraform={() => run(() => session.terraform())}
       dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
       trade={merchantOption(current.coord, character, catalog)}
-      onTrade={(request) => void session.trade(request)}
-      onDungeon={(option) => void (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? ''))}
+      onTrade={(request) => run(() => session.trade(request))}
+      onDungeon={(option) => run(() => (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? '')))}
       pvpTargets={targets}
-      onAttack={(targetId) => void session.pvpAttack(targetId)}
-      onClaim={() => void session.claimHex(false)}
-      onAbandon={() => void session.abandonHex()}
+      onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
+      onClaim={() => run(() => session.claimHex(false))}
+      onAbandon={() => run(() => session.abandonHex())}
     />
   );
 }
