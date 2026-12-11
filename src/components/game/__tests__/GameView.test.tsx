@@ -125,7 +125,7 @@ describe('GameView', () => {
 
   const renderWithProvider = (component: React.ReactElement) => {
     return render(
-      <PlayerContext.Provider value={mockContextValue}>
+      <PlayerContext.Provider value={mockContextValue as unknown as React.ContextType<typeof PlayerContext>}>
         {component}
       </PlayerContext.Provider>
     );

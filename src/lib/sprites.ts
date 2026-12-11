@@ -821,14 +821,6 @@ export const SPRITE_CATALOG: Record<string, SpriteDefinition> = {
     category: 'characters',
     description: 'NPC guerreiro'
   },
-  'character-player': {
-    id: 'character-player',
-    path: '/sprites/characters/placeholder-characters.svg',
-    width: 32,
-    height: 32,
-    category: 'characters',
-    description: 'Personagem do jogador'
-  },
   'character-player-region': {
     id: 'character-player-region',
     path: '/sprites/characters/placeholder-characters.svg',

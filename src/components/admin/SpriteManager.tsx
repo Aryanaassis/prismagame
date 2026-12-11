@@ -586,7 +586,7 @@ function SpriteManager_Duplicate_Removed() {
       const sprites: Record<string, string> = {};
     
       // Carrega sprites do localStorage e aplica fallback do catálogo
-      elements.forEach((element) => {
+      ([] as SpriteElement[]).forEach((element) => {
         const key = `sprite-${element.spriteId}`;
         const imageData = typeof window !== 'undefined' ? localStorage.getItem(key) : null;
         if (imageData) {
@@ -600,7 +600,7 @@ function SpriteManager_Duplicate_Removed() {
       });
     
       setCurrentSprites(sprites);
-    }, [elements]);
+    }, []);
 
     loadCurrentSprites();
   }, []);

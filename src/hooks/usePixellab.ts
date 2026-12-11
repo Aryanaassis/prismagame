@@ -45,8 +45,8 @@ interface UsePixellabReturn {
   
   // Funções utilitárias
   checkBalance: () => Promise<{
-    type: string;
-    usd: number;
+    credits: number;
+    generations: number;
   } | null>;
   resetJobs: () => void;
 }
@@ -124,8 +124,8 @@ export function usePixellab(options: UsePixellabOptions): UsePixellabReturn {
 
   // Função para verificar saldo
   const checkBalance = useCallback(async (): Promise<{
-    type: string;
-    usd: number;
+    credits: number;
+    generations: number;
   } | null> => {
     if (!client) {
       throw new Error('Cliente Pixellab não inicializado');

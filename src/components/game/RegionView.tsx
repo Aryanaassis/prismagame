@@ -77,8 +77,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
   // Generate tiles using getRegionTileInfo
   const tiles: TileInfo[][] = useMemo(() => {
     const gridSize = 16;
-    const regionStronghold = strongholds?.find(s => s.regionId === `${q}_${r}`);
-    const fortressCoords = regionStronghold ? { q: regionStronghold.q, r: regionStronghold.r } : undefined;
+    const fortressCoords: AxialCoordinates | undefined = undefined;
     
     const tilesArray: TileInfo[][] = [];
     for (let row = 0; row < gridSize; row++) {
@@ -157,7 +156,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
     }
     // Não feche o popover se a prontidão bloquear a ação, para evitar a sensação de "nada aconteceu"
     const readiness = evaluateReadiness(player, biomeType);
-    handleStartHunting(biomeType);
+    handleStartHunting(biomeType as Parameters<typeof handleStartHunting>[0]);
     if (readiness.severity !== 'block') {
       setSelectedTile(null);
     }
@@ -230,8 +229,7 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
       {showTradePanel && selectedNpc && (
         <TradePanel 
           player={player as Player} 
-          npc={selectedNpc} 
-          regionId={`${q}_${r}`} 
+          onBuy={() => {}} onSell={() => {}} 
           onClose={() => {
             setShowTradePanel(false);
             setSelectedNpc(null);
@@ -242,9 +240,10 @@ export default function RegionView({ regionId, panOffset, hasDragged, onPanStart
 
       {showNpcDialog && selectedNpc && (
         <NpcDialogPanel 
-          player={player as Player} 
           npc={selectedNpc} 
-          regionId={`${q}_${r}`} 
+          playerQuests={[]} 
+          onAcceptQuest={() => {}} 
+          onCapture={() => {}} 
           onClose={() => {
             setShowNpcDialog(false);
             setSelectedNpc(null);

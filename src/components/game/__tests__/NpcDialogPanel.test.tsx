@@ -57,6 +57,7 @@ describe('NpcDialogPanel', () => {
     npc: mockNpc,
     playerQuests: [],
     onAcceptQuest: mockOnAcceptQuest,
+    onCapture: jest.fn(),
     onClose: mockOnClose
   };
 

@@ -21,13 +21,9 @@ function AdminDashboard() {
   const [prefillItemId, setPrefillItemId] = useState<string | undefined>(undefined);
   const [prefillCreatureId, setPrefillCreatureId] = useState<string | undefined>(undefined);
 
-  const handleNavigateFromCatalog = (dest: { tab: 'items' | 'creatures'; editId?: string }) => {
-    setActiveTab(dest.tab);
-    if (dest.tab === 'items') {
-      setPrefillItemId(dest.editId);
-    } else if (dest.tab === 'creatures') {
-      setPrefillCreatureId(dest.editId);
-    }
+  const handleNavigateFromCatalog = (payload: { target: 'items' | 'biomes' | 'creatures' | 'recipes'; selectId?: string }) => {
+    if (payload.target === 'items') { setActiveTab('items'); setPrefillItemId(payload.selectId); }
+    else if (payload.target === 'creatures') { setActiveTab('creatures'); setPrefillCreatureId(payload.selectId); }
   };
 
   return (

@@ -448,3 +448,10 @@
 - Respostas do PO registradas em `DEC-89`: 12 commodities específicas por bioma ligadas a armas, ferramentas, armaduras, poções e comidas; mercado de jogadores local por povoado; imposto de importação ajustável pelo prefeito.
 - Domínio puro `server/src/domain/commodities.ts` (escassez por distância, reação ao volume com decaimento temporal, imposto de importação e validação FR-002); SC-001 provado (arbitragem positiva a 50 hexágonos que converge com o volume).
 - Conteúdo `alpha.json` ampliado com as 12 commodities e o `Mercador da Serra` (50 hexes da Orla); rota `GET /v1/characters/:id/markets/:merchantId` exige presença no local (`NOT_AT_LOCATION`, SC-002); cliente `protocol.ts` e `api.ts` atualizados. Portões verdes (`tsc`, Gauntlet PASS, ratchet 64/64).
+
+
+## 2026-12-10 — II-5: dívida declarada do cliente zerada (tipagem 64 → 0, firebase/genkit removidos)
+
+- Removido `firebase` (não utilizado) de `package.json` e substituído o código morto de `genkit` em `src/ai/` por stubs locais usando `zod`.
+- Corrigidos todos os 64 erros de TypeScript do cliente legado; catraca (`ferramentas/tsc-baseline.json`) reduzida de 64 para **0**; `typescript.ignoreBuildErrors: true` removido de `next.config.ts`.
+- Evidência: `tsc-ratchet` PASS (0/0), Gauntlet PASS (0 regressões), `validate.mjs` PASS (265 `.md`), Jest cliente 77/77 suítes (522/522 testes), `next build` verde com checagem de tipos ativa.

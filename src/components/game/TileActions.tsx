@@ -1,9 +1,9 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Axe, Crosshair, Hand, Map, Pickaxe, Store, Swords, UserSquare, Clock, ShieldCheck } from 'lucide-react';
-import { AxialCoordinates, Enemy, HarvestableResource, NPC, Player } from '@/lib/types';
+import { AxialCoordinates, BiomeId, Enemy, HarvestableResource, NPC, Player } from '@/lib/types';
 import { ENEMY_TIERS, HUNT_TABLES, mockBuildingTemplates } from '@/lib/data';
 import { TileInfo } from './RegionGrid';
 import { usePlayer } from '@/contexts/PlayerContext';
@@ -35,7 +35,7 @@ interface TileActionsProps {
 
 const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack, onTrade, onTalk, onHunt, forceTooltipOpen = false, children }: TileActionsProps) => {
   const { handleClaimStronghold, handleChallengeStronghold, factions, enemies, clearedRegionTiles, clearedRegionTilesAt, placedRegionBuildings, items, roadBuildOrientation, setRoadBuildOrientation, finalizeRoadAtTile, upgradeBuildingAtTile } = usePlayer();
-  const iconStyle = { shapeRendering: 'crisp-edges' };
+  const iconStyle: CSSProperties = { shapeRendering: 'crispEdges' };
   const isPlayerOnTile = player.position.q === tileCoords.q && player.position.r === tileCoords.r;
 
   const isFortress = tileInfo.isFortress;
@@ -85,10 +85,10 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
   // Bloqueia hunting em tiles em cooldown de respawn (pós-derrota)
   const key = `${tileCoords.q},${tileCoords.r}`;
   const clearedAt = clearedRegionTilesAt?.[regionId]?.[key] ?? 0;
-  const ttl = getBiomeTTL(tileInfo.type as BiomeType);
+  const ttl = getBiomeTTL(tileInfo.type as BiomeId);
   const age = Date.now() - clearedAt;
   const isClearedActive = (clearedRegionTiles?.[regionId] || []).includes(key) && age < ttl;
-  const canHunt = !!HUNT_TABLES[tileInfo.type as BiomeType] && !tileInfo.enemy && !tileInfo.npc && !isClearedActive;
+  const canHunt = !!HUNT_TABLES[tileInfo.type as BiomeId] && !tileInfo.enemy && !tileInfo.npc && !isClearedActive;
   // Construções posicionadas
   const existingBuilding = (placedRegionBuildings?.[regionId] || {})[key];
 
@@ -124,7 +124,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
   };
 
   const getHuntTable = (baseType: TileInfo['baseType']): { enemy?: Enemy; chance: number }[] => {
-    switch (baseType) {
+    switch (baseType as string) {
       case 'forest': {
         const goblin = enemies.find(e => e.id === 'goblin');
         const wolf = enemies.find(e => e.id === 'wolf');
@@ -288,7 +288,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
           <TooltipProvider>
            <ul className="space-y-1">
              {(
-               HUNT_TABLES[tileInfo.type as BiomeType]
+               HUNT_TABLES[tileInfo.type as BiomeId]
                  .map(({ id, chance }) => ({
                    enemy: enemies.find(e => e.id === id),
                    chance,
@@ -332,7 +332,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
                      {entry.enemy?.weaknesses && entry.enemy.weaknesses.length > 0 && (
                        <div className="text-[10px] flex flex-wrap items-center gap-1">
                          <span className="font-semibold">Weak:</span>
-                         {entry.enemy.weaknesses.map((w) => (
+                         {entry.enemy.weaknesses.map((w: string) => (
                            <span key={w} className="px-1 rounded border bg-amber-50 text-amber-800 border-amber-200">{w}</span>
                          ))}
                        </div>
@@ -340,7 +340,7 @@ const TileActions = ({ player, tileInfo, tileCoords, onMove, onHarvest, onAttack
                      {entry.enemy?.resistances && entry.enemy.resistances.length > 0 && (
                        <div className="text-[10px] flex flex-wrap items-center gap-1">
                          <span className="font-semibold">Resist:</span>
-                         {entry.enemy.resistances.map((r) => (
+                         {entry.enemy.resistances.map((r: string) => (
                            <span key={r} className="px-1 rounded border bg-blue-50 text-blue-800 border-blue-200">{r}</span>
                          ))}
                        </div>

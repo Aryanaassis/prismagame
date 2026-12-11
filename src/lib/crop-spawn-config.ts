@@ -1,4 +1,4 @@
-import { CropSpawnConfig } from './types';
+import { CropResource, CropSpawnConfig } from './types';
 
 export const defaultCropSpawnConfig: Record<string, CropSpawnConfig> = {
   plains: {
@@ -60,7 +60,7 @@ export const saveCropSpawnConfig = (config: Record<string, CropSpawnConfig>): vo
   }
 };
 
-export const cropResources = [
+export const cropResources: CropResource[] = [
   {
     id: 'wheat',
     name: 'Trigo',

@@ -50,7 +50,7 @@ const RARE_SAME_TIER_REPEATS: Record<BiomeType, { from: BiomeType; items: string
   jungle: { from: 'desert', items: ['sandstone'] },
   tundra: { from: 'glacier', items: ['stone', 'coal'] },
   glacier: { from: 'tundra', items: ['stone', 'coal'] },
-  volcanic: null,
+  volcanic: null, water: null,
 };
 
 export const getRegionTileInfo = (q: number, r: number, parentBiome: BiomeType, regionId: string, fortressCoords?: AxialCoordinates, enemies?: Enemy[], npcs?: NPC[]): TileInfo => {

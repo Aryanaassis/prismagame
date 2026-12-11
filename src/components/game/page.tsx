@@ -40,7 +40,7 @@ export default function WorldMapPage() {
 
   useEffect(() => {
     if (!isResizing) return;
-    const onMouseMove = (e: MouseEvent) => {
+    const onMouseMove = (e: globalThis.MouseEvent) => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
       const y = e.clientY - rect.top;

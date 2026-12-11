@@ -72,7 +72,7 @@ describe('PlayerContext', () => {
     };
 
     render(
-      <PlayerContext.Provider value={mockContextValue}>
+      <PlayerContext.Provider value={mockContextValue as unknown as React.ContextType<typeof PlayerContext>}>
         <TestComponent />
       </PlayerContext.Provider>
     );

@@ -949,10 +949,11 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
       draft.attributePoints -= 1;
     });
 
-    const message = `Your base <strong>${stat}</strong> has increased to ${player.stats[stat] + 1}.`;
+    const nextValue = (player.stats[stat] ?? 0) + 1;
+    const message = `Your base <strong>${stat}</strong> has increased to ${nextValue}.`;
     toast({
       title: 'Attribute Increased',
-      description: `Your base ${stat} has increased to ${player.stats[stat] + 1}.`,
+      description: `Your base ${stat} has increased to ${nextValue}.`,
     });
     addLog(message);
   }, [player, toast, updatePlayer, addLog]);
@@ -1889,8 +1890,7 @@ export const GameProvider = ({ children }: { children: React.ReactNode }) => {
     // Use the current region tile biome (player.position) for readiness gating
     const worldBiome = getTileInfo(player.worldPosition.q, player.worldPosition.r, strongholds).type as BiomeType;
     const regionId = `${player.worldPosition.q}_${player.worldPosition.r}`;
-    const regionStronghold = strongholds?.find(s => s.regionId === regionId);
-    const fortressCoords = regionStronghold ? { q: regionStronghold.q, r: regionStronghold.r } : undefined;
+    const fortressCoords: AxialCoordinates | undefined = undefined;
     const tileInfo = getRegionTileInfo(player.position.q, player.position.r, worldBiome, regionId, fortressCoords, enemies, mockNPCs);
     const currentBiome = tileInfo.type as BiomeType;
 
