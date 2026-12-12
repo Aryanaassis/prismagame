@@ -215,6 +215,101 @@
       "name": "Carroça de Madeira",
       "type": "TRANSPORT",
       "weightGrams": 0
+    },
+    {
+      "id": "torn-cloth",
+      "name": "Tecido Rasgado",
+      "type": "RESOURCE",
+      "weightGrams": 150
+    },
+    {
+      "id": "bone-shards",
+      "name": "Fragmentos de Osso",
+      "type": "RESOURCE",
+      "weightGrams": 250
+    },
+    {
+      "id": "honey",
+      "name": "Mel Silvestre",
+      "type": "RESOURCE",
+      "weightGrams": 300
+    },
+    {
+      "id": "wolf-fang",
+      "name": "Presa de Lobo",
+      "type": "RESOURCE",
+      "weightGrams": 120
+    },
+    {
+      "id": "fey-dust",
+      "name": "Pó Feérico",
+      "type": "RESOURCE",
+      "weightGrams": 50
+    },
+    {
+      "id": "owlbear-claw",
+      "name": "Garra de Urso-Coruja",
+      "type": "RESOURCE",
+      "weightGrams": 450
+    },
+    {
+      "id": "golem-fragment",
+      "name": "Fragmento de Golem",
+      "type": "RESOURCE",
+      "weightGrams": 1800
+    },
+    {
+      "id": "ogre-hide",
+      "name": "Couro de Ogro",
+      "type": "RESOURCE",
+      "weightGrams": 1400
+    },
+    {
+      "id": "basilisk-hide",
+      "name": "Escama de Basilisco",
+      "type": "RESOURCE",
+      "weightGrams": 900
+    },
+    {
+      "id": "chitin-plate",
+      "name": "Placa de Quitina",
+      "type": "RESOURCE",
+      "weightGrams": 700
+    },
+    {
+      "id": "frost-wolf-pelt",
+      "name": "Pele de Lobo Glacial",
+      "type": "RESOURCE",
+      "weightGrams": 1100
+    },
+    {
+      "id": "wolf-fang-dagger",
+      "name": "Adaga de Presa de Lobo",
+      "type": "WEAPON",
+      "weightGrams": 900,
+      "weaponDamage": 12,
+      "weaponAttribute": "dexterity"
+    },
+    {
+      "id": "wolf-leather-armor",
+      "name": "Armadura de Pele de Lobo",
+      "type": "ARMOR",
+      "weightGrams": 3200,
+      "armorValue": 85
+    },
+    {
+      "id": "chitin-armor",
+      "name": "Couraça de Quitina",
+      "type": "ARMOR",
+      "weightGrams": 4000,
+      "armorValue": 115
+    },
+    {
+      "id": "frost-hide-armor",
+      "name": "Manto Glacial",
+      "type": "ARMOR",
+      "weightGrams": 3600,
+      "armorValue": 140
     }
   ],
   "resources": [
@@ -370,16 +465,86 @@
       "requiredToolTag": null,
       "gainChance": 0.3,
       "gainAmount": 1
+    },
+    {
+      "id": "wolf-fang-dagger",
+      "name": "Adaga de Presa de Lobo",
+      "skillId": "crafting",
+      "difficulty": 150,
+      "minSkill": 0,
+      "inputs": {
+        "wolf-fang": 2,
+        "wood": 1
+      },
+      "outputItemId": "wolf-fang-dagger",
+      "outputQuantity": 1,
+      "baseTimeMs": 12000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "wolf-leather-armor",
+      "name": "Armadura de Pele de Lobo",
+      "skillId": "crafting",
+      "difficulty": 180,
+      "minSkill": 0,
+      "inputs": {
+        "wolf-pelt": 3
+      },
+      "outputItemId": "wolf-leather-armor",
+      "outputQuantity": 1,
+      "baseTimeMs": 14000,
+      "requiredToolTag": null,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "chitin-armor",
+      "name": "Couraça de Quitina",
+      "skillId": "crafting",
+      "difficulty": 260,
+      "minSkill": 0,
+      "inputs": {
+        "chitin-plate": 3,
+        "spider-silk": 2
+      },
+      "outputItemId": "chitin-armor",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "frost-hide-armor",
+      "name": "Manto Glacial",
+      "skillId": "crafting",
+      "difficulty": 320,
+      "minSkill": 0,
+      "inputs": {
+        "frost-wolf-pelt": 3,
+        "fey-dust": 1
+      },
+      "outputItemId": "frost-hide-armor",
+      "outputQuantity": 1,
+      "baseTimeMs": 18000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
     }
   ],
   "creatures": [
     {
       "id": "wild-boar",
       "name": "Javali Selvagem",
-      "biomes": [
-        "FOREST",
-        "PLAINS"
-      ],
+      "biomes": ["FOREST", "PLAINS", "STEPPE"],
+      "tier": 1,
+      "behavior": "NEUTRAL",
+      "role": "PREY",
+      "moveTimeMs": 720,
+      "leashRadius": 6,
+      "aggroRadius": 2,
       "skill": 50,
       "health": 40,
       "damage": 6,
@@ -387,16 +552,53 @@
       "armor": 0,
       "huntTimeMs": 12000,
       "loot": [
-        {
-          "itemId": "boar-hide",
-          "chance": 1,
-          "quantity": 1
-        },
-        {
-          "itemId": "raw-meat",
-          "chance": 0.5,
-          "quantity": 2
-        }
+        { "itemId": "boar-hide", "chance": 1, "quantity": 1 },
+        { "itemId": "raw-meat", "chance": 0.5, "quantity": 2 }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "goblin-scout",
+      "name": "Goblin Batedor",
+      "biomes": ["PLAINS", "HILLS", "STEPPE"],
+      "tier": 1,
+      "behavior": "AGGRESSIVE",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 600,
+      "leashRadius": 6,
+      "aggroRadius": 3,
+      "skill": 60,
+      "health": 35,
+      "damage": 7,
+      "attribute": 10,
+      "armor": 5,
+      "huntTimeMs": 11000,
+      "loot": [
+        { "itemId": "torn-cloth", "chance": 0.9, "quantity": 1 },
+        { "itemId": "bone-shards", "chance": 0.5, "quantity": 1 }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "giant-bee",
+      "name": "Abelha Gigante",
+      "biomes": ["PLAINS", "FOREST", "SAVANNA"],
+      "tier": 1,
+      "behavior": "DEFENSIVE",
+      "role": "PREY",
+      "moveTimeMs": 540,
+      "leashRadius": 5,
+      "aggroRadius": 2,
+      "skill": 45,
+      "health": 30,
+      "damage": 5,
+      "attribute": 10,
+      "armor": 0,
+      "huntTimeMs": 10000,
+      "loot": [
+        { "itemId": "honey", "chance": 1, "quantity": 1 }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -404,9 +606,13 @@
     {
       "id": "wolf-pup",
       "name": "Filhote de Lobo",
-      "biomes": [
-        "FOREST"
-      ],
+      "biomes": ["FOREST", "TAIGA"],
+      "tier": 2,
+      "behavior": "DEFENSIVE",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 620,
+      "leashRadius": 6,
+      "aggroRadius": 3,
       "skill": 150,
       "health": 60,
       "damage": 9,
@@ -414,11 +620,52 @@
       "armor": 20,
       "huntTimeMs": 15000,
       "loot": [
-        {
-          "itemId": "wolf-pelt",
-          "chance": 1,
-          "quantity": 1
-        }
+        { "itemId": "wolf-pelt", "chance": 1, "quantity": 1 }
+      ],
+      "gainChance": 0.6,
+      "gainAmount": 1
+    },
+    {
+      "id": "forest-wolf",
+      "name": "Lobo da Floresta",
+      "biomes": ["FOREST", "TAIGA", "JUNGLE"],
+      "tier": 2,
+      "behavior": "AGGRESSIVE",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 540,
+      "leashRadius": 7,
+      "aggroRadius": 4,
+      "skill": 190,
+      "health": 75,
+      "damage": 11,
+      "attribute": 11,
+      "armor": 25,
+      "huntTimeMs": 15000,
+      "loot": [
+        { "itemId": "wolf-pelt", "chance": 0.85, "quantity": 1 },
+        { "itemId": "wolf-fang", "chance": 0.7, "quantity": 1 }
+      ],
+      "gainChance": 0.6,
+      "gainAmount": 1
+    },
+    {
+      "id": "forest-sprite",
+      "name": "Espírito da Floresta",
+      "biomes": ["FOREST", "FAELANDS", "MUSHROOM_FOREST"],
+      "tier": 2,
+      "behavior": "ELUSIVE",
+      "role": "PREY",
+      "moveTimeMs": 460,
+      "leashRadius": 7,
+      "aggroRadius": 3,
+      "skill": 140,
+      "health": 45,
+      "damage": 7,
+      "attribute": 11,
+      "armor": 10,
+      "huntTimeMs": 13000,
+      "loot": [
+        { "itemId": "fey-dust", "chance": 1, "quantity": 1 }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -426,13 +673,13 @@
     {
       "id": "cave-bat",
       "name": "Morcego da Caverna",
-      "biomes": [
-        "CAVE_STONE",
-        "CAVE_ICE",
-        "CAVE_CRYSTAL",
-        "CAVE_FUNGUS",
-        "DUNGEON"
-      ],
+      "biomes": ["CAVE_STONE", "CAVE_ICE", "CAVE_CRYSTAL", "CAVE_FUNGUS", "DUNGEON"],
+      "tier": 1,
+      "behavior": "ELUSIVE",
+      "role": "PREY",
+      "moveTimeMs": 480,
+      "leashRadius": 6,
+      "aggroRadius": 3,
       "skill": 30,
       "health": 25,
       "damage": 4,
@@ -440,11 +687,7 @@
       "armor": 0,
       "huntTimeMs": 10000,
       "loot": [
-        {
-          "itemId": "raw-meat",
-          "chance": 1,
-          "quantity": 1
-        }
+        { "itemId": "raw-meat", "chance": 1, "quantity": 1 }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -452,11 +695,13 @@
     {
       "id": "cave-spider",
       "name": "Aranha da Caverna",
-      "biomes": [
-        "CAVE_STONE",
-        "CAVE_FUNGUS",
-        "DUNGEON"
-      ],
+      "biomes": ["CAVE_STONE", "CAVE_FUNGUS", "DUNGEON"],
+      "tier": 2,
+      "behavior": "TERRITORIAL",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 580,
+      "leashRadius": 5,
+      "aggroRadius": 3,
       "skill": 120,
       "health": 50,
       "damage": 8,
@@ -464,14 +709,146 @@
       "armor": 10,
       "huntTimeMs": 14000,
       "loot": [
-        {
-          "itemId": "spider-silk",
-          "chance": 1,
-          "quantity": 2
-        }
+        { "itemId": "spider-silk", "chance": 1, "quantity": 2 }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
+    },
+    {
+      "id": "owlbear",
+      "name": "Urso-Coruja",
+      "biomes": ["FOREST", "TAIGA", "HAUNTED_WOODS"],
+      "tier": 3,
+      "behavior": "TERRITORIAL",
+      "role": "BRUTE",
+      "moveTimeMs": 820,
+      "leashRadius": 6,
+      "aggroRadius": 3,
+      "skill": 280,
+      "health": 115,
+      "damage": 14,
+      "attribute": 12,
+      "armor": 40,
+      "huntTimeMs": 18000,
+      "loot": [
+        { "itemId": "owlbear-claw", "chance": 0.9, "quantity": 1 },
+        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 }
+      ],
+      "gainChance": 0.65,
+      "gainAmount": 1
+    },
+    {
+      "id": "rock-golem",
+      "name": "Golem de Rocha",
+      "biomes": ["MOUNTAIN", "CANYON", "BADLANDS", "HILLS"],
+      "tier": 4,
+      "behavior": "TERRITORIAL",
+      "role": "BRUTE",
+      "moveTimeMs": 1150,
+      "leashRadius": 4,
+      "aggroRadius": 2,
+      "skill": 360,
+      "health": 150,
+      "damage": 16,
+      "attribute": 12,
+      "armor": 65,
+      "huntTimeMs": 20000,
+      "loot": [
+        { "itemId": "golem-fragment", "chance": 1, "quantity": 1 },
+        { "itemId": "stone", "chance": 0.8, "quantity": 3 }
+      ],
+      "gainChance": 0.7,
+      "gainAmount": 1
+    },
+    {
+      "id": "mountain-ogre",
+      "name": "Ogro das Montanhas",
+      "biomes": ["MOUNTAIN", "HILLS", "BADLANDS"],
+      "tier": 4,
+      "behavior": "AGGRESSIVE",
+      "role": "BRUTE",
+      "moveTimeMs": 960,
+      "leashRadius": 6,
+      "aggroRadius": 3,
+      "skill": 400,
+      "health": 165,
+      "damage": 18,
+      "attribute": 13,
+      "armor": 55,
+      "huntTimeMs": 21000,
+      "loot": [
+        { "itemId": "ogre-hide", "chance": 0.95, "quantity": 1 },
+        { "itemId": "bone-shards", "chance": 0.6, "quantity": 2 }
+      ],
+      "gainChance": 0.7,
+      "gainAmount": 1
+    },
+    {
+      "id": "swamp-basilisk",
+      "name": "Basilisco do Pântano",
+      "biomes": ["SWAMP", "MANGROVE"],
+      "tier": 5,
+      "behavior": "TERRITORIAL",
+      "role": "ELITE",
+      "moveTimeMs": 760,
+      "leashRadius": 5,
+      "aggroRadius": 3,
+      "skill": 480,
+      "health": 155,
+      "damage": 18,
+      "attribute": 13,
+      "armor": 55,
+      "huntTimeMs": 22000,
+      "loot": [
+        { "itemId": "basilisk-hide", "chance": 1, "quantity": 1 }
+      ],
+      "gainChance": 0.75,
+      "gainAmount": 2
+    },
+    {
+      "id": "dune-scorpion",
+      "name": "Escorpião das Dunas",
+      "biomes": ["DESERT", "MESA", "WASTELAND"],
+      "tier": 5,
+      "behavior": "AGGRESSIVE",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 620,
+      "leashRadius": 6,
+      "aggroRadius": 4,
+      "skill": 460,
+      "health": 140,
+      "damage": 19,
+      "attribute": 13,
+      "armor": 60,
+      "huntTimeMs": 19000,
+      "loot": [
+        { "itemId": "chitin-plate", "chance": 1, "quantity": 2 }
+      ],
+      "gainChance": 0.75,
+      "gainAmount": 1
+    },
+    {
+      "id": "frost-wolf",
+      "name": "Lobo Glacial",
+      "biomes": ["TUNDRA", "GLACIER", "TAIGA"],
+      "tier": 6,
+      "behavior": "AGGRESSIVE",
+      "role": "ELITE",
+      "moveTimeMs": 500,
+      "leashRadius": 7,
+      "aggroRadius": 4,
+      "skill": 540,
+      "health": 160,
+      "damage": 19,
+      "attribute": 13,
+      "armor": 60,
+      "huntTimeMs": 24000,
+      "loot": [
+        { "itemId": "frost-wolf-pelt", "chance": 1, "quantity": 1 },
+        { "itemId": "wolf-fang", "chance": 0.85, "quantity": 2 }
+      ],
+      "gainChance": 0.8,
+      "gainAmount": 2
     }
   ],
   "combat": {

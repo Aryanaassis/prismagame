@@ -98,6 +98,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [039 Overhaul UI/VFX/QoL](../specs/039-overhaul-ui-vfx-qol/spec.md) | ✅ concluída (DEC-102: mapa 60 fps memoizado, useNow condicional, deslizamento GPU + linha de rota, VFX flutuantes, atalho C e seletores por nome) |
 | [040 Mapa Canvas 60 FPS](../specs/040-mapa-canvas-60fps/spec.md) | ✅ concluída (DEC-103: motor HTML5 Canvas 2D HiDPI com camada estática pré-assada, 0 nós SVG, 0 re-renders no arrasto e 0,188 ms/movimento) |
 | [041 Movimentação Contínua](../specs/041-movimentacao-continua/spec.md) | ✅ concluída (DEC-104: walkPath real do A*, interpolação linear 60 FPS sem frear entre passos, câmera follow exponencial, Path Trace HoMM e clique direito para andar) |
+| [042 Fauna Viva](../specs/042-fauna-viva/spec.md) | ✅ concluída (DEC-105: bestiário de 14 espécies Tiers 1–6, simulador em memória por região ativa com 0 escritas/passo e renderização 60 FPS no Canvas 2D) |
 
 ---
 

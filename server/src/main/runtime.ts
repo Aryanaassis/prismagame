@@ -7,6 +7,7 @@ import { BlockList, isIP } from 'net';
 import { join } from 'path';
 import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
+import { createFaunaWorld } from '../adapters/fauna/fauna-world';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
 import { localClusterBus } from '../adapters/cluster/cluster-bus';
@@ -87,6 +88,12 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
   const transports = transportCatalog(deps.content.transports);
+  const fauna = createFaunaWorld({
+    creatures: deps.content.creatures,
+    landBiomes: new Set(deps.content.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id)),
+    blockingObjects: new Set(deps.content.objects.filter((o) => o.blocks).map((o) => o.id)),
+    rng,
+  });
   const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
@@ -113,6 +120,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}),
     ...(deps.content.economy ? { economy: deps.content.economy } : {}),
     ...(transports.size > 0 ? { transports } : {}),
+    fauna,
     isPlayerOnline: (playerId) => isConnected(playerId),
     accounts: deps.accounts,
     template: deps.content.characterTemplate,
@@ -205,13 +213,25 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
       )
     : noopStop;
 
+  const stopFauna =
+    deps.role !== 'worker'
+      ? startPeriodic(
+          () => {
+            fauna.tick(clock.now());
+            return Promise.resolve();
+          },
+          500,
+          (error) => log.error({ err: error }, 'simulação de fauna falhou'),
+        )
+      : noopStop;
+
   return {
     app,
     resolve,
     async stop() {
       unsubEvents();
       unsubControl();
-      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings()]);
+      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings(), stopFauna()]);
       await gateway.close();
       if (ownsBus) await bus.close();
       await app.close();

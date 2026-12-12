@@ -173,6 +173,26 @@ export interface Viewport {
   readonly portals?: readonly Portal[];
   /** Outros personagens visíveis no raio com tag de clã e relação diplomática (spec 022 FR-006). */
   readonly characters?: readonly VisibleCharacterData[];
+  /** Fauna viva visível no raio (spec 042 FR-004). */
+  readonly fauna?: readonly FaunaEntityData[];
+}
+
+export type FaunaBehavior = 'NEUTRAL' | 'ELUSIVE' | 'AGGRESSIVE' | 'DEFENSIVE' | 'TERRITORIAL';
+export type FaunaRole = 'PREY' | 'SKIRMISHER' | 'BRUTE' | 'RANGED' | 'ELITE';
+
+export interface FaunaEntityData {
+  readonly id: string;
+  readonly speciesId: string;
+  readonly name: string;
+  readonly behavior: FaunaBehavior;
+  readonly role: FaunaRole;
+  readonly tier: number;
+  readonly coord: Axial;
+  readonly target: Axial | null;
+  readonly stepCompletesAt: number | null;
+  readonly state: 'IDLE' | 'WANDER' | 'FLEE' | 'ALERT' | 'RETURN';
+  readonly hp: number;
+  readonly maxHp: number;
 }
 
 export type MapRelation = 'OWN' | 'ALLY' | 'NAP' | 'HOSTILE' | 'NEUTRAL';

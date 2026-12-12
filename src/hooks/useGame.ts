@@ -92,6 +92,30 @@ function applyWalkProgress(prev: CharacterState | null, event: GameEvent): Chara
   return { ...prev, position: nextPos, ...(typeof p.at.level === 'number' ? { level: p.at.level } : {}), activeJob };
 }
 
+/** Mantém a fauna viva em movimento na tela mesmo quando o personagem está parado (spec 042). */
+function useFaunaPoll(
+  api: GameApi,
+  radius: number,
+  selected: MutableRefObject<string | null>,
+  viewportCenter: MutableRefObject<Axial | null>,
+  active: boolean,
+  onViewport: (v: Viewport) => void,
+) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => {
+      const id = selected.current;
+      if (!id) return;
+      void api.viewport(id, radius).then((v) => { if (v.ok) { viewportCenter.current = v.data.center; onViewport(v.data); } });
+    }, 2_000);
+    return () => clearInterval(timer);
+  }, [active, api, onViewport, radius, selected, viewportCenter]);
+}
+
+function movedFarFromCenter(at: Axial | undefined, vc: Axial | null): at is Axial {
+  return Boolean(at && vc && Math.abs(at.q - vc.q) + Math.abs(at.r - vc.r) >= 8);
+}
+
 /** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
 function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -113,9 +137,8 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const applyProgress = useCallback((event: GameEvent) => {
     setCharacter((prev) => applyWalkProgress(prev, event));
     const at = (event.payload as { at?: Axial }).at;
-    const vc = viewportCenter.current;
     const id = selected.current;
-    if (id && at && vc && Math.abs(at.q - vc.q) + Math.abs(at.r - vc.r) >= 8) {
+    if (id && movedFarFromCenter(at, viewportCenter.current)) {
       viewportCenter.current = at;
       void api.viewport(id, radius).then((v) => { if (v.ok) setViewport(v.data); });
     }
@@ -135,6 +158,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
 
   useRefreshWhenReady(hunts, refreshWorld);
   useRefreshOnRegrowth(viewport, refreshWorld);
+  useFaunaPoll(api, radius, selected, viewportCenter, Boolean(viewport?.fauna), setViewport);
 
   return { catalog, character, viewport, hunts, refreshWorld, applyProgress, ensureCatalog, clear };
 }

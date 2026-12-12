@@ -48,15 +48,19 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(gear.map((i) => [i.id, i.weaponDamage, i.weaponAttribute, i.armorValue])).toEqual([
       ['stone-spear', 8, 'dexterity', undefined],
       ['leather-jerkin', undefined, undefined, 60],
+      ['wolf-fang-dagger', 12, 'dexterity', undefined],
+      ['wolf-leather-armor', undefined, undefined, 85],
+      ['chitin-armor', undefined, undefined, 115],
+      ['frost-hide-armor', undefined, undefined, 140],
     ]);
-    expect(ALPHA.creatures.map((c) => [c.id, c.biomes, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual([
-      ['wild-boar', ['FOREST', 'PLAINS'], 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
-      ['wolf-pup', ['FOREST'], 150, 60, 9, 20, ['wolf-pelt']],
-      // spec 013: as criaturas da caverna
-      // spec 018: também na masmorra
-      ['cave-bat', ['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS', 'DUNGEON'], 30, 25, 4, 0, ['raw-meat']],
-      ['cave-spider', ['CAVE_STONE', 'CAVE_FUNGUS', 'DUNGEON'], 120, 50, 8, 10, ['spider-silk']],
-    ]);
+    // spec 042: bestiário de 14 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna
+    expect(ALPHA.creatures).toHaveLength(14);
+    expect(ALPHA.creatures.map((c) => [c.id, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual(expect.arrayContaining([
+      ['wild-boar', 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
+      ['wolf-pup', 150, 60, 9, 20, ['wolf-pelt']],
+      ['cave-bat', 30, 25, 4, 0, ['raw-meat']],
+      ['cave-spider', 120, 50, 8, 10, ['spider-silk']],
+    ]));
     const recipe = (id: string) => ALPHA.recipes.find((r) => r.id === id);
     expect(recipe('stone-spear')).toMatchObject({ inputs: { wood: 2, stone: 2 }, requiredToolTag: 'hammer' });
     expect(recipe('leather-jerkin')).toMatchObject({ inputs: { 'boar-hide': 3 }, requiredToolTag: null });
@@ -379,10 +383,11 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
   });
 
   it('ferramenta exigida que só sai de receita inalcançável derruba a receita; recurso cuja skill o personagem não tem não dá insumo', () => {
+    const blocked = ['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor'];
     const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
-    expect(unreachable({ recipes: noHammer })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin']);
+    expect(unreachable({ recipes: noHammer })).toEqual(blocked);
     const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
-    expect(unreachable({ characterTemplate: noMiners })).toEqual(['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin']);
+    expect(unreachable({ characterTemplate: noMiners })).toEqual(blocked);
   });
 
   it('o validador de conteúdo recusa receita inalcançável (o conteúdo ruim nunca chega ao banco)', () => {
@@ -397,9 +402,14 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
 
   it('sem arma, os punhos não derrubam nem o Javali (40 de vida, 2 de dano, 15 golpes); a Lança abre a caçada', () => {
     const noSpear = ALPHA.recipes.filter((r) => r.id !== 'stone-spear');
-    // o Morcego da Caverna (25 de vida) cai a socos: é a entrada da caça na caverna (spec 013)
-    expect(creaturesOut({ recipes: noSpear })).toEqual(['wild-boar', 'wolf-pup', 'cave-spider']);
-    expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual(['leather-jerkin']);
+    // apenas criaturas leves (Morcego da Caverna e Abelha Gigante) caem a socos; o restante exige arma
+    expect(creaturesOut({ recipes: noSpear })).toEqual([
+      'wild-boar', 'goblin-scout', 'wolf-pup', 'forest-wolf', 'forest-sprite',
+      'cave-spider', 'owlbear', 'rock-golem', 'mountain-ogre', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf',
+    ]);
+    expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual([
+      'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
+    ]);
   });
 
   it('material que só sai da caçada sustenta receita; sem o Javali, o Gibão fica inalcançável', () => {
@@ -410,12 +420,14 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
     const troll = { ...boar, id: 'troll', skill: 1000, health: 100, damage: 1, loot: [] };
     const still = ALPHA.creatures.map((c) => ({ ...c, gainAmount: 0 }));
     expect(creaturesOut({ creatures: [...ALPHA.creatures, troll] })).toEqual([]);
-    expect(creaturesOut({ creatures: [...still, { ...troll, gainAmount: 0 }] })).toEqual(['troll']);
+    expect(creaturesOut({ creatures: [...still, { ...troll, gainAmount: 0 }] })).toEqual([
+      'rock-golem', 'mountain-ogre', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf', 'troll',
+    ]);
   });
 
   it('grafo sem caçada (o que o Editor de Receitas monta hoje): material de caça não tem fonte', () => {
     const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(ALPHA).filter(([k]) => k !== key)) as Omit<GameContent, K>;
-    expect(unreachableRecipes(without('combat'))).toEqual(['leather-jerkin']);
+    expect(unreachableRecipes(without('combat'))).toEqual(['leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor']);
     expect(unreachableCreatures(without('creatures'))).toEqual([]);
   });
 

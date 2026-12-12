@@ -8,7 +8,7 @@ import { SocialScreen } from './SocialScreen';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
-import type { Axial, CharacterState, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
+import type { Axial, CharacterState, FaunaEntityData, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
 import { merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
 import { ClanScreen } from './ClanScreen';
@@ -241,6 +241,8 @@ interface WorldProps {
   portals?: readonly Portal[];
   /** Outros personagens visíveis no raio (spec 022 FR-006). */
   characters?: readonly VisibleCharacterData[];
+  /** Fauna viva visível no raio (spec 042 FR-004). */
+  fauna?: readonly FaunaEntityData[];
 }
 
 function walkProps(character: CharacterState) {
@@ -253,7 +255,7 @@ function walkProps(character: CharacterState) {
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, onQuickMove, intro, overview, catalog, portals, characters } = props;
+  const { onMap, character, tiles, selected, onSelect, onQuickMove, intro, overview, catalog, portals, characters, fauna } = props;
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const { level, destination, walkStep, walkPath } = walkProps(character);
   const merchants = useMemo(() => merchantMarks(catalog, level), [catalog, level]);
@@ -285,6 +287,7 @@ function World(props: WorldProps) {
         portals={wisps}
         merchants={merchants}
         characters={characters}
+        fauna={fauna}
       />
       )}
     </section>
@@ -405,7 +408,7 @@ function GameView({ session }: { session: GameSession }) {
     <div className={css.root}>
       <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} />
       <div className={css.body}>
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />

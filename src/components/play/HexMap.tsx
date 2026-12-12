@@ -14,7 +14,7 @@ import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
 import { axialToPixel, pixelToAxial, type Point } from '@/lib/game-client/hex-layout';
 import { objectName } from '@/lib/game-client/objects';
-import type { Axial, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
+import type { Axial, FaunaBehavior, FaunaEntityData, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { formatCoord } from '@/lib/game-client/view-model';
 import { followCamera, idleMotion, sampleMotion, syncMotion, type MotionTrack } from '@/lib/game-client/walk-motion';
 
@@ -44,11 +44,16 @@ export interface HexMapProps {
   portals?: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   merchants?: readonly { readonly coord: Axial; readonly name: string }[];
   characters?: readonly VisibleCharacterData[];
+  fauna?: readonly FaunaEntityData[];
 }
 
 const NO_PORTALS: NonNullable<HexMapProps['portals']> = [];
 const NO_MERCHANTS: NonNullable<HexMapProps['merchants']> = [];
 const NO_CHARACTERS: NonNullable<HexMapProps['characters']> = [];
+const NO_FAUNA: NonNullable<HexMapProps['fauna']> = [];
+const BEHAVIOR_PT: Readonly<Record<FaunaBehavior, string>> = {
+  NEUTRAL: 'Neutro', ELUSIVE: 'Arisco', DEFENSIVE: 'Defensivo', TERRITORIAL: 'Territorial', AGGRESSIVE: 'Agressivo',
+};
 const same = (a: Axial | null, b: Axial) => a !== null && a.q === b.q && a.r === b.r;
 const key = ({ q, r }: Axial) => `${q},${r}`;
 
@@ -106,15 +111,17 @@ interface EngineState {
   portals: NonNullable<HexMapProps['portals']>;
   merchants: NonNullable<HexMapProps['merchants']>;
   characters: NonNullable<HexMapProps['characters']>;
+  fauna: NonNullable<HexMapProps['fauna']>;
 }
 
-const shouldAnimate = (s: EngineState, moving: boolean) => moving || Boolean(s.destination || s.journey || s.portals.length > 0);
+const shouldAnimate = (s: EngineState, moving: boolean) =>
+  moving || Boolean(s.destination || s.journey || s.portals.length > 0 || s.fauna.some((f) => f.target !== null || f.state === 'ALERT'));
 
 function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
   return {
     tiles: s.tiles, size: SIZE, playerPixel, selected: s.selected,
     destination: s.destination, ...(s.walkPath ? { walkPath: s.walkPath } : {}),
-    journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters,
+    journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters, fauna: s.fauna,
   };
 }
 
@@ -242,7 +249,7 @@ function useCanvasPointer(deps: {
 }
 
 export const HexMap = memo(function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, onQuickMove, homeKey = 'play', journey = null, destination = null, walkStep = null, walkPath, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS } = props;
+  const { tiles, position, selected, onSelect, onQuickMove, homeKey = 'play', journey = null, destination = null, walkStep = null, walkPath, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS, fauna = NO_FAUNA } = props;
   const [hovered, setHovered] = useState<Tile | null>(null);
   const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
   const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
@@ -250,8 +257,12 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
     () => (hovered ? characters.filter((c) => c.position.q === hovered.coord.q && c.position.r === hovered.coord.r) : NO_CHARACTERS),
     [hovered, characters],
   );
+  const hoveredFauna = useMemo(
+    () => (hovered ? fauna.filter((f) => f.coord.q === hovered.coord.q && f.coord.r === hovered.coord.r) : NO_FAUNA),
+    [hovered, fauna],
+  );
   const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule } = useCanvasEngine({
-    tiles, position, selected, homeKey, journey, destination, walkStep, ...(walkPath ? { walkPath } : {}), portals, merchants, characters,
+    tiles, position, selected, homeKey, journey, destination, walkStep, ...(walkPath ? { walkPath } : {}), portals, merchants, characters, fauna,
   });
   const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, schedule, onSelect, ...(onQuickMove ? { onQuickMove } : {}), setHovered });
 
@@ -267,7 +278,7 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
 
   return (
     <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>
-      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} chars={hoveredChars} /> : null}
+      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} chars={hoveredChars} fauna={hoveredFauna} /> : null}
       <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full cursor-grab active:cursor-grabbing" {...handlers} />
       <SemanticOverlay tiles={tiles} position={position} selected={selected} extras={extras} portals={portals} merchants={merchants} characters={characters} destination={destination} journey={journey} onSelect={onSelect} onHover={setHovered} />
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
@@ -323,7 +334,7 @@ function SemanticOverlay(props: {
   );
 }
 
-function HexHoverPill({ tile, extra, distance, chars }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[] }) {
+function HexHoverPill({ tile, extra, distance, chars, fauna }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[]; fauna: readonly FaunaEntityData[] }) {
   const distText = distance === 0 ? 'você está aqui' : `${distance} m`;
   const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ');
   return (
@@ -331,6 +342,7 @@ function HexHoverPill({ tile, extra, distance, chars }: { tile: Tile; extra: str
       <span className="font-semibold text-amber-200">{tileLabel(tile)}</span>
       {stock ? <span className="text-emerald-300/90">{stock}</span> : null}
       {extra ? <span className="text-amber-300/90">{extra.replace(/^,\s*/, '')}</span> : null}
+      {fauna.length > 0 ? <span className="text-rose-300">{fauna.map((f) => `${f.name} (T${f.tier} · ${BEHAVIOR_PT[f.behavior]})`).join(', ')}</span> : null}
       {chars.length > 0 ? <span className="text-sky-300">{chars.map((c) => (c.clanTag ? `[${c.clanTag}] ${c.name}` : c.name)).join(', ')}</span> : null}
       <span className="text-amber-200/60">{formatCoord(tile.coord)}</span>
       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">{distText}</span>

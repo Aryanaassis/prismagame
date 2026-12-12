@@ -577,3 +577,10 @@
 - Cliente (`walk-motion.ts`, `canvas-draw.ts`, `HexMap.tsx`, `PlayScreen.tsx`): interpolação contínua linear passo a passo a 60 FPS (emendando sem salto nem freada), câmera com follow exponencial suave, Path Trace real hexágono a hexágono, clique direito/duplo clique para andar direto e cache do bitmap por assinatura de terreno.
 - Evidência: servidor 36/36, cliente 32/32, Gauntlet PASS, `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.
 
+
+## 2026-12-12 — Spec 042 concluída: Fauna Viva (Bestiário, IA e Renderização 60 FPS no Canvas; DEC-105)
+
+- Expandido `server/content/alpha.json` para 14 espécies (Tiers 1–6) com comportamentos (`NEUTRAL`, `ELUSIVE`, `AGGRESSIVE`, `DEFENSIVE`, `TERRITORIAL`), loots e 4 receitas de equipamento alcançáveis (`wolf-fang-dagger`, `wolf-leather-armor`, `chitin-armor`, `frost-hide-armor`), com balanceamento de `swamp-basilisk` e `frost-wolf` validado por `game-content.test.ts` (117/117).
+- Domínio puro `server/src/domain/fauna.ts` + simulador em memória por região ativa `server/src/adapters/fauna/fauna-world.ts` (0 escritas no PostgreSQL por passo, hibernação em 30 s, respeito a Santuário e `leashRadius`) ligados em `runtime.ts` e `character-routes.ts` (`viewport.fauna`).
+- Cliente Canvas 2D (`canvas-draw.ts`, `HexMap.tsx`, `PlayScreen.tsx`, `useGame.ts`) renderiza fauna interpolada a 60 FPS com anéis por comportamento e tooltip no hover.
+- Evidência: servidor Jest verde (incluindo `game-content.test.ts` 117/117, `fauna.test.ts`, `fauna-world.test.ts`), cliente Jest 81/81 (536/536), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde, e prova visual ao vivo no Chrome `1280×800` (`previas/audit-fauna.png`, `rolagemDaPagina === 0`, 42 criaturas ativas no viewport).

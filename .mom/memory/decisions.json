@@ -736,6 +736,13 @@
       "title": "Movimentacao continua, Path Trace HoMM e camera suave (spec 041)",
       "choice": "Expoe walkPath (passos reais do A*) no ActiveJob, interpola continuamente o personagem de position para activeJob.target sincronizado com completesAt a 60 FPS sem frear entre passos, substitui snap da camera por follow exponencial suave, desenha o Path Trace real no Canvas e adiciona clique direito para andar direto.",
       "rationale": "Aprovado pelo PO em 2026-12-11 apos estudo arqueologico (Estudo 13 e Manifesto Cap. III 1.4) para eliminar a movimentacao truncada."
+    },
+    {
+      "id": "DEC-105",
+      "date": "2026-12-11",
+      "title": "Fauna viva: bestiario de 14 especies, IA de movimento e visualizacao 60 FPS no Canvas (spec 042)",
+      "choice": "Expande alpha.json para 14 especies (Tiers 1-6) com comportamento (NEUTRAL/ELUSIVE/AGGRESSIVE/DEFENSIVE/TERRITORIAL), receitas alcancaveis, simulador em memoria por regiao ativa (0 escritas no banco por passo, respeito a Santuario e leash) e renderizacao interpolada a 60 FPS no Canvas 2D.",
+      "rationale": "Aprovado pelo PO em 2026-12-11 com base no Estudo 22 (docs/study/22-fauna-viva-comportamento-e-movimento.md)."
     }
   ]
 }

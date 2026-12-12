@@ -10,6 +10,7 @@ import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
 import { type Terraform, terraformErrors } from './terraform';
 import { type DungeonRules, dungeonErrors } from './dungeon';
+import type { FaunaBehavior, FaunaRole } from './fauna';
 import { type PortalRules, portalErrors } from './portals';
 import { ATTRIBUTES, type AttributeId, BASE_ATTRIBUTES, type HuntCreature, type HunterFighter, bestArmor, bestWeapon, creatureFighter, huntRisk } from './combat';
 import type { CharacterTemplate, RecipeDefinition } from './content';
@@ -40,9 +41,15 @@ export interface ItemContent {
   readonly armorValue?: number;
 }
 
-/** Criatura caçável (spec 006 FR-001): os números são conteúdo PROVISÓRIO (DEC-59 Q9), nunca constantes de código. */
+/** Criatura caçável (spec 006 FR-001; spec 042 FR-001): números são conteúdo PROVISÓRIO (DEC-59 Q9), nunca constantes de código. */
 export interface CreatureContent extends HuntCreature {
   readonly name: string;
+  readonly tier?: number;
+  readonly behavior?: FaunaBehavior;
+  readonly role?: FaunaRole;
+  readonly moveTimeMs?: number;
+  readonly leashRadius?: number;
+  readonly aggroRadius?: number;
 }
 
 /** Skills que a caçada usa (spec 006 Q3); a vida máxima é do modelo do personagem novo. */

@@ -23,6 +23,7 @@ import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
+import type { FaunaWorld } from '../fauna/fauna-world';
 import { registerCityRoutes } from './city-routes';
 import { registerChatRoutes } from './chat-routes';
 import type { CharacterTemplate } from '../../domain/content';
@@ -74,6 +75,8 @@ export interface CharacterRouteDeps {
   readonly economy?: EconomyRules;
   /** Montarias e veículos (spec 027). */
   readonly transports?: ReadonlyMap<string, TransportSpec>;
+  /** Fauna viva em memória por região ativa (spec 042). */
+  readonly fauna?: FaunaWorld;
   readonly isPlayerOnline?: (playerId: string) => boolean;
 }
 
@@ -114,7 +117,17 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const result = await viewport(deps.queries, request.query.radius === undefined ? input : { ...input, radius: Number(request.query.radius) }, portals);
       if (!result.ok) return denied(reply, result.reason);
       const { ok: _ok, ...body } = result;
-      return reply.send(body);
+      if (!deps.fauna) return reply.send(body);
+      const players = [body.center, ...body.characters.map((c) => c.position)];
+      const fauna = deps.fauna.observeViewport({
+        center: body.center,
+        radius: body.radius,
+        level: body.level,
+        tiles: body.tiles,
+        players,
+        now: deps.game.clock.now(),
+      });
+      return reply.send({ ...body, fauna });
     },
   );
 

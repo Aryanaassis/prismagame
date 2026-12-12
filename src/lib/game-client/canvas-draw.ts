@@ -6,7 +6,7 @@ import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
 import { terrainFill } from './canvas-terrain';
 import { axialToPixel, type Point } from './hex-layout';
-import type { Axial, MapRelation, Tile, VisibleCharacterData } from './protocol';
+import type { Axial, FaunaBehavior, FaunaEntityData, MapRelation, Tile, VisibleCharacterData } from './protocol';
 import { SELECTION_RING } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -78,6 +78,10 @@ const RELATION_COLOR: Readonly<Record<MapRelation, string>> = {
   OWN: '#3b82f6', ALLY: '#22c55e', NAP: '#06b6d4', HOSTILE: '#ef4444', NEUTRAL: '#94a3b8',
 };
 
+const FAUNA_RING: Readonly<Record<FaunaBehavior, string>> = {
+  NEUTRAL: '#34d399', ELUSIVE: '#38bdf8', DEFENSIVE: '#fbbf24', TERRITORIAL: '#f97316', AGGRESSIVE: '#ef4444',
+};
+
 export interface CanvasMapState {
   readonly tiles: readonly Tile[];
   readonly size: number;
@@ -89,6 +93,7 @@ export interface CanvasMapState {
   readonly portals: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   readonly merchants: readonly { readonly coord: Axial; readonly name: string }[];
   readonly characters: readonly VisibleCharacterData[];
+  readonly fauna?: readonly FaunaEntityData[];
 }
 
 export interface DrawFrame {
@@ -188,6 +193,45 @@ function drawMerchant(ctx: Ctx, p: Point, s: number) {
   ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#c0392b';
   ctx.beginPath(); ctx.moveTo(x, y - w * 1.2); ctx.lineTo(x + w * 0.6, y - w); ctx.lineTo(x, y - w * 0.8); ctx.closePath(); ctx.fill();
+}
+
+function faunaPixel(f: FaunaEntityData, size: number, epochNow: number): Point {
+  const from = axialToPixel(f.coord, size);
+  if (!f.target || f.stepCompletesAt === null) return from;
+  const to = axialToPixel(f.target, size);
+  const t = Math.max(0, Math.min(1, 1 - (f.stepCompletesAt - epochNow) / 700));
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+}
+
+function drawFauna(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
+  const list = state.fauna;
+  if (!list || list.length === 0) return;
+  const { size } = state;
+  const margin = size * frame.cam.k * 2;
+  const epochNow = Date.now();
+  for (const f of list) {
+    const p = faunaPixel(f, size, epochNow);
+    if (!isVisible(frame.cam, frame.view, p, margin)) continue;
+    const ring = FAUNA_RING[f.behavior];
+    const r = f.role === 'ELITE' ? 7.5 : f.role === 'BRUTE' ? 6.8 : 5.5;
+    if (f.state === 'ALERT' || f.role === 'ELITE') {
+      ctx.save(); ctx.globalAlpha = 0.28 + 0.4 * pulse;
+      dot(ctx, p, r + 3.5, { fill: ring });
+      ctx.restore();
+    }
+    dot(ctx, { x: p.x, y: p.y + r * 0.45 }, r * 0.9, { fill: 'rgba(15, 23, 42, 0.45)' });
+    dot(ctx, p, r, { fill: '#1e1b18', stroke: ring, lw: f.role === 'ELITE' ? 2.2 : 1.7 });
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = `bold ${f.role === 'ELITE' ? 8 : 7}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(f.name.slice(0, 1).toUpperCase(), p.x, p.y + 0.5);
+    if (f.role === 'ELITE') {
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('★', p.x, p.y - r - 4.5);
+    }
+  }
+  ctx.textBaseline = 'alphabetic';
 }
 
 function drawWorldMarkers(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
@@ -300,5 +344,6 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   }
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 360));
   drawWorldMarkers(ctx, state, frame, pulse);
+  drawFauna(ctx, state, frame, pulse);
   drawPlayerAndRoute(ctx, state, frame, pulse);
 }
