@@ -10,7 +10,7 @@ import type { MenuPoint } from './FloatingMenu';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, ZOOM, type Camera, type ViewSize } from '@/lib/game-client/camera';
 import { drawHexMap, type CanvasMapState } from '@/lib/game-client/canvas-draw';
-import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
+import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
 import { axialToPixel, pixelToAxial, type Point } from '@/lib/game-client/hex-layout';
 import { cellOf, cellTitle, type MapScale } from '@/lib/game-client/lod';
@@ -446,7 +446,7 @@ function SemanticOverlay(props: {
 
 function RasterHoverPill({ hover, distance }: { hover: RasterHover; distance: number }) {
   const title = hover.cell ? cellTitle(hover.cell, hover.scale === 'continent' ? 'continent' : 'region') : 'Mundo';
-  const distText = distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`;
+  const distText = formatHexDistance(distance);
   return (
     <div data-testid="raster-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">
       <span className="font-semibold text-amber-200">{title}</span>
@@ -457,7 +457,7 @@ function RasterHoverPill({ hover, distance }: { hover: RasterHover; distance: nu
 }
 
 function HexHoverPill({ tile, extra, distance, chars, fauna }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[]; fauna: readonly FaunaEntityData[] }) {
-  const distText = distance === 0 ? 'você está aqui' : `${distance} m`;
+  const distText = formatHexDistance(distance);
   const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ');
   return (
     <div data-testid="hex-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">

@@ -4,7 +4,7 @@ import { type Axial, hexesInRadius } from '../../domain/hex';
 import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
-import { type MemoryState, inventoryStacks, tileKey } from './memory-state';
+import { type MemoryState, inventoryStacks, resolveTile, tileKey } from './memory-state';
 import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './memory-clans';
 
@@ -121,11 +121,11 @@ export class MemoryGameQueries implements GameQueries {
   }
 
   private countCell(level: Level, radius: number, cell: Cell): LodCountRow[] {
-    const { tiles } = this.read();
+    const state = this.read();
     const counts = new Map<string, number>();
     const add = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
     for (const coord of hexesInRadius(cellCenter(cell, radius), radius)) {
-      const t = tiles[tileKey(coord, level)];
+      const t = resolveTile(state, coord, level);
       if (!t) continue;
       add(`T:${t.terrain ?? 'UNKNOWN'}`);
       if (t.object) add(`O:${t.object}`);
@@ -135,9 +135,10 @@ export class MemoryGameQueries implements GameQueries {
 
   async tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
     // Visita só os hexes do raio (O(raio²)), já na ordem (q, r), em vez de varrer o mundo inteiro.
-    const { tiles, regrowing } = this.read();
+    const state = this.read();
+    const { regrowing } = state;
     return hexesInRadius(center, radius)
-      .map((coord) => [tileKey(coord, level), tiles[tileKey(coord, level)]] as const)
+      .map((coord) => [tileKey(coord, level), resolveTile(state, coord, level)] as const)
       .filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined)
       .map(([key, t]) => {
         const at = regrowing[key]?.at;

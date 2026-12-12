@@ -624,3 +624,10 @@
   - `fey-dust` renomeado para `arcane-ash` (*Cinza Arcana*); adicionadas receitas craftáveis para `siphon-elixir`, `amber-chalice`, `preservation-seal` e `bear-claw-spear`.
   - Mercadores recontextualizados como *Relicário da Orla* e *Relicário da Serra*; portais renomeados para *Cápsula Rompida* e *Ruína Antiga* com loot de relíquias.
   - Descrições de Tomos/Supremas e prólogo de despertar na tela de seleção de personagem alinhados ao mito dos 10 mil anos.
+
+
+## 2026-12-12 — Spec 048 (Mundo em Escala Planetária da Terra, 50 m/hex; DEC-113)
+
+- Escalado o mundo para `worldMacroScale = 400` sobre o atlas tectônico/climático de raio `620` (`playableRadius = 248.000` hexes, diâmetro `24.800 km`, área `~400 milhões de km²`, `~184,5 bilhões` de hexes) com `hexMeters = 50` m/hex.
+- Implementado `PlanetaryAtlas` O(1) (`server/src/domain/planetary-world.ts`) com distorção orgânica determinística e armazenamento de delta esparso (`tileFallback` em `memory-state.ts`, `memory-store.ts`, `memory-queries.ts`, `seed-from-content.ts`), mantendo memória baixa (`DEC-80`).
+- Pirâmide rasterizada (`map-tiles.ts`, `world-tile-cache.ts`, `raster-tiles.ts`) escalada para `worldHalf = 12.288.000` e `z = 0..15`, com zoom infinito contínuo do planeta inteiro até hexatiles de 50 m e distâncias exibidas em metros/km no cliente (`HexMap.tsx`).

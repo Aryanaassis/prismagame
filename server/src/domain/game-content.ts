@@ -156,6 +156,10 @@ export interface GameContent {
   /** Transporte: montarias e veículos (spec 027). */
   readonly transports?: readonly TransportSpec[];
   readonly worldRadius: number;
+  /** Fator de escala planetária sobre o atlas tectônico (spec 048; DEC-113): raio efetivo = worldRadius * worldMacroScale. */
+  readonly worldMacroScale?: number;
+  /** Tamanho de cada hexatile em metros (spec 048; padrão 1 m; 50 m na escala planetária da Terra). */
+  readonly hexMeters?: number;
   readonly world: WorldContent;
   /** Nível −1 (spec 008 FR-005). */
   readonly cave: CaveParams;

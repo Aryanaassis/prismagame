@@ -24,7 +24,7 @@ import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
-import { type MemoryState, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import { type MemoryState, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -113,7 +113,7 @@ export class MemoryGameStore implements GameStore {
   }
 
   private tileAt(coord: Axial, level: Level): TileState | null {
-    const tile = this.state.tiles[tileKey(coord, level)];
+    const tile = resolveTile(this.state, coord, level);
     if (!tile) return null;
     const { level: _level, sanctuary, owner, ...state } = tile;
     const hasOwner = owner && (owner.characterId || owner.clanId);
@@ -124,7 +124,7 @@ export class MemoryGameStore implements GameStore {
     this.beforeCall('readArea');
     return levels.flatMap((level) =>
       hexesInRadius(center, radius).flatMap((coord) => {
-        const t = this.state.tiles[tileKey(coord, level)];
+        const t = resolveTile(this.state, coord, level);
         if (!t) return [];
         return [{
           q: coord.q, r: coord.r, level, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null,
@@ -165,7 +165,7 @@ export class MemoryGameStore implements GameStore {
   async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
     this.beforeCall('setTileSanctuary');
     const key = tileKey(coord, level);
-    const tile = this.state.tiles[key];
+    const tile = resolveTile(this.state, coord, level);
     if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
     this.state.tiles[key] = { ...tile, sanctuary };
   }
@@ -173,7 +173,7 @@ export class MemoryGameStore implements GameStore {
   async setTileOwner(coord: Axial, owner: TileOwner | null, _claimedAt: number, _taxWeek: number): Promise<void> {
     this.beforeCall('setTileOwner');
     const key = tileKey(coord, 0);
-    const tile = this.state.tiles[key];
+    const tile = resolveTile(this.state, coord, 0);
     if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
     if (owner && (owner.characterId || owner.clanId)) {
       this.state.tiles[key] = { ...tile, owner };
@@ -249,7 +249,7 @@ export class MemoryGameStore implements GameStore {
   async applyGather(application: GatherApplication): Promise<void> {
     this.beforeCall('applyGather');
     const { characterId, resource, quantity, level = 0 } = application;
-    const tile = this.state.tiles[tileKey(application.tile, level)];
+    const tile = resolveTile(this.state, application.tile, level);
     if (!tile) throw new Error(`tile inexistente: ${tileKey(application.tile, level)}`);
     if ((tile.resources[resource.id] ?? 0) < quantity) throw new Error('recurso do tile ficaria negativo');
     await this.writeTileObject(application.tile, level, application.after);
@@ -350,7 +350,7 @@ export class MemoryGameStore implements GameStore {
   async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
     this.beforeCall('writeTileFloor');
     const key = tileKey(coord, level);
-    const tile = this.state.tiles[key];
+    const tile = resolveTile(this.state, coord, level);
     if (!tile) throw new Error(`hexágono inexistente: ${key}`);
     this.state.tiles[key] = { ...tile, terrain };
   }
@@ -358,7 +358,7 @@ export class MemoryGameStore implements GameStore {
   async writeTileModular(coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
     this.beforeCall('writeTileModular');
     const key = tileKey(coord, level);
-    const tile = this.state.tiles[key];
+    const tile = resolveTile(this.state, coord, level);
     if (!tile) throw new Error(`hexágono inexistente: ${key}`);
     this.state.tiles[key] = {
       ...tile,
@@ -372,7 +372,7 @@ export class MemoryGameStore implements GameStore {
   async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {
     this.beforeCall('writeTileObject');
     const key = tileKey(coord, level);
-    const tile = this.state.tiles[key];
+    const tile = resolveTile(this.state, coord, level);
     if (!tile) throw new Error(`hexágono inexistente: ${key}`);
     this.state.tiles[key] = { ...tile, object: state.object, resources: { ...state.resources } };
     if (state.regrowsAt === null) delete this.state.regrowing[key];

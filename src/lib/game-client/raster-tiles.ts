@@ -6,18 +6,21 @@
 import { screenToWorld, type Camera, type ViewSize } from './camera';
 import type { MapScale } from './lod';
 
-export const RASTER_WORLD_HALF = 30_720;
+/** Fator de escala planetária da Terra (spec 048; DEC-113): raio 248.000 hexes × 50 m = 24.800 km. */
+export const PLANET_MACRO_SCALE = 400;
+export const HEX_METERS = 50;
+export const RASTER_WORLD_HALF = 30_720 * PLANET_MACRO_SCALE;
 export const RASTER_WORLD_SPAN = RASTER_WORLD_HALF * 2;
 export const RASTER_TILE_SIZE = 256;
 export const RASTER_MIN_ZOOM = 0;
-export const RASTER_MAX_ZOOM = 6;
+export const RASTER_MAX_ZOOM = 15;
 
 /** Largura do hexatile em pixels de tela abaixo da qual trocamos hexatiles por raster (ordem do PO: 3 px). */
 export const HEX_RASTER_THRESHOLD_PX = 3;
 /** Largura abaixo da qual cada hexatile individual é desenhado simplificado (cor chapada, sem aglutinar). */
 export const HEX_SIMPLE_THRESHOLD_PX = 16;
-/** Zoom mínimo para exibir o planeta inteiro estilo `mundo-1338-final.png`. */
-export const WORLD_ZOOM_MIN = 0.01;
+/** Zoom mínimo para exibir o planeta inteiro em escala terrestre (~24.800 km). */
+export const WORLD_ZOOM_MIN = 0.000025;
 
 export type RenderMode = 'hex-full' | 'hex-simple' | 'raster';
 
@@ -36,14 +39,14 @@ export function renderModeFor(k: number, hexSize = 28): RenderMode {
 /** Mapeia o zoom contínuo para a escala semântica do HUD (`Local | Região | Continente`). */
 export function scaleForZoom(k: number, hexSize = 28): MapScale {
   if (hexWidthPx(k, hexSize) >= HEX_RASTER_THRESHOLD_PX) return 'local';
-  return k >= 0.024 ? 'region' : 'continent';
+  return k >= 0.0005 ? 'region' : 'continent';
 }
 
 /** Zoom alvo ao clicar nos botões de escala (`Local | Região | Continente`). */
 export const SCALE_TARGET_ZOOM: Readonly<Record<MapScale, number>> = {
   local: 1.0,
-  region: 0.042,
-  continent: 0.013,
+  region: 0.004,
+  continent: 0.000032,
 };
 
 /** Escolhe o nível `z ∈ [0, 3]` cuja resolução de pixels acompanha `k * dpr` sem borrado. */

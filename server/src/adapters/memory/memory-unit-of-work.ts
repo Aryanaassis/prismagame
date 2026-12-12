@@ -41,7 +41,8 @@ export class MemoryUnitOfWork implements UnitOfWork, AdminUnitOfWork {
 
   /** Cópia profunda do estado confirmado (para asserções). */
   snapshot(): MemoryState {
-    return structuredClone(this.state);
+    const { tileFallback: _fb, ...cloneable } = this.state;
+    return structuredClone(cloneable) as MemoryState;
   }
 
   /** Utilitário de teste/operação: altera presença online fora de uma ação de jogo. */

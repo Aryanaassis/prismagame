@@ -792,6 +792,13 @@
       "title": "Alinhamento canonico de catalogo, criaturas, loot, relicarios e ruinas ao lore (spec 047)",
       "choice": "Substitui Goblins, Ogros e Urso-Coruja por fauna natural e criaturas/construtos despertos (incluindo Sombra das Profundezas nas cavernas para o Grimorio das Profundezas), torna as 3 contramedidas magicas craftaveis, recontextualiza mercadores como Relicarios Antigos e atualiza portais para Capsula Rompida e Ruina Antiga.",
       "rationale": "Execucao das prioridades do Estudo 24 sob autonomia delegada pelo PO em 2026-12-12."
+    },
+    {
+      "id": "DEC-113",
+      "date": "2026-12-12",
+      "title": "Mundo em escala planetaria da Terra com 50 m/hex e delta esparso (spec 048)",
+      "choice": "Eleva cada hexatile para 50 m e escala o atlas tectonico/climatico de raio 620 por worldMacroScale=400 (raio jogavel 248.000 hexes, diametro 24.800 km, ~400M km2, ~184,5 bilhoes de hexes), usando geracao procedural O(1) sob demanda (PlanetaryAtlas), armazenamento de delta esparso (DEC-80) e piramide rasterizada z=0..15.",
+      "rationale": "Ordem direta do PO em 2026-12-12 para um planeta equivalente a Terra com hexatiles de 30-50 m sem estourar RAM ou banco."
     }
   ]
 }

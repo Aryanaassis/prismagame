@@ -143,26 +143,37 @@ function pixelToAxialFlat(wx: number, wy: number): { q: number; r: number } {
   return { q, r };
 }
 
+export interface DetailTileOpts {
+  readonly worldHalf?: number;
+  readonly maxZoom?: number;
+  readonly mapCoord?: (q: number, r: number) => readonly [number, number];
+}
+
 /**
- * Renderiza um tile 256×256 de detalhe (z=4..6) com geometria flat-top pixel-exata (`pixelToAxialFlat`).
- * A sombra de relevo suaviza progressivamente até igualar o tom `BASE_MUTE` dos hexatiles locais em z=6.
+ * Renderiza um tile 256×256 de detalhe (z=4..maxZoom) com geometria flat-top pixel-exata (`pixelToAxialFlat`).
+ * A sombra de relevo suaviza progressivamente até igualar o tom `BASE_MUTE` dos hexatiles locais em `maxZoom`.
  */
-export function renderDetailTile(index: WorldRasterIndex, z: number, tx: number, ty: number): Uint8Array {
+export function renderDetailTile(index: WorldRasterIndex, z: number, tx: number, ty: number, opts?: DetailTileOpts): Uint8Array {
   const rgb = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
+  const worldHalf = opts?.worldHalf ?? RASTER_WORLD_HALF;
+  const maxZ = opts?.maxZoom ?? RASTER_MAX_ZOOM;
+  const mapCoord = opts?.mapCoord;
   const grid = 1 << z;
-  const tileSpan = RASTER_WORLD_SPAN / grid;
-  const originX = -RASTER_WORLD_HALF + tx * tileSpan;
-  const originY = -RASTER_WORLD_HALF + ty * tileSpan;
+  const tileSpan = (worldHalf * 2) / grid;
+  const originX = -worldHalf + tx * tileSpan;
+  const originY = -worldHalf + ty * tileSpan;
   const step = tileSpan / RASTER_TILE_SIZE;
-  const shadeWeight = z === 4 ? 0.5 : z === 5 ? 0.2 : 0;
-  const muteBlend = z === 4 ? 0.94 : z === 5 ? 0.89 : BASE_MUTE;
+  const rem = maxZ - z;
+  const shadeWeight = rem >= 3 ? 0.85 : rem === 2 ? 0.5 : rem === 1 ? 0.2 : 0;
+  const muteBlend = rem >= 3 ? 0.98 : rem === 2 ? 0.94 : rem === 1 ? 0.89 : BASE_MUTE;
   let out = 0;
   for (let py = 0; py < RASTER_TILE_SIZE; py++) {
     const wy = originY + (py + 0.5) * step;
     for (let px = 0; px < RASTER_TILE_SIZE; px++) {
       const wx = originX + (px + 0.5) * step;
       const { q, r } = pixelToAxialFlat(wx, wy);
-      const idx = index.at(q, r);
+      const [mq, mr] = mapCoord ? mapCoord(q, r) : [q, r];
+      const idx = index.at(mq, mr);
       if (idx < 0) {
         rgb[out++] = BG_RGB[0]; rgb[out++] = BG_RGB[1]; rgb[out++] = BG_RGB[2];
         continue;
@@ -179,7 +190,12 @@ export function renderDetailTile(index: WorldRasterIndex, z: number, tx: number,
 }
 
 /** Rasteriza todos os hexágonos individuais do mundo com cor do bioma e sombra de relevo noroeste. */
-export function rasterizeWorld(fields: WorldFields, rules: readonly BiomeRule[], size: number = RASTER_BASE_SIZE): Uint8Array {
+export function rasterizeWorld(
+  fields: WorldFields,
+  rules: readonly BiomeRule[],
+  size: number = RASTER_BASE_SIZE,
+  offset: { readonly q: number; readonly r: number } = { q: 0, r: 0 },
+): Uint8Array {
   const rgb = new Uint8Array(size * size * 3);
   fillBackground(rgb);
   const halfSpan = Math.max(0.5, (RASTER_HEX_SIZE * 0.92 * size) / RASTER_WORLD_SPAN);
@@ -193,7 +209,7 @@ export function rasterizeWorld(fields: WorldFields, rules: readonly BiomeRule[],
     const base = BIOME_RGB[biome] ?? [120, 120, 120];
     const light = hillshade(fields, i, q, r);
     const color: readonly [number, number, number] = [clampByte(base[0] * light), clampByte(base[1] * light), clampByte(base[2] * light)];
-    const { px, py } = axialToRasterPixel(q, r, size);
+    const { px, py } = axialToRasterPixel(q - offset.q, r - offset.r, size);
     splatHex(rgb, size, px, py, halfSpan, color);
   }
   return rgb;

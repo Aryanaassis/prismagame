@@ -90,6 +90,8 @@ export interface MemoryState {
   chat: ChatState;
   inventories: Record<string, Record<string, number>>;
   tiles: Record<string, TileSeed>;
+  /** Amostrador procedural sob demanda para mundos planetários em delta esparso (spec 048; DEC-80). */
+  tileFallback?: (coord: Axial, level: Level) => TileSeed | null;
   resources: Record<string, ResourceDefinition>;
   items: Record<string, ItemDefinition>;
   recipes: Record<string, RecipeDefinition>;
@@ -146,6 +148,7 @@ export interface CharacterSeed {
 export interface MemoryWorldSeed {
   readonly characters: readonly CharacterSeed[];
   readonly tiles: readonly TileSeed[];
+  readonly tileFallback?: (coord: Axial, level: Level) => TileSeed | null;
   readonly resources: readonly ResourceDefinition[];
   readonly items: Readonly<Record<string, ItemDefinition>>;
   readonly recipes?: readonly RecipeDefinition[];
@@ -156,6 +159,11 @@ export interface MemoryWorldSeed {
 /** Chave do hexágono no mapa: "q,r" na superfície, "q,r@-1" na caverna. */
 export function tileKey(coord: Axial, level: Level = 0): string {
   return level === 0 ? `${coord.q},${coord.r}` : `${coord.q},${coord.r}@${level}`;
+}
+
+/** Lê um hexágono do delta esparso ou, se intocado, do gerador procedural sob demanda (spec 048). */
+export function resolveTile(state: Pick<MemoryState, 'tiles' | 'tileFallback'>, coord: Axial, level: Level = 0): TileSeed | undefined {
+  return state.tiles[tileKey(coord, level)] ?? state.tileFallback?.(coord, level) ?? undefined;
 }
 
 /** Peso de um inventário por pilha (`stackKey`): a qualidade não muda o peso (DEC-56 Q7). */
@@ -183,6 +191,7 @@ export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
   for (const r of seed.recipes ?? []) state.recipes[r.id] = r;
   for (const c of seed.creatures ?? []) state.creatures[c.id] = c;
   if (seed.skills) state.skills = [...seed.skills];
+  if (seed.tileFallback) state.tileFallback = seed.tileFallback;
   return state;
 }
 

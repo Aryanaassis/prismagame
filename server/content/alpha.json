@@ -1619,6 +1619,8 @@
     ]
   },
   "worldRadius": 620,
+  "worldMacroScale": 400,
+  "hexMeters": 50,
   "world": {
     "seed": 1338,
     "elevation": {

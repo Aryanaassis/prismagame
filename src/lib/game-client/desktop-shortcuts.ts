@@ -51,11 +51,22 @@ export function resolveShortcut(event: KeyEventLike): ShortcutAction | null {
   return null;
 }
 
-/** Distância hexagonal axial em passos entre dois hexágonos (1 hex = 1 m). */
+/** Escala canônica do hexatile em metros (spec 048; DEC-113): 50 m por hex. */
+export const HEX_METERS = 50;
+
+/** Distância hexagonal axial em passos entre dois hexágonos. */
 export function hexDistance(a: Axial, b: Axial): number {
   const dq = a.q - b.q;
   const dr = a.r - b.r;
   return (Math.abs(dq) + Math.abs(dq + dr) + Math.abs(dr)) / 2;
+}
+
+/** Formata distância em hexes como metros ou quilômetros (50 m/hex; spec 048). */
+export function formatHexDistance(hexes: number): string {
+  const m = hexes * HEX_METERS;
+  if (m === 0) return 'você está aqui';
+  if (m >= 1000) return `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${m} m`;
 }
 
 /** Resumo visual da montaria/veículo no inventário (espelha spec 027 / DEC-90 só para exibição). */
