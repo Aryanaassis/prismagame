@@ -4,17 +4,23 @@
  */
 import type { GameContent } from '../../domain/game-content';
 import {
+  buildRasterIndex,
   downsample2x,
   encodePngRegion,
   RASTER_BASE_SIZE,
   RASTER_MAX_ZOOM,
   RASTER_MIN_ZOOM,
+  RASTER_PYRAMID_ZOOM,
   RASTER_TILE_SIZE,
   RASTER_WORLD_HALF,
   RASTER_WORLD_SPAN,
   rasterizeWorld,
+  renderDetailTile,
+  type WorldRasterIndex,
 } from '../../domain/map-tiles';
 import { generateFields } from '../../domain/world-gen';
+
+const MAX_DETAIL_CACHE = 256;
 
 export interface WorldTileMeta {
   readonly worldHalf: number;
@@ -31,19 +37,27 @@ export interface WorldTileCache {
 }
 
 export function createWorldTileCache(content: GameContent): WorldTileCache {
-  let levels: Uint8Array[] | null = null;
+  let state: { levels: Uint8Array[]; index: WorldRasterIndex } | null = null;
   const pngCache = new Map<string, Buffer>();
 
-  function ensureBuilt(): Uint8Array[] {
-    if (levels) return levels;
+  function ensureBuilt(): { levels: Uint8Array[]; index: WorldRasterIndex } {
+    if (state) return state;
     const fields = generateFields({ ...content.world, radius: content.worldRadius });
-    const built = new Array<Uint8Array>(RASTER_MAX_ZOOM + 1);
-    built[RASTER_MAX_ZOOM] = rasterizeWorld(fields, content.world.rules, RASTER_BASE_SIZE);
-    for (let z = RASTER_MAX_ZOOM - 1; z >= RASTER_MIN_ZOOM; z--) {
-      built[z] = downsample2x(built[z + 1]!, RASTER_TILE_SIZE << (z + 1));
+    const levels = new Array<Uint8Array>(RASTER_PYRAMID_ZOOM + 1);
+    levels[RASTER_PYRAMID_ZOOM] = rasterizeWorld(fields, content.world.rules, RASTER_BASE_SIZE);
+    for (let z = RASTER_PYRAMID_ZOOM - 1; z >= RASTER_MIN_ZOOM; z--) {
+      levels[z] = downsample2x(levels[z + 1]!, RASTER_TILE_SIZE << (z + 1));
     }
-    levels = built;
-    return built;
+    state = { levels, index: buildRasterIndex(fields, content.world.rules) };
+    return state;
+  }
+
+  function cachePut(key: string, png: Buffer, z: number): void {
+    if (z > RASTER_PYRAMID_ZOOM && pngCache.size >= MAX_DETAIL_CACHE) {
+      const oldest = pngCache.keys().next().value;
+      if (oldest) pngCache.delete(oldest);
+    }
+    pngCache.set(key, png);
   }
 
   return {
@@ -63,10 +77,11 @@ export function createWorldTileCache(content: GameContent): WorldTileCache {
       const key = `${z}/${x}/${y}`;
       const hit = pngCache.get(key);
       if (hit) return hit;
-      const pyramid = ensureBuilt();
-      const fullWidth = RASTER_TILE_SIZE << z;
-      const png = encodePngRegion(pyramid[z]!, fullWidth, x * RASTER_TILE_SIZE, y * RASTER_TILE_SIZE, RASTER_TILE_SIZE, RASTER_TILE_SIZE);
-      pngCache.set(key, png);
+      const built = ensureBuilt();
+      const png = z <= RASTER_PYRAMID_ZOOM
+        ? encodePngRegion(built.levels[z]!, RASTER_TILE_SIZE << z, x * RASTER_TILE_SIZE, y * RASTER_TILE_SIZE, RASTER_TILE_SIZE, RASTER_TILE_SIZE)
+        : encodePngRegion(renderDetailTile(built.index, z, x, y), RASTER_TILE_SIZE, 0, 0, RASTER_TILE_SIZE, RASTER_TILE_SIZE);
+      cachePut(key, png, z);
       return png;
     },
   };

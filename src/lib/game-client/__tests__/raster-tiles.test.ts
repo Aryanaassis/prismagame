@@ -23,11 +23,14 @@ describe('raster-tiles LoD contínuo (spec 044)', () => {
     expect(scaleForZoom(0.013)).toBe('continent');
   });
 
-  it('escolhe nível z da pirâmide compatível com o zoom e dpr', () => {
+  it('escolhe nível z da pirâmide compatível com o zoom e dpr (z=0..6)', () => {
     expect(rasterZoomFor(0.004, 1)).toBe(0);
     expect(rasterZoomFor(0.008, 1)).toBe(1);
     expect(rasterZoomFor(0.015, 1)).toBe(2);
-    expect(rasterZoomFor(0.04, 1)).toBe(3);
+    expect(rasterZoomFor(0.032, 1)).toBe(3);
+    expect(rasterZoomFor(0.065, 1)).toBe(4);
+    expect(rasterZoomFor(0.13, 1)).toBe(5);
+    expect(rasterZoomFor(0.3, 1)).toBe(6);
   });
 
   it('calcula apenas os tiles visíveis na janela', () => {

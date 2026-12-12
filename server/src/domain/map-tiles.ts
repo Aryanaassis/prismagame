@@ -12,11 +12,13 @@ export const RASTER_WORLD_HALF = 30_720;
 export const RASTER_WORLD_SPAN = RASTER_WORLD_HALF * 2;
 export const RASTER_TILE_SIZE = 256;
 export const RASTER_MIN_ZOOM = 0;
-export const RASTER_MAX_ZOOM = 3;
-export const RASTER_BASE_SIZE = RASTER_TILE_SIZE << RASTER_MAX_ZOOM; // 2048
+export const RASTER_PYRAMID_ZOOM = 3;
+export const RASTER_MAX_ZOOM = 6;
+export const RASTER_BASE_SIZE = RASTER_TILE_SIZE << RASTER_PYRAMID_ZOOM; // 2048
 
 const SQRT3 = Math.sqrt(3);
 const BG_RGB: readonly [number, number, number] = [11, 15, 22];
+const BASE_MUTE = 0.85;
 
 /** Paleta natural dos 31 biomas de superfície (espelha `src/lib/game-client/biomes.ts`, spec 043). */
 export const BIOME_RGB: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -98,6 +100,82 @@ function splatHex(rgb: Uint8Array, size: number, cx: number, cy: number, halfSpa
       at += 3;
     }
   }
+}
+
+export const BIOME_KEYS = Object.keys(BIOME_RGB);
+
+export interface WorldRasterIndex {
+  readonly at: (q: number, r: number) => number;
+  readonly biomeIdx: Uint8Array;
+  readonly lightByte: Uint8Array;
+}
+
+/** Índice compacto (~2,3 MB para 1,15M hexes; DEC-80) para renderizar tiles exatos em z=4..6 sob demanda. */
+export function buildRasterIndex(fields: WorldFields, rules: readonly BiomeRule[]): WorldRasterIndex {
+  const n = fields.grid.coords.length;
+  const biomeIdx = new Uint8Array(n);
+  const lightByte = new Uint8Array(n);
+  const keyToIdx = new Map(BIOME_KEYS.map((k, idx) => [k, idx]));
+  const values: Record<(typeof FIELD_NAMES)[number], number> = {
+    elevation: 0, moisture: 0, temperature: 0, weirdness: 0, river: 0, lake: 0,
+  };
+  for (let i = 0; i < n; i++) {
+    const { q, r } = fields.grid.coords[i]!;
+    for (const k of FIELD_NAMES) values[k] = fields.fields[k][i]!;
+    biomeIdx[i] = keyToIdx.get(classify(values, rules)) ?? 0;
+    lightByte[i] = Math.round(((hillshade(fields, i, q, r) - 0.55) / 0.8) * 255);
+  }
+  return { at: (q, r) => fields.grid.at(q, r), biomeIdx, lightByte };
+}
+
+function pixelToAxialFlat(wx: number, wy: number): { q: number; r: number } {
+  const fq = ((2 / 3) * wx) / RASTER_HEX_SIZE;
+  const fr = ((-1 / 3) * wx + (SQRT3 / 3) * wy) / RASTER_HEX_SIZE;
+  const fs = -fq - fr;
+  let q = Math.round(fq);
+  let r = Math.round(fr);
+  const s = Math.round(fs);
+  const dq = Math.abs(q - fq);
+  const dr = Math.abs(r - fr);
+  const ds = Math.abs(s - fs);
+  if (dq > dr && dq > ds) q = -r - s;
+  else if (dr > ds) r = -q - s;
+  return { q, r };
+}
+
+/**
+ * Renderiza um tile 256×256 de detalhe (z=4..6) com geometria flat-top pixel-exata (`pixelToAxialFlat`).
+ * A sombra de relevo suaviza progressivamente até igualar o tom `BASE_MUTE` dos hexatiles locais em z=6.
+ */
+export function renderDetailTile(index: WorldRasterIndex, z: number, tx: number, ty: number): Uint8Array {
+  const rgb = new Uint8Array(RASTER_TILE_SIZE * RASTER_TILE_SIZE * 3);
+  const grid = 1 << z;
+  const tileSpan = RASTER_WORLD_SPAN / grid;
+  const originX = -RASTER_WORLD_HALF + tx * tileSpan;
+  const originY = -RASTER_WORLD_HALF + ty * tileSpan;
+  const step = tileSpan / RASTER_TILE_SIZE;
+  const shadeWeight = z === 4 ? 0.5 : z === 5 ? 0.2 : 0;
+  const muteBlend = z === 4 ? 0.94 : z === 5 ? 0.89 : BASE_MUTE;
+  let out = 0;
+  for (let py = 0; py < RASTER_TILE_SIZE; py++) {
+    const wy = originY + (py + 0.5) * step;
+    for (let px = 0; px < RASTER_TILE_SIZE; px++) {
+      const wx = originX + (px + 0.5) * step;
+      const { q, r } = pixelToAxialFlat(wx, wy);
+      const idx = index.at(q, r);
+      if (idx < 0) {
+        rgb[out++] = BG_RGB[0]; rgb[out++] = BG_RGB[1]; rgb[out++] = BG_RGB[2];
+        continue;
+      }
+      const base = BIOME_RGB[BIOME_KEYS[index.biomeIdx[idx]!]!] ?? [120, 120, 120];
+      const rawLight = 0.55 + (index.lightByte[idx]! / 255) * 0.8;
+      const light = muteBlend * (1 + (rawLight - 1) * shadeWeight);
+      rgb[out++] = clampByte(base[0] * light);
+      rgb[out++] = clampByte(base[1] * light);
+      rgb[out++] = clampByte(base[2] * light);
+    }
+  }
+  return rgb;
 }
 
 /** Rasteriza todos os hexágonos individuais do mundo com cor do bioma e sombra de relevo noroeste. */

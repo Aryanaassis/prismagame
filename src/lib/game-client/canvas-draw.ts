@@ -5,10 +5,9 @@
 import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
 import { terrainFill } from './canvas-terrain';
-import { axialToPixel, hexDistance, type Point } from './hex-layout';
+import { axialToPixel, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
-import { bestReadyTile, HEX_RASTER_THRESHOLD_PX, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
-import { BASE_MUTE, shade } from './terrain-textures';
+import { bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
 import { SELECTION_RING } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -320,7 +319,7 @@ function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, p
 function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize, dpr: number) {
   const z = rasterZoomFor(cam.k, dpr);
   const tiles = visibleRasterTiles(cam, view, z);
-  ctx.imageSmoothingEnabled = z < 3 || cam.k > 0.04;
+  ctx.imageSmoothingEnabled = z < 4;
   for (const t of tiles) {
     const ready = bestReadyTile(t.z, t.x, t.y);
     if (!ready) continue;
@@ -328,44 +327,10 @@ function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize, dpr: number) {
   }
 }
 
-function smoothBlend(k: number, size: number): number {
-  const t = Math.max(0, Math.min(1, (hexWidthPx(k, size) - HEX_RASTER_THRESHOLD_PX) / (HEX_SIMPLE_THRESHOLD_PX - HEX_RASTER_THRESHOLD_PX)));
+function localFadeAlpha(k: number, size: number): number {
+  const w = hexWidthPx(k, size);
+  const t = Math.max(0, Math.min(1, (w - HEX_SIMPLE_THRESHOLD_PX) / 14));
   return t * t * (3 - 2 * t);
-}
-
-function viewportBounds(tiles: readonly Tile[]): { center: Axial; radius: number } {
-  if (tiles.length === 0) return { center: { q: 0, r: 0 }, radius: 1 };
-  let sumQ = 0;
-  let sumR = 0;
-  for (const t of tiles) { sumQ += t.coord.q; sumR += t.coord.r; }
-  const center = { q: Math.round(sumQ / tiles.length), r: Math.round(sumR / tiles.length) };
-  let radius = 1;
-  for (const t of tiles) {
-    const d = hexDistance(center, t.coord);
-    if (d > radius) radius = d;
-  }
-  return { center, radius };
-}
-
-function drawSimpleHexes(ctx: Ctx, tiles: readonly Tile[], size: number, cam: Camera, view: ViewSize) {
-  const baseAlpha = smoothBlend(cam.k, size);
-  if (baseAlpha <= 0.01) return;
-  const { center, radius } = viewportBounds(tiles);
-  const feather = Math.max(2, Math.min(5, radius * 0.3));
-  const margin = size * cam.k * 2;
-  ctx.save();
-  for (const tile of tiles) {
-    const c = axialToPixel(tile.coord, size);
-    if (!isVisible(cam, view, c, margin)) continue;
-    const edge = Math.max(0, Math.min(1, (radius - hexDistance(center, tile.coord)) / feather));
-    const alpha = baseAlpha * edge;
-    if (alpha <= 0.01) continue;
-    ctx.globalAlpha = alpha;
-    hexPath(ctx, c.x, c.y, size + 0.6);
-    ctx.fillStyle = shade(biomeStyle(tile.terrain).fill, BASE_MUTE);
-    ctx.fill();
-  }
-  ctx.restore();
 }
 
 function drawRasterOverlay(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
@@ -431,7 +396,7 @@ function drawLocalHexLayer(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   }
 }
 
-/** Desenha um quadro multi-LoD: hexatiles completos (>=16 px), simplificados (3–16 px) ou pirâmide raster (<3 px). */
+/** Desenha um quadro multi-LoD: pirâmide raster z=0..6 (flat-top exato em z=4..6) + cross-fade para hexatiles locais. */
 export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   const { cam, view, dpr, now } = frame;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -441,7 +406,7 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
   const mode = state.showRaster ? renderModeFor(cam.k, state.size) : 'hex-full';
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 360));
-  if (state.showRaster && (mode !== 'hex-full' || cam.k < 0.7)) {
+  if (state.showRaster && (mode !== 'hex-full' || cam.k < 0.9)) {
     drawRasterLayer(ctx, cam, view, dpr);
   }
   if (mode === 'raster') {
@@ -449,12 +414,15 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
     return;
   }
   if (mode === 'hex-simple') {
-    drawSimpleHexes(ctx, state.tiles, state.size, cam, view);
     drawPlayerAndRoute(ctx, state, frame, pulse);
     return;
   }
+  const alpha = state.showRaster ? localFadeAlpha(cam.k, state.size) : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
   drawLocalHexLayer(ctx, state, frame);
   drawWorldMarkers(ctx, state, frame, pulse);
   drawFauna(ctx, state, frame, pulse);
+  ctx.restore();
   drawPlayerAndRoute(ctx, state, frame, pulse);
 }

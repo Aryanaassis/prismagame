@@ -10,7 +10,7 @@ export const RASTER_WORLD_HALF = 30_720;
 export const RASTER_WORLD_SPAN = RASTER_WORLD_HALF * 2;
 export const RASTER_TILE_SIZE = 256;
 export const RASTER_MIN_ZOOM = 0;
-export const RASTER_MAX_ZOOM = 3;
+export const RASTER_MAX_ZOOM = 6;
 
 /** Largura do hexatile em pixels de tela abaixo da qual trocamos hexatiles por raster (ordem do PO: 3 px). */
 export const HEX_RASTER_THRESHOLD_PX = 3;
