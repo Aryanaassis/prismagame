@@ -778,6 +778,13 @@
       "title": "Sistema de Magias com Grimorios por bioma, Tomos, Magias Supremas e dreno vital (spec 046)",
       "choice": "Personagens nascem sem magias e desbloqueiam 6 Grimorios de bioma com fragmentos de criaturas magicas, combinam grimorios em 3 Tomos de area e liberam Magias Supremas ao reunir todos os Tomos. Cada magia vira skill (teto global 7000) e toda conjuracao drena HP ou atributos (temporario/permanente), podendo ser amenizada ou anulada por maestria e catalisadores.",
       "rationale": "Ordem direta do PO em 2026-12-12 definindo a identidade sombria e progressiva da magia no mundo."
+    },
+    {
+      "id": "DEC-111",
+      "date": "2026-12-12",
+      "title": "Lore canonico fundador de Prismma Eternal (docs/lore.md)",
+      "choice": "Registra o mito fundador canonico: ha 10 mil anos mortais poderosos fizeram os deuses fugir para um submundo paradisiaco; guerras erradicaram a vida inteligente; sobreviventes em capsulas do tempo magicas perderam a memoria e agora despertam no mundo tomado pela natureza porque o retorno dos deuses quebrou os selos e agitou magias dormentes.",
+      "rationale": "Diretriz narrativa direta do PO em 2026-12-12 unificando o mundo selvagem sem cidades (DEC-38/42), o inicio sem magias e os fragmentos de grimorio (DEC-110)."
     }
   ]
 }

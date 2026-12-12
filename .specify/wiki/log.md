@@ -610,3 +610,8 @@
 - Entregue o Sistema de Magias completo: início com 0 magias, 6 Grimórios por bioma montados com Fragmentos dropados por criaturas mágicas (`forest-sprite`, `owlbear`, `rock-golem`, `swamp-basilisk`, `dune-scorpion`, `frost-wolf`), 3 Tomos de Área, 2 Magias Supremas, skill individual por magia em `character_spells.skill_value` compartilhando o teto global de `7000` (IMM-003) e dreno vital/atributos (temporários e permanentes) com 3 contramedidas (`Elixir de Sifão`, `Cálice de Âmbar`, `Selo de Preservação`).
 - Migração `042_magic_system.sql`, adaptadores Memória e PostgreSQL (`pg-magic-store.ts`), rotas `/v1/characters/:id/magic/*` e tela `MagicScreen.tsx` no HUD (`M`).
 - Portões: `magic.test.ts` + `magic-flow.test.ts` + `game-content.test.ts` (121/121 verdes), `MagicScreen.test.tsx` + `desktop-shortcuts.test.ts` (5/5 verdes), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.
+
+
+## 2026-12-12 — Lore Canônico (DEC-111)
+
+- Registrado o mito fundador canônico em `docs/lore.md` e `DEC-111` (a fuga dos deuses há 10 mil anos, as guerras de extermínio, os sobreviventes sem memória em cápsulas do tempo mágicas e o despertar causado pelo retorno dos deuses que perturbou magias dormentes).
