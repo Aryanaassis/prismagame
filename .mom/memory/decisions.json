@@ -796,9 +796,9 @@
     {
       "id": "DEC-113",
       "date": "2026-12-12",
-      "title": "Mundo em escala planetaria da Terra com 50 m/hex e delta esparso (spec 048)",
-      "choice": "Eleva cada hexatile para 50 m e escala o atlas tectonico/climatico de raio 620 por worldMacroScale=400 (raio jogavel 248.000 hexes, diametro 24.800 km, ~400M km2, ~184,5 bilhoes de hexes), usando geracao procedural O(1) sob demanda (PlanetaryAtlas), armazenamento de delta esparso (DEC-80) e piramide rasterizada z=0..15.",
-      "rationale": "Ordem direta do PO em 2026-12-12 para um planeta equivalente a Terra com hexatiles de 30-50 m sem estourar RAM ou banco."
+      "title": "Escala realista de biomas, rios e continentes mantendo 1 m/hex (spec 048)",
+      "choice": "Mantem 1 hex = 1 m (hexMeters=1) e escala a proporcao de biomas, rios, lagos e cordilheiras do atlas tectonico de raio 620 por worldMacroScale=400 (raio jogavel 248.000 hexes = 496 km de diametro, ~184,5 bilhoes de hexes de 1 m, rios com centenas de metros de largura), usando PlanetaryAtlas O(1), delta esparso (DEC-80) e piramide rasterizada z=0..15.",
+      "rationale": "Ordem e esclarecimento direto do PO em 2026-12-12: 1 hex continua sendo 1 m, mas biomas e rios passam a ter proporcoes reais (dezenas a centenas de metros de largura)."
     }
   ]
 }

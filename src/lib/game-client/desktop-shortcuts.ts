@@ -51,8 +51,8 @@ export function resolveShortcut(event: KeyEventLike): ShortcutAction | null {
   return null;
 }
 
-/** Escala canônica do hexatile em metros (spec 048; DEC-113): 50 m por hex. */
-export const HEX_METERS = 50;
+/** Escala canônica do hexatile em metros (spec 008 / spec 048): 1 m por hex (biomas/rios escalados por worldMacroScale). */
+export const HEX_METERS = 1;
 
 /** Distância hexagonal axial em passos entre dois hexágonos. */
 export function hexDistance(a: Axial, b: Axial): number {

@@ -6,9 +6,9 @@
 import { screenToWorld, type Camera, type ViewSize } from './camera';
 import type { MapScale } from './lod';
 
-/** Fator de escala planetária da Terra (spec 048; DEC-113): raio 248.000 hexes × 50 m = 24.800 km. */
+/** Fator de escala de biomas/rios/continentes (spec 048; DEC-113): 1 hex = 1 m; raio 248.000 m = 496 km de diâmetro. */
 export const PLANET_MACRO_SCALE = 400;
-export const HEX_METERS = 50;
+export const HEX_METERS = 1;
 export const RASTER_WORLD_HALF = 30_720 * PLANET_MACRO_SCALE;
 export const RASTER_WORLD_SPAN = RASTER_WORLD_HALF * 2;
 export const RASTER_TILE_SIZE = 256;

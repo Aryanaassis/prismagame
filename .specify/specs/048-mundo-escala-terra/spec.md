@@ -5,12 +5,10 @@
 
 ## Contexto
 
-O mundo anterior possuía raio de `620` hexes a `1 m/hex` (`1,24 km` de diâmetro, ~1,15 milhão de hexes pré-alocados em RAM). O PO determinou escalar cada hexatile para **50 m** (30–50 m) e ampliar o mapa em pelo menos **50×** até uma **escala equivalente à do planeta Terra**.
-
-Com `worldMacroScale = 400` sobre o atlas tectônico/climático de raio `620` e `hexMeters = 50`:
-- **Raio jogável:** `248.000` hexes (diâmetro de `496.000` hexes = **`24.800 km`**).
-- **Área superficial:** `~400 milhões de km²` (equivalente ao planeta Terra) com **`~184,5 bilhões` de hexes**.
-- **Orçamento de memória (`DEC-80`):** geração procedural sob demanda + armazenamento de **deltas esparsos** (apenas hexes modificados por jogadores ficam em RAM/banco), reduzindo a RAM de boot em vez de aumentá-la.
+O mundo anterior possuía raio de `620` hexes a `1 m/hex`, o que fazia rios terem apenas `1 m` de largura e florestas inteiras caberem em dezenas de metros. Por diretriz do PO, **1 hex continua valendo 1 m** (`hexMeters = 1`), mas a proporção de biomas, rios, lagos e cordilheiras é ampliada em **`400×`** (`worldMacroScale = 400`) sobre o atlas tectônico/climático de raio `620`:
+- **Escala do hex:** `1 hex = 1 m` (paredes, construções, alcance e caminhada preservados).
+- **Raio jogável:** `248.000` hexes (**`496 km` de diâmetro**, **`~184,5 bilhões` de hexes de 1 m**; rios com dezenas a centenas de metros de largura, biomas com dezenas de quilômetros).
+- **Orçamento de memória (`DEC-80`):** geração procedural sob demanda + armazenamento de **deltas esparsos** (apenas hexes modificados por jogadores ficam em RAM/banco).
 
 ## User Stories
 

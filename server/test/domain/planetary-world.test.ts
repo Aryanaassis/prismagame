@@ -10,13 +10,13 @@ describe('PlanetaryAtlas — Mundo em Escala Planetária da Terra (spec 048; DEC
     ...ALPHA,
     worldRadius: 20,
     worldMacroScale: 400,
-    hexMeters: 50,
+    hexMeters: 1,
     characterTemplate: { ...ALPHA.characterTemplate, spawn: { q: 0, r: 0 } },
   };
   const atlas = buildPlanetaryAtlas(miniContent);
 
-  it('ALPHA configura escala planetária de 50 m/hex e raio efetivo de 248.000 hexes (~24.800 km)', () => {
-    expect(hexMetersOf(ALPHA)).toBe(50);
+  it('ALPHA mantém 1 m/hex e escala biomas/rios por 400× (raio efetivo 248.000 hexes = 496 km)', () => {
+    expect(hexMetersOf(ALPHA)).toBe(1);
     expect(effectiveWorldRadius(ALPHA)).toBe(248_000);
   });
 

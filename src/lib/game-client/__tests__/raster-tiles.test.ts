@@ -20,8 +20,8 @@ describe('raster-tiles LoD contínuo planetário (spec 044 / spec 048)', () => {
     expect(renderModeFor(0.15)).toBe('hex-simple');
   });
 
-  it('sincroniza zoom contínuo com escalas Local, Região e Continente em escala planetária (50 m/hex)', () => {
-    expect(HEX_METERS).toBe(50);
+  it('sincroniza zoom contínuo com escalas Local, Região e Continente mantendo 1 m/hex (400× proporção de biomas/rios)', () => {
+    expect(HEX_METERS).toBe(1);
     expect(RASTER_WORLD_HALF).toBe(12_288_000);
     expect(RASTER_MAX_ZOOM).toBe(15);
     expect(scaleForZoom(1.0)).toBe('local');
