@@ -11,6 +11,7 @@ import { MemoryUnitOfWork } from '../adapters/memory/memory-unit-of-work';
 import { memorySeedFromContent } from '../adapters/memory/seed-from-content';
 import { timerScheduler, type TimerScheduler } from '../adapters/queue/timer-scheduler';
 import { grantRole, registerAccount, type AccountDeps } from '../application/accounts';
+import { createCharacter } from '../application/characters';
 import type { Clock, IdGenerator } from '../application/ports';
 import { validateContent } from '../domain/game-content';
 import { onShutdown, readContent, startRuntime } from './runtime';
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
   const uow = new MemoryUnitOfWork(memorySeedFromContent(content));
   const accounts: AccountDeps = { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids };
   await seedDevAdmin(accounts);
+  const devAutoLogin = await seedDevAutoLogin(accounts, uow, ids, content.characterTemplate);
   const runtime = await startRuntime({
     uow,
     queries: uow.queries(),
@@ -53,6 +55,7 @@ async function main(): Promise<void> {
     outboxIntervalMs: 100,
     regrowIntervalMs: Number(process.env.REGROW_INTERVAL_MS ?? 10_000),
     allowDevAdminMode: true,
+    devAutoLogin,
     logger: true,
   });
   await runtime.app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 8080) });
@@ -75,6 +78,22 @@ async function seedDevAdmin(accounts: AccountDeps): Promise<void> {
   if (!created.ok) throw new Error(`DEV_ADMIN_EMAIL recusado: ${created.reason}`);
   await grantRole(accounts, email, 'admin');
   console.log(`[dev] conta admin: ${email}${process.env.DEV_ADMIN_PASSWORD ? '' : ` · senha: ${password}`}`);
+}
+
+async function seedDevAutoLogin(
+  accounts: AccountDeps,
+  uow: MemoryUnitOfWork,
+  ids: IdGenerator,
+  template: ReturnType<typeof readContent>['characterTemplate'],
+): Promise<{ email: string; password: string }> {
+  const email = 'dev@prismma.local';
+  const password = randomBytes(16).toString('base64url');
+  const created = await registerAccount(accounts, { email, password });
+  if (created.ok) {
+    await grantRole(accounts, email, 'admin');
+    await createCharacter({ uow, ids, template }, { playerId: created.playerId, name: 'Viajante' });
+  }
+  return { email, password };
 }
 
 main().catch((error: unknown) => {

@@ -70,6 +70,8 @@ export interface RuntimeDeps {
   readonly onControl?: (message: ControlMessage) => void;
   /** Permite ativar Modo Admin em servidores de desenvolvimento (nunca em produção; DEC-109). */
   readonly allowDevAdminMode?: boolean;
+  /** Login automático só em desenvolvimento para cair direto na seleção de personagem. */
+  readonly devAutoLogin?: { readonly email: string; readonly password: string };
   readonly logger: boolean;
 }
 
@@ -141,6 +143,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     logger: deps.logger,
   });
   registerTileRoutes(app, createWorldTileCache(deps.content));
+  const devMode = Boolean(deps.allowDevAdminMode && process.env.NODE_ENV !== 'production');
   registerAdminModeRoutes(app, {
     uow,
     clock,
@@ -148,7 +151,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     content: deps.content,
     accounts: deps.accounts,
     activeIds: new Set<string>(),
-    allowDevAdminMode: Boolean(deps.allowDevAdminMode && process.env.NODE_ENV !== 'production'),
+    allowDevAdminMode: devMode,
+    ...(devMode && deps.devAutoLogin ? { devAutoLogin: deps.devAutoLogin } : {}),
+    secureCookies: deps.secureCookies,
   });
   const log = app.log;
 

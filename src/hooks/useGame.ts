@@ -205,6 +205,15 @@ function useEventFeed(
 /** Raio de visão do jogador, em hexes (spec 040: preenche telas largas edge-to-edge; servidor aceita até 20). */
 export const VIEW_RADIUS = 18;
 
+async function fetchCharactersOrAutoLogin(api: GameApi) {
+  const first = await api.listCharacters();
+  if (!first.ok && first.status === 401 && api.devAutoLogin) {
+    const auto = await api.devAutoLogin();
+    if (auto.ok) return api.listCharacters();
+  }
+  return first;
+}
+
 export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameDeps) {
   const fb = useFeedback();
   const { selected, check, setPhase, setError } = fb;
@@ -215,7 +224,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);
 
   const refreshCharacters = useCallback(async () => {
-    const result = await api.listCharacters();
+    const result = await fetchCharactersOrAutoLogin(api);
     if (!result.ok && result.status === 401) return setPhase('signedOut');
     if (!check(result)) return;
     setCharacters(result.data.characters);

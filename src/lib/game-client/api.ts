@@ -95,6 +95,7 @@ export interface GameApi {
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
   getAdminMode?(id: string): Promise<ApiResult<{ available: boolean; enabled: boolean }>>;
   setAdminMode?(id: string, enabled: boolean): Promise<ApiResult<{ enabled: boolean; coins: number }>>;
+  devAutoLogin?(): Promise<ApiResult<{ expiresAt: number }>>;
 }
 
 export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(input, init)): GameApi {
@@ -150,6 +151,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
     getAdminMode: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/admin-mode`),
     setAdminMode: (id, enabled) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/admin-mode`, { enabled }),
+    devAutoLogin: () => call(fetchImpl, 'POST', '/v1/dev/auto-login'),
   };
 }
 

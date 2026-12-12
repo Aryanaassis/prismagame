@@ -3,10 +3,10 @@
  * Bloqueado em produção para quem não tem `session.role === 'admin'`.
  */
 import type { FastifyInstance } from 'fastify';
-import type { AccountDeps } from '../../application/accounts';
+import { login, type AccountDeps, type Credentials } from '../../application/accounts';
 import { type AdminModeDeps, toggleAdminMode } from '../../application/admin-mode';
 import { characterParams } from './schemas';
-import { requireSession } from './session';
+import { requireSession, sessionCookie } from './session';
 
 const adminModeBody = {
   type: 'object',
@@ -18,10 +18,22 @@ const adminModeBody = {
 export interface AdminModeRouteDeps extends AdminModeDeps {
   readonly accounts: AccountDeps;
   readonly allowDevAdminMode: boolean;
+  readonly devAutoLogin?: Credentials;
+  readonly secureCookies: boolean;
 }
 
 export function registerAdminModeRoutes(app: FastifyInstance, deps: AdminModeRouteDeps): void {
   const canUse = (role: string) => role === 'admin' || deps.allowDevAdminMode;
+
+  if (deps.allowDevAdminMode && deps.devAutoLogin) {
+    const creds = deps.devAutoLogin;
+    app.post('/v1/dev/auto-login', async (_request, reply) => {
+      const result = await login(deps.accounts, creds);
+      if (!result.ok) return reply.code(401).send({ error: result.reason });
+      reply.header('set-cookie', sessionCookie(result.token, result.expiresAt, deps.secureCookies));
+      return reply.code(200).send({ expiresAt: result.expiresAt });
+    });
+  }
 
   app.get<{ Params: { characterId: string } }>(
     '/v1/characters/:characterId/admin-mode',
