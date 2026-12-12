@@ -190,7 +190,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   });
 
   it('terraformação da Alfa (spec 017 FR-001, DEC-76): Reflorestar, 1.000 passos de 10 min e 10 Frutas', () => {
-    expect(ALPHA.terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS', 'STEPPE', 'SAVANNA', 'WASTELAND', 'BADLANDS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }]);
+    expect(ALPHA.terraforming).toEqual([{ id: 'reforest', name: 'Reflorestar', from: ['PLAINS', 'STEPPE', 'SAVANNA', 'SHRUBLAND', 'BADLANDS'], to: 'FOREST', inputs: { fruit: 10 }, steps: 1000, timeMs: 600_000, skillId: 'foraging', gainChance: 0.3, gainAmount: 1 }]);
     expect(validateContent({ ...ALPHA, terraforming: [{ ...ALPHA.terraforming![0]!, to: 'NADA' }] })).toEqual(['terraformação reforest: bioma inexistente NADA']);
   });
 

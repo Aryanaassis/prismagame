@@ -743,6 +743,13 @@
       "title": "Fauna viva: bestiario de 14 especies, IA de movimento e visualizacao 60 FPS no Canvas (spec 042)",
       "choice": "Expande alpha.json para 14 especies (Tiers 1-6) com comportamento (NEUTRAL/ELUSIVE/AGGRESSIVE/DEFENSIVE/TERRITORIAL), receitas alcancaveis, simulador em memoria por regiao ativa (0 escritas no banco por passo, respeito a Santuario e leash) e renderizacao interpolada a 60 FPS no Canvas 2D.",
       "rationale": "Aprovado pelo PO em 2026-12-11 com base no Estudo 22 (docs/study/22-fauna-viva-comportamento-e-movimento.md)."
+    },
+    {
+      "id": "DEC-106",
+      "date": "2026-12-12",
+      "title": "Substituicao de biomas fantasticos por biomas reais do planeta Terra (spec 043)",
+      "choice": "Troca os 10 biomas fantasticos/exagerados (FLOATING_ISLANDS, CRYSTAL_CAVES, MUSHROOM_FOREST, FAELANDS, BONEYARD, HAUNTED_WOODS, ASHLANDS, OBSIDIAN_FIELDS, PETRIFIED_FOREST, WASTELAND) por 10 biomas reais da Terra (ALPINE_MEADOW, KARST, CLOUD_FOREST, BAMBOO_FOREST, SALT_FLATS, REDWOOD_FOREST, MOORLAND, BASALT_PLAINS, CHAPARRAL, SHRUBLAND) em alpha.json e no cliente com paleta natural.",
+      "rationale": "Ordem direta do PO em 2026-12-12 (Estudo 23) para manter o mundo mais natural e verossimil."
     }
   ]
 }

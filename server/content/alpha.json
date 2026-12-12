@@ -651,7 +651,7 @@
     {
       "id": "forest-sprite",
       "name": "Espírito da Floresta",
-      "biomes": ["FOREST", "FAELANDS", "MUSHROOM_FOREST"],
+      "biomes": ["FOREST", "BAMBOO_FOREST", "CLOUD_FOREST"],
       "tier": 2,
       "behavior": "ELUSIVE",
       "role": "PREY",
@@ -717,7 +717,7 @@
     {
       "id": "owlbear",
       "name": "Urso-Coruja",
-      "biomes": ["FOREST", "TAIGA", "HAUNTED_WOODS"],
+      "biomes": ["FOREST", "TAIGA", "REDWOOD_FOREST"],
       "tier": 3,
       "behavior": "TERRITORIAL",
       "role": "BRUTE",
@@ -808,7 +808,7 @@
     {
       "id": "dune-scorpion",
       "name": "Escorpião das Dunas",
-      "biomes": ["DESERT", "MESA", "WASTELAND"],
+      "biomes": ["DESERT", "MESA", "SHRUBLAND"],
       "tier": 5,
       "behavior": "AGGRESSIVE",
       "role": "SKIRMISHER",
@@ -926,18 +926,18 @@
       }
     },
     {
-      "id": "FLOATING_ISLANDS",
-      "name": "Ilhas Flutuantes",
+      "id": "ALPINE_MEADOW",
+      "name": "Prado Alpino",
       "traversal": "LAND",
-      "moveCost": 1.5,
+      "moveCost": 1.4,
       "objects": {
         "BUSH": 0.12,
         "STONE": 0.06
       }
     },
     {
-      "id": "CRYSTAL_CAVES",
-      "name": "Cavernas de Cristal",
+      "id": "KARST",
+      "name": "Carste Calcário",
       "traversal": "LAND",
       "moveCost": 1.5,
       "objects": {
@@ -945,38 +945,39 @@
       }
     },
     {
-      "id": "MUSHROOM_FOREST",
-      "name": "Floresta de Cogumelos",
-      "traversal": "LAND",
-      "moveCost": 1.3,
-      "objects": {
-        "BUSH": 0.12,
-        "TREE": 0.08
-      }
-    },
-    {
-      "id": "FAELANDS",
-      "name": "Terras Feéricas",
-      "traversal": "LAND",
-      "moveCost": 1.2,
-      "objects": {
-        "BUSH": 0.15,
-        "TREE": 0.1
-      }
-    },
-    {
-      "id": "BONEYARD",
-      "name": "Ossário",
-      "traversal": "LAND",
-      "moveCost": 1.2
-    },
-    {
-      "id": "HAUNTED_WOODS",
-      "name": "Bosque Assombrado",
+      "id": "CLOUD_FOREST",
+      "name": "Floresta Nebular",
       "traversal": "LAND",
       "moveCost": 1.4,
       "objects": {
-        "TREE": 0.25
+        "BUSH": 0.14,
+        "TREE": 0.22
+      }
+    },
+    {
+      "id": "BAMBOO_FOREST",
+      "name": "Bosque de Bambu",
+      "traversal": "LAND",
+      "moveCost": 1.2,
+      "objects": {
+        "BUSH": 0.12,
+        "TREE": 0.2
+      }
+    },
+    {
+      "id": "SALT_FLATS",
+      "name": "Salar",
+      "traversal": "LAND",
+      "moveCost": 1.1
+    },
+    {
+      "id": "REDWOOD_FOREST",
+      "name": "Bosque de Sequoias",
+      "traversal": "LAND",
+      "moveCost": 1.4,
+      "objects": {
+        "TREE": 0.3,
+        "BUSH": 0.05
       }
     },
     {
@@ -989,20 +990,21 @@
       }
     },
     {
-      "id": "OBSIDIAN_FIELDS",
-      "name": "Campos de Obsidiana",
+      "id": "BASALT_PLAINS",
+      "name": "Campo de Basalto",
       "traversal": "LAND",
       "moveCost": 1.3,
       "objects": {
-        "STONE": 0.2
+        "STONE": 0.22
       }
     },
     {
-      "id": "ASHLANDS",
-      "name": "Terras de Cinzas",
+      "id": "MOORLAND",
+      "name": "Charneca",
       "traversal": "LAND",
       "moveCost": 1.3,
       "objects": {
+        "BUSH": 0.08,
         "STONE": 0.06
       }
     },
@@ -1016,12 +1018,13 @@
       }
     },
     {
-      "id": "PETRIFIED_FOREST",
-      "name": "Floresta Petrificada",
+      "id": "CHAPARRAL",
+      "name": "Chaparral",
       "traversal": "LAND",
-      "moveCost": 1.3,
+      "moveCost": 1.2,
       "objects": {
-        "STONE": 0.15
+        "BUSH": 0.14,
+        "STONE": 0.08
       }
     },
     {
@@ -1083,12 +1086,13 @@
       }
     },
     {
-      "id": "WASTELAND",
-      "name": "Terra Devastada",
+      "id": "SHRUBLAND",
+      "name": "Semideserto",
       "traversal": "LAND",
       "moveCost": 1.1,
       "objects": {
-        "STONE": 0.03
+        "BUSH": 0.04,
+        "STONE": 0.04
       }
     },
     {
@@ -1406,7 +1410,7 @@
         "PLAINS",
         "STEPPE",
         "SAVANNA",
-        "WASTELAND",
+        "SHRUBLAND",
         "BADLANDS"
       ],
       "to": "FOREST",
@@ -1535,7 +1539,7 @@
         }
       },
       {
-        "biome": "FLOATING_ISLANDS",
+        "biome": "ALPINE_MEADOW",
         "when": {
           "elevation": [
             0.83,
@@ -1639,7 +1643,7 @@
         }
       },
       {
-        "biome": "CRYSTAL_CAVES",
+        "biome": "KARST",
         "when": {
           "weirdness": [
             0.94,
@@ -1652,7 +1656,7 @@
         }
       },
       {
-        "biome": "MUSHROOM_FOREST",
+        "biome": "CLOUD_FOREST",
         "when": {
           "weirdness": [
             0.94,
@@ -1665,7 +1669,7 @@
         }
       },
       {
-        "biome": "FAELANDS",
+        "biome": "BAMBOO_FOREST",
         "when": {
           "weirdness": [
             0.94,
@@ -1678,7 +1682,7 @@
         }
       },
       {
-        "biome": "BONEYARD",
+        "biome": "SALT_FLATS",
         "when": {
           "weirdness": [
             0.94,
@@ -1691,7 +1695,7 @@
         }
       },
       {
-        "biome": "HAUNTED_WOODS",
+        "biome": "REDWOOD_FOREST",
         "when": {
           "weirdness": [
             0.94,
@@ -1700,7 +1704,7 @@
         }
       },
       {
-        "biome": "ASHLANDS",
+        "biome": "MOORLAND",
         "when": {
           "weirdness": [
             0.88,
@@ -1726,7 +1730,7 @@
         }
       },
       {
-        "biome": "OBSIDIAN_FIELDS",
+        "biome": "BASALT_PLAINS",
         "when": {
           "weirdness": [
             0.88,
@@ -1752,7 +1756,7 @@
         }
       },
       {
-        "biome": "PETRIFIED_FOREST",
+        "biome": "CHAPARRAL",
         "when": {
           "weirdness": [
             0.88,
@@ -1831,7 +1835,7 @@
         }
       },
       {
-        "biome": "WASTELAND",
+        "biome": "SHRUBLAND",
         "when": {
           "moisture": [
             0,
@@ -1888,8 +1892,8 @@
       "GLACIER": "CAVE_ICE",
       "TUNDRA": "CAVE_ICE",
       "TAIGA": "CAVE_ICE",
-      "CRYSTAL_CAVES": "CAVE_CRYSTAL",
-      "MUSHROOM_FOREST": "CAVE_FUNGUS",
+      "KARST": "CAVE_CRYSTAL",
+      "CLOUD_FOREST": "CAVE_FUNGUS",
       "SWAMP": "CAVE_FUNGUS",
       "JUNGLE": "CAVE_FUNGUS",
       "MANGROVE": "CAVE_FUNGUS"
@@ -2055,14 +2059,14 @@
     "commodities": [
       { "id": "iron-ore", "name": "Minério de Ferro", "category": "WEAPONS", "originBiomes": ["MOUNTAIN", "HILLS", "CANYON"], "basePrice": 22, "rarity": 0.45 },
       { "id": "hardwood", "name": "Madeira de Lei", "category": "TOOLS", "originBiomes": ["FOREST", "JUNGLE", "TAIGA"], "basePrice": 14, "rarity": 0.65 },
-      { "id": "obsidian-shard", "name": "Lasca de Obsidiana", "category": "WEAPONS", "originBiomes": ["VOLCANIC", "OBSIDIAN_FIELDS", "ASHLANDS"], "basePrice": 30, "rarity": 0.25 },
+      { "id": "obsidian-shard", "name": "Lasca de Obsidiana", "category": "WEAPONS", "originBiomes": ["VOLCANIC", "BASALT_PLAINS", "MOORLAND"], "basePrice": 30, "rarity": 0.25 },
       { "id": "fine-flint", "name": "Sílex Fino", "category": "TOOLS", "originBiomes": ["STEPPE", "PLAINS", "MESA"], "basePrice": 12, "rarity": 0.7 },
       { "id": "thick-hide", "name": "Couro Grosso", "category": "ARMOR", "originBiomes": ["TUNDRA", "TAIGA"], "basePrice": 18, "rarity": 0.5 },
       { "id": "fine-silk", "name": "Seda Fina", "category": "ARMOR", "originBiomes": ["FOREST", "SWAMP", "MANGROVE"], "basePrice": 25, "rarity": 0.4 },
       { "id": "highland-wool", "name": "Lã das Colinas", "category": "ARMOR", "originBiomes": ["HILLS", "SAVANNA"], "basePrice": 15, "rarity": 0.6 },
-      { "id": "swamp-amber", "name": "Âmbar do Pântano", "category": "POTIONS", "originBiomes": ["SWAMP", "MANGROVE", "MUSHROOM_FOREST"], "basePrice": 24, "rarity": 0.35 },
+      { "id": "swamp-amber", "name": "Âmbar do Pântano", "category": "POTIONS", "originBiomes": ["SWAMP", "MANGROVE", "CLOUD_FOREST"], "basePrice": 24, "rarity": 0.35 },
       { "id": "frost-herb", "name": "Erva Glacial", "category": "POTIONS", "originBiomes": ["GLACIER", "TUNDRA"], "basePrice": 20, "rarity": 0.4 },
-      { "id": "desert-resin", "name": "Resina do Deserto", "category": "POTIONS", "originBiomes": ["DESERT", "WASTELAND", "BADLANDS"], "basePrice": 22, "rarity": 0.4 },
+      { "id": "desert-resin", "name": "Resina do Deserto", "category": "POTIONS", "originBiomes": ["DESERT", "SHRUBLAND", "BADLANDS"], "basePrice": 22, "rarity": 0.4 },
       { "id": "sea-salt", "name": "Sal Marinho", "category": "FOOD", "originBiomes": ["ARCHIPELAGO", "RIVER", "MANGROVE"], "basePrice": 10, "rarity": 0.7 },
       { "id": "spices", "name": "Especiarias", "category": "FOOD", "originBiomes": ["DESERT", "SAVANNA", "JUNGLE"], "basePrice": 26, "rarity": 0.35 }
     ]
