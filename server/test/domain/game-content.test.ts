@@ -49,12 +49,13 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-spear', 8, 'dexterity', undefined],
       ['leather-jerkin', undefined, undefined, 60],
       ['wolf-fang-dagger', 12, 'dexterity', undefined],
+      ['bear-claw-spear', 15, 'strength', undefined],
       ['wolf-leather-armor', undefined, undefined, 85],
       ['chitin-armor', undefined, undefined, 115],
       ['frost-hide-armor', undefined, undefined, 140],
     ]);
-    // spec 042: bestiário de 14 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna
-    expect(ALPHA.creatures).toHaveLength(14);
+    // spec 042/047: bestiário de 15 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna
+    expect(ALPHA.creatures).toHaveLength(15);
     expect(ALPHA.creatures.map((c) => [c.id, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual(expect.arrayContaining([
       ['wild-boar', 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
       ['wolf-pup', 150, 60, 9, 20, ['wolf-pelt']],
@@ -383,7 +384,11 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
   });
 
   it('ferramenta exigida que só sai de receita inalcançável derruba a receita; recurso cuja skill o personagem não tem não dá insumo', () => {
-    const blocked = ['stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor'];
+    const blocked = [
+      'stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin',
+      'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
+      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
+    ];
     const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
     expect(unreachable({ recipes: noHammer })).toEqual(blocked);
     const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
@@ -402,13 +407,14 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
 
   it('sem arma, os punhos não derrubam nem o Javali (40 de vida, 2 de dano, 15 golpes); a Lança abre a caçada', () => {
     const noSpear = ALPHA.recipes.filter((r) => r.id !== 'stone-spear');
-    // apenas criaturas leves (Morcego da Caverna e Abelha Gigante) caem a socos; o restante exige arma
+    // apenas criaturas leves (Morcego da Caverna e Enxame Silvestre) caem a socos; o restante exige arma
     expect(creaturesOut({ recipes: noSpear })).toEqual([
-      'wild-boar', 'goblin-scout', 'wolf-pup', 'forest-wolf', 'forest-sprite',
-      'cave-spider', 'owlbear', 'rock-golem', 'mountain-ogre', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf',
+      'wild-boar', 'wild-hyena', 'wolf-pup', 'forest-wolf', 'forest-wisp',
+      'cave-spider', 'grizzly-bear', 'abyssal-stalker', 'rock-golem', 'mountain-cougar', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf',
     ]);
     expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual([
       'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
+      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
     ]);
   });
 
@@ -421,13 +427,16 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
     const still = ALPHA.creatures.map((c) => ({ ...c, gainAmount: 0 }));
     expect(creaturesOut({ creatures: [...ALPHA.creatures, troll] })).toEqual([]);
     expect(creaturesOut({ creatures: [...still, { ...troll, gainAmount: 0 }] })).toEqual([
-      'rock-golem', 'mountain-ogre', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf', 'troll',
+      'rock-golem', 'mountain-cougar', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf', 'troll',
     ]);
   });
 
   it('grafo sem caçada (o que o Editor de Receitas monta hoje): material de caça não tem fonte', () => {
     const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(ALPHA).filter(([k]) => k !== key)) as Omit<GameContent, K>;
-    expect(unreachableRecipes(without('combat'))).toEqual(['leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor']);
+    expect(unreachableRecipes(without('combat'))).toEqual([
+      'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
+      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
+    ]);
     expect(unreachableCreatures(without('creatures'))).toEqual([]);
   });
 

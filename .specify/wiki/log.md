@@ -615,3 +615,12 @@
 ## 2026-12-12 — Lore Canônico (DEC-111)
 
 - Registrado o mito fundador canônico em `docs/lore.md` e `DEC-111` (a fuga dos deuses há 10 mil anos, as guerras de extermínio, os sobreviventes sem memória em cápsulas do tempo mágicas e o despertar causado pelo retorno dos deuses que perturbou magias dormentes).
+
+
+## 2026-12-12 — Spec 047 (Alinhamento Canônico ao Lore; DEC-112)
+
+- Aplicadas todas as prioridades do Estudo 24 em `server/content/alpha.json`, `server/src/domain/magic.ts` e `src/components/play/CharacterPicker.tsx`:
+  - Goblins, Ogros e Urso-Coruja substituídos por fauna real da Terra (*Hiena das Estepes*, *Enxame Silvestre*, *Urso Pardo*, *Puma da Serra*) e criaturas/construtos despertos (*Eco Silvestre*, *Construto de Rocha*, *Sombra das Profundezas* nas cavernas/masmorras dropando `grimoire-frag-depths`).
+  - `fey-dust` renomeado para `arcane-ash` (*Cinza Arcana*); adicionadas receitas craftáveis para `siphon-elixir`, `amber-chalice`, `preservation-seal` e `bear-claw-spear`.
+  - Mercadores recontextualizados como *Relicário da Orla* e *Relicário da Serra*; portais renomeados para *Cápsula Rompida* e *Ruína Antiga* com loot de relíquias.
+  - Descrições de Tomos/Supremas e prólogo de despertar na tela de seleção de personagem alinhados ao mito dos 10 mil anos.

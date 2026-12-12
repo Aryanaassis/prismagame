@@ -22,8 +22,11 @@ export function CharacterPicker({ characters, onSelect, onCreate, onSignOut }: C
 
   return (
     <Card className="mx-auto w-full max-w-md">
-      <CardHeader>
+      <CardHeader className="space-y-1.5">
         <CardTitle>Seus personagens</CardTitle>
+        <p className="text-xs leading-relaxed text-amber-200/75">
+          Há 10 mil anos os selos das cápsulas se fecharam. Hoje, algo os rompeu — você desperta sem memórias em um mundo tomado pela natureza.
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {characters.length === 0 ? <p className="text-sm text-muted-foreground">Você ainda não tem personagens.</p> : null}

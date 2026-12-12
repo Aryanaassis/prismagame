@@ -217,8 +217,8 @@
       "weightGrams": 0
     },
     {
-      "id": "torn-cloth",
-      "name": "Tecido Rasgado",
+      "id": "coarse-hide",
+      "name": "Couro Rústico",
       "type": "RESOURCE",
       "weightGrams": 150
     },
@@ -241,26 +241,26 @@
       "weightGrams": 120
     },
     {
-      "id": "fey-dust",
-      "name": "Pó Feérico",
+      "id": "arcane-ash",
+      "name": "Cinza Arcana",
       "type": "RESOURCE",
       "weightGrams": 50
     },
     {
-      "id": "owlbear-claw",
-      "name": "Garra de Urso-Coruja",
+      "id": "bear-claw",
+      "name": "Garra de Urso",
       "type": "RESOURCE",
       "weightGrams": 450
     },
     {
       "id": "golem-fragment",
-      "name": "Fragmento de Golem",
+      "name": "Núcleo de Construto",
       "type": "RESOURCE",
       "weightGrams": 1800
     },
     {
-      "id": "ogre-hide",
-      "name": "Couro de Ogro",
+      "id": "cougar-pelt",
+      "name": "Pele de Puma",
       "type": "RESOURCE",
       "weightGrams": 1400
     },
@@ -289,6 +289,14 @@
       "weightGrams": 900,
       "weaponDamage": 12,
       "weaponAttribute": "dexterity"
+    },
+    {
+      "id": "bear-claw-spear",
+      "name": "Lança de Garra de Urso",
+      "type": "WEAPON",
+      "weightGrams": 2200,
+      "weaponDamage": 15,
+      "weaponAttribute": "strength"
     },
     {
       "id": "wolf-leather-armor",
@@ -533,11 +541,80 @@
       "minSkill": 0,
       "inputs": {
         "frost-wolf-pelt": 3,
-        "fey-dust": 1
+        "arcane-ash": 1
       },
       "outputItemId": "frost-hide-armor",
       "outputQuantity": 1,
       "baseTimeMs": 18000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "bear-claw-spear",
+      "name": "Lança de Garra de Urso",
+      "skillId": "crafting",
+      "difficulty": 220,
+      "minSkill": 0,
+      "inputs": {
+        "bear-claw": 2,
+        "wood": 2
+      },
+      "outputItemId": "bear-claw-spear",
+      "outputQuantity": 1,
+      "baseTimeMs": 15000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "siphon-elixir",
+      "name": "Elixir de Sifão",
+      "skillId": "crafting",
+      "difficulty": 120,
+      "minSkill": 0,
+      "inputs": {
+        "honey": 1,
+        "arcane-ash": 1
+      },
+      "outputItemId": "siphon-elixir",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": null,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "amber-chalice",
+      "name": "Cálice de Âmbar",
+      "skillId": "crafting",
+      "difficulty": 260,
+      "minSkill": 0,
+      "inputs": {
+        "golem-fragment": 1,
+        "arcane-ash": 2
+      },
+      "outputItemId": "amber-chalice",
+      "outputQuantity": 1,
+      "baseTimeMs": 14000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "preservation-seal",
+      "name": "Selo de Preservação",
+      "skillId": "crafting",
+      "difficulty": 300,
+      "minSkill": 0,
+      "inputs": {
+        "basilisk-hide": 1,
+        "bone-shards": 2,
+        "arcane-ash": 1
+      },
+      "outputItemId": "preservation-seal",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
       "requiredToolTag": null,
       "gainChance": 0.4,
       "gainAmount": 1
@@ -568,8 +645,8 @@
       "gainAmount": 1
     },
     {
-      "id": "goblin-scout",
-      "name": "Goblin Batedor",
+      "id": "wild-hyena",
+      "name": "Hiena das Estepes",
       "biomes": ["PLAINS", "HILLS", "STEPPE"],
       "tier": 1,
       "behavior": "AGGRESSIVE",
@@ -584,15 +661,15 @@
       "armor": 5,
       "huntTimeMs": 11000,
       "loot": [
-        { "itemId": "torn-cloth", "chance": 0.9, "quantity": 1 },
+        { "itemId": "coarse-hide", "chance": 0.9, "quantity": 1 },
         { "itemId": "bone-shards", "chance": 0.5, "quantity": 1 }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
     },
     {
-      "id": "giant-bee",
-      "name": "Abelha Gigante",
+      "id": "wild-swarm",
+      "name": "Enxame Silvestre",
       "biomes": ["PLAINS", "FOREST", "SAVANNA"],
       "tier": 1,
       "behavior": "DEFENSIVE",
@@ -658,8 +735,8 @@
       "gainAmount": 1
     },
     {
-      "id": "forest-sprite",
-      "name": "Espírito da Floresta",
+      "id": "forest-wisp",
+      "name": "Eco Silvestre",
       "biomes": ["FOREST", "BAMBOO_FOREST", "CLOUD_FOREST"],
       "tier": 2,
       "behavior": "ELUSIVE",
@@ -674,7 +751,7 @@
       "armor": 10,
       "huntTimeMs": 13000,
       "loot": [
-        { "itemId": "fey-dust", "chance": 1, "quantity": 1 },
+        { "itemId": "arcane-ash", "chance": 1, "quantity": 1 },
         { "itemId": "grimoire-frag-forest", "chance": 0.75, "quantity": 1 }
       ],
       "gainChance": 0.6,
@@ -725,8 +802,8 @@
       "gainAmount": 1
     },
     {
-      "id": "owlbear",
-      "name": "Urso-Coruja",
+      "id": "grizzly-bear",
+      "name": "Urso Pardo",
       "biomes": ["FOREST", "TAIGA", "REDWOOD_FOREST"],
       "tier": 3,
       "behavior": "TERRITORIAL",
@@ -741,16 +818,38 @@
       "armor": 40,
       "huntTimeMs": 18000,
       "loot": [
-        { "itemId": "owlbear-claw", "chance": 0.9, "quantity": 1 },
-        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 },
-        { "itemId": "grimoire-frag-depths", "chance": 0.7, "quantity": 1 }
+        { "itemId": "bear-claw", "chance": 0.9, "quantity": 1 },
+        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 }
+      ],
+      "gainChance": 0.65,
+      "gainAmount": 1
+    },
+    {
+      "id": "abyssal-stalker",
+      "name": "Sombra das Profundezas",
+      "biomes": ["CAVE_STONE", "CAVE_ICE", "CAVE_CRYSTAL", "CAVE_FUNGUS", "DUNGEON"],
+      "tier": 3,
+      "behavior": "TERRITORIAL",
+      "role": "SKIRMISHER",
+      "moveTimeMs": 640,
+      "leashRadius": 5,
+      "aggroRadius": 3,
+      "skill": 240,
+      "health": 95,
+      "damage": 13,
+      "attribute": 12,
+      "armor": 30,
+      "huntTimeMs": 17000,
+      "loot": [
+        { "itemId": "arcane-ash", "chance": 0.9, "quantity": 1 },
+        { "itemId": "grimoire-frag-depths", "chance": 0.8, "quantity": 1 }
       ],
       "gainChance": 0.65,
       "gainAmount": 1
     },
     {
       "id": "rock-golem",
-      "name": "Golem de Rocha",
+      "name": "Construto de Rocha",
       "biomes": ["MOUNTAIN", "CANYON", "BADLANDS", "HILLS"],
       "tier": 4,
       "behavior": "TERRITORIAL",
@@ -773,8 +872,8 @@
       "gainAmount": 1
     },
     {
-      "id": "mountain-ogre",
-      "name": "Ogro das Montanhas",
+      "id": "mountain-cougar",
+      "name": "Puma da Serra",
       "biomes": ["MOUNTAIN", "HILLS", "BADLANDS"],
       "tier": 4,
       "behavior": "AGGRESSIVE",
@@ -789,7 +888,7 @@
       "armor": 55,
       "huntTimeMs": 21000,
       "loot": [
-        { "itemId": "ogre-hide", "chance": 0.95, "quantity": 1 },
+        { "itemId": "cougar-pelt", "chance": 0.95, "quantity": 1 },
         { "itemId": "bone-shards", "chance": 0.6, "quantity": 2 }
       ],
       "gainChance": 0.7,
@@ -1475,7 +1574,7 @@
     "kinds": [
       {
         "id": "HIDEOUT",
-        "name": "Esconderijo",
+        "name": "Cápsula Rompida",
         "weight": 3,
         "loot": [
           {
@@ -1489,30 +1588,30 @@
             "quantity": 2
           },
           {
-            "itemId": "spider-silk",
-            "chance": 0.3,
-            "quantity": 2
+            "itemId": "arcane-ash",
+            "chance": 0.4,
+            "quantity": 1
           }
         ]
       },
       {
         "id": "RUIN",
-        "name": "Ruína",
+        "name": "Ruína Antiga",
         "weight": 2,
         "loot": [
           {
-            "itemId": "raw-meat",
+            "itemId": "copper-ore",
             "chance": 1,
             "quantity": 2
           },
           {
-            "itemId": "boar-hide",
-            "chance": 0.5,
-            "quantity": 1
+            "itemId": "arcane-ash",
+            "chance": 0.75,
+            "quantity": 2
           },
           {
-            "itemId": "wolf-pelt",
-            "chance": 0.25,
+            "itemId": "siphon-elixir",
+            "chance": 0.35,
             "quantity": 1
           }
         ]
@@ -1969,7 +2068,7 @@
     "merchants": [
       {
         "id": "mercador-da-orla",
-        "name": "Mercador da Orla",
+        "name": "Relicário da Orla",
         "at": {
           "q": 20,
           "r": 18
@@ -2035,7 +2134,7 @@
       },
       {
         "id": "mercador-da-serra",
-        "name": "Mercador da Serra",
+        "name": "Relicário da Serra",
         "at": {
           "q": 70,
           "r": 18

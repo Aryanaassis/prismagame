@@ -785,6 +785,13 @@
       "title": "Lore canonico fundador de Prismma Eternal (docs/lore.md)",
       "choice": "Registra o mito fundador canonico: ha 10 mil anos mortais poderosos fizeram os deuses fugir para um submundo paradisiaco; guerras erradicaram a vida inteligente; sobreviventes em capsulas do tempo magicas perderam a memoria e agora despertam no mundo tomado pela natureza porque o retorno dos deuses quebrou os selos e agitou magias dormentes.",
       "rationale": "Diretriz narrativa direta do PO em 2026-12-12 unificando o mundo selvagem sem cidades (DEC-38/42), o inicio sem magias e os fragmentos de grimorio (DEC-110)."
+    },
+    {
+      "id": "DEC-112",
+      "date": "2026-12-12",
+      "title": "Alinhamento canonico de catalogo, criaturas, loot, relicarios e ruinas ao lore (spec 047)",
+      "choice": "Substitui Goblins, Ogros e Urso-Coruja por fauna natural e criaturas/construtos despertos (incluindo Sombra das Profundezas nas cavernas para o Grimorio das Profundezas), torna as 3 contramedidas magicas craftaveis, recontextualiza mercadores como Relicarios Antigos e atualiza portais para Capsula Rompida e Ruina Antiga.",
+      "rationale": "Execucao das prioridades do Estudo 24 sob autonomia delegada pelo PO em 2026-12-12."
     }
   ]
 }
