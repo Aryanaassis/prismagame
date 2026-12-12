@@ -1,0 +1,56 @@
+/** Testes do Modo Admin ativável (DEC-109). */
+import { MemoryUnitOfWork } from '../../src/adapters/memory/memory-unit-of-work';
+import { memorySeedFromContent } from '../../src/adapters/memory/seed-from-content';
+import { ADMIN_TARGET_COINS, toggleAdminMode } from '../../src/application/admin-mode';
+import { createCharacter } from '../../src/application/characters';
+import { MINI_ALPHA } from '../support/alpha';
+
+describe('admin-mode (DEC-109)', () => {
+  it('ativa modo admin concedendo moedas pelo livro-razão, skills 100.0 e todos os itens, e desativa limpando a flag', async () => {
+    const uow = new MemoryUnitOfWork(memorySeedFromContent(MINI_ALPHA));
+    const clock = { now: () => 1_000 };
+    let seq = 0;
+    const ids = { newId: () => `id-${++seq}` };
+    const created = await createCharacter({ uow, ids, template: MINI_ALPHA.characterTemplate }, { playerId: 'p1', name: 'AdminHero' });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const activeIds = new Set<string>();
+    const on = await toggleAdminMode({ uow, clock, ids, content: MINI_ALPHA, activeIds }, {
+      playerId: 'p1',
+      characterId: created.characterId,
+      enabled: true,
+    });
+    expect(on).toEqual({ ok: true, enabled: true, coins: ADMIN_TARGET_COINS });
+    expect(activeIds.has(created.characterId)).toBe(true);
+
+    const view = await uow.queries().getCharacter(created.characterId);
+    expect(view?.coins).toBe(ADMIN_TARGET_COINS);
+    expect(view?.skills.every((s) => s.value === 1000)).toBe(true);
+    expect(view?.inventory['stone-hammer']).toBe(1);
+    expect(view?.inventory['wood']).toBeGreaterThanOrEqual(50);
+
+    const off = await toggleAdminMode({ uow, clock, ids, content: MINI_ALPHA, activeIds }, {
+      playerId: 'p1',
+      characterId: created.characterId,
+      enabled: false,
+    });
+    expect(off).toEqual({ ok: true, enabled: false, coins: ADMIN_TARGET_COINS });
+    expect(activeIds.has(created.characterId)).toBe(false);
+  });
+
+  it('recusa ativação para personagem de outro jogador', async () => {
+    const uow = new MemoryUnitOfWork(memorySeedFromContent(MINI_ALPHA));
+    const clock = { now: () => 1_000 };
+    let seq = 0;
+    const ids = { newId: () => `id-${++seq}` };
+    const created = await createCharacter({ uow, ids, template: MINI_ALPHA.characterTemplate }, { playerId: 'p1', name: 'OutroHero' });
+    if (!created.ok) throw new Error('expected ok');
+    const res = await toggleAdminMode({ uow, clock, ids, content: MINI_ALPHA, activeIds: new Set() }, {
+      playerId: 'p2',
+      characterId: created.characterId,
+      enabled: true,
+    });
+    expect(res).toEqual({ ok: false, reason: 'FORBIDDEN' });
+  });
+});

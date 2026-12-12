@@ -52,6 +52,7 @@ async function main(): Promise<void> {
     reconcileIntervalMs: 2_000,
     outboxIntervalMs: 100,
     regrowIntervalMs: Number(process.env.REGROW_INTERVAL_MS ?? 10_000),
+    allowDevAdminMode: true,
     logger: true,
   });
   await runtime.app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 8080) });

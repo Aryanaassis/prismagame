@@ -3,7 +3,7 @@
  * HUD flutuante do desktop (spec 028; DEC-91): acabamento medieval tátil inspirado na clareza do The Settlers Online
  * (sem copiar arte/nomes). Exibido só em `lg:` (>= 1024 px); o celular mantém o cockpit móvel intacto.
  */
-import { Backpack, Compass, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
+import { Backpack, Compass, Crown, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Screen } from './Cockpit';
 import { SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
@@ -32,6 +32,27 @@ interface DesktopTopBarProps {
   screen: Screen;
   onToggle(screen: Screen): void;
   onOpenHelp(): void;
+  adminMode?: { readonly available: boolean; readonly enabled: boolean; toggle(): Promise<void> } | undefined;
+}
+
+function AdminModeButton({ adminMode }: { adminMode?: DesktopTopBarProps['adminMode'] }) {
+  if (!adminMode?.available) return null;
+  const active = adminMode.enabled;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-label={active ? 'Desativar Modo Admin' : 'Ativar Modo Admin'}
+      aria-pressed={active}
+      title={active ? 'Modo Admin ATIVO (clique para desativar)' : 'Ativar Modo Admin (moedas infinitas, skills 100 e todos os itens)'}
+      onClick={() => void adminMode.toggle()}
+      className={`h-8 gap-1 px-2 text-xs ${active ? 'bg-amber-500/25 font-semibold text-amber-300 ring-1 ring-amber-400/60' : 'text-amber-200/70 hover:text-amber-100'}`}
+    >
+      <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>{active ? 'Admin ON' : 'Admin'}</span>
+    </Button>
+  );
 }
 
 /** Placa flutuante no topo esquerdo/direito do desktop: personagem, vida, peso/montaria, moedas e ação em curso. */
@@ -72,6 +93,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
       <div className="pointer-events-auto flex items-center gap-2">
         {job ? <ActiveJobPill label={jobActionLabel(job.type)} remaining={formatCountdown(remainingMs)} progress={progress} /> : null}
         <div className={`flex items-center gap-1 rounded-lg px-1.5 py-1 ${SURFACE}`}>
+          <AdminModeButton adminMode={props.adminMode} />
           <Button type="button" variant="ghost" size="icon" aria-label="Atalhos (?)" title="Atalhos (?)" onClick={onOpenHelp}>
             <HelpCircle className="h-4 w-4 text-amber-200/80" />
           </Button>

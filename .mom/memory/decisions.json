@@ -764,6 +764,13 @@
       "title": "Construcao modular por sub-hexagono com bitmasks de 6 bits (spec 045)",
       "choice": "Representa pisos parciais (6 setores triangulares) e paredes por face (6 arestas) como bitmasks de 6 bits (1..63) em hex_tiles, com custo/tempo proporcionais aos bits adicionados, construcao aditiva no mesmo hexagono, colisao direcional por aresta no A*, seletor hexagonal interativo e renderizacao no Canvas 2D.",
       "rationale": "Ordem direta do PO em 2026-12-12 combinada com a diretriz DEC-80 (2 bytes por hexagono para todas as 63 combinacoes possiveis)."
+    },
+    {
+      "id": "DEC-109",
+      "date": "2026-12-12",
+      "title": "Modo Admin / Sandbox ativavel para testes do PO",
+      "choice": "Expoe GET/POST /v1/characters/:id/admin-mode (permitido apenas para role=admin ou dev.ts com NODE_ENV!=production) e botao Admin no HUD que concede 999.999.999 moedas via livro-razao (DEV_GRANT), skills 100.0 (dentro do teto 7000), ferramentas/equipamentos MASTERWORK, montarias e 50x de cada recurso.",
+      "rationale": "Ordem direta do PO em 2026-12-12 para testar construcao, forja, economia, clas e cidades sem grind, preservando OWASP e conservacao de moeda."
     }
   ]
 }

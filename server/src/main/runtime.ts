@@ -8,6 +8,7 @@ import { join } from 'path';
 import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
 import { createFaunaWorld } from '../adapters/fauna/fauna-world';
+import { registerAdminModeRoutes } from '../adapters/http/admin-mode-routes';
 import { registerTileRoutes } from '../adapters/http/tile-routes';
 import { createWorldTileCache } from '../adapters/tiles/world-tile-cache';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
@@ -67,6 +68,8 @@ export interface RuntimeDeps {
   readonly resetPresenceOnBoot?: boolean;
   /** Gancho opcional para invalidar caches locais ao receber mensagem de controle do cluster. */
   readonly onControl?: (message: ControlMessage) => void;
+  /** Permite ativar Modo Admin em servidores de desenvolvimento (nunca em produção; DEC-109). */
+  readonly allowDevAdminMode?: boolean;
   readonly logger: boolean;
 }
 
@@ -138,6 +141,15 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     logger: deps.logger,
   });
   registerTileRoutes(app, createWorldTileCache(deps.content));
+  registerAdminModeRoutes(app, {
+    uow,
+    clock,
+    ids,
+    content: deps.content,
+    accounts: deps.accounts,
+    activeIds: new Set<string>(),
+    allowDevAdminMode: Boolean(deps.allowDevAdminMode && process.env.NODE_ENV !== 'production'),
+  });
   const log = app.log;
 
   const gateway = attachEventGateway(app.server, {

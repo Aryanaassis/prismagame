@@ -325,10 +325,11 @@ function CockpitBars(props: {
   screen: Screen;
   onToggle(s: Screen): void;
   onOpenHelp(): void;
+  adminMode?: GameSession['adminMode'];
 }) {
-  const { desktop, character, location, connected, health, progress, now, screen, onToggle, onOpenHelp } = props;
+  const { desktop, character, location, connected, health, progress, now, screen, onToggle, onOpenHelp, adminMode } = props;
   if (desktop) {
-    return <DesktopTopBar character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} />;
+    return <DesktopTopBar character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} adminMode={adminMode} />;
   }
   return <StatusBar name={character.name} location={location} connected={connected} health={health} coins={character.coins} progress={progress} screen={screen} onToggle={onToggle} />;
 }
@@ -394,7 +395,7 @@ function GameView({ session }: { session: GameSession }) {
   const css = layoutClasses(desktop);
   return (
     <div className={css.root}>
-      <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} />
+      <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
       <div className={css.body}>
         <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />

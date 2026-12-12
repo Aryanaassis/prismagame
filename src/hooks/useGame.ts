@@ -239,22 +239,34 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
     [check, selected, setError, world],
   );
 
+  const adminMode = useAdminMode(api, world.character?.id ?? null, world.refreshWorld);
   return {
-    phase: fb.phase,
-    ...useLoaders(api, check, selected),
-    characters,
-    catalog: world.catalog,
-    character: world.character,
-    viewport: world.viewport,
-    hunts: world.hunts,
-    error: fb.error,
-    connected: feed.connected,
-    lastEvent: feed.lastEvent,
-    events: feed.events,
-    ...account,
-    ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),
+    phase: fb.phase, ...useLoaders(api, check, selected), characters,
+    catalog: world.catalog, character: world.character, viewport: world.viewport, hunts: world.hunts,
+    error: fb.error, connected: feed.connected, lastEvent: feed.lastEvent, events: feed.events,
+    ...account, ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),
+    ...(adminMode.available ? { adminMode } : {}),
     dismissError: () => setError(null),
   };
+}
+
+/** Modo Admin ativável (DEC-109): consulta se disponível para a sessão e permite alternar no HUD. */
+function useAdminMode(api: GameApi, characterId: string | null, refreshWorld: () => Promise<void>) {
+  const [state, setState] = useState({ available: false, enabled: false });
+  useEffect(() => {
+    if (!characterId || !api.getAdminMode) { setState({ available: false, enabled: false }); return; }
+    let live = true;
+    void api.getAdminMode(characterId).then((r) => { if (live && r.ok) setState(r.data); });
+    return () => { live = false; };
+  }, [api, characterId]);
+  const toggle = useCallback(async () => {
+    if (!characterId || !api.setAdminMode) return;
+    const res = await api.setAdminMode(characterId, !state.enabled);
+    if (!res.ok) return;
+    setState((prev) => ({ ...prev, enabled: res.data.enabled }));
+    await refreshWorld();
+  }, [api, characterId, refreshWorld, state.enabled]);
+  return { available: state.available, enabled: state.enabled, toggle };
 }
 
 /** Mapa agregado (spec 012): leitura sob demanda, sem mexer no estado do jogo; falha vira null (e a mensagem). */
