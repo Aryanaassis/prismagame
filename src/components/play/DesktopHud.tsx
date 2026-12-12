@@ -3,7 +3,7 @@
  * HUD flutuante do desktop (spec 028; DEC-91): acabamento medieval tátil inspirado na clareza do The Settlers Online
  * (sem copiar arte/nomes). Exibido só em `lg:` (>= 1024 px); o celular mantém o cockpit móvel intacto.
  */
-import { Backpack, Compass, Crown, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
+import { Backpack, Compass, Crown, Flame, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Screen } from './Cockpit';
 import { SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
@@ -142,6 +142,7 @@ const DOCK_ITEMS: readonly DockItem[] = [
   { id: 'map', label: 'Mapa', hotkey: 'Esc', icon: MapIcon },
   { id: 'inventory', label: 'Inventário', hotkey: 'I', icon: Backpack },
   { id: 'skills', label: 'Skills', hotkey: 'K', icon: Sparkles },
+  { id: 'magic', label: 'Magia', hotkey: 'M', icon: Flame },
   { id: 'clan', label: 'Clã', hotkey: 'G', icon: Shield },
   { id: 'journal', label: 'Diário', hotkey: 'J', icon: ScrollText },
   { id: 'social', label: 'Social', hotkey: 'C', icon: Users },

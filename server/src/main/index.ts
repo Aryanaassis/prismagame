@@ -18,6 +18,7 @@ import { pgAdvisoryLock } from '../adapters/postgres/pg-advisory-lock';
 import { PgAdminUnitOfWork } from '../adapters/postgres/pg-admin-store';
 import { PgGameQueries } from '../adapters/postgres/pg-game-queries';
 import { PgIdentityUnitOfWork } from '../adapters/postgres/pg-identity-store';
+import { createPgMagicStore } from '../adapters/postgres/pg-magic-store';
 import { PgUnitOfWork } from '../adapters/postgres/pg-unit-of-work';
 import { pgDatabase } from '../adapters/postgres/sql';
 import { RESOLVE_JOB, bullmqScheduler } from '../adapters/queue/bullmq-scheduler';
@@ -61,6 +62,7 @@ export async function startNode(config: AppConfig, skipMigrate = false): Promise
     queries,
     admin: new PgAdminUnitOfWork(db),
     accounts: { identity, hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
+    magic: createPgMagicStore(db),
     clock,
     ids,
     rng: cryptoRng,

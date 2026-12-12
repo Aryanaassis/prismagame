@@ -310,7 +310,16 @@
       "type": "ARMOR",
       "weightGrams": 3600,
       "armorValue": 140
-    }
+    },
+    { "id": "grimoire-frag-forest", "name": "Fragmento do Grimório das Matas", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "grimoire-frag-water", "name": "Fragmento do Grimório das Águas", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "grimoire-frag-mountain", "name": "Fragmento do Grimório da Serra", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "grimoire-frag-fire", "name": "Fragmento do Grimório do Fogo", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "grimoire-frag-frost", "name": "Fragmento do Grimório do Gelo", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "grimoire-frag-depths", "name": "Fragmento do Grimório das Profundezas", "type": "RESOURCE", "weightGrams": 80 },
+    { "id": "siphon-elixir", "name": "Elixir de Sifão", "type": "CONSUMABLE", "weightGrams": 150 },
+    { "id": "amber-chalice", "name": "Cálice de Âmbar", "type": "CONSUMABLE", "weightGrams": 200 },
+    { "id": "preservation-seal", "name": "Selo de Preservação", "type": "CONSUMABLE", "weightGrams": 120 }
   ],
   "resources": [
     {
@@ -665,7 +674,8 @@
       "armor": 10,
       "huntTimeMs": 13000,
       "loot": [
-        { "itemId": "fey-dust", "chance": 1, "quantity": 1 }
+        { "itemId": "fey-dust", "chance": 1, "quantity": 1 },
+        { "itemId": "grimoire-frag-forest", "chance": 0.75, "quantity": 1 }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -732,7 +742,8 @@
       "huntTimeMs": 18000,
       "loot": [
         { "itemId": "owlbear-claw", "chance": 0.9, "quantity": 1 },
-        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 }
+        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 },
+        { "itemId": "grimoire-frag-depths", "chance": 0.7, "quantity": 1 }
       ],
       "gainChance": 0.65,
       "gainAmount": 1
@@ -755,7 +766,8 @@
       "huntTimeMs": 20000,
       "loot": [
         { "itemId": "golem-fragment", "chance": 1, "quantity": 1 },
-        { "itemId": "stone", "chance": 0.8, "quantity": 3 }
+        { "itemId": "stone", "chance": 0.8, "quantity": 3 },
+        { "itemId": "grimoire-frag-mountain", "chance": 0.85, "quantity": 1 }
       ],
       "gainChance": 0.7,
       "gainAmount": 1
@@ -800,7 +812,8 @@
       "armor": 55,
       "huntTimeMs": 22000,
       "loot": [
-        { "itemId": "basilisk-hide", "chance": 1, "quantity": 1 }
+        { "itemId": "basilisk-hide", "chance": 1, "quantity": 1 },
+        { "itemId": "grimoire-frag-water", "chance": 0.9, "quantity": 1 }
       ],
       "gainChance": 0.75,
       "gainAmount": 2
@@ -822,7 +835,8 @@
       "armor": 60,
       "huntTimeMs": 19000,
       "loot": [
-        { "itemId": "chitin-plate", "chance": 1, "quantity": 2 }
+        { "itemId": "chitin-plate", "chance": 1, "quantity": 2 },
+        { "itemId": "grimoire-frag-fire", "chance": 0.85, "quantity": 1 }
       ],
       "gainChance": 0.75,
       "gainAmount": 1
@@ -845,7 +859,8 @@
       "huntTimeMs": 24000,
       "loot": [
         { "itemId": "frost-wolf-pelt", "chance": 1, "quantity": 1 },
-        { "itemId": "wolf-fang", "chance": 0.85, "quantity": 2 }
+        { "itemId": "wolf-fang", "chance": 0.85, "quantity": 2 },
+        { "itemId": "grimoire-frag-frost", "chance": 0.9, "quantity": 1 }
       ],
       "gainChance": 0.8,
       "gainAmount": 2
@@ -2012,7 +2027,10 @@
             "itemId": "wooden-cart",
             "price": 300,
             "stock": 1
-          }
+          },
+          { "itemId": "siphon-elixir", "price": 45, "stock": 10 },
+          { "itemId": "amber-chalice", "price": 120, "stock": 5 },
+          { "itemId": "preservation-seal", "price": 180, "stock": 5 }
         ]
       },
       {

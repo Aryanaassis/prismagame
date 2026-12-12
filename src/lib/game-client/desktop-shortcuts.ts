@@ -4,7 +4,7 @@
 import type { Axial } from './protocol';
 
 export type ShortcutAction =
-  | { readonly kind: 'toggle'; readonly screen: 'inventory' | 'skills' | 'clan' | 'journal' | 'social' }
+  | { readonly kind: 'toggle'; readonly screen: 'inventory' | 'skills' | 'magic' | 'clan' | 'journal' | 'social' }
   | { readonly kind: 'close' }
   | { readonly kind: 'help' };
 
@@ -16,6 +16,7 @@ export interface ShortcutEntry {
 export const SHORTCUT_HELP: readonly ShortcutEntry[] = [
   { keyLabel: 'I', description: 'Abrir / fechar Inventário e Forja' },
   { keyLabel: 'K', description: 'Abrir / fechar Skills' },
+  { keyLabel: 'M', description: 'Abrir / fechar Grimório e Magias' },
   { keyLabel: 'G', description: 'Abrir / fechar Clã e Guerra' },
   { keyLabel: 'J', description: 'Abrir / fechar Diário' },
   { keyLabel: 'C', description: 'Abrir / fechar Social, Cidades e Mercado' },
@@ -43,6 +44,7 @@ export function resolveShortcut(event: KeyEventLike): ShortcutAction | null {
   const lower = event.key.toLowerCase();
   if (lower === 'i') return { kind: 'toggle', screen: 'inventory' };
   if (lower === 'k') return { kind: 'toggle', screen: 'skills' };
+  if (lower === 'm') return { kind: 'toggle', screen: 'magic' };
   if (lower === 'g') return { kind: 'toggle', screen: 'clan' };
   if (lower === 'j') return { kind: 'toggle', screen: 'journal' };
   if (lower === 'c') return { kind: 'toggle', screen: 'social' };

@@ -2,7 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -96,6 +96,11 @@ export interface GameApi {
   getAdminMode?(id: string): Promise<ApiResult<{ available: boolean; enabled: boolean }>>;
   setAdminMode?(id: string, enabled: boolean): Promise<ApiResult<{ enabled: boolean; coins: number }>>;
   devAutoLogin?(): Promise<ApiResult<{ expiresAt: number }>>;
+  magic?(id: string): Promise<ApiResult<MagicScreenData>>;
+  assembleGrimoire?(id: string, grimoireId: string): Promise<ApiResult<{ grimoireId: string; spellIds: readonly string[] }>>;
+  bindTome?(id: string, tomeId: string): Promise<ApiResult<{ tomeId: string; spellIds: readonly string[] }>>;
+  awakenSupreme?(id: string): Promise<ApiResult<{ spellIds: readonly string[] }>>;
+  castSpell?(id: string, spellId: string, mitigationItemId?: string): Promise<ApiResult<MagicCastResult>>;
 }
 
 export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(input, init)): GameApi {
@@ -152,6 +157,12 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     getAdminMode: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/admin-mode`),
     setAdminMode: (id, enabled) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/admin-mode`, { enabled }),
     devAutoLogin: () => call(fetchImpl, 'POST', '/v1/dev/auto-login'),
+    magic: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/magic`),
+    assembleGrimoire: (id, grimoireId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/magic/grimoires/${c(grimoireId)}`),
+    bindTome: (id, tomeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/magic/tomes/${c(tomeId)}`),
+    awakenSupreme: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/magic/supreme`),
+    castSpell: (id, spellId, mitigationItemId) =>
+      call(fetchImpl, 'POST', `/v1/characters/${c(id)}/magic/cast`, mitigationItemId ? { spellId, mitigationItemId } : { spellId }),
   };
 }
 

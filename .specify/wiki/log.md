@@ -603,3 +603,10 @@
 - Integrado no A* (`walk.ts`, `start-move.ts`), construção aditiva (`build.ts`, `start-build.ts`, `complete-build.ts`), adaptadores Memória/PostgreSQL e `POST /v1/characters/:id/actions/build` com `mask?: 1..63`.
 - Cliente: `HexShapePicker.tsx` interativo (presets Inteiro/Metade/1 Face/Canto/Corredor, girar 60° e clique livre em cada setor/face), integrado em `SidePanels.tsx` e renderização de pisos parciais e paredes chanfradas com pilares de canto no Canvas 2D (`canvas-draw.ts`).
 - Evidência: servidor 107/107 (`modular-build`, `build`, `build-flow`, `http-api`), cliente 57/57 (`HexShapePicker`, `PlayScreen`, `build-view`, `useGame`), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS (308 docs) e `next build` verde.
+
+
+## 2026-12-12 — Spec 046 (Sistema de Magias; DEC-110)
+
+- Entregue o Sistema de Magias completo: início com 0 magias, 6 Grimórios por bioma montados com Fragmentos dropados por criaturas mágicas (`forest-sprite`, `owlbear`, `rock-golem`, `swamp-basilisk`, `dune-scorpion`, `frost-wolf`), 3 Tomos de Área, 2 Magias Supremas, skill individual por magia em `character_spells.skill_value` compartilhando o teto global de `7000` (IMM-003) e dreno vital/atributos (temporários e permanentes) com 3 contramedidas (`Elixir de Sifão`, `Cálice de Âmbar`, `Selo de Preservação`).
+- Migração `042_magic_system.sql`, adaptadores Memória e PostgreSQL (`pg-magic-store.ts`), rotas `/v1/characters/:id/magic/*` e tela `MagicScreen.tsx` no HUD (`M`).
+- Portões: `magic.test.ts` + `magic-flow.test.ts` + `game-content.test.ts` (121/121 verdes), `MagicScreen.test.tsx` + `desktop-shortcuts.test.ts` (5/5 verdes), Gauntlet PASS (0 regressões), `tsc-ratchet` 0/0, `validate.mjs` PASS, `next build` verde.

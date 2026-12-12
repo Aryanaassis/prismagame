@@ -771,6 +771,13 @@
       "title": "Modo Admin / Sandbox ativavel para testes do PO",
       "choice": "Expoe GET/POST /v1/characters/:id/admin-mode (permitido apenas para role=admin ou dev.ts com NODE_ENV!=production) e botao Admin no HUD que concede 999.999.999 moedas via livro-razao (DEV_GRANT), skills 100.0 (dentro do teto 7000), ferramentas/equipamentos MASTERWORK, montarias e 50x de cada recurso.",
       "rationale": "Ordem direta do PO em 2026-12-12 para testar construcao, forja, economia, clas e cidades sem grind, preservando OWASP e conservacao de moeda."
+    },
+    {
+      "id": "DEC-110",
+      "date": "2026-12-12",
+      "title": "Sistema de Magias com Grimorios por bioma, Tomos, Magias Supremas e dreno vital (spec 046)",
+      "choice": "Personagens nascem sem magias e desbloqueiam 6 Grimorios de bioma com fragmentos de criaturas magicas, combinam grimorios em 3 Tomos de area e liberam Magias Supremas ao reunir todos os Tomos. Cada magia vira skill (teto global 7000) e toda conjuracao drena HP ou atributos (temporario/permanente), podendo ser amenizada ou anulada por maestria e catalisadores.",
+      "rationale": "Ordem direta do PO em 2026-12-12 definindo a identidade sombria e progressiva da magia no mundo."
     }
   ]
 }

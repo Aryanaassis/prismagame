@@ -9,7 +9,9 @@ import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
 import { createFaunaWorld } from '../adapters/fauna/fauna-world';
 import { registerAdminModeRoutes } from '../adapters/http/admin-mode-routes';
+import { registerMagicRoutes } from '../adapters/http/magic-routes';
 import { registerTileRoutes } from '../adapters/http/tile-routes';
+import { createMemoryMagicStore } from '../adapters/memory/memory-magic';
 import { createWorldTileCache } from '../adapters/tiles/world-tile-cache';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
@@ -19,6 +21,7 @@ import { attachEventGateway } from '../adapters/ws/event-gateway';
 import { authenticate, type AccountDeps } from '../application/accounts';
 import { resetPresence, setPresence } from '../application/presence';
 import type { AdminUnitOfWork } from '../application/admin-ports';
+import type { MagicStore } from '../application/magic-ports';
 import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
@@ -72,6 +75,8 @@ export interface RuntimeDeps {
   readonly allowDevAdminMode?: boolean;
   /** Login automático só em desenvolvimento para cair direto na seleção de personagem. */
   readonly devAutoLogin?: { readonly email: string; readonly password: string };
+  /** Armazenamento do Sistema de Magias (spec 046; padrão em memória). */
+  readonly magic?: MagicStore;
   readonly logger: boolean;
 }
 
@@ -154,6 +159,14 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     allowDevAdminMode: devMode,
     ...(devMode && deps.devAutoLogin ? { devAutoLogin: deps.devAutoLogin } : {}),
     secureCookies: deps.secureCookies,
+  });
+  registerMagicRoutes(app, {
+    uow,
+    magic: deps.magic ?? createMemoryMagicStore(),
+    clock,
+    ids,
+    rng,
+    accounts: deps.accounts,
   });
   const log = app.log;
 

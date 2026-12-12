@@ -4,11 +4,11 @@
  * topo e barra com os 5 ícones. Tela única (DEC-55): o painel mostra uma tela por vez em qualquer largura; no desktop
  * o mapa fica sempre ao lado. As telas só mudam o que está visível.
  */
-import { Backpack, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { Backpack, Flame, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 
-export type Screen = 'map' | 'inventory' | 'skills' | 'clan' | 'social' | 'journal' | 'account';
+export type Screen = 'map' | 'inventory' | 'skills' | 'magic' | 'clan' | 'social' | 'journal' | 'account';
 
 /** Classe de um painel do lado do mapa: só a tela atual aparece (celular e desktop). */
 export function paneClass(screen: Screen, own: Screen): string {
@@ -31,6 +31,7 @@ interface StatusBarProps {
 }
 
 const STATUS_BUTTONS: ReadonlyArray<{ id: Screen; label: string; icon: LucideIcon }> = [
+  { id: 'magic', label: 'Magia', icon: Flame },
   { id: 'journal', label: 'Diário', icon: ScrollText },
   { id: 'account', label: 'Conta', icon: UserRound },
 ];

@@ -18,6 +18,7 @@ import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
 import { InventoryScreen } from './InventoryScreen';
+import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
 import { useJourney } from '@/hooks/useJourney';
 import { introTarget } from '@/lib/game-client/journey';
@@ -198,6 +199,17 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
     <>
       <div data-testid="pane-skills" className={paneClass(screen, 'skills')}>
         <SkillsScreen character={character} onToggleLock={(id, locked) => void session.toggleLock(id, locked)} />
+      </div>
+      <div data-testid="pane-magic" className={paneClass(screen, 'magic')}>
+        {screen === 'magic' ? (
+          <MagicScreen
+            load={session.loadMagic}
+            assembleGrimoire={session.assembleGrimoire}
+            bindTome={session.bindTome}
+            awakenSupreme={session.awakenSupreme}
+            castSpell={session.castSpell}
+          />
+        ) : null}
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
         {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower, browseClans: session.browseClans }} /> : null}

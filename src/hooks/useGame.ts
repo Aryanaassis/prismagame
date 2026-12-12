@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
@@ -249,14 +249,55 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
   );
 
   const adminMode = useAdminMode(api, world.character?.id ?? null, world.refreshWorld);
+  const magic = useMagicActions(api, check, selected, world.refreshWorld);
   return {
-    phase: fb.phase, ...useLoaders(api, check, selected), characters,
+    phase: fb.phase, ...useLoaders(api, check, selected), ...magic, characters,
     catalog: world.catalog, character: world.character, viewport: world.viewport, hunts: world.hunts,
     error: fb.error, connected: feed.connected, lastEvent: feed.lastEvent, events: feed.events,
     ...account, ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),
     ...(adminMode.available ? { adminMode } : {}),
     dismissError: () => setError(null),
   };
+}
+
+/** Ações e leitura do Sistema de Magias (spec 046; DEC-110). */
+function useMagicActions(api: GameApi, check: Check, selected: MutableRefObject<string | null>, refreshWorld: () => Promise<void>) {
+  const loadMagic = useCallback(async (): Promise<MagicScreenData | null> => {
+    const id = selected.current;
+    if (!id || !api.magic) return null;
+    const res = await api.magic(id);
+    return check(res) && res.ok ? res.data : null;
+  }, [api, check, selected]);
+  const assembleGrimoire = useCallback(async (grimoireId: string): Promise<boolean> => {
+    const id = selected.current;
+    if (!id || !api.assembleGrimoire) return false;
+    const ok = check(await api.assembleGrimoire(id, grimoireId));
+    if (ok) await refreshWorld();
+    return ok;
+  }, [api, check, refreshWorld, selected]);
+  const bindTome = useCallback(async (tomeId: string): Promise<boolean> => {
+    const id = selected.current;
+    if (!id || !api.bindTome) return false;
+    const ok = check(await api.bindTome(id, tomeId));
+    if (ok) await refreshWorld();
+    return ok;
+  }, [api, check, refreshWorld, selected]);
+  const awakenSupreme = useCallback(async (): Promise<boolean> => {
+    const id = selected.current;
+    if (!id || !api.awakenSupreme) return false;
+    const ok = check(await api.awakenSupreme(id));
+    if (ok) await refreshWorld();
+    return ok;
+  }, [api, check, refreshWorld, selected]);
+  const castSpell = useCallback(async (spellId: string, mitigationItemId?: string): Promise<MagicCastResult | null> => {
+    const id = selected.current;
+    if (!id || !api.castSpell) return null;
+    const res = await api.castSpell(id, spellId, mitigationItemId);
+    if (!check(res) || !res.ok) return null;
+    await refreshWorld();
+    return res.data;
+  }, [api, check, refreshWorld, selected]);
+  return { loadMagic, assembleGrimoire, bindTome, awakenSupreme, castSpell };
 }
 
 /** Modo Admin ativável (DEC-109): consulta se disponível para a sessão e permite alternar no HUD. */
