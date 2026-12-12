@@ -750,6 +750,13 @@
       "title": "Substituicao de biomas fantasticos por biomas reais do planeta Terra (spec 043)",
       "choice": "Troca os 10 biomas fantasticos/exagerados (FLOATING_ISLANDS, CRYSTAL_CAVES, MUSHROOM_FOREST, FAELANDS, BONEYARD, HAUNTED_WOODS, ASHLANDS, OBSIDIAN_FIELDS, PETRIFIED_FOREST, WASTELAND) por 10 biomas reais da Terra (ALPINE_MEADOW, KARST, CLOUD_FOREST, BAMBOO_FOREST, SALT_FLATS, REDWOOD_FOREST, MOORLAND, BASALT_PLAINS, CHAPARRAL, SHRUBLAND) em alpha.json e no cliente com paleta natural.",
       "rationale": "Ordem direta do PO em 2026-12-12 (Estudo 23) para manter o mundo mais natural e verossimil."
+    },
+    {
+      "id": "DEC-107",
+      "date": "2026-12-12",
+      "title": "Mapa rasterizado em piramide (Dynmap/Pl3xmap) e zoom infinito com LoD de 3 px (spec 044)",
+      "choice": "Substitui o SVG aglutinado de Regiao/Continente por piramide de tiles PNG 256x256 (z=0..3) gerada sob demanda com relevo noroeste alinhada a axialToPixel, integrada ao zoom infinito no Canvas 2D com troca automatica para raster abaixo de 3 px/hex e camada vetorial clicavel de dados por cima.",
+      "rationale": "Ordem direta do PO em 2026-12-12 inspirada em Dynmap/Pl3xmap e em previas/mundo-1338-final.png."
     }
   ]
 }

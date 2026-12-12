@@ -76,15 +76,15 @@ type Overview = ReturnType<typeof useOverview>;
  * o conteúdo do bioma (coletas e criaturas). Medido no T-701 da spec 006: com `shrink-0`, em 390×544, o mapa caía
  * para 28 px durante a caçada. Em celular alto e no desktop o painel cabe inteiro e não rola.
  */
-function sideAsideClass(desktop: boolean, onMap: boolean, overviewScale: string): string {
+function sideAsideClass(desktop: boolean, onMap: boolean, showCellDrawer: boolean): string {
   if (!desktop) return `flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'}`;
-  if (onMap && overviewScale === 'local') return 'contents';
+  if (onMap && !showCellDrawer) return 'contents';
   return 'fixed bottom-20 right-3 top-28 z-20 flex w-[380px] flex-col overflow-y-auto rounded-xl border border-amber-500/35 bg-[#1b1612]/95 p-3 shadow-2xl backdrop-blur-sm';
 }
 
 function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop'> & { onMap: boolean }) {
   const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, onMap } = props;
-  if (overview.scale !== 'local') return <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} />;
+  if (overview.scale !== 'local') return overview.cell || !desktop ? <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} /> : null;
   const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} onDone={onCloseMenu} /> : null;
   if (tileMenu && menuAt && onMap) {
     return (
@@ -100,9 +100,10 @@ function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'curr
 function SidePanes(props: SidePanesProps) {
   const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer } = props;
   const onMap = screen === 'map';
-  const mapPaneClass = desktop && onMap && overview.scale === 'local' ? 'contents' : paneClass(screen, 'map');
+  const showCellDrawer = overview.scale !== 'local' && overview.cell !== null;
+  const mapPaneClass = desktop && onMap && !showCellDrawer ? 'contents' : paneClass(screen, 'map');
   return (
-    <aside className={sideAsideClass(desktop, onMap, overview.scale)}>
+    <aside className={sideAsideClass(desktop, onMap, showCellDrawer)}>
       {desktop && !onMap ? (
         <div className="mb-2 flex items-center justify-end">
           <Button type="button" variant="ghost" size="sm" aria-label="Fechar painel" onClick={onCloseDrawer} className="h-7 gap-1 px-2 text-xs text-amber-200/80 hover:text-amber-100">
@@ -256,39 +257,26 @@ function walkProps(character: CharacterState) {
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
   const { onMap, character, tiles, selected, onSelect, onQuickMove, intro, overview, catalog, portals, characters, fauna } = props;
+  const [scaleReq, setScaleReq] = useState<{ scale: 'local' | 'region' | 'continent'; seq: number } | null>(null);
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const { level, destination, walkStep, walkPath } = walkProps(character);
   const merchants = useMemo(() => merchantMarks(catalog, level), [catalog, level]);
-  // só recentra instantaneamente ao trocar personagem/nível; na caminhada a câmera faz follow suave (spec 041 FR-003)
   const homeKey = `${character.id}@${level}`;
+  const surface = level === 0;
+  const chooseScale = useCallback((s: 'local' | 'region' | 'continent') => {
+    overview.setScale(s);
+    if (surface) setScaleReq((prev) => ({ scale: s, seq: (prev?.seq ?? 0) + 1 }));
+  }, [overview, surface]);
   return (
-    <section
-      aria-label="Mundo"
-      className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg border bg-background p-1 lg:flex lg:min-h-0 lg:rounded-none lg:border-0 lg:p-0`}
-    >
+    <section aria-label="Mundo" className={`${onMap ? 'flex' : 'hidden'} relative min-h-[45%] flex-1 rounded-lg border bg-background p-1 lg:flex lg:min-h-0 lg:rounded-none lg:border-0 lg:p-0`}>
       <LevelBadge level={level} />
-      <ScaleSwitch scale={overview.scale} onChange={overview.setScale} />
-      {overview.map ? (
+      <ScaleSwitch scale={overview.scale} onChange={chooseScale} />
+      {!surface && overview.map ? (
         <OverviewMap map={overview.map} position={character.position} catalog={catalog} selected={overview.cell} onSelect={overview.setCell} homeKey={homeKey} />
-      ) : overview.scale !== 'local' ? (
+      ) : !surface && overview.scale !== 'local' ? (
         <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
       ) : (
-      <HexMap
-        tiles={tiles}
-        position={character.position}
-        selected={selected}
-        onSelect={onSelect}
-        onQuickMove={onQuickMove}
-        homeKey={homeKey}
-        journey={intro ? { target: introTarget(tiles, character.position) } : null}
-        destination={destination}
-        walkStep={walkStep}
-        walkPath={walkPath}
-        portals={wisps}
-        merchants={merchants}
-        characters={characters}
-        fauna={fauna}
-      />
+        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
       )}
     </section>
   );

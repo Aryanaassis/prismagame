@@ -8,13 +8,16 @@ import { Crosshair, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
 import { biomeStyle } from '@/lib/game-client/biomes';
-import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, type Camera, type ViewSize } from '@/lib/game-client/camera';
+import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, ZOOM, type Camera, type ViewSize } from '@/lib/game-client/camera';
 import { drawHexMap, type CanvasMapState } from '@/lib/game-client/canvas-draw';
 import { hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
 import { axialToPixel, pixelToAxial, type Point } from '@/lib/game-client/hex-layout';
+import { cellOf, cellTitle, type MapScale } from '@/lib/game-client/lod';
 import { objectName } from '@/lib/game-client/objects';
-import type { Axial, FaunaBehavior, FaunaEntityData, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
+import type { Axial, Catalog, FaunaBehavior, FaunaEntityData, LodCell, LodMap, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
+import { portalName } from '@/lib/game-client/portals';
+import { renderModeFor, SCALE_TARGET_ZOOM, scaleForZoom, subscribeTileLoads, WORLD_ZOOM_MIN } from '@/lib/game-client/raster-tiles';
 import { formatCoord } from '@/lib/game-client/view-model';
 import { followCamera, idleMotion, sampleMotion, syncMotion, type MotionTrack } from '@/lib/game-client/walk-motion';
 
@@ -45,6 +48,17 @@ export interface HexMapProps {
   merchants?: readonly { readonly coord: Axial; readonly name: string }[];
   characters?: readonly VisibleCharacterData[];
   fauna?: readonly FaunaEntityData[];
+  /** Ativa pirâmide rasterizada + zoom infinito (superfície / nível 0; spec 044). */
+  showRaster?: boolean;
+  /** Dados de Região/Continente para a camada clicável sobre o raster (spec 044 FR-004). */
+  lodMap?: LodMap | null;
+  selectedCell?: LodCell | null;
+  onSelectCell?(cell: LodCell): void;
+  catalog?: Catalog | null;
+  /** Escala atual sincronizada com o zoom contínuo e pedidos explícitos de clique no ScaleSwitch. */
+  scale?: MapScale;
+  scaleRequest?: { readonly scale: MapScale; readonly seq: number } | null;
+  onScaleChange?(scale: MapScale): void;
 }
 
 const NO_PORTALS: NonNullable<HexMapProps['portals']> = [];
@@ -112,6 +126,11 @@ interface EngineState {
   merchants: NonNullable<HexMapProps['merchants']>;
   characters: NonNullable<HexMapProps['characters']>;
   fauna: NonNullable<HexMapProps['fauna']>;
+  showRaster: boolean;
+  lodMap: LodMap | null;
+  selectedCell: LodCell | null;
+  scaleRequest: HexMapProps['scaleRequest'];
+  onScaleChange?: (scale: MapScale) => void;
 }
 
 const shouldAnimate = (s: EngineState, moving: boolean) =>
@@ -122,12 +141,29 @@ function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
     tiles: s.tiles, size: SIZE, playerPixel, selected: s.selected,
     destination: s.destination, ...(s.walkPath ? { walkPath: s.walkPath } : {}),
     journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters, fauna: s.fauna,
+    showRaster: s.showRaster, lodMap: s.lodMap, selectedCell: s.selectedCell,
   };
 }
 
 function syncEngineMotion(motion: MotionTrack, home: Point, walkStep: WalkStepInfo | null): MotionTrack {
   const stepTarget = walkStep ? axialToPixel(walkStep.target, SIZE) : null;
   return syncMotion(motion, { position: home, stepTarget, completesAt: walkStep?.completesAt ?? null, epochNow: Date.now(), perfNow: performance.now() });
+}
+
+function useScaleJump(
+  req: HexMapProps['scaleRequest'],
+  showRaster: boolean,
+  home: Point,
+  refs: { camRef: MutableRefObject<Camera>; viewRef: MutableRefObject<ViewSize>; userPannedRef: MutableRefObject<boolean> },
+  schedule: () => void,
+) {
+  useEffect(() => {
+    if (!req || !showRaster) return;
+    const focus = req.scale === 'continent' ? { x: 0, y: 0 } : home;
+    refs.userPannedRef.current = req.scale === 'continent';
+    refs.camRef.current = centerOn(focus, SCALE_TARGET_ZOOM[req.scale], refs.viewRef.current);
+    schedule();
+  }, [req, showRaster, home, refs.camRef, refs.viewRef, refs.userPannedRef, schedule]);
 }
 
 function useCanvasEngine(props: EngineState) {
@@ -158,6 +194,13 @@ function useCanvasEngine(props: EngineState) {
 
   const schedule = useCallback(() => { if (!rafRef.current) rafRef.current = requestAnimationFrame(draw); }, [draw]);
   useCanvasResize(wrapRef, canvasRef, camRef, viewRef, schedule);
+  useEffect(() => subscribeTileLoads(schedule), [schedule]);
+  useScaleJump(props.scaleRequest, props.showRaster, home, { camRef, viewRef, userPannedRef }, schedule);
+
+  const syncScale = useCallback((k: number) => {
+    const s = stateRef.current;
+    if (s.showRaster) s.onScaleChange?.(scaleForZoom(k, SIZE));
+  }, []);
 
   useEffect(() => {
     motionRef.current = syncEngineMotion(motionRef.current, home, props.walkStep);
@@ -169,9 +212,21 @@ function useCanvasEngine(props: EngineState) {
   useEffect(() => {
     schedule();
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); rafRef.current = 0; };
-  }, [props.tiles, props.selected, props.destination, props.walkPath, props.journey, props.portals, props.merchants, props.characters, schedule]);
+  }, [props.tiles, props.selected, props.destination, props.walkPath, props.journey, props.portals, props.merchants, props.characters, props.lodMap, props.selectedCell, schedule]);
 
-  return { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule };
+  return { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule, syncScale };
+}
+
+interface RasterHover {
+  readonly coord: Axial;
+  readonly cell: LodCell | null;
+  readonly scale: MapScale;
+}
+
+function findLodCell(lodMap: LodMap | null, coord: Axial): LodCell | null {
+  if (!lodMap) return null;
+  const { i, j } = cellOf(coord, lodMap.radius);
+  return lodMap.cells.find((c) => c.i === i && c.j === j) ?? null;
 }
 
 function useCanvasPointer(deps: {
@@ -179,33 +234,41 @@ function useCanvasPointer(deps: {
   camRef: MutableRefObject<Camera>;
   userPannedRef: MutableRefObject<boolean>;
   byKey: Map<string, Tile>;
+  showRaster: boolean;
+  lodMap: LodMap | null;
   schedule: () => void;
+  syncScale: (k: number) => void;
   onSelect(tile: Tile, at?: MenuPoint): void;
-  onQuickMove?: (tile: Tile) => void;
+  onSelectCell?: ((cell: LodCell) => void) | undefined;
+  onQuickMove?: ((tile: Tile) => void) | undefined;
   setHovered(tile: Tile | null): void;
+  setRasterHover(hover: RasterHover | null): void;
 }) {
-  const { canvasRef, camRef, userPannedRef, byKey, schedule, onSelect, onQuickMove, setHovered } = deps;
+  const { canvasRef, camRef, userPannedRef, byKey, showRaster, lodMap, schedule, syncScale, onSelect, onSelectCell, onQuickMove, setHovered, setRasterHover } = deps;
   const hoveredRef = useRef<Tile | null>(null);
   const gestureRef = useRef<GestureState>(IDLE);
+  const minZoom = showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
 
   const localPoint = useCallback((e: { clientX: number; clientY: number }): Point => {
     const rect = canvasRef.current?.getBoundingClientRect();
     return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   }, [canvasRef]);
 
-  const tileAt = useCallback((p: Point) => byKey.get(key(pixelToAxial(screenToWorld(camRef.current, p), SIZE))) ?? null, [byKey, camRef]);
+  const coordAt = useCallback((p: Point) => pixelToAxial(screenToWorld(camRef.current, p), SIZE), [camRef]);
+  const tileAt = useCallback((p: Point) => byKey.get(key(coordAt(p))) ?? null, [byKey, coordAt]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      camRef.current = zoomAt(camRef.current, localPoint(e), Math.exp(-e.deltaY * WHEEL));
+      camRef.current = zoomAt(camRef.current, localPoint(e), Math.exp(-e.deltaY * WHEEL), minZoom);
+      syncScale(camRef.current.k);
       schedule();
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [canvasRef, camRef, localPoint, schedule]);
+  }, [canvasRef, camRef, localPoint, minZoom, schedule, syncScale]);
 
   const onPointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -217,6 +280,13 @@ function useCanvasPointer(deps: {
     const p = localPoint(e);
     if (!gestureRef.current.pointers[e.pointerId]) {
       if (e.pointerType !== 'mouse') return;
+      if (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster') {
+        const coord = coordAt(p);
+        if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); }
+        setRasterHover({ coord, cell: findLodCell(lodMap, coord), scale: scaleForZoom(camRef.current.k, SIZE) });
+        return;
+      }
+      setRasterHover(null);
       const next = tileAt(p);
       if (next !== hoveredRef.current) { hoveredRef.current = next; setHovered(next); }
       return;
@@ -224,63 +294,91 @@ function useCanvasPointer(deps: {
     const { state, pan, zoom } = pointerMove(gestureRef.current, e.pointerId, p);
     gestureRef.current = state;
     if (pan) { userPannedRef.current = true; camRef.current = panBy(camRef.current, pan.dx, pan.dy); }
-    if (zoom) camRef.current = zoomAt(camRef.current, zoom.anchor, zoom.factor);
+    if (zoom) { camRef.current = zoomAt(camRef.current, zoom.anchor, zoom.factor, minZoom); syncScale(camRef.current.k); }
     if (pan || zoom) schedule();
   };
 
   const onPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
     const { state, wasDrag } = pointerUp(gestureRef.current, e.pointerId);
     gestureRef.current = state;
-    if (!wasDrag) {
-      const hit = tileAt(localPoint(e));
-      if (hit) onSelect(hit, { x: e.clientX, y: e.clientY });
+    if (wasDrag) return;
+    const p = localPoint(e);
+    if (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster') {
+      const cell = findLodCell(lodMap, coordAt(p));
+      if (cell && onSelectCell) onSelectCell(cell);
+      return;
     }
+    const hit = tileAt(p);
+    if (hit) onSelect(hit, { x: e.clientX, y: e.clientY });
   };
 
   const quickWalk = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (!onQuickMove) return;
+    if (!onQuickMove || (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster')) return;
     e.preventDefault();
     const hit = tileAt(localPoint(e));
     if (hit) onQuickMove(hit);
   };
 
-  const onPointerLeave = () => { if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); } };
+  const onPointerLeave = () => {
+    if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); }
+    setRasterHover(null);
+  };
   return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onContextMenu: quickWalk, onDoubleClick: quickWalk };
 }
 
-export const HexMap = memo(function HexMap(props: HexMapProps) {
-  const { tiles, position, selected, onSelect, onQuickMove, homeKey = 'play', journey = null, destination = null, walkStep = null, walkPath, portals = NO_PORTALS, merchants = NO_MERCHANTS, characters = NO_CHARACTERS, fauna = NO_FAUNA } = props;
+const HEX_DEFAULTS = {
+  homeKey: 'play',
+  journey: null,
+  destination: null,
+  walkStep: null,
+  portals: NO_PORTALS,
+  merchants: NO_MERCHANTS,
+  characters: NO_CHARACTERS,
+  fauna: NO_FAUNA,
+  showRaster: false,
+  lodMap: null,
+  selectedCell: null,
+  scaleRequest: null,
+  catalog: null,
+} as const;
+
+function stripUndefined<T extends object>(obj: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(obj) as (keyof T)[]) {
+    if (obj[k] !== undefined) out[k] = obj[k];
+  }
+  return out;
+}
+
+export const HexMap = memo(function HexMap(raw: HexMapProps) {
+  const p = { ...HEX_DEFAULTS, ...stripUndefined(raw) } as EngineState & HexMapProps & { catalog: Catalog | null };
   const [hovered, setHovered] = useState<Tile | null>(null);
-  const byKey = useMemo(() => new Map(tiles.map((t) => [key(t.coord), t])), [tiles]);
-  const extras = useMemo(() => tileExtras(portals, merchants), [portals, merchants]);
-  const hoveredChars = useMemo(
-    () => (hovered ? characters.filter((c) => c.position.q === hovered.coord.q && c.position.r === hovered.coord.r) : NO_CHARACTERS),
-    [hovered, characters],
-  );
-  const hoveredFauna = useMemo(
-    () => (hovered ? fauna.filter((f) => f.coord.q === hovered.coord.q && f.coord.r === hovered.coord.r) : NO_FAUNA),
-    [hovered, fauna],
-  );
-  const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule } = useCanvasEngine({
-    tiles, position, selected, homeKey, journey, destination, walkStep, ...(walkPath ? { walkPath } : {}), portals, merchants, characters, fauna,
-  });
-  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, schedule, onSelect, ...(onQuickMove ? { onQuickMove } : {}), setHovered });
+  const [rasterHover, setRasterHover] = useState<RasterHover | null>(null);
+  const byKey = useMemo(() => new Map(p.tiles.map((t) => [key(t.coord), t])), [p.tiles]);
+  const extras = useMemo(() => tileExtras(p.portals, p.merchants), [p.portals, p.merchants]);
+  const hoveredChars = useMemo(() => (hovered ? p.characters.filter((c) => same(c.position, hovered.coord)) : NO_CHARACTERS), [hovered, p.characters]);
+  const hoveredFauna = useMemo(() => (hovered ? p.fauna.filter((f) => same(f.coord, hovered.coord)) : NO_FAUNA), [hovered, p.fauna]);
+  const minZoom = p.showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
+  const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule, syncScale } = useCanvasEngine(p);
+  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, showRaster: p.showRaster, lodMap: p.lodMap, schedule, syncScale, onSelect: p.onSelect, onSelectCell: p.onSelectCell, onQuickMove: p.onQuickMove, setHovered, setRasterHover });
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const next = cameraForKey(camRef.current, e.key, viewRef.current, home);
+    const next = cameraForKey(camRef.current, e.key, viewRef.current, home, minZoom);
     if (!next) return;
     e.preventDefault();
     camRef.current = next;
+    syncScale(next.k);
     schedule();
   };
-  const zoom = (dir: 1 | -1) => { camRef.current = zoomStep(camRef.current, viewRef.current, dir); schedule(); };
+  const zoom = (dir: 1 | -1) => { camRef.current = zoomStep(camRef.current, viewRef.current, dir, minZoom); syncScale(camRef.current.k); schedule(); };
   const recenter = () => { userPannedRef.current = false; camRef.current = centerOn(home, camRef.current.k, viewRef.current); schedule(); };
 
   return (
     <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>
-      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(position, hovered.coord)} chars={hoveredChars} fauna={hoveredFauna} /> : null}
+      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(p.position, hovered.coord)} chars={hoveredChars} fauna={hoveredFauna} /> : null}
+      {!hovered && rasterHover ? <RasterHoverPill hover={rasterHover} distance={hexDistance(p.position, rasterHover.coord)} /> : null}
       <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full cursor-grab active:cursor-grabbing" {...handlers} />
-      <SemanticOverlay tiles={tiles} position={position} selected={selected} extras={extras} portals={portals} merchants={merchants} characters={characters} destination={destination} journey={journey} onSelect={onSelect} onHover={setHovered} />
+      <SemanticOverlay tiles={p.tiles} position={p.position} selected={p.selected} extras={extras} portals={p.portals} merchants={p.merchants} characters={p.characters} destination={p.destination} journey={p.journey} lodMap={p.lodMap} selectedCell={p.selectedCell} catalog={p.catalog} onSelect={p.onSelect} onSelectCell={p.onSelectCell} onHover={setHovered} />
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="secondary" aria-label="Aproximar" onClick={() => zoom(1)}><Plus aria-hidden="true" /></Button>
         <Button type="button" size="icon" variant="secondary" aria-label="Afastar" onClick={() => zoom(-1)}><Minus aria-hidden="true" /></Button>
@@ -289,6 +387,12 @@ export const HexMap = memo(function HexMap(props: HexMapProps) {
     </div>
   );
 });
+
+function lodCellLabel(cell: LodCell, scale: LodMap['scale'], catalog: Catalog | null): string {
+  const name = scale === 'region' ? 'Região' : 'Continente';
+  const portal = cell.portal ? `, portal: ${portalName(cell.portal, catalog)}` : '';
+  return `${name}: ${cellTitle(cell, scale)} (${cell.center.q}, ${cell.center.r})${portal}`;
+}
 
 /** Camada semântica leve (sr-only) para leitores de tela e testes; zero impacto de pintura no navegador. */
 function SemanticOverlay(props: {
@@ -301,13 +405,19 @@ function SemanticOverlay(props: {
   characters: NonNullable<HexMapProps['characters']>;
   destination: Axial | null;
   journey: HexMapProps['journey'];
+  lodMap: LodMap | null;
+  selectedCell: LodCell | null;
+  catalog: Catalog | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  onSelectCell?: ((cell: LodCell) => void) | undefined;
   onHover(tile: Tile | null): void;
 }) {
-  const { tiles, position, selected, extras, portals, merchants, characters, destination, journey, onSelect, onHover } = props;
+  const { tiles, position, selected, extras, portals, merchants, characters, destination, journey, lodMap, selectedCell, catalog, onSelect, onSelectCell, onHover } = props;
   return (
     <div className="sr-only">
-      {tiles.length <= 20 ? tiles.map((tile) => (
+      {lodMap ? lodMap.cells.slice(0, 40).map((cell) => (
+        <button key={`c:${cell.i},${cell.j}`} type="button" role="gridcell" aria-label={lodCellLabel(cell, lodMap.scale, catalog)} aria-selected={Boolean(selectedCell && selectedCell.i === cell.i && selectedCell.j === cell.j)} onClick={() => onSelectCell?.(cell)} />
+      )) : tiles.length <= 20 ? tiles.map((tile) => (
         <button
           key={key(tile.coord)}
           type="button"
@@ -330,6 +440,18 @@ function SemanticOverlay(props: {
       {journey?.target ? <span data-testid="journey-target" data-coord={key(journey.target)} /> : null}
       {journey ? <span data-testid="journey-marker" data-coord={key(position)} /> : null}
       <span data-testid="player-marker" />
+    </div>
+  );
+}
+
+function RasterHoverPill({ hover, distance }: { hover: RasterHover; distance: number }) {
+  const title = hover.cell ? cellTitle(hover.cell, hover.scale === 'continent' ? 'continent' : 'region') : 'Mundo';
+  const distText = distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`;
+  return (
+    <div data-testid="raster-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">
+      <span className="font-semibold text-amber-200">{title}</span>
+      <span className="text-amber-200/60">{formatCoord(hover.coord)}</span>
+      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] tabular-nums text-amber-200">{distText}</span>
     </div>
   );
 }

@@ -5,8 +5,10 @@
 import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
 import { terrainFill } from './canvas-terrain';
-import { axialToPixel, type Point } from './hex-layout';
-import type { Axial, FaunaBehavior, FaunaEntityData, MapRelation, Tile, VisibleCharacterData } from './protocol';
+import { axialToPixel, hexDistance, type Point } from './hex-layout';
+import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
+import { bestReadyTile, HEX_RASTER_THRESHOLD_PX, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
+import { BASE_MUTE, shade } from './terrain-textures';
 import { SELECTION_RING } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -94,6 +96,11 @@ export interface CanvasMapState {
   readonly merchants: readonly { readonly coord: Axial; readonly name: string }[];
   readonly characters: readonly VisibleCharacterData[];
   readonly fauna?: readonly FaunaEntityData[];
+  /** Pirâmide rasterizada ativa (nível 0 / superfície; spec 044). */
+  readonly showRaster?: boolean;
+  /** Dados clicáveis de Região/Continente sobre a camada rasterizada (spec 044 FR-004). */
+  readonly lodMap?: LodMap | null;
+  readonly selectedCell?: LodCell | null;
 }
 
 export interface DrawFrame {
@@ -310,20 +317,99 @@ function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, p
   dot(ctx, playerPixel, r, { fill: '#f8fafc', stroke: SELECTION_RING.dark, lw: sw });
 }
 
-/** Desenha um quadro completo do mapa hexagonal: 1 único drawImage da camada estática pré-assada (< 0,2 ms) + overlays. */
-export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
-  const { cam, view, dpr, now } = frame;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#1a1a1a';
-  ctx.fillRect(0, 0, view.width, view.height);
+function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize, dpr: number) {
+  const z = rasterZoomFor(cam.k, dpr);
+  const tiles = visibleRasterTiles(cam, view, z);
+  ctx.imageSmoothingEnabled = z < 3 || cam.k > 0.04;
+  for (const t of tiles) {
+    const ready = bestReadyTile(t.z, t.x, t.y);
+    if (!ready) continue;
+    ctx.drawImage(ready.img, ready.sx, ready.sy, ready.sw, ready.sh, t.wx, t.wy, t.wSpan, t.wSpan);
+  }
+}
 
-  ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
+function smoothBlend(k: number, size: number): number {
+  const t = Math.max(0, Math.min(1, (hexWidthPx(k, size) - HEX_RASTER_THRESHOLD_PX) / (HEX_SIMPLE_THRESHOLD_PX - HEX_RASTER_THRESHOLD_PX)));
+  return t * t * (3 - 2 * t);
+}
+
+function viewportBounds(tiles: readonly Tile[]): { center: Axial; radius: number } {
+  if (tiles.length === 0) return { center: { q: 0, r: 0 }, radius: 1 };
+  let sumQ = 0;
+  let sumR = 0;
+  for (const t of tiles) { sumQ += t.coord.q; sumR += t.coord.r; }
+  const center = { q: Math.round(sumQ / tiles.length), r: Math.round(sumR / tiles.length) };
+  let radius = 1;
+  for (const t of tiles) {
+    const d = hexDistance(center, t.coord);
+    if (d > radius) radius = d;
+  }
+  return { center, radius };
+}
+
+function drawSimpleHexes(ctx: Ctx, tiles: readonly Tile[], size: number, cam: Camera, view: ViewSize) {
+  const baseAlpha = smoothBlend(cam.k, size);
+  if (baseAlpha <= 0.01) return;
+  const { center, radius } = viewportBounds(tiles);
+  const feather = Math.max(2, Math.min(5, radius * 0.3));
+  const margin = size * cam.k * 2;
+  ctx.save();
+  for (const tile of tiles) {
+    const c = axialToPixel(tile.coord, size);
+    if (!isVisible(cam, view, c, margin)) continue;
+    const edge = Math.max(0, Math.min(1, (radius - hexDistance(center, tile.coord)) / feather));
+    const alpha = baseAlpha * edge;
+    if (alpha <= 0.01) continue;
+    ctx.globalAlpha = alpha;
+    hexPath(ctx, c.x, c.y, size + 0.6);
+    ctx.fillStyle = shade(biomeStyle(tile.terrain).fill, BASE_MUTE);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRasterOverlay(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
+  const inv = 1 / frame.cam.k;
+  const { size, playerPixel, lodMap, selectedCell, merchants } = state;
+  if (selectedCell) {
+    const c = axialToPixel(selectedCell.center, size);
+    const r = Math.max(size * (lodMap?.radius ?? 5) * 1.45, 16 * inv);
+    ctx.save();
+    ctx.strokeStyle = SELECTION_RING.light;
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+    ctx.lineWidth = 2.2 * inv;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (const cell of lodMap?.cells ?? []) {
+    if (!cell.portal) continue;
+    const p = axialToPixel(cell.center, size);
+    dot(ctx, p, 4.5 * inv, { fill: '#38bdf8', stroke: '#0c4a6e', lw: 1.4 * inv });
+  }
+  for (const m of merchants) {
+    const p = axialToPixel(m.coord, size);
+    dot(ctx, p, 5 * inv, { fill: '#f59e0b', stroke: '#451a03', lw: 1.5 * inv });
+  }
+  ctx.save();
+  ctx.globalAlpha = 0.35 + 0.55 * pulse;
+  ctx.strokeStyle = '#ffae42';
+  ctx.lineWidth = 2.2 * inv;
+  ctx.beginPath();
+  ctx.arc(playerPixel.x, playerPixel.y, 11 * inv, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  dot(ctx, playerPixel, 5.5 * inv, { fill: '#f8fafc', stroke: SELECTION_RING.dark, lw: 2 * inv });
+}
+
+function drawLocalHexLayer(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
+  const { cam, view } = frame;
   const { size, tiles } = state;
   const baked = bakeWorld(tiles, size);
   const near = lodFor(cam.k) === 'near';
-  if (baked) {
-    ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
-  }
+  if (baked) ctx.drawImage(baked.canvas, baked.minX, baked.minY, baked.w, baked.h);
   if (!baked || near) {
     const margin = size * cam.k * 2;
     for (const tile of tiles) {
@@ -337,12 +423,37 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
       }
       if (near) {
         ctx.fillStyle = inkFor(biomeStyle(tile.terrain).fill);
-        ctx.font = `${size / 5}px sans-serif`; ctx.textAlign = 'center';
+        ctx.font = `${size / 5}px sans-serif`;
+        ctx.textAlign = 'center';
         ctx.fillText(`${tile.coord.q},${tile.coord.r}`, c.x, c.y - size * 0.42);
       }
     }
   }
+}
+
+/** Desenha um quadro multi-LoD: hexatiles completos (>=16 px), simplificados (3–16 px) ou pirâmide raster (<3 px). */
+export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
+  const { cam, view, dpr, now } = frame;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0f16';
+  ctx.fillRect(0, 0, view.width, view.height);
+
+  ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
+  const mode = state.showRaster ? renderModeFor(cam.k, state.size) : 'hex-full';
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 360));
+  if (state.showRaster && (mode !== 'hex-full' || cam.k < 0.7)) {
+    drawRasterLayer(ctx, cam, view, dpr);
+  }
+  if (mode === 'raster') {
+    drawRasterOverlay(ctx, state, frame, pulse);
+    return;
+  }
+  if (mode === 'hex-simple') {
+    drawSimpleHexes(ctx, state.tiles, state.size, cam, view);
+    drawPlayerAndRoute(ctx, state, frame, pulse);
+    return;
+  }
+  drawLocalHexLayer(ctx, state, frame);
   drawWorldMarkers(ctx, state, frame, pulse);
   drawFauna(ctx, state, frame, pulse);
   drawPlayerAndRoute(ctx, state, frame, pulse);

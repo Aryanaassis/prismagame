@@ -100,6 +100,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [041 Movimentação Contínua](../specs/041-movimentacao-continua/spec.md) | ✅ concluída (DEC-104: walkPath real do A*, interpolação linear 60 FPS sem frear entre passos, câmera follow exponencial, Path Trace HoMM e clique direito para andar) |
 | [042 Fauna Viva](../specs/042-fauna-viva/spec.md) | ✅ concluída (DEC-105: bestiário de 14 espécies Tiers 1–6, simulador em memória por região ativa com 0 escritas/passo e renderização 60 FPS no Canvas 2D) |
 | [043 Biomas Reais da Terra](../specs/043-biomas-reais-terra/spec.md) | ✅ concluída (DEC-106: 10 biomas fantásticos substituídos por biomas reais da Terra em `alpha.json`, paleta WCAG e texturas do Canvas) |
+| [044 Mapa Rasterizado + LoD 3 px](../specs/044-mapa-rasterizado-lod/spec.md) | ✅ concluída (DEC-107: pirâmide PNG `z=0..3` estilo Dynmap/Pl3xmap com relevo, zoom infinito com troca em 3 px/hex e camada clicável no Canvas) |
 
 ---
 

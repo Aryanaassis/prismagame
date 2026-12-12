@@ -8,6 +8,8 @@ import { join } from 'path';
 import type { IncomingMessage } from 'http';
 import type { FastifyInstance } from 'fastify';
 import { createFaunaWorld } from '../adapters/fauna/fauna-world';
+import { registerTileRoutes } from '../adapters/http/tile-routes';
+import { createWorldTileCache } from '../adapters/tiles/world-tile-cache';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
 import { localClusterBus } from '../adapters/cluster/cluster-bus';
@@ -135,6 +137,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     trustedProxies: deps.trustedProxies,
     logger: deps.logger,
   });
+  registerTileRoutes(app, createWorldTileCache(deps.content));
   const log = app.log;
 
   const gateway = attachEventGateway(app.server, {
