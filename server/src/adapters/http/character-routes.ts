@@ -176,13 +176,19 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
-  app.post<{ Params: CharacterParams; Body: { structureId: string; target: Axial } }>(
+  app.post<{ Params: CharacterParams; Body: { structureId: string; target: Axial; mask?: number } }>(
     '/v1/characters/:characterId/actions/build',
     { schema: { params: characterParams, body: buildBody } },
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const input = { playerId: session.playerId, characterId: request.params.characterId, structureId: request.body.structureId, target: request.body.target };
+      const input = {
+        playerId: session.playerId,
+        characterId: request.params.characterId,
+        structureId: request.body.structureId,
+        target: request.body.target,
+        ...(request.body.mask !== undefined ? { mask: request.body.mask } : {}),
+      };
       const result = await startBuild({ ...deps.game, structures, biomes: rules, objects }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });

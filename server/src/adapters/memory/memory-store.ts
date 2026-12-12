@@ -18,6 +18,7 @@ import * as wars from './memory-wars';
 import { createMemoryCityStore } from './memory-cities';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import { createMemoryChatStore } from './memory-chat';
+import type { TileModularPatch } from '../../application/ports';
 import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
@@ -124,7 +125,12 @@ export class MemoryGameStore implements GameStore {
     return levels.flatMap((level) =>
       hexesInRadius(center, radius).flatMap((coord) => {
         const t = this.state.tiles[tileKey(coord, level)];
-        return t ? [{ q: coord.q, r: coord.r, level, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null }] : [];
+        if (!t) return [];
+        return [{
+          q: coord.q, r: coord.r, level, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null,
+          ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
+          ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
+        }];
       }),
     );
   }
@@ -347,6 +353,20 @@ export class MemoryGameStore implements GameStore {
     const tile = this.state.tiles[key];
     if (!tile) throw new Error(`hexágono inexistente: ${key}`);
     this.state.tiles[key] = { ...tile, terrain };
+  }
+
+  async writeTileModular(coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
+    this.beforeCall('writeTileModular');
+    const key = tileKey(coord, level);
+    const tile = this.state.tiles[key];
+    if (!tile) throw new Error(`hexágono inexistente: ${key}`);
+    this.state.tiles[key] = {
+      ...tile,
+      ...(patch.floorType !== undefined ? { floorType: patch.floorType } : {}),
+      ...(patch.floorMask !== undefined ? { floorMask: patch.floorMask } : {}),
+      ...(patch.wallType !== undefined ? { wallType: patch.wallType } : {}),
+      ...(patch.wallMask !== undefined ? { wallMask: patch.wallMask } : {}),
+    };
   }
 
   async writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {

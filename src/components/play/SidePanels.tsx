@@ -1,7 +1,8 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Coins, Crosshair, Flag, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
-import { buildOptions, type BuildOption } from '@/lib/game-client/build-view';
+import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
+import { HexShapePicker } from './HexShapePicker';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
@@ -95,38 +96,54 @@ function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAct
  * Construir (spec 011 FR-007): recolhido por padrão, para o menu caber na tela única (DEC-55); aberto, cada linha
  * mostra os materiais e o tempo.
  */
-function BuildCommands({ options, onBuild }: { options: readonly BuildOption[]; onBuild(structureId: string): void }) {
-  const [open, setOpen] = useState(false);
-  if (options.length === 0) return null;
-  const Chevron = open ? ChevronDown : ChevronRight;
+function BuildRow(props: {
+  option: BuildOption;
+  editing: boolean;
+  mask: number;
+  onToggleShape(): void;
+  onMask(m: number): void;
+  onBuild(structureId: string, mask?: number): void;
+}) {
+  const { option: o, editing, mask, onToggleShape, onMask, onBuild } = props;
+  const meta = (
+    <>
+      <span className="shrink-0 text-xs text-muted-foreground">{o.materials}</span>
+      <Time value={o.time} />
+    </>
+  );
+  const btnCls = editing ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-border/60 text-muted-foreground hover:text-foreground';
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label={`Construir (${options.length})`}
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground"
-      >
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <Command action={o} icon={Hammer} meta={meta} onRun={() => onBuild(o.structureId)} />
+        </div>
+        {o.modular ? (
+          <button type="button" aria-label={`Formato de ${o.target}`} aria-expanded={editing} onClick={onToggleShape} className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${btnCls}`}>
+            Formato
+          </button>
+        ) : null}
+      </div>
+      {o.modular && editing ? <HexShapePicker kind={o.modular} mask={mask} currentMask={o.currentMask ?? 0} onChange={onMask} onConfirm={(m) => onBuild(o.structureId, m)} /> : null}
+    </div>
+  );
+}
+
+function BuildCommands({ options, onBuild }: { options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void }) {
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [mask, setMask] = useState<number>(FULL_MASK);
+  if (options.length === 0) return null;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  const toggleShape = (id: string) => { setEditing((prev) => (prev === id ? null : id)); setMask(FULL_MASK); };
+  const run = (id: string, m?: number) => { setEditing(null); onBuild(id, m); };
+  return (
+    <div>
+      <button type="button" aria-expanded={open} aria-label={`Construir (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
         <Chevron className="h-3 w-3" aria-hidden="true" />
         Construir
       </button>
-      {open
-        ? options.map((o) => (
-            <Command
-              key={o.structureId}
-              action={o}
-              icon={Hammer}
-              meta={
-                <>
-                  <span className="shrink-0 text-xs text-muted-foreground">{o.materials}</span>
-                  <Time value={o.time} />
-                </>
-              }
-              onRun={() => onBuild(o.structureId)}
-            />
-          ))
-        : null}
+      {open ? options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} />) : null}
     </div>
   );
 }
@@ -286,7 +303,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Sem nível, o do personagem; com nível, desce ou sobe pela entrada (spec 009). */
   onMove(tile: Tile, level?: Level): void;
   onHunt?(creatureId: string): void;
-  onBuild?(structureId: string): void;
+  onBuild?(structureId: string, mask?: number): void;
   /** Portal vagante neste hexágono (spec 014); null sem portal. */
   explore?: ExploreOption | null;
   onExplore?(portalId: string): void;

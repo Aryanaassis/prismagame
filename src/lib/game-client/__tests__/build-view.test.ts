@@ -43,7 +43,7 @@ describe('menu Construir (spec 011 FR-007)', () => {
   it('ao lado, com martelo e madeira: parede e piso prontos, com materiais e tempo; a passagem pede picareta', () => {
     const options = byId(at(1, 0));
     expect(options['wooden-wall']).toEqual({
-      structureId: 'wooden-wall', label: 'Construir Parede de madeira', target: 'Parede de madeira', materials: '3 Madeira', time: '5,5 s', enabled: true,
+      structureId: 'wooden-wall', label: 'Construir Parede de madeira', target: 'Parede de madeira', materials: '3 Madeira', time: '5,5 s', enabled: true, modular: 'wall', currentMask: 0,
     });
     expect(options['wood-floor']).toMatchObject({ materials: '2 Madeira', time: '4,5 s', enabled: true });
     expect(options.passage).toMatchObject({ enabled: false, hint: 'Você não tem a ferramenta necessária.' });

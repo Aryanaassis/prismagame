@@ -6,6 +6,7 @@ import type { InventoryStack } from './craft';
 import { pickInputs } from './craft';
 import type { Traversal } from './game-content';
 import { computeActionDuration } from './gather';
+import { addedBits, isValidMask, popcount6, scaleBuildInputs, scaleBuildTime } from './modular-build';
 import { type ToolInstance, bestToolQuality } from './quality';
 import type { Rng } from './random';
 import { type CharacterSkill, findSkill, gainOrCreateSkill } from './skills';
@@ -35,6 +36,10 @@ interface SiteTile {
   /** Hexágono sem chão conhecido não serve. */
   readonly terrain?: string;
   readonly object: string | null;
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
 }
 
 /** O lugar: o hexágono-alvo, o do outro nível (só passagem) e se há personagem no alvo. */
@@ -54,11 +59,36 @@ export const BUILD_REACH = 1;
 
 const placedObject = (s: StructureContent): string | null => ('object' in s.places ? s.places.object : null);
 
-/** O problema do lugar, ou null se serve (FR-003). */
-export function placementProblem(structure: StructureContent, site: BuildSite, rules: SiteRules): BuildRejection | null {
+/** Estruturas de parede por aresta aceitam máscara de 6 bits (spec 045). */
+export const isModularWall = (s: StructureContent): boolean => 'object' in s.places && s.places.object.startsWith('WALL_');
+
+/** Bits novos que uma construção modular acrescenta no hexágono (0 se já coberto). */
+export function modularAddedCount(structure: StructureContent, here: SiteTile | null, mask: number | undefined): number {
+  if (mask === undefined || !here) return 6;
+  if (isModularWall(structure)) {
+    const cur = here.wallType === placedObject(structure) ? (here.wallMask ?? 0) : 0;
+    return popcount6(addedBits(cur, mask));
+  }
+  if ('floor' in structure.places) {
+    const cur = here.floorType === structure.places.floor ? (here.floorMask ?? 0) : 0;
+    return popcount6(addedBits(cur, mask));
+  }
+  return 6;
+}
+
+/** O problema do lugar, ou null se serve (FR-003; spec 045). */
+export function placementProblem(structure: StructureContent, site: BuildSite, rules: SiteRules, mask?: number): BuildRejection | null {
   const { here } = site;
   if (!here) return 'NOT_AT_LOCATION';
   if (here.terrain === undefined || rules.traversal(here.terrain) !== 'LAND') return 'UNBUILDABLE';
+  if (mask !== undefined) {
+    if (!isValidMask(mask)) return 'UNBUILDABLE';
+    if (isModularWall(structure)) return modularAddedCount(structure, here, mask) === 0 ? 'TILE_TAKEN' : null;
+    if ('floor' in structure.places) {
+      if (structure.places.floor === here.terrain) return 'TILE_TAKEN';
+      return modularAddedCount(structure, here, mask) === 0 ? 'TILE_TAKEN' : null;
+    }
+  }
   if (here.object !== null) return 'TILE_TAKEN';
   if ('floor' in structure.places && structure.places.floor === here.terrain) return 'TILE_TAKEN';
   const object = placedObject(structure);
@@ -82,21 +112,25 @@ export interface BuildStartContext {
   readonly distance: number;
   readonly site: BuildSite;
   readonly rules: SiteRules;
+  readonly mask?: number;
 }
 
 export type BuildValidation = { ok: true; durationMs: number; consumed: InventoryStack[] } | { ok: false; reason: BuildRejection };
 
-/** Estado, alcance, ferramenta, materiais e lugar; a duração segue o IMM-004 (FR-002). */
-export function validateBuildStart({ character, structure, distance, site, rules }: BuildStartContext): BuildValidation {
+/** Estado, alcance, ferramenta, materiais e lugar; a duração segue o IMM-004 (FR-002; spec 045). */
+export function validateBuildStart({ character, structure, distance, site, rules, mask }: BuildStartContext): BuildValidation {
   if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
   if (distance > BUILD_REACH) return { ok: false, reason: 'NOT_AT_LOCATION' };
   if (structure.requiredToolTag !== null && bestToolQuality(character.tools, structure.requiredToolTag) === null) return { ok: false, reason: 'MISSING_TOOL' };
-  const consumed = pickInputs(character.inventory, structure.inputs);
+  const bits = modularAddedCount(structure, site.here, mask);
+  const inputs = mask !== undefined && bits > 0 ? scaleBuildInputs(structure.inputs, bits) : structure.inputs;
+  const consumed = pickInputs(character.inventory, inputs);
   if (!consumed) return { ok: false, reason: 'MISSING_INPUTS' };
-  const problem = placementProblem(structure, site, rules);
+  const problem = placementProblem(structure, site, rules, mask);
   if (problem) return { ok: false, reason: problem };
   const skill = findSkill(character.skills, structure.skillId)?.value ?? 0;
-  return { ok: true, durationMs: computeActionDuration(structure.baseTimeMs, skill), consumed };
+  const baseMs = mask !== undefined ? scaleBuildTime(structure.baseTimeMs, bits) : structure.baseTimeMs;
+  return { ok: true, durationMs: computeActionDuration(baseMs, skill), consumed };
 }
 
 /** A skill da construção sobe com `gainChance` (FR-004). */

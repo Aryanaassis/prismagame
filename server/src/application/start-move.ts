@@ -7,6 +7,7 @@ import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
+import { effectiveFloorCost, isEdgeBlocked } from '../domain/modular-build';
 import { type TransportSpec, effectiveTransport, travelStepMs } from '../domain/transport';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -51,22 +52,31 @@ export async function startMove(deps: StartMoveDeps, input: StartMoveInput): Pro
   return { ok: true, jobId: result.jobId, completesAt: result.completesAt, arrivesAt: result.arrivesAt };
 }
 
-/** Passável e quanto custa entrar: água e objeto sólido não se atravessam (FR-002). */
-export function enterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>, tile: { readonly terrain?: string; readonly object?: string | null } | null | undefined): number | null {
+/** Passável e quanto custa entrar: água, objeto sólido e paredes na face bloqueiam (FR-002; spec 045). */
+export function enterMs(
+  rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>,
+  tile: { readonly terrain?: string; readonly object?: string | null; readonly floorType?: string | null; readonly floorMask?: number; readonly wallMask?: number; readonly q?: number; readonly r?: number } | null | undefined,
+  fromTile?: { readonly wallMask?: number; readonly q: number; readonly r: number } | null,
+): number | null {
   if (!tile) return null;
   const biome = rules.biomes.get(tile.terrain ?? '');
   if (biome?.requiresVessel) return null;
   if (tile.object && rules.objects.get(tile.object)?.blocks) return null;
-  // Terreno fora do conteúdo (ex.: pintado por editor antigo): custo 1.
-  return Math.round(rules.moveTimeMs * (biome?.moveCost ?? 1));
+  if (fromTile && tile.q !== undefined && tile.r !== undefined && isEdgeBlocked(fromTile.wallMask ?? 0, tile.wallMask ?? 0, fromTile, { q: tile.q, r: tile.r })) {
+    return null;
+  }
+  const baseCost = biome?.moveCost ?? 1;
+  const floorCost = tile.floorType && (tile.floorMask ?? 0) > 0 ? (rules.biomes.get(tile.floorType)?.moveCost ?? baseCost) : baseCost;
+  const cost = tile.floorType && (tile.floorMask ?? 0) > 0 ? effectiveFloorCost(baseCost, floorCost, tile.floorMask!) : baseCost;
+  return Math.round(rules.moveTimeMs * cost);
 }
 
-/** O grafo do caminho sobre os hexágonos lidos (FR-002). */
+/** O grafo do caminho sobre os hexágonos lidos (FR-002; spec 045). */
 export function walkGraph(rules: WalkRules, area: readonly AreaTile[]): WalkGraph {
   const tiles = new Map(area.map((t) => [placeKey(t), t]));
   const costs = [...rules.biomes.values()].filter((b) => !b.requiresVessel).map((b) => b.moveCost);
   return {
-    enterMs: (p) => enterMs(rules, tiles.get(placeKey(p))),
+    enterMs: (p, from) => enterMs(rules, tiles.get(placeKey(p)), from ? tiles.get(placeKey(from)) : undefined),
     linksLevels: (p) => {
       const object = tiles.get(placeKey(p))?.object;
       return object ? rules.objects.get(object)?.linksLevels ?? false : false;

@@ -17,6 +17,43 @@ export interface BuildOption {
   readonly time: string;
   readonly enabled: boolean;
   readonly hint?: string;
+  /** Construção modular por sub-hexágono (spec 045): piso (setores) ou parede (faces). */
+  readonly modular?: 'floor' | 'wall';
+  /** Máscara de 6 bits já construída nesse hexágono (0..63). */
+  readonly currentMask?: number;
+}
+
+export const FULL_MASK = 63;
+
+export const SHAPE_PRESETS = {
+  FULL: 0b111111,
+  HALF: 0b000111,
+  SINGLE: 0b000001,
+  CORNER: 0b000011,
+  CORRIDOR: 0b001001,
+} as const;
+
+export function popcount6(mask: number): number {
+  let m = mask & FULL_MASK;
+  let c = 0;
+  while (m > 0) { c += m & 1; m >>= 1; }
+  return c;
+}
+
+export function rotateMask(mask: number, steps = 1): number {
+  const s = ((steps % 6) + 6) % 6;
+  const m = mask & FULL_MASK;
+  return ((m << s) | (m >> (6 - s))) & FULL_MASK;
+}
+
+function modularOf(structure: CatalogStructure, tile: Tile): { modular: 'floor' | 'wall'; currentMask: number } | null {
+  if ('floor' in structure.places) {
+    return { modular: 'floor', currentMask: tile.floorType === structure.places.floor ? (tile.floorMask ?? 0) : 0 };
+  }
+  if (structure.places.object.startsWith('WALL_')) {
+    return { modular: 'wall', currentMask: tile.wallType === structure.places.object ? (tile.wallMask ?? 0) : 0 };
+  }
+  return null;
 }
 
 /** Alcance da construção: o próprio hexágono ou um vizinho, como a coleta. */
@@ -42,12 +79,14 @@ export function buildOptions(tile: Tile, character: CharacterState, catalog: Cat
 
 function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
   const skill = ctx.character.skills.find((s) => s.skillId === structure.skillId)?.value ?? 0;
+  const mod = modularOf(structure, ctx.tile);
   const base = {
     structureId: structure.id,
     label: `Construir ${structure.name}`,
     target: structure.name,
     materials: materialsText(structure, ctx.catalog),
     time: formatSeconds(craftDuration(structure.baseTimeMs, skill)),
+    ...(mod ?? {}),
   };
   const problem = problemOf(structure, ctx);
   return problem ? { ...base, enabled: false, hint: ERROR_MESSAGES[problem] ?? problem } : { ...base, enabled: true };

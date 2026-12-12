@@ -757,6 +757,13 @@
       "title": "Mapa rasterizado em piramide (Dynmap/Pl3xmap) e zoom infinito com LoD de 3 px (spec 044)",
       "choice": "Substitui o SVG aglutinado de Regiao/Continente por piramide de tiles PNG 256x256 (z=0..3) gerada sob demanda com relevo noroeste alinhada a axialToPixel, integrada ao zoom infinito no Canvas 2D com troca automatica para raster abaixo de 3 px/hex e camada vetorial clicavel de dados por cima.",
       "rationale": "Ordem direta do PO em 2026-12-12 inspirada em Dynmap/Pl3xmap e em previas/mundo-1338-final.png."
+    },
+    {
+      "id": "DEC-108",
+      "date": "2026-12-12",
+      "title": "Construcao modular por sub-hexagono com bitmasks de 6 bits (spec 045)",
+      "choice": "Representa pisos parciais (6 setores triangulares) e paredes por face (6 arestas) como bitmasks de 6 bits (1..63) em hex_tiles, com custo/tempo proporcionais aos bits adicionados, construcao aditiva no mesmo hexagono, colisao direcional por aresta no A*, seletor hexagonal interativo e renderizacao no Canvas 2D.",
+      "rationale": "Ordem direta do PO em 2026-12-12 combinada com a diretriz DEC-80 (2 bytes por hexagono para todas as 63 combinacoes possiveis)."
     }
   ]
 }

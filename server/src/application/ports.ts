@@ -46,10 +46,21 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly lastPvpAt?: number;
 }
 
-/** Um hexágono lido para o caminho (spec 009 FR-002): sem trava, nos dois níveis. */
+/** Um hexágono lido para o caminho (spec 009 FR-002; spec 045): sem trava, nos dois níveis. */
 export interface AreaTile extends Place {
   readonly terrain: string;
   readonly object: string | null;
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
+}
+
+export interface TileModularPatch {
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
 }
 
 export interface GatherApplication {
@@ -237,6 +248,8 @@ export interface GameStore extends ClanStore {
   charactersAt(level: number): Promise<{ id: string; busyJobId: string | null }[]>;
   /** Troca o chão do hexágono (piso construído, spec 011); inexistente lança. */
   writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void>;
+  /** Atualiza piso parcial / paredes por face (spec 045); inexistente lança. */
+  writeTileModular(coord: Axial, level: Level, patch: TileModularPatch): Promise<void>;
   getRecipe(recipeId: string): Promise<RecipeDefinition | null>;
   /** Criatura vigente do conteúdo (spec 006 FR-001); desconhecida é null. */
   getCreature(creatureId: string): Promise<CreatureContent | null>;
@@ -335,6 +348,12 @@ export interface TileView {
   readonly resources: Readonly<Record<string, number>>;
   /** Hora em que o objeto renasce; só no hexágono que espera renascer (spec 010 FR-007). */
   readonly regrowsAt?: number;
+  /** Piso parcial (spec 045): tipo + máscara de 6 bits (1..63). */
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  /** Paredes por face (spec 045): tipo + máscara de 6 bits (1..63). */
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
 }
 
 export interface CatalogItem {

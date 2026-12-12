@@ -141,7 +141,15 @@ export class MemoryGameQueries implements GameQueries {
       .filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined)
       .map(([key, t]) => {
         const at = regrowing[key]?.at;
-        return { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources }, ...(at === undefined ? {} : { regrowsAt: at }) };
+        return {
+          coord: t.coord,
+          terrain: t.terrain ?? 'UNKNOWN',
+          object: t.object ?? null,
+          resources: { ...t.resources },
+          ...(at === undefined ? {} : { regrowsAt: at }),
+          ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
+          ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
+        };
       });
   }
 

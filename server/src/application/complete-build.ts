@@ -4,7 +4,8 @@
  * a skill. Tudo no mesmo commit (IMM-007).
  */
 import type { ActionJob, BuildJobData } from '../domain/action-job';
-import { placementProblem, resolveBuild } from '../domain/build';
+import { isModularWall, placementProblem, resolveBuild } from '../domain/build';
+import { FULL_MASK } from '../domain/modular-build';
 import { type ObjectBook, placed } from '../domain/object-life';
 import type { Rng } from '../domain/random';
 import { cancelJob } from './cancel-job';
@@ -31,12 +32,18 @@ function buildOf(job: ActionJob): BuildJobData {
 
 export async function completeBuild(store: GameStore, input: BuildCompletion): Promise<'RESOLVED' | 'CANCELLED'> {
   const { job, character, now } = input;
-  const { structure, level } = buildOf(job);
+  const { structure, level, mask } = buildOf(job);
   const site = await readSite(store, structure, job.target, level);
-  if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE))) return cancelJob(store, job, now, 'TARGET_BLOCKED');
+  if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE), mask)) return cancelJob(store, job, now, 'TARGET_BLOCKED');
 
   if ('floor' in structure.places) {
-    await store.writeTileFloor(job.target, level, structure.places.floor);
+    const prev = site.here?.floorType === structure.places.floor ? (site.here.floorMask ?? 0) : 0;
+    const nextMask = mask === undefined ? FULL_MASK : (prev | mask) & FULL_MASK;
+    await store.writeTileModular(job.target, level, { floorType: structure.places.floor, floorMask: nextMask });
+    if (nextMask === FULL_MASK) await store.writeTileFloor(job.target, level, structure.places.floor);
+  } else if (mask !== undefined && isModularWall(structure)) {
+    const prev = site.here?.wallType === structure.places.object ? (site.here.wallMask ?? 0) : 0;
+    await store.writeTileModular(job.target, level, { wallType: structure.places.object, wallMask: (prev | mask) & FULL_MASK });
   } else {
     const state = placed(structure.places.object, input.book, now);
     await store.writeTileObject(job.target, level, state);

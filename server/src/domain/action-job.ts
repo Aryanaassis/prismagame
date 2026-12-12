@@ -53,6 +53,8 @@ export interface BuildJobData {
   readonly structure: StructureContent;
   readonly level: Level;
   readonly consumed: readonly InventoryStack[];
+  /** Máscara modular de 6 bits (1..63) para pisos parciais ou paredes por face (spec 045). */
+  readonly mask?: number;
 }
 
 export interface WalkJobData {

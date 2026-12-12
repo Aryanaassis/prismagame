@@ -161,6 +161,12 @@ export interface Tile {
   readonly resources: Readonly<Record<string, number>>;
   /** Hora em que o objeto renasce (spec 010 FR-007); só no hexágono que espera renascer. */
   readonly regrowsAt?: number;
+  /** Piso parcial (spec 045): tipo + máscara de 6 bits (1..63). */
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  /** Paredes por face (spec 045): tipo + máscara de 6 bits (1..63). */
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
 }
 
 export interface Viewport {

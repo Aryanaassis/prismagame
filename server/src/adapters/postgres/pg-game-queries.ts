@@ -175,14 +175,14 @@ export class PgGameQueries implements GameQueries {
   tilesInRadius(center: Axial, radius: number, level: Level = 0): Promise<TileView[]> {
     return readOnly(this.db, async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
-      const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; resources: Record<string, number>; regrows_at: string | null }>(
-        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at FROM hex_tiles
+      const { rows } = await tx.query<TileRow>(
+        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask FROM hex_tiles
           WHERE level = $4 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius, level],
-        'tiles_in_radius_v1',
+        'tiles_in_radius_v2',
       );
       return rows.map(toTileView);
     });
@@ -190,7 +190,7 @@ export class PgGameQueries implements GameQueries {
 
   viewportSnapshot(characterId: string, radius: number): Promise<ViewportSnapshot | null> {
     return readOnly(this.db, async (tx) => {
-      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v1');
+      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v2');
       const row = rows[0];
       if (!row) return null;
       return {
@@ -211,6 +211,10 @@ interface TileRow {
   object_id: string | null;
   resources: Record<string, number>;
   regrows_at: string | number | null;
+  floor_type: string | null;
+  floor_mask: number;
+  wall_type: string | null;
+  wall_mask: number;
 }
 
 interface CharSnapRow {
@@ -239,6 +243,8 @@ const toTileView = (r: TileRow): TileView => ({
   object: r.object_id,
   resources: r.resources,
   ...(r.regrows_at === null ? {} : { regrowsAt: Number(r.regrows_at) }),
+  ...(r.floor_mask ? { floorType: r.floor_type, floorMask: Number(r.floor_mask) } : {}),
+  ...(r.wall_mask ? { wallType: r.wall_type, wallMask: Number(r.wall_mask) } : {}),
 });
 
 const toVisibleChar = (r: CharSnapRow): VisibleCharacter => ({
@@ -256,7 +262,7 @@ viewer AS (
   SELECT clan_id FROM clan_members WHERE character_id = $1
 ),
 t AS (
-  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at
+  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask
     FROM me JOIN hex_tiles h ON h.level = me.level
    WHERE h.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
      AND h.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int

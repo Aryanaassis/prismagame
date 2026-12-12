@@ -34,11 +34,60 @@ function tilesSignature(tiles: readonly Tile[]): string {
   let h = tiles.length;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i]!;
-    h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0)) | 0;
+    h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0) + (t.floorMask ?? 0) * 17 + (t.wallMask ?? 0) * 53) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
   return `${tiles.length}:${h}:${first?.coord.q},${first?.coord.r}:${last?.coord.q},${last?.coord.r}`;
+}
+
+function drawPartialFloor(ctx: Ctx, c: Point, size: number, floorType: string, mask: number) {
+  const fill = terrainFill(ctx, floorType);
+  for (let i = 0; i < 6; i++) {
+    if ((mask & (1 << i)) === 0) continue;
+    const [x1, y1] = HEX_UNIT[i]!;
+    const [x2, y2] = HEX_UNIT[(i + 1) % 6]!;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y);
+    ctx.lineTo(c.x + x1 * (size + 0.4), c.y + y1 * (size + 0.4));
+    ctx.lineTo(c.x + x2 * (size + 0.4), c.y + y2 * (size + 0.4));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+}
+
+function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number) {
+  const r = size * 0.94;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    if ((mask & (1 << i)) === 0) continue;
+    const [x1, y1] = HEX_UNIT[i]!;
+    const [x2, y2] = HEX_UNIT[(i + 1) % 6]!;
+    const p1 = { x: c.x + x1 * r, y: c.y + y1 * r };
+    const p2 = { x: c.x + x2 * r, y: c.y + y2 * r };
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = Math.max(4, size * 0.22);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    ctx.strokeStyle = '#9a6e41';
+    ctx.lineWidth = Math.max(2, size * 0.11);
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    dot(ctx, p1, size * 0.11, { fill: '#6d4c2a', stroke: '#3b2412', lw: 1 });
+    dot(ctx, p2, size * 0.11, { fill: '#6d4c2a', stroke: '#3b2412', lw: 1 });
+  }
+  ctx.restore();
+}
+
+function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
+  hexPath(ctx, c.x, c.y, size + 0.5);
+  ctx.fillStyle = terrainFill(ctx, tile.terrain);
+  ctx.fill();
+  if (tile.floorType && tile.floorMask && tile.floorMask < 63) {
+    drawPartialFloor(ctx, c, size, tile.floorType, tile.floorMask);
+  }
+  if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
+  if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask);
 }
 
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
@@ -64,11 +113,7 @@ function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {
   const sy = canvas.height / h;
   ctx.setTransform(sx, 0, 0, sy, -minX * sx, -minY * sy);
   for (const tile of tiles) {
-    const c = axialToPixel(tile.coord, size);
-    hexPath(ctx, c.x, c.y, size + 0.5);
-    ctx.fillStyle = terrainFill(ctx, tile.terrain);
-    ctx.fill();
-    if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
+    drawTileContent(ctx, tile, axialToPixel(tile.coord, size), size);
   }
   const world = { canvas, minX, minY, w, h };
   lastBaked = { sig, world };
@@ -380,12 +425,7 @@ function drawLocalHexLayer(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
     for (const tile of tiles) {
       const c = axialToPixel(tile.coord, size);
       if (!isVisible(cam, view, c, margin)) continue;
-      if (!baked) {
-        hexPath(ctx, c.x, c.y, size + 0.5);
-        ctx.fillStyle = terrainFill(ctx, tile.terrain);
-        ctx.fill();
-        if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
-      }
+      if (!baked) drawTileContent(ctx, tile, c, size);
       if (near) {
         ctx.fillStyle = inkFor(biomeStyle(tile.terrain).fill);
         ctx.font = `${size / 5}px sans-serif`;

@@ -33,6 +33,8 @@ export interface StartBuildInput {
   readonly characterId: string;
   readonly structureId: string;
   readonly target: Axial;
+  /** Máscara modular de 6 bits (1..63) para pisos parciais ou paredes por face (spec 045). */
+  readonly mask?: number;
 }
 
 export type StartBuildRejection = BuildRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_STRUCTURE' | 'TERRITORY_PROTECTED';
@@ -60,7 +62,14 @@ export async function readSite(store: GameStore, structure: StructureContent, ta
 
 function siteTile(tile: TileState | null): BuildSite['here'] {
   if (!tile) return null;
-  return { ...(tile.terrain === undefined ? {} : { terrain: tile.terrain }), object: tile.object ?? null };
+  return {
+    ...(tile.terrain === undefined ? {} : { terrain: tile.terrain }),
+    object: tile.object ?? null,
+    ...(tile.floorType !== undefined ? { floorType: tile.floorType } : {}),
+    ...(tile.floorMask !== undefined ? { floorMask: tile.floorMask } : {}),
+    ...(tile.wallType !== undefined ? { wallType: tile.wallType } : {}),
+    ...(tile.wallMask !== undefined ? { wallMask: tile.wallMask } : {}),
+  };
 }
 
 export async function startBuild(deps: StartBuildDeps, input: StartBuildInput): Promise<StartBuildResult> {
@@ -86,7 +95,7 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   }
   const site = await readSite(store, structure, input.target, character.level);
   const distance = hexDistance(character.position, input.target);
-  const validation = validateBuildStart({ character: { ...character, inventory }, structure, distance, site, rules: siteRules(deps) });
+  const validation = validateBuildStart({ character: { ...character, inventory }, structure, distance, site, rules: siteRules(deps), ...(input.mask !== undefined ? { mask: input.mask } : {}) });
   if (!validation.ok) return validation;
 
   const now = deps.clock.now();
@@ -99,7 +108,7 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
     status: 'PENDING',
     createdAt: now,
     completesAt: now + validation.durationMs,
-    build: { structure, level: character.level, consumed: validation.consumed },
+    build: { structure, level: character.level, consumed: validation.consumed, ...(input.mask !== undefined ? { mask: input.mask } : {}) },
   };
   await store.insertJob(job);
   await store.changeInventory(character.id, { remove: validation.consumed, add: [] });

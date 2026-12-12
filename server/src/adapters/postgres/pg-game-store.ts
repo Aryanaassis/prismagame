@@ -23,6 +23,7 @@ import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
 import { createPgCityStore } from './pg-city-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
+import type { TileModularPatch } from '../../application/ports';
 import { createPgChatStore } from './pg-chat-store';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
@@ -133,40 +134,36 @@ export class PgGameStore implements GameStore {
   }
 
   async lockTile(coord: Axial, level: Level = 0): Promise<TileState | null> {
-    const { rows } = await this.tx.query<{
-      terrain_type: string;
-      object_id: string | null;
-      resources: Record<string, number>;
-      sanctuary: boolean;
-      owner_character_id: string | null;
-      owner_clan_id: string | null;
-    }>(
-      'SELECT terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
+    type LockTileRow = { terrain_type: string; object_id: string | null; resources: Record<string, number>; sanctuary: boolean; owner_character_id: string | null; owner_clan_id: string | null; floor_type: string | null; floor_mask: number; wall_type: string | null; wall_mask: number };
+    const { rows } = await this.tx.query<LockTileRow>(
+      'SELECT terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE',
       [coord.q, coord.r, level],
     );
     const row = rows[0];
     if (!row) return null;
     const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
     return {
-      coord: { q: coord.q, r: coord.r },
-      terrain: row.terrain_type,
-      object: row.object_id,
-      ...(row.sanctuary ? { sanctuary: true } : {}),
-      ...(owner ? { owner } : {}),
-      resources: row.resources,
+      coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources,
+      ...(row.sanctuary ? { sanctuary: true } : {}), ...(owner ? { owner } : {}),
+      ...(row.floor_mask ? { floorType: row.floor_type, floorMask: row.floor_mask } : {}),
+      ...(row.wall_mask ? { wallType: row.wall_type, wallMask: row.wall_mask } : {}),
     };
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
     // Caixa delimitadora (usa a PK) + distância hexagonal exata, nos níveis pedidos; sem trava (só planeja o caminho).
-    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null }>(
-      `SELECT level, q_coord, r_coord, terrain_type, object_id FROM hex_tiles
+    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; floor_type: string | null; floor_mask: number; wall_type: string | null; wall_mask: number }>(
+      `SELECT level, q_coord, r_coord, terrain_type, object_id, floor_type, floor_mask, wall_type, wall_mask FROM hex_tiles
         WHERE level = ANY($4::smallint[]) AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
           AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
           AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
       [center.q, center.r, radius, [...levels]],
     );
-    return rows.map((r) => ({ q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id }));
+    return rows.map((r) => ({
+      q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id,
+      ...(r.floor_mask ? { floorType: r.floor_type, floorMask: r.floor_mask } : {}),
+      ...(r.wall_mask ? { wallType: r.wall_type, wallMask: r.wall_mask } : {}),
+    }));
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
@@ -637,6 +634,14 @@ export class PgGameStore implements GameStore {
 
   async writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
     const { rows } = await this.tx.query('UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, terrain]);
+    if (rows.length === 0) throw new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
+  }
+
+  async writeTileModular(coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
+    const { rows } = await this.tx.query(
+      'UPDATE hex_tiles SET floor_type = COALESCE($4, floor_type), floor_mask = COALESCE($5, floor_mask), wall_type = COALESCE($6, wall_type), wall_mask = COALESCE($7, wall_mask) WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
+      [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null],
+    );
     if (rows.length === 0) throw new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
   }
 

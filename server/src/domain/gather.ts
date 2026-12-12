@@ -29,6 +29,12 @@ export interface TileState {
   readonly sanctuary?: boolean;
   /** Posse de terra por personagem ou clã (spec 030; Manifesto IV 4.1). */
   readonly owner?: TileOwner;
+  /** Piso parcial (spec 045): tipo de piso e máscara de 6 bits dos setores (0..63). */
+  readonly floorType?: string | null;
+  readonly floorMask?: number;
+  /** Parede por face (spec 045): tipo de parede e máscara de 6 bits das arestas (0..63). */
+  readonly wallType?: string | null;
+  readonly wallMask?: number;
   readonly resources: Readonly<Record<string, number>>;
 }
 
