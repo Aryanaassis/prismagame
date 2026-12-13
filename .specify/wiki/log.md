@@ -631,3 +631,10 @@
 - Escalado o mundo para `worldMacroScale = 400` sobre o atlas tectônico/climático de raio `620` (`playableRadius = 248.000` hexes, diâmetro `24.800 km`, área `~400 milhões de km²`, `~184,5 bilhões` de hexes) com `hexMeters = 50` m/hex.
 - Implementado `PlanetaryAtlas` O(1) (`server/src/domain/planetary-world.ts`) com distorção orgânica determinística e armazenamento de delta esparso (`tileFallback` em `memory-state.ts`, `memory-store.ts`, `memory-queries.ts`, `seed-from-content.ts`), mantendo memória baixa (`DEC-80`).
 - Pirâmide rasterizada (`map-tiles.ts`, `world-tile-cache.ts`, `raster-tiles.ts`) escalada para `worldHalf = 12.288.000` e `z = 0..15`, com zoom infinito contínuo do planeta inteiro até hexatiles de 50 m e distâncias exibidas em metros/km no cliente (`HexMap.tsx`).
+
+## 2026-12-12 — Retomada: o nascimento volta a ser validado no mundo planetário (spec 048; DEC-114)
+
+- Achado: a spec 048 trocou o mundo pré-alocado por `tileFallback` (delta esparso) em `memorySeedFromContent`, e com isso `validateWorld` deixou de rodar no caminho planetário — um nascimento na água ou sob objeto sólido passava em silêncio, enquanto o loader PostgreSQL continuava recusando. `validatePlanetarySpawn` agora amostra o hexe do nascimento e a vizinhança pelo `PlanetaryAtlas` e aplica a mesma `validateWorld`.
+- Dois testes do gerador (`timer-scheduler.test.ts`) mediam o caminho errado depois da 048 (`tiles: []`): passaram a usar `CLASSIC_ALPHA` (miniatura de raio 42 com `worldMacroScale: 1`), com o motivo comentado no apoio.
+- O teste "Ranks" do `ClanScreen.test.tsx` estourava o limite de 5 s quando a suíte do cliente rodava inteira nesta máquina; recebeu orçamento de 20 s (a intermitência por carga já estava registrada no diário de 2026-12-10).
+- Portões depois da correção: servidor `tsc` 0 erros e 1.103 testes verdes (69 pulados: PostgreSQL real fora do ar); cliente 544/544; Gauntlet PASS (0 regressões, 73 itens de baseline); `tsc-ratchet` 0/0; `validate.mjs` PASS (317 docs).

@@ -799,6 +799,13 @@
       "title": "Escala realista de biomas, rios e continentes mantendo 1 m/hex (spec 048)",
       "choice": "Mantem 1 hex = 1 m (hexMeters=1) e escala a proporcao de biomas, rios, lagos e cordilheiras do atlas tectonico de raio 620 por worldMacroScale=400 (raio jogavel 248.000 hexes = 496 km de diametro, ~184,5 bilhoes de hexes de 1 m, rios com centenas de metros de largura), usando PlanetaryAtlas O(1), delta esparso (DEC-80) e piramide rasterizada z=0..15.",
       "rationale": "Ordem e esclarecimento direto do PO em 2026-12-12: 1 hex continua sendo 1 m, mas biomas e rios passam a ter proporcoes reais (dezenas a centenas de metros de largura)."
+    },
+    {
+      "id": "DEC-114",
+      "date": "2026-12-12",
+      "title": "Nascimento validado no mundo planetario (spec 048)",
+      "choice": "O caminho de delta esparso (worldMacroScale > 1) passa a validar o hexe de nascimento e a vizinhanca com validateWorld antes de devolver o tileFallback; os testes do gerador pre-alocado usam CLASSIC_ALPHA (miniatura com worldMacroScale=1) para continuarem medindo os dois niveis.",
+      "rationale": "Achado da retomada de 2026-12-12: a spec 048 trocou tiles pre-alocados por tileFallback e as duas invariantes do nascimento (terra e sem objeto solido) ficaram sem verificacao no modo planetario, aceitando nascimento na agua, ao contrario do loader PostgreSQL."
     }
   ]
 }

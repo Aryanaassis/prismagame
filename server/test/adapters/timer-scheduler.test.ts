@@ -1,8 +1,7 @@
 import { memorySeedFromContent } from '../../src/adapters/memory/seed-from-content';
 import { timerScheduler } from '../../src/adapters/queue/timer-scheduler';
 import { ManualClock } from '../support/world';
-import { MINI_ALPHA } from '../support/alpha';
-
+import { CLASSIC_ALPHA } from '../support/alpha';
 describe('timerScheduler (dev/local)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -35,11 +34,11 @@ describe('timerScheduler (dev/local)', () => {
   });
 });
 
-it('memorySeedFromContent gera os mesmos dois níveis do loader PostgreSQL (spec 009 FR-009)', () => {
-  const seed = memorySeedFromContent(MINI_ALPHA);
+  it('memorySeedFromContent gera os mesmos dois níveis do loader PostgreSQL (spec 009 FR-009)', () => {
+  const seed = memorySeedFromContent(CLASSIC_ALPHA);
   // raio 42 → 3·42·43 + 1 hexes por nível; o nascimento é uma clareira (spec 008 FR-007).
   expect(seed.tiles).toHaveLength(2 * 5419);
-  const { q, r } = MINI_ALPHA.characterTemplate.spawn;
+  const { q, r } = CLASSIC_ALPHA.characterTemplate.spawn;
   const spawn = seed.tiles.find((t) => t.level === undefined && t.coord.q === q && t.coord.r === r);
   expect([null, 'ENTRANCE']).toContain(spawn?.object);
   // cada entrada está nos dois níveis, no mesmo (q, r)
@@ -54,6 +53,6 @@ it('memorySeedFromContent gera os mesmos dois níveis do loader PostgreSQL (spec
 });
 
 it('memorySeedFromContent recusa mundo com nascimento na água (mesma regra do loader)', () => {
-  const drowned = { ...MINI_ALPHA, characterTemplate: { ...MINI_ALPHA.characterTemplate, spawn: { q: 42, r: 0 } } };
+  const drowned = { ...CLASSIC_ALPHA, characterTemplate: { ...CLASSIC_ALPHA.characterTemplate, spawn: { q: 42, r: 0 } } };
   expect(() => memorySeedFromContent(drowned)).toThrow(/mundo inválido: nascimento em WATER/);
 });

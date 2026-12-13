@@ -116,6 +116,7 @@ describe('ClanScreen (spec 021 FR-005)', () => {
     view.unmount();
   });
 
+  // Orçamento folgado: sob carga da máquina inteira o render deste formulário já levou 5,2 s (diário, 2026-12-10).
   it('Ranks (spec 022): o Líder renomeia, marca permissões, reordena, cria e apaga, e salva a lista de baixo', async () => {
     const { act: run } = setup(ORLA);
     await screen.findByText('Protegemos a orla');
@@ -145,7 +146,7 @@ describe('ClanScreen (spec 021 FR-005)', () => {
         ],
       }),
     );
-  });
+  }, 20000);
 
   it('recrutamento (spec 022 I2): sem clã, candidatar-se a clã aberto e retirar candidatura', async () => {
     const aberto: ClanPublicData = { id: 'k1', name: 'Orla', tag: 'ORLA', description: '', recruiting: true, memberCount: 3, leader: 'Ana', createdAt: 0 };

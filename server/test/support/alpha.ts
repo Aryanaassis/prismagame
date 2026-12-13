@@ -34,3 +34,9 @@ export function alphaAt(radius: number, base: GameContent = ALPHA): GameContent 
 
 /** A miniatura padrão dos testes: o raio do mundo antes da spec 008 (5.419 hexágonos). */
 export const MINI_ALPHA = alphaAt(42);
+
+/**
+ * A miniatura no modo clássico (pré-alocado, sem atlas planetário): a spec 048 pôs `worldMacroScale` no `alpha.json`,
+ * e estes testes exercitam o gerador nível a nível, não o delta esparso.
+ */
+export const CLASSIC_ALPHA: GameContent = { ...MINI_ALPHA, worldMacroScale: 1 };
