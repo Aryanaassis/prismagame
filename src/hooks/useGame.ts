@@ -407,6 +407,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
   return {
     gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     build: (structureId: string, target: Axial, mask?: number) => command((id) => (mask === undefined ? api.build(id, structureId, target) : api.build(id, structureId, target, mask))),
+    dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),

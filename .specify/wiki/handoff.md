@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-14, depois das specs 028 a 048 e da auditoria que corrigiu a magia na caçada (DEC-115).
+> **Atualizado em:** 2026-12-14, depois da spec 049 (correções graves das construções, DEC-116).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,20 +63,22 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: magia na caçada (DEC-115), scripts de carga e medição, auditoria;
+  - o commit deste handoff: correções graves das construções (spec 049, DEC-116);
+  - `696f466`: magia na caçada (DEC-115), scripts de carga e medição, auditoria;
   - `b889bd0`: nascimento validado no mundo planetário (DEC-114);
   - `7b2fbdd`/`cf93169`: mundo planetário, 1 m/hex com proporções ×400 (spec 048, DEC-113).
 - **Portões atuais (2026-12-14):**
-  - suíte do servidor: 1.112 testes verdes, 69 pulados (os de PostgreSQL real, sem `DATABASE_URL` de teste); tsc 0 erros;
-  - suíte do cliente: 544/544 testes verdes, tsc 0 erros;
-  - **atenção:** os 69 testes de PostgreSQL real não rodam desde a Fase III; rode-os com o PG portátil antes do Portão III;
+  - suíte do servidor: 1.154 testes verdes, 71 pulados (os de PostgreSQL real); tsc 0 erros;
+  - PostgreSQL real (2026-12-14): 70 verdes e 1 pulado, com `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test` e **`--testTimeout=60000`** (sem ele, o preparo de cada teste passa dos 5 s nesta máquina e os impasses viram cascata);
+  - suíte do cliente: 549/549 testes verdes, tsc 0 erros;
   - Gauntlet: PASS (0 regressões);
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
 - **Mundo ao vivo** (banco `prismma_live`):
   - gerador `geo-v6-lakes` ativo (2.310.122 hexes, 31 biomas de superfície incluindo `LAKE`);
   - nascimento em (20, 16); Mercador da Orla em (20, 18); Mercador da Serra em (70, 18);
-  - conta de teste fixa para a janela visível: `viajante@prismma.local` / `SenhaTeste123!` (personagem `Viajante`), preservada entre reinícios e regenerações do mundo.
+  - conta de teste fixa para a janela visível: `viajante@prismma.local` / `SenhaTeste123!` (personagem `Viajante`); em 2026-12-14 o banco `prismma_live` tinha sumido e foi recriado vazio, com a conta criada de novo;
+  - o PostgreSQL portátil certo é o do projeto: `.pgportable/bin/pg_ctl.exe -D .pgportable/data -o "-p 55432" -l .pgportable/pg.log start` (a cópia em `%TEMP%\pgportable` é outra pasta de dados, sem o `prismma_live`).
 
 | Spec | Estado |
 |---|---|
@@ -107,6 +109,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [046 Sistema de Magias](../specs/046-sistema-magias/spec.md) | ✅ concluída (DEC-110: grimórios por bioma, tomos, supremas e dreno vital; DEC-115: magia na caçada com custo vital e fragmento) |
 | [047 Alinhamento à lore](../specs/047-alinhamento-lore/spec.md) | ✅ concluída (DEC-111 lore canônica; DEC-112 conteúdo alinhado) |
 | [048 Mundo em escala da Terra](../specs/048-mundo-escala-terra/spec.md) | ✅ concluída (DEC-113: 1 m/hex com biomas e rios ×400, atlas planetário e delta esparso; DEC-114: nascimento validado) |
+| [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores provisórios, Q1 com o PO) |
 
 ---
 

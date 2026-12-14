@@ -3,6 +3,7 @@
 > **Data:** 2026-12-12 · **Escopo:** Specs `011` (Construir), `030` (Posse de Hexágono), `042` (Fauna Viva) e `045` (Construção Modular por Sub-Hexágono).
 > **Arquivos auditados:** `server/src/domain/build.ts`, `modular-build.ts`, `walk.ts`, `hex.ts`, `server/src/application/start-build.ts`, `complete-build.ts`, `start-move.ts`, `resolve-job.ts`, `cancel-job.ts`, `server/src/adapters/fauna/fauna-world.ts`, `memory-store.ts`, `pg-game-store.ts`, `pg-game-queries.ts`, `character-routes.ts`, `schemas.ts`, `server/migrations/041_modular_build.sql`, `src/lib/game-client/build-view.ts`, `canvas-draw.ts`, `src/components/play/SidePanels.tsx`, `HexShapePicker.tsx`.
 > **Natureza:** Somente auditoria (nenhum código alterado nesta etapa).
+> **Andamento (2026-12-14):** os 5 P0 (C-01 a C-05) e o A-03 foram corrigidos pela [spec 049](../../.specify/specs/049-construcao-p0/spec.md) (`DEC-116`). Os P1 restantes (A-01, A-02, A-04, A-05) e os P2 seguem abertos.
 
 ---
 

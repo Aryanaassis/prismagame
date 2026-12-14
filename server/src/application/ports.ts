@@ -174,6 +174,11 @@ export interface GameStore extends ClanStore {
   lockCharacter(characterId: string): Promise<CharacterRecord | null>;
   /** O hexágono no nível dado (padrão: superfície, spec 009 FR-008). */
   lockTile(coord: Axial, level?: Level): Promise<TileState | null>;
+  /**
+   * Os dois hexágonos de um passo ou de uma obra, no mesmo nível, numa ida e volta só e travados sempre na mesma ordem
+   * (q, r) — dois que se cruzam não se travam um ao outro (spec 049; DEC-80). Devolve na ordem pedida.
+   */
+  lockTilePair(a: Axial, b: Axial, level: Level): Promise<[TileState | null, TileState | null]>;
   /** Hexágonos dos níveis pedidos a até `radius` de `center`, sem trava (caminho, spec 009 FR-002). */
   readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]>;
   getResource(resourceId: string): Promise<ResourceDefinition | null>;
@@ -309,6 +314,8 @@ export interface ActiveJobView {
   readonly creatureId: string | null;
   /** Construção em andamento (BUILD, spec 011 FR-007); só nela. */
   readonly structureId?: string;
+  /** Desmonte em andamento (spec 049 FR-002); ausente na obra comum. */
+  readonly dismantle?: true;
   /** Tipo do portal explorado (EXPLORE, spec 014 FR-007); só nela. */
   readonly portalKind?: string;
   readonly target: Axial;
@@ -354,6 +361,8 @@ export interface TileView {
   /** Paredes por face (spec 045): tipo + máscara de 6 bits (1..63). */
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  /** Só presente (true) no hexágono com Santuário (spec 029; spec 049 FR-006): a fauna não entra. */
+  readonly sanctuary?: true;
 }
 
 export interface CatalogItem {

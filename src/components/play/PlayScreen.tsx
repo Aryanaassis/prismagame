@@ -143,6 +143,7 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onMove={(t, level) => run(() => session.move(t.coord, level))}
       onHunt={(id) => run(() => session.hunt(id))}
       onBuild={(id, mask) => run(() => (mask === undefined ? session.build(id, current.coord) : session.build(id, current.coord, mask)))}
+      onDismantle={(id, mask) => run(() => session.dismantle(id, current.coord, mask))}
       explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
       onExplore={(id) => run(() => session.explore(id))}
       onProspect={() => run(() => session.prospect(current.coord))}

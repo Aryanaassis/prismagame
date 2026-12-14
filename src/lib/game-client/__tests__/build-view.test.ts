@@ -57,6 +57,7 @@ describe('menu Construir (spec 011 FR-007)', () => {
   it.each<[string, Tile, CharacterState, string, string]>([
     ['ocupado', at(1, 0), { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 1 } }, 'wooden-wall', 'Seu personagem já está ocupado.'],
     ['piso sobre piso', at(1, 0, { terrain: 'FLOOR_WOOD' }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
+    ['piso inteiro sobre piso inteiro (spec 049 FR-003)', at(1, 0, { floorType: 'FLOOR_WOOD', floorMask: 63 }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
     ['parede sobre si mesmo', at(0, 0), HERO, 'wooden-wall', 'Há personagens neste hexágono.'],
     ['sem madeira', at(1, 0), { ...HERO, inventory: { wood: 2, 'stone-hammer': 1 } }, 'wooden-wall', 'Faltam materiais.'],
   ])('indisponível: %s', (_n, tile, hero, id, hint) => {

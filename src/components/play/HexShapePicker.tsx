@@ -28,6 +28,8 @@ export interface HexShapePickerProps {
   currentMask: number;
   onChange(mask: number): void;
   onConfirm(mask: number): void;
+  /** Desmontar a parte já construída que está no formato escolhido (spec 049 FR-002); sem ele, o botão não aparece. */
+  onDismantle?(mask: number): void;
 }
 
 function ShapeSvg({ kind, mask, currentMask, onToggle }: { kind: 'floor' | 'wall'; mask: number; currentMask: number; onToggle(i: number): void }) {
@@ -103,7 +105,23 @@ function ShapePresets({ mask, onChange }: { mask: number; onChange(mask: number)
   );
 }
 
-export function HexShapePicker({ kind, mask, currentMask, onChange, onConfirm }: HexShapePickerProps) {
+function DismantleButton({ kind, removable, onDismantle }: { kind: 'floor' | 'wall'; removable: number; onDismantle(mask: number): void }) {
+  const n = popcount6(removable);
+  const unit = kind === 'floor' ? (n === 1 ? 'setor' : 'setores') : n === 1 ? 'face' : 'faces';
+  return (
+    <button
+      type="button"
+      disabled={n === 0}
+      onClick={() => onDismantle(removable)}
+      className="rounded border border-amber-500/40 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-500/10 disabled:opacity-40"
+    >
+      {n === 0 ? 'Desmontar' : `Desmontar ${n} ${unit}`}
+    </button>
+  );
+}
+
+export function HexShapePicker(props: HexShapePickerProps) {
+  const { kind, mask, currentMask, onChange, onConfirm, onDismantle } = props;
   const toggleBit = (i: number) => {
     const next = mask ^ (1 << i);
     if (next > 0) onChange(next);
@@ -121,6 +139,7 @@ export function HexShapePicker({ kind, mask, currentMask, onChange, onConfirm }:
             <span className="text-[11px] text-amber-200/70">
               {total}/6 {kind === 'floor' ? 'setores' : 'faces'} {added < total ? `(+${added} novos)` : ''}
             </span>
+            {onDismantle ? <DismantleButton kind={kind} removable={mask & currentMask & FULL_MASK} onDismantle={onDismantle} /> : null}
             <button
               type="button"
               disabled={added === 0}

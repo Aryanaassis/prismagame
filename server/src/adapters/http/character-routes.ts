@@ -176,7 +176,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
-  app.post<{ Params: CharacterParams; Body: { structureId: string; target: Axial; mask?: number } }>(
+  app.post<{ Params: CharacterParams; Body: { structureId: string; target: Axial; mask?: number; dismantle?: boolean } }>(
     '/v1/characters/:characterId/actions/build',
     { schema: { params: characterParams, body: buildBody } },
     async (request, reply) => {
@@ -188,6 +188,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
         structureId: request.body.structureId,
         target: request.body.target,
         ...(request.body.mask !== undefined ? { mask: request.body.mask } : {}),
+        ...(request.body.dismantle ? { dismantle: true } : {}),
       };
       const result = await startBuild({ ...deps.game, structures, biomes: rules, objects }, input);
       if (!result.ok) return denied(reply, result.reason);

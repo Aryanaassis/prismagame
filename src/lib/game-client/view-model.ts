@@ -57,6 +57,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   UNKNOWN_STRUCTURE: 'Esta construção não existe mais.',
   UNBUILDABLE: 'Não se constrói aqui.',
   TILE_TAKEN: 'Já há algo neste hexágono.',
+  NOTHING_TO_DISMANTLE: 'Não há nada deste tipo para desmontar aqui.',
   UNKNOWN_RECIPE: 'Esta receita não existe mais.',
   TOO_WOUNDED: 'Você está ferido demais para caçar.',
   CREATURE_NOT_HERE: 'Essa criatura não vive neste lugar.',

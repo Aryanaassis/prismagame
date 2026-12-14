@@ -41,6 +41,8 @@ export interface ActiveJob {
   readonly creatureId?: string | null;
   /** Construção em andamento (BUILD, spec 011). */
   readonly structureId?: string;
+  /** Desmonte em andamento (spec 049 FR-002). */
+  readonly dismantle?: true;
   /** Tipo do portal explorado (EXPLORE, spec 014). */
   readonly portalKind?: string;
   readonly target: Axial;

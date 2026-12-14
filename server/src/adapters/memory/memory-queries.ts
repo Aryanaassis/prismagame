@@ -99,7 +99,7 @@ export class MemoryGameQueries implements GameQueries {
       inventoryWeightMax: c.inventoryWeightMax,
       coins: c.coins,
       health: c.health,
-      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), ...(job.explore ? { portalKind: job.explore.kind.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
+      activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), ...(job.build?.dismantle ? { dismantle: true as const } : {}), ...(job.explore ? { portalKind: job.explore.kind.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };
   }
 
@@ -150,6 +150,7 @@ export class MemoryGameQueries implements GameQueries {
           ...(at === undefined ? {} : { regrowsAt: at }),
           ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
           ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
+          ...(t.sanctuary ? { sanctuary: true as const } : {}),
         };
       });
   }

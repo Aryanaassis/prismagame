@@ -45,6 +45,7 @@ interface CharacterViewRow {
   job_id: string | null;
   creature_id: string | null;
   structure_id: string | null;
+  dismantle: boolean | null;
   portal_kind: string | null;
   action_type: string | null;
   resource_id: string | null;
@@ -129,7 +130,7 @@ export class PgGameQueries implements GameQueries {
     return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, c.coins, ${healthColumns('c.')},
-                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, (j.build->>'dismantle')::boolean AS dismantle, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms,
                 (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.skill_name), '[]')
@@ -176,13 +177,13 @@ export class PgGameQueries implements GameQueries {
     return readOnly(this.db, async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
       const { rows } = await tx.query<TileRow>(
-        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask FROM hex_tiles
+        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask, sanctuary FROM hex_tiles
           WHERE level = $4 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius, level],
-        'tiles_in_radius_v2',
+        'tiles_in_radius_v3',
       );
       return rows.map(toTileView);
     });
@@ -190,7 +191,7 @@ export class PgGameQueries implements GameQueries {
 
   viewportSnapshot(characterId: string, radius: number): Promise<ViewportSnapshot | null> {
     return readOnly(this.db, async (tx) => {
-      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v2');
+      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v3');
       const row = rows[0];
       if (!row) return null;
       return {
@@ -215,6 +216,7 @@ interface TileRow {
   floor_mask: number;
   wall_type: string | null;
   wall_mask: number;
+  sanctuary: boolean;
 }
 
 interface CharSnapRow {
@@ -245,6 +247,7 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.regrows_at === null ? {} : { regrowsAt: Number(r.regrows_at) }),
   ...(r.floor_mask ? { floorType: r.floor_type, floorMask: Number(r.floor_mask) } : {}),
   ...(r.wall_mask ? { wallType: r.wall_type, wallMask: Number(r.wall_mask) } : {}),
+  ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
 
 const toVisibleChar = (r: CharSnapRow): VisibleCharacter => ({
@@ -262,7 +265,7 @@ viewer AS (
   SELECT clan_id FROM clan_members WHERE character_id = $1
 ),
 t AS (
-  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask
+  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask, h.sanctuary
     FROM me JOIN hex_tiles h ON h.level = me.level
    WHERE h.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
      AND h.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int
@@ -306,7 +309,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, ...(c.structure_id ? { structureId: c.structure_id } : {}), ...(c.portal_kind ? { portalKind: c.portal_kind } : {}), target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, ...(c.structure_id ? { structureId: c.structure_id } : {}), ...(c.dismantle ? { dismantle: true as const } : {}), ...(c.portal_kind ? { portalKind: c.portal_kind } : {}), target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
   return {
     id: c.id,
     name: c.char_name,

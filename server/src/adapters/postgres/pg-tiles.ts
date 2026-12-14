@@ -1,0 +1,90 @@
+/**
+ * Hexágonos no PostgreSQL: leitura travada (FOR UPDATE) de um só ou do par de um passo (spec 049; DEC-80) e as
+ * gravações de um hexágono (chão, camadas modulares, objeto). Fora de `hex_tiles`, o hex planetário vem do atlas
+ * (spec 048).
+ */
+import type { TileModularPatch } from '../../application/ports';
+import type { TileState } from '../../domain/gather';
+import type { TileObjectState } from '../../domain/object-life';
+import type { Axial } from '../../domain/hex';
+import type { Level } from '../../domain/walk';
+import type { SqlTx } from './sql';
+
+export interface TileAtlas {
+  sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null } | null;
+}
+
+interface LockTileRow {
+  q_coord: number;
+  r_coord: number;
+  terrain_type: string;
+  object_id: string | null;
+  resources: Record<string, number>;
+  sanctuary: boolean;
+  owner_character_id: string | null;
+  owner_clan_id: string | null;
+  floor_type: string | null;
+  floor_mask: number;
+  wall_type: string | null;
+  wall_mask: number;
+}
+
+const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask';
+
+export async function lockTile(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level): Promise<TileState | null> {
+  const { rows } = await tx.query<LockTileRow>(`SELECT ${COLUMNS} FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE`, [coord.q, coord.r, level]);
+  return toTile(atlas, coord, level, rows[0]);
+}
+
+/** Uma ida e volta; ORDER BY trava na mesma ordem em toda transação (sem impasse entre dois que se cruzam). */
+export async function lockTilePair(tx: SqlTx, atlas: TileAtlas | undefined, a: Axial, b: Axial, level: Level): Promise<[TileState | null, TileState | null]> {
+  const { rows } = await tx.query<LockTileRow>(
+    `SELECT ${COLUMNS} FROM hex_tiles
+      WHERE level = $5 AND ((q_coord = $1 AND r_coord = $2) OR (q_coord = $3 AND r_coord = $4))
+      ORDER BY q_coord, r_coord FOR UPDATE`,
+    [a.q, a.r, b.q, b.r, level],
+  );
+  const find = (c: Axial) => rows.find((r) => r.q_coord === c.q && r.r_coord === c.r);
+  return [toTile(atlas, a, level, find(a)), toTile(atlas, b, level, find(b))];
+}
+
+function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: LockTileRow | undefined): TileState | null {
+  if (!row) {
+    const tile = atlas?.sampleTile(coord, level);
+    if (!tile) return null;
+    return { coord: { q: coord.q, r: coord.r }, terrain: tile.terrain, object: tile.object ?? null, resources: {}, sanctuary: false };
+  }
+  const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
+  return {
+    coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources,
+    ...(row.sanctuary ? { sanctuary: true } : {}), ...(owner ? { owner } : {}),
+    ...(row.floor_mask ? { floorType: row.floor_type, floorMask: row.floor_mask } : {}),
+    ...(row.wall_mask ? { wallType: row.wall_type, wallMask: row.wall_mask } : {}),
+  };
+}
+
+const missing = (coord: Axial, level: Level) => new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
+
+export async function writeTileFloor(tx: SqlTx, coord: Axial, level: Level, terrain: string): Promise<void> {
+  const { rows } = await tx.query('UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, terrain]);
+  if (rows.length === 0) throw missing(coord, level);
+}
+
+/** Campo ausente no patch fica como está; presente (mesmo null) é gravado — o COALESCE antigo não deixava apagar. */
+export async function writeTileModular(tx: SqlTx, coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
+  const { rows } = await tx.query(
+    `UPDATE hex_tiles SET floor_type = CASE WHEN $8 THEN $4 ELSE floor_type END, floor_mask = COALESCE($5, floor_mask),
+            wall_type = CASE WHEN $9 THEN $6 ELSE wall_type END, wall_mask = COALESCE($7, wall_mask)
+      WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord`,
+    [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null, 'floorType' in patch, 'wallType' in patch],
+  );
+  if (rows.length === 0) throw missing(coord, level);
+}
+
+export async function writeTileObject(tx: SqlTx, coord: Axial, level: Level, state: TileObjectState): Promise<void> {
+  const { rows } = await tx.query(
+    'UPDATE hex_tiles SET object_id = $4, resources = $5, regrows_at = $6 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
+    [coord.q, coord.r, level, state.object, JSON.stringify(state.resources), state.regrowsAt],
+  );
+  if (rows.length === 0) throw missing(coord, level);
+}

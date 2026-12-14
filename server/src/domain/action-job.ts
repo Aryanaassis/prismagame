@@ -55,6 +55,8 @@ export interface BuildJobData {
   readonly consumed: readonly InventoryStack[];
   /** Máscara modular de 6 bits (1..63) para pisos parciais ou paredes por face (spec 045). */
   readonly mask?: number;
+  /** Desmonte (spec 049 FR-002): `mask` são os bits a tirar e `consumed` fica vazio; o material volta na conclusão. */
+  readonly dismantle?: true;
 }
 
 export interface WalkJobData {

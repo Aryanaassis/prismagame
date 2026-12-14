@@ -63,3 +63,39 @@ describe('FaunaWorld (spec 042)', () => {
     expect(world.activeRegionCount()).toBe(0);
   });
 });
+
+describe('FaunaWorld respeita paredes e Santuário (spec 049 FR-006)', () => {
+  const field = (over: (q: number) => Partial<TileView> = () => ({})): TileView[] => {
+    const out: TileView[] = [];
+    for (let q = 0; q < 10; q++) for (let r = 0; r < 4; r++) out.push({ coord: { q, r }, terrain: 'FOREST', object: null, resources: {}, ...over(q) });
+    return out;
+  };
+  const run = (tiles: TileView[]) => {
+    const world = createFaunaWorld({ creatures: [BOAR], landBiomes: new Set(['FOREST']), blockingObjects: new Set(), rng: seededRng(11) });
+    const observe = (now: number) => world.observeViewport({ center: { q: 4, r: 1 }, radius: 20, level: 0, tiles, players: [], now });
+    const seen: string[][] = [observe(1_000).map((e) => `${e.coord.q},${e.coord.r}`)];
+    for (let t = 1_250; t <= 25_000; t += 250) {
+      world.tick(t);
+      seen.push(observe(t).map((e) => `${e.coord.q},${e.coord.r}`));
+    }
+    return seen;
+  };
+
+  it('sem parede os animais andam (controle do teste)', () => {
+    const seen = run(field());
+    expect(seen[0]!.length).toBeGreaterThan(0);
+    expect(new Set(seen.flat()).size).toBeGreaterThan(seen[0]!.length);
+  });
+
+  it('cada hexágono fechado nas 6 faces: ninguém sai do lugar', () => {
+    const seen = run(field(() => ({ wallType: 'WALL_WOOD', wallMask: 63 })));
+    expect(seen[0]!.length).toBeGreaterThan(0);
+    for (const frame of seen) expect(frame).toEqual(seen[0]);
+  });
+
+  it('não entram no Santuário', () => {
+    const seen = run(field((q) => (q >= 5 ? { sanctuary: true } : {})));
+    expect(seen[0]!.length).toBeGreaterThan(0);
+    for (const frame of seen) for (const key of frame) expect(Number(key.split(',')[0])).toBeLessThan(5);
+  });
+});

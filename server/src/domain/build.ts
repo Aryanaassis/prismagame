@@ -6,7 +6,7 @@ import type { InventoryStack } from './craft';
 import { pickInputs } from './craft';
 import type { Traversal } from './game-content';
 import { computeActionDuration } from './gather';
-import { addedBits, isValidMask, popcount6, scaleBuildInputs, scaleBuildTime } from './modular-build';
+import { FULL_MASK, addedBits, isValidMask, popcount6, scaleBuildInputs, scaleBuildTime } from './modular-build';
 import { type ToolInstance, bestToolQuality } from './quality';
 import type { Rng } from './random';
 import { type CharacterSkill, findSkill, gainOrCreateSkill } from './skills';
@@ -30,7 +30,7 @@ export interface StructureContent {
   readonly gainAmount: number;
 }
 
-export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED';
+export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE';
 
 interface SiteTile {
   /** Hexágono sem chão conhecido não serve. */
@@ -62,35 +62,42 @@ const placedObject = (s: StructureContent): string | null => ('object' in s.plac
 /** Estruturas de parede por aresta aceitam máscara de 6 bits (spec 045). */
 export const isModularWall = (s: StructureContent): boolean => 'object' in s.places && s.places.object.startsWith('WALL_');
 
-/** Bits novos que uma construção modular acrescenta no hexágono (0 se já coberto). */
-export function modularAddedCount(structure: StructureContent, here: SiteTile | null, mask: number | undefined): number {
-  if (mask === undefined || !here) return 6;
-  if (isModularWall(structure)) {
-    const cur = here.wallType === placedObject(structure) ? (here.wallMask ?? 0) : 0;
-    return popcount6(addedBits(cur, mask));
-  }
-  if ('floor' in structure.places) {
-    const cur = here.floorType === structure.places.floor ? (here.floorMask ?? 0) : 0;
-    return popcount6(addedBits(cur, mask));
-  }
-  return 6;
+/** Piso ou parede por face: as estruturas que vivem em máscara de 6 bits (spec 045; spec 049). */
+export const isModular = (s: StructureContent): boolean => 'floor' in s.places || isModularWall(s);
+
+/** O piso sem máscara é o piso inteiro (spec 049 FR-003); a parede sem máscara continua o objeto inteiro (spec 011). */
+export const effectiveMask = (s: StructureContent, mask: number | undefined): number | undefined => mask ?? ('floor' in s.places ? FULL_MASK : undefined);
+
+/** O tipo e a máscara que esta estrutura modular já tem no hexágono; `foreign` se outro tipo ocupa a camada. */
+function modularLayer(structure: StructureContent, here: SiteTile): { mask: number; foreign: boolean } {
+  const [type, mask] = 'floor' in structure.places ? [here.floorType, here.floorMask ?? 0] : [here.wallType, here.wallMask ?? 0];
+  const own = 'floor' in structure.places ? structure.places.floor : placedObject(structure);
+  if (mask === 0) return { mask: 0, foreign: false };
+  return type === own ? { mask, foreign: false } : { mask: 0, foreign: true };
 }
 
-/** O problema do lugar, ou null se serve (FR-003; spec 045). */
+/** Bits novos que uma construção modular acrescenta no hexágono (0 se já coberto). */
+export function modularAddedCount(structure: StructureContent, here: SiteTile | null, mask: number | undefined): number {
+  if (mask === undefined || !here || !isModular(structure)) return 6;
+  return popcount6(addedBits(modularLayer(structure, here).mask, mask));
+}
+
+/** O problema do lugar, ou null se serve (FR-003; spec 045; spec 049 FR-004). */
 export function placementProblem(structure: StructureContent, site: BuildSite, rules: SiteRules, mask?: number): BuildRejection | null {
   const { here } = site;
   if (!here) return 'NOT_AT_LOCATION';
   if (here.terrain === undefined || rules.traversal(here.terrain) !== 'LAND') return 'UNBUILDABLE';
-  if (mask !== undefined) {
-    if (!isValidMask(mask)) return 'UNBUILDABLE';
-    if (isModularWall(structure)) return modularAddedCount(structure, here, mask) === 0 ? 'TILE_TAKEN' : null;
-    if ('floor' in structure.places) {
-      if (structure.places.floor === here.terrain) return 'TILE_TAKEN';
-      return modularAddedCount(structure, here, mask) === 0 ? 'TILE_TAKEN' : null;
-    }
-  }
+  const m = effectiveMask(structure, mask);
+  if (m !== undefined && (!isModular(structure) || !isValidMask(m))) return 'UNBUILDABLE';
   if (here.object !== null) return 'TILE_TAKEN';
-  if ('floor' in structure.places && structure.places.floor === here.terrain) return 'TILE_TAKEN';
+  if (m !== undefined) {
+    if ('floor' in structure.places && structure.places.floor === here.terrain) return 'TILE_TAKEN';
+    const layer = modularLayer(structure, here);
+    if (layer.foreign || popcount6(addedBits(layer.mask, m)) === 0) return 'TILE_TAKEN';
+    // fechar as 6 faces prende quem está dentro (C-03): o piso não bloqueia ninguém
+    if (isModularWall(structure) && ((layer.mask | m) & FULL_MASK) === FULL_MASK && site.occupied) return 'TILE_OCCUPIED';
+    return null;
+  }
   const object = placedObject(structure);
   if (object !== null && rules.blocks(object) && site.occupied) return 'TILE_OCCUPIED';
   if (!structure.bothLevels) return null;
@@ -122,15 +129,63 @@ export function validateBuildStart({ character, structure, distance, site, rules
   if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
   if (distance > BUILD_REACH) return { ok: false, reason: 'NOT_AT_LOCATION' };
   if (structure.requiredToolTag !== null && bestToolQuality(character.tools, structure.requiredToolTag) === null) return { ok: false, reason: 'MISSING_TOOL' };
-  const bits = modularAddedCount(structure, site.here, mask);
-  const inputs = mask !== undefined && bits > 0 ? scaleBuildInputs(structure.inputs, bits) : structure.inputs;
+  const m = effectiveMask(structure, mask);
+  const bits = modularAddedCount(structure, site.here, m);
+  const inputs = m !== undefined && bits > 0 ? scaleBuildInputs(structure.inputs, bits) : structure.inputs;
   const consumed = pickInputs(character.inventory, inputs);
   if (!consumed) return { ok: false, reason: 'MISSING_INPUTS' };
-  const problem = placementProblem(structure, site, rules, mask);
+  const problem = placementProblem(structure, site, rules, m);
   if (problem) return { ok: false, reason: problem };
   const skill = findSkill(character.skills, structure.skillId)?.value ?? 0;
-  const baseMs = mask !== undefined ? scaleBuildTime(structure.baseTimeMs, bits) : structure.baseTimeMs;
+  const baseMs = m !== undefined ? scaleBuildTime(structure.baseTimeMs, bits) : structure.baseTimeMs;
   return { ok: true, durationMs: computeActionDuration(baseMs, skill), consumed };
+}
+
+/**
+ * Desmontar (spec 049 FR-002), valores provisórios (Q1): devolve 2/3 do material dos bits removidos, arredondado para
+ * baixo, como a parede inteira desmontada pela coleta (3 → 2). Nunca devolve mais do que a obra custou.
+ */
+export const DISMANTLE_RETURN_NUM = 2;
+export const DISMANTLE_RETURN_DEN = 3;
+
+export function dismantleRefund(inputs: Readonly<Record<string, number>>, bits: number): InventoryStack[] {
+  const out: InventoryStack[] = [];
+  for (const [itemId, qty] of Object.entries(inputs)) {
+    const quantity = Math.floor((qty * bits * DISMANTLE_RETURN_NUM) / (6 * DISMANTLE_RETURN_DEN));
+    if (quantity > 0) out.push({ itemId, quality: 'COMMON', quantity });
+  }
+  return out;
+}
+
+export interface DismantleStartContext {
+  readonly character: BuildCharacterState;
+  readonly structure: StructureContent;
+  readonly distance: number;
+  readonly here: SiteTile | null;
+  readonly mask: number;
+}
+
+export type DismantleValidation = { ok: true; durationMs: number; removedMask: number; refund: InventoryStack[] } | { ok: false; reason: BuildRejection };
+
+/** Os bits que de fato saem: os pedidos que esta estrutura tem no hexágono. */
+export function dismantledBits(structure: StructureContent, here: SiteTile | null, mask: number): number {
+  if (!here || !isModular(structure)) return 0;
+  const layer = modularLayer(structure, here);
+  return layer.foreign ? 0 : layer.mask & mask & FULL_MASK;
+}
+
+/** Estado, alcance, ferramenta e o que há para desmontar; metade do tempo da obra, pelo IMM-004 (spec 049 FR-002). */
+export function validateDismantleStart({ character, structure, distance, here, mask }: DismantleStartContext): DismantleValidation {
+  if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
+  if (distance > BUILD_REACH || !here) return { ok: false, reason: 'NOT_AT_LOCATION' };
+  if (!isModular(structure) || !isValidMask(mask)) return { ok: false, reason: 'UNBUILDABLE' };
+  if (structure.requiredToolTag !== null && bestToolQuality(character.tools, structure.requiredToolTag) === null) return { ok: false, reason: 'MISSING_TOOL' };
+  const removedMask = dismantledBits(structure, here, mask);
+  if (removedMask === 0) return { ok: false, reason: 'NOTHING_TO_DISMANTLE' };
+  const bits = popcount6(removedMask);
+  const skill = findSkill(character.skills, structure.skillId)?.value ?? 0;
+  const baseMs = Math.max(500, Math.round(scaleBuildTime(structure.baseTimeMs, bits) / 2));
+  return { ok: true, durationMs: computeActionDuration(baseMs, skill), removedMask, refund: dismantleRefund(structure.inputs, bits) };
 }
 
 /** A skill da construção sobe com `gainChance` (FR-004). */

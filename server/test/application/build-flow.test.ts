@@ -48,7 +48,7 @@ function world(tiles = [plain(0, 0), plain(1, 0), plain(2, 0), { ...plain(1, 0),
   const rdeps = { ...w.deps, objects: rules.book, build: { biomes: rules.biomes, objects: rules.objects } };
   return { ...w, deps, rdeps };
 }
-const build = (structureId: string, target = { q: 1, r: 0 }) => ({ playerId: 'player-of-c1', characterId: 'c1', structureId, target });
+const build = (structureId: string, target = { q: 1, r: 0 }, extra: { mask?: number; dismantle?: boolean } = {}) => ({ playerId: 'player-of-c1', characterId: 'c1', structureId, target, ...extra });
 
 describe('construir (spec 011 FR-002 a FR-004)', () => {
   it('a parede: material sai no início; na conclusão o hexágono tem a parede, que bloqueia o passo', async () => {
@@ -115,13 +115,14 @@ describe('construir (spec 011 FR-002 a FR-004)', () => {
     expect(w.uow.snapshot().inventories.c1?.wood).toBe(10);
   });
 
-  it('o piso troca o chão; anda-se nele mais rápido', async () => {
+  it('o piso inteiro cobre o chão sem apagar o bioma; anda-se nele mais rápido (spec 049 FR-003)', async () => {
     const w = world();
     await startBuild(w.deps, build('wood-floor'));
     w.clock.advance(60_000);
     await resolveJob(w.rdeps, 'job-1');
-    expect(w.uow.snapshot().tiles['1,0']).toMatchObject({ terrain: 'FLOOR_WOOD' });
+    expect(w.uow.snapshot().tiles['1,0']).toMatchObject({ terrain: 'PLAINS', floorType: 'FLOOR_WOOD', floorMask: 63 });
     expect(w.uow.snapshot().tiles['1,0']?.object ?? null).toBeNull();
+    expect(await startBuild(w.deps, build('wood-floor'))).toEqual({ ok: false, reason: 'TILE_TAKEN' });
     const walk = { ...w.deps, moveTimeMs: 1000, climbTimeMs: 2000 };
     const t0 = w.clock.now();
     expect(await startMove(walk, { playerId: 'player-of-c1', characterId: 'c1', target: { q: 1, r: 0 } })).toMatchObject({ ok: true, completesAt: t0 + 800 });
@@ -157,5 +158,98 @@ describe('bancada (spec 011 FR-005)', () => {
     expect(slow.ok && fast.ok).toBe(true);
     if (!slow.ok || !fast.ok) return;
     expect(fast.completesAt - near.clock.now()).toBe(Math.round((slow.completesAt - far.clock.now()) / 1.25));
+  });
+});
+
+describe('desmontar a obra modular (spec 049 FR-002)', () => {
+  async function finish(w: ReturnType<typeof world>, jobId: string) {
+    w.clock.advance(60_000);
+    return resolveJob(w.rdeps, jobId);
+  }
+
+  it('a parede sai por faces, devolve parte da madeira e libera a passagem', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63 }));
+    expect(await finish(w, 'job-1')).toBe('RESOLVED');
+    expect(w.uow.snapshot().inventories.c1?.wood).toBe(7);
+
+    const half = await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000111, dismantle: true }));
+    expect(half).toEqual({ ok: true, jobId: 'job-2', completesAt: w.clock.now() + Math.round(1500 / 1.101) }); // a skill já é 101, da obra
+    expect(await finish(w, 'job-2')).toBe('RESOLVED');
+    let snap = w.uow.snapshot();
+    expect(snap.tiles['1,0']).toMatchObject({ wallType: 'WALL_WOOD', wallMask: 0b111000 });
+    expect(snap.inventories.c1?.wood).toBe(8);
+    expect(snap.events.at(-1)).toMatchObject({ type: 'ACTION_COMPLETED', payload: { structureId: 'wooden-wall', dismantled: 0b000111, refunded: [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }] } });
+    expect(snap.characters.c1?.skills.find((s) => s.skillId === 'crafting')?.value).toBe(101);
+
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63, dismantle: true }));
+    expect(await finish(w, 'job-3')).toBe('RESOLVED');
+    snap = w.uow.snapshot();
+    expect(snap.tiles['1,0']?.wallMask ?? 0).toBe(0);
+    expect(snap.tiles['1,0']?.wallType ?? null).toBeNull();
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63, dismantle: true }))).toEqual({ ok: false, reason: 'NOTHING_TO_DISMANTLE' });
+    const walk = { ...w.deps, moveTimeMs: 1000, climbTimeMs: 2000 };
+    expect(await startMove(walk, { playerId: 'player-of-c1', characterId: 'c1', target: { q: 1, r: 0 } })).toMatchObject({ ok: true });
+  });
+
+  it('o piso inteiro desmontado devolve o chão de antes', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wood-floor'));
+    await finish(w, 'job-1');
+    await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 63, dismantle: true }));
+    expect(await finish(w, 'job-2')).toBe('RESOLVED');
+    const tile = w.uow.snapshot().tiles['1,0'];
+    expect(tile).toMatchObject({ terrain: 'PLAINS' });
+    expect(tile?.floorMask ?? 0).toBe(0);
+    expect(tile?.floorType ?? null).toBeNull();
+  });
+
+  it('o que sumiu antes do fim: cancela com TARGET_GONE, sem devolver nada', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000011 }));
+    await finish(w, 'job-1');
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000011, dismantle: true }));
+    await w.uow.run((s) => s.writeTileModular({ q: 1, r: 0 }, 0, { wallType: null, wallMask: 0 }));
+    const wood = w.uow.snapshot().inventories.c1?.wood;
+    expect(await finish(w, 'job-2')).toBe('CANCELLED');
+    expect(w.uow.snapshot().inventories.c1?.wood).toBe(wood);
+    expect(w.uow.snapshot().events.at(-1)?.payload).toMatchObject({ reason: 'TARGET_GONE' });
+  });
+
+  it('não desmonta no hexágono de outro dono', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63 }));
+    await finish(w, 'job-1');
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c2', clanId: null }, 0, 0));
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63, dismantle: true }))).toEqual({ ok: false, reason: 'TERRITORY_PROTECTED' });
+  });
+});
+
+describe('território na obra (spec 049 FR-005)', () => {
+  it('a passagem cavada da caverna não entra no hexágono de outro dono na superfície', async () => {
+    const cave = (q: number, object: string | null = null) => ({ ...plain(q, 0), level: -1 as const, terrain: 'CAVE_STONE', object });
+    const w = world([plain(0, 0), plain(1, 0), cave(0), cave(1, 'ROCK')], [builder({ level: -1 })]);
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c2', clanId: null }, 0, 0));
+    expect(await startBuild(w.deps, build('passage'))).toEqual({ ok: false, reason: 'TERRITORY_PROTECTED' });
+  });
+
+  it('o hexágono ganhou outro dono durante a obra: cancela com TERRITORY_PROTECTED e devolve o material', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall'));
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c2', clanId: null }, 0, 0));
+    w.clock.advance(60_000);
+    expect(await resolveJob(w.rdeps, 'job-1')).toBe('CANCELLED');
+    const snap = w.uow.snapshot();
+    expect(snap.tiles['1,0']?.object ?? null).toBeNull();
+    expect(snap.inventories.c1?.wood).toBe(10);
+    expect(snap.events.at(-1)?.payload).toMatchObject({ reason: 'TERRITORY_PROTECTED' });
+  });
+
+  it('o dono que reivindicou durante a obra é o próprio construtor: a obra conclui', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall'));
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c1', clanId: null }, 0, 0));
+    w.clock.advance(60_000);
+    expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
   });
 });

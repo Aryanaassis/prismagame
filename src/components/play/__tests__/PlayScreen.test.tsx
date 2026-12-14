@@ -412,6 +412,23 @@ describe('PlayScreen', () => {
     expect(s.build).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 });
   });
 
+  it('desmontar (spec 049 FR-002): no Formato da parede, Desmontar manda à sessão só as faces que existem', () => {
+    const walled = { coord: { q: 1, r: 0 }, terrain: 'PLAINS', object: null, resources: {}, wallType: 'WALL_WOOD', wallMask: 0b000111 };
+    const tiles = [...VIEW.tiles.filter((t) => !(t.coord.q === 1 && t.coord.r === 0)), walled];
+    const s = session({
+      catalog: { ...CATALOG, items: [...CATALOG.items, HAMMER], structures: [WALL], objects: [{ id: 'WALL_WOOD', name: 'Parede de madeira', blocks: true }] },
+      character: { ...HERO, inventory: { ...HERO.inventory, wood: 3, 'stone-hammer': 1 } },
+      viewport: { ...VIEW, tiles },
+    });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    fireEvent.click(within(menu).getByRole('button', { name: 'Formato de Parede de madeira' }));
+    fireEvent.click(within(menu).getByRole('button', { name: 'Desmontar 3 faces' }));
+    expect(s.dismantle).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 }, 0b000111);
+  });
+
   it('zoom (spec 012 FR-005): Região desenha as células; tocar numa mostra o resumo; Local volta ao mapa de hexágonos', async () => {
     const REGION: LodMap = {
       scale: 'region', radius: 5, level: 0,

@@ -4,13 +4,13 @@
  * a skill. Tudo no mesmo commit (IMM-007).
  */
 import type { ActionJob, BuildJobData } from '../domain/action-job';
-import { isModularWall, placementProblem, resolveBuild } from '../domain/build';
-import { FULL_MASK } from '../domain/modular-build';
+import { type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularWall, placementProblem, resolveBuild } from '../domain/build';
+import { FULL_MASK, popcount6 } from '../domain/modular-build';
 import { type ObjectBook, placed } from '../domain/object-life';
 import type { Rng } from '../domain/random';
 import { cancelJob } from './cancel-job';
 import type { CharacterRecord, GameStore } from './ports';
-import { type SiteContent, readSite, siteRules } from './start-build';
+import { type SiteContent, readSite, siteRules, territoryProblem } from './start-build';
 
 export interface BuildCompletion {
   readonly job: ActionJob;
@@ -32,15 +32,19 @@ function buildOf(job: ActionJob): BuildJobData {
 
 export async function completeBuild(store: GameStore, input: BuildCompletion): Promise<'RESOLVED' | 'CANCELLED'> {
   const { job, character, now } = input;
-  const { structure, level, mask } = buildOf(job);
-  const site = await readSite(store, structure, job.target, level);
+  const data = buildOf(job);
+  const { structure, level } = data;
+  const { site, tiles } = await readSite(store, structure, job.target, level);
+  // a posse pode ter mudado durante a obra (spec 049 FR-005): quem não pode mexer não grava nada
+  if (await territoryProblem(store, character.id, tiles)) return cancelJob(store, job, now, 'TERRITORY_PROTECTED');
+  if (data.dismantle) return completeDismantle(store, input, structure, site.here);
+  const mask = effectiveMask(structure, data.mask);
   if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE), mask)) return cancelJob(store, job, now, 'TARGET_BLOCKED');
 
   if ('floor' in structure.places) {
+    // o piso, inteiro ou não, fica na camada de piso: o bioma de baixo não se perde (spec 049 FR-003)
     const prev = site.here?.floorType === structure.places.floor ? (site.here.floorMask ?? 0) : 0;
-    const nextMask = mask === undefined ? FULL_MASK : (prev | mask) & FULL_MASK;
-    await store.writeTileModular(job.target, level, { floorType: structure.places.floor, floorMask: nextMask });
-    if (nextMask === FULL_MASK) await store.writeTileFloor(job.target, level, structure.places.floor);
+    await store.writeTileModular(job.target, level, { floorType: structure.places.floor, floorMask: (prev | (mask ?? FULL_MASK)) & FULL_MASK });
   } else if (mask !== undefined && isModularWall(structure)) {
     const prev = site.here?.wallType === structure.places.object ? (site.here.wallMask ?? 0) : 0;
     await store.writeTileModular(job.target, level, { wallType: structure.places.object, wallMask: (prev | mask) & FULL_MASK });
@@ -59,6 +63,36 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
     jobId: job.id,
     occurredAt: now,
     payload: { structureId: structure.id, at: { ...job.target, level }, skillGain: outcome.skillGain },
+  });
+  return 'RESOLVED';
+}
+
+/**
+ * Conclusão do desmonte (spec 049 FR-002): tira só os bits pedidos que ainda estão lá e devolve o material deles;
+ * se nada sobrou (outro desmontou antes), cancela sem devolver. Não sobe skill (provisório, Q1).
+ */
+async function completeDismantle(store: GameStore, input: BuildCompletion, structure: StructureContent, here: Parameters<typeof dismantledBits>[1]): Promise<'RESOLVED' | 'CANCELLED'> {
+  const { job, character, now } = input;
+  const { level, mask = 0 } = buildOf(job);
+  const removed = dismantledBits(structure, here, mask);
+  if (removed === 0 || !here) return cancelJob(store, job, now, 'TARGET_GONE');
+  if ('floor' in structure.places) {
+    const left = (here.floorMask ?? 0) & ~removed & FULL_MASK;
+    await store.writeTileModular(job.target, level, { floorType: left === 0 ? null : structure.places.floor, floorMask: left });
+  } else {
+    const left = (here.wallMask ?? 0) & ~removed & FULL_MASK;
+    await store.writeTileModular(job.target, level, { wallType: left === 0 ? null : here.wallType ?? null, wallMask: left });
+  }
+  const refunded = dismantleRefund(structure.inputs, popcount6(removed));
+  if (refunded.length > 0) await store.changeInventory(character.id, { remove: [], add: refunded });
+  await store.finishJob(job.id, 'DONE');
+  await store.setCharacterBusy(character.id, null);
+  await store.appendEvent({
+    type: 'ACTION_COMPLETED',
+    characterId: character.id,
+    jobId: job.id,
+    occurredAt: now,
+    payload: { structureId: structure.id, at: { ...job.target, level }, dismantled: removed, refunded, skillGain: 0 },
   });
   return 'RESOLVED';
 }

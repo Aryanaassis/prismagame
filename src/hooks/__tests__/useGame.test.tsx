@@ -37,6 +37,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     viewport: jest.fn(() => ok({ center: { q: 0, r: 0 }, radius: 6, tiles: [] })),
     gather: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     build: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
+    dismantle: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     lodMap: jest.fn(() => ok({ scale: 'region' as const, radius: 5, level: 0 as const, cells: [] })),
     craft: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),
     move: jest.fn(() => ok({ jobId: 'j', completesAt: 1 })),

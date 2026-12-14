@@ -1,4 +1,4 @@
-import { type BuildSite, type StructureContent, placementProblem, resolveBuild, structureErrors, validateBuildStart, workbenchDuration } from '../../src/domain/build';
+import { type BuildSite, type StructureContent, dismantleRefund, placementProblem, resolveBuild, structureErrors, validateBuildStart, validateDismantleStart, workbenchDuration } from '../../src/domain/build';
 import { seededRng } from '../../src/domain/random';
 
 const WALL: StructureContent = {
@@ -113,5 +113,79 @@ describe('validação das construções (FR-001)', () => {
 
   it('id duplicado', () => {
     expect(structureErrors([WALL, WALL], ctx)).toContain('construção duplicada: wooden-wall');
+  });
+});
+
+describe('obra modular: as mesmas regras de lugar da obra inteira (spec 049 FR-004)', () => {
+  const at = (here: Partial<NonNullable<BuildSite['here']>>, occupied = false): BuildSite => ({ here: { terrain: 'PLAINS', object: null, ...here }, occupied });
+
+  it.each([
+    ['parede parcial sobre árvore', WALL, at({ object: 'TREE' }), 0b000011, 'TILE_TAKEN'],
+    ['piso parcial sobre arbusto', FLOOR, at({ object: 'BUSH' }), 0b000111, 'TILE_TAKEN'],
+    ['parede parcial sobre a parede inteira antiga', WALL, at({ object: 'WALL_WOOD' }), 0b000001, 'TILE_TAKEN'],
+    ['fechar as 6 faces com alguém dentro', WALL, at({}, true), 0b111111, 'TILE_OCCUPIED'],
+    ['completar as 6 faces com alguém dentro', WALL, at({ wallType: 'WALL_WOOD', wallMask: 0b000111 }, true), 0b111000, 'TILE_OCCUPIED'],
+    ['máscara em estrutura que não é modular', BENCH, at({}), 0b000111, 'UNBUILDABLE'],
+    ['máscara na passagem', PASSAGE, { ...at({}), other: { terrain: 'CAVE_STONE', object: null } }, 0b000001, 'UNBUILDABLE'],
+    ['parede de outro tipo no hexágono', WALL, at({ wallType: 'WALL_STONE', wallMask: 0b000001 }), 0b000010, 'TILE_TAKEN'],
+    ['piso de outro tipo no hexágono', FLOOR, at({ floorType: 'FLOOR_STONE', floorMask: 0b000001 }), 0b000010, 'TILE_TAKEN'],
+    ['piso inteiro sobre piso inteiro do mesmo tipo', FLOOR, at({ floorType: 'FLOOR_WOOD', floorMask: 63 }), undefined, 'TILE_TAKEN'],
+  ] as const)('%s', (_n, structure, site, mask, reason) => {
+    expect(placementProblem(structure, site, rules, mask)).toBe(reason);
+  });
+
+  it('parede parcial em hexágono com alguém serve, desde que não feche as 6 faces', () => {
+    expect(placementProblem(WALL, at({}, true), rules, 0b011111)).toBeNull();
+    expect(placementProblem(FLOOR, at({}, true), rules, 0b111111)).toBeNull();
+  });
+});
+
+describe('desmontar obra modular (spec 049 FR-002)', () => {
+  const character = {
+    busyJobId: null,
+    skills: [{ skillId: 'crafting', value: 0, isLocked: false }],
+    tools: [{ tag: 'hammer', quality: 'COMMON' as const }],
+    inventory: [],
+  };
+  const walled = { terrain: 'PLAINS', object: null, wallType: 'WALL_WOOD', wallMask: 0b111111 };
+  const go = (over: Partial<Parameters<typeof validateDismantleStart>[0]> = {}) =>
+    validateDismantleStart({ character, structure: WALL, distance: 1, here: walled, mask: 0b111111, ...over });
+
+  it('devolve 2/3 do material dos bits removidos, arredondado para baixo, e leva metade do tempo', () => {
+    expect(go()).toEqual({ ok: true, durationMs: 3000, removedMask: 0b111111, refund: [{ itemId: 'wood', quality: 'COMMON', quantity: 2 }] });
+    expect(go({ mask: 0b000111 })).toEqual({ ok: true, durationMs: 1500, removedMask: 0b000111, refund: [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }] });
+    expect(go({ mask: 0b000001 })).toEqual({ ok: true, durationMs: 500, removedMask: 0b000001, refund: [] });
+  });
+
+  it('só remove o que existe: bits pedidos fora do hexágono não contam', () => {
+    expect(go({ here: { ...walled, wallMask: 0b000011 }, mask: 0b000111 })).toMatchObject({ ok: true, removedMask: 0b000011 });
+  });
+
+  it('nunca devolve mais do que custou, em qualquer ordem de construir e desmontar', () => {
+    for (let qty = 1; qty <= 12; qty++) {
+      const cheapest = Math.ceil((qty * 6) / 6);
+      let refundOneByOne = 0;
+      for (let b = 0; b < 6; b++) refundOneByOne += dismantleRefund({ wood: qty }, 1).reduce((s, x) => s + x.quantity, 0);
+      const refundAll = dismantleRefund({ wood: qty }, 6).reduce((s, x) => s + x.quantity, 0);
+      expect(Math.max(refundOneByOne, refundAll)).toBeLessThanOrEqual(cheapest);
+    }
+  });
+
+  it.each([
+    ['ocupado', { character: { ...character, busyJobId: 'j' } }, 'BUSY'],
+    ['longe', { distance: 2 }, 'NOT_AT_LOCATION'],
+    ['sem martelo', { character: { ...character, tools: [] } }, 'MISSING_TOOL'],
+    ['sem hexágono', { here: null }, 'NOT_AT_LOCATION'],
+    ['nada a desmontar', { here: { terrain: 'PLAINS', object: null } }, 'NOTHING_TO_DISMANTLE'],
+    ['parede de outro tipo', { here: { ...walled, wallType: 'WALL_STONE' } }, 'NOTHING_TO_DISMANTLE'],
+    ['estrutura que não é modular', { structure: BENCH }, 'UNBUILDABLE'],
+    ['máscara inválida', { mask: 0 }, 'UNBUILDABLE'],
+  ] as const)('recusa: %s', (_n, over, reason) => {
+    expect(go(over as never)).toEqual({ ok: false, reason });
+  });
+
+  it('o piso desmonta pelos setores', () => {
+    const floored = { terrain: 'PLAINS', object: null, floorType: 'FLOOR_WOOD', floorMask: 0b111111 };
+    expect(go({ structure: FLOOR, here: floored, mask: 0b111111 })).toMatchObject({ ok: true, removedMask: 63, refund: [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }] });
   });
 });

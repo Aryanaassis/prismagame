@@ -103,8 +103,9 @@ function BuildRow(props: {
   onToggleShape(): void;
   onMask(m: number): void;
   onBuild(structureId: string, mask?: number): void;
+  onDismantle(structureId: string, mask: number): void;
 }) {
-  const { option: o, editing, mask, onToggleShape, onMask, onBuild } = props;
+  const { option: o, editing, mask, onToggleShape, onMask, onBuild, onDismantle } = props;
   const meta = (
     <>
       <span className="shrink-0 text-xs text-muted-foreground">{o.materials}</span>
@@ -124,12 +125,14 @@ function BuildRow(props: {
           </button>
         ) : null}
       </div>
-      {o.modular && editing ? <HexShapePicker kind={o.modular} mask={mask} currentMask={o.currentMask ?? 0} onChange={onMask} onConfirm={(m) => onBuild(o.structureId, m)} /> : null}
+      {o.modular && editing ? (
+        <HexShapePicker kind={o.modular} mask={mask} currentMask={o.currentMask ?? 0} onChange={onMask} onConfirm={(m) => onBuild(o.structureId, m)} onDismantle={(m) => onDismantle(o.structureId, m)} />
+      ) : null}
     </div>
   );
 }
 
-function BuildCommands({ options, onBuild }: { options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void }) {
+function BuildCommands({ options, onBuild, onDismantle }: { options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [mask, setMask] = useState<number>(FULL_MASK);
@@ -137,13 +140,14 @@ function BuildCommands({ options, onBuild }: { options: readonly BuildOption[]; 
   const Chevron = open ? ChevronDown : ChevronRight;
   const toggleShape = (id: string) => { setEditing((prev) => (prev === id ? null : id)); setMask(FULL_MASK); };
   const run = (id: string, m?: number) => { setEditing(null); onBuild(id, m); };
+  const takeDown = (id: string, m: number) => { setEditing(null); onDismantle(id, m); };
   return (
     <div>
       <button type="button" aria-expanded={open} aria-label={`Construir (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
         <Chevron className="h-3 w-3" aria-hidden="true" />
         Construir
       </button>
-      {open ? options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} />) : null}
+      {open ? options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />) : null}
     </div>
   );
 }
@@ -292,7 +296,7 @@ function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean;
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -304,6 +308,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onMove(tile: Tile, level?: Level): void;
   onHunt?(creatureId: string): void;
   onBuild?(structureId: string, mask?: number): void;
+  /** Desmontar faces ou setores (spec 049 FR-002). */
+  onDismantle?(structureId: string, mask: number): void;
   /** Portal vagante neste hexágono (spec 014); null sem portal. */
   explore?: ExploreOption | null;
   onExplore?(portalId: string): void;
@@ -355,7 +361,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TerraformCommand option={terraform} onTerraform={onTerraform} />
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
-      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} />
+      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
       {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );

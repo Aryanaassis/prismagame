@@ -104,7 +104,11 @@ function problemOf(structure: CatalogStructure, { tile, character, catalog, dist
   if (character.activeJob !== null) return 'BUSY';
   if (structure.requiredToolTag !== null && !tools.has(structure.requiredToolTag)) return 'MISSING_TOOL';
   if (Object.entries(structure.inputs).some(([itemId, qty]) => (character.inventory[itemId] ?? 0) < qty)) return 'MISSING_INPUTS';
-  if ('floor' in structure.places) return structure.places.floor === tile.terrain ? 'TILE_TAKEN' : null;
+  // o piso inteiro fica na camada de piso, sem trocar o bioma (spec 049 FR-003)
+  if ('floor' in structure.places) {
+    const full = tile.floorType === structure.places.floor && (tile.floorMask ?? 0) === FULL_MASK;
+    return structure.places.floor === tile.terrain || full ? 'TILE_TAKEN' : null;
+  }
   const placed = structure.places.object;
   // sobre o próprio personagem, objeto sólido não vai; os outros, só o servidor vê
   if (distance === 0 && catalog.objects?.find((o) => o.id === placed)?.blocks) return 'TILE_OCCUPIED';

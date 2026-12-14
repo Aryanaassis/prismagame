@@ -161,6 +161,25 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       ]);
     });
 
+    it('lockTilePair (spec 049): os dois hexágonos do passo numa ida só, na ordem pedida; ausente é null', async () => {
+      const [a, b] = await tx((s) => s.lockTilePair({ q: 1, r: 0 }, { q: 0, r: 0 }, -1));
+      expect(a).toEqual({ coord: { q: 1, r: 0 }, terrain: 'CAVE_STONE', object: 'ROCK', resources: { stone: 3 } });
+      expect(b).toEqual({ coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'ENTRANCE', resources: {} });
+      expect(await tx((s) => s.lockTilePair({ q: 0, r: 0 }, { q: 3, r: 0 }, -1))).toEqual([b, null]);
+    });
+
+    it('writeTileModular (spec 049 FR-002): grava e também apaga o tipo quando a máscara volta a 0', async () => {
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: 'WALL_WOOD', wallMask: 0b000111, floorType: 'FLOOR_WOOD', floorMask: 63 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ terrain: 'FOREST', wallType: 'WALL_WOOD', wallMask: 0b000111, floorType: 'FLOOR_WOOD', floorMask: 63 });
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: null, wallMask: 0 }));
+      const tile = await tx((s) => s.lockTile({ q: 0, r: 0 }));
+      expect(tile?.wallMask ?? 0).toBe(0);
+      expect(tile?.wallType ?? null).toBeNull();
+      expect(tile).toMatchObject({ floorType: 'FLOOR_WOOD', floorMask: 63 });
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: 'WALL_WOOD', wallMask: 1 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ wallType: 'WALL_WOOD', wallMask: 1 });
+    });
+
     it('caminhada (spec 009 FR-004, FR-006): o job guarda o resto; rearma de RESOLVING para PENDING; muda de destino só PENDING', async () => {
       const walk = { level: 0 as const, rest: [{ q: 2, r: 0, level: 0 as const, durationMs: 700 }], destination: { q: 2, r: 0, level: 0 as const } };
       await tx((s) => s.insertJob(job({ id: uuid(801), type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, walk })));

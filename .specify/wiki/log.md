@@ -645,3 +645,18 @@
 - Corrigido: o custo vital da magia era devolvido ao fim da caçada (a simulação partia da vida antes da cobrança) e a remoção do fragmento exigia qualidade Comum. Três testes novos em `hunt-flow.test.ts`.
 - DEC-115 registrada (estava citada no código sem registro); trabalho pendente commitado (scripts de carga e medição, orçamentos, catálogo).
 - Pendente: rodar os 69 testes de PostgreSQL real; o PO confirmar os números de balanceamento da magia.
+
+## 2026-12-14 — Spec 049: correções graves das construções (Estudo 25; DEC-116)
+
+- Corrigidos os 5 P0 do Estudo 25 e o A-03:
+  - C-01: o passo da caminhada confere a parede nas duas faces (`lockTilePair`, uma ida ao banco);
+  - C-02: desmontar faces de parede e setores de piso (ação `BUILD` com `dismantle`), com botão no seletor de formato; o PostgreSQL apaga o tipo quando a máscara zera;
+  - C-03: a obra modular segue as regras de lugar da obra inteira;
+  - C-04: posse conferida uma vez no início, nos dois níveis da passagem e de novo na conclusão;
+  - C-05: a fauna respeita paredes por face e o Santuário;
+  - A-03: o piso inteiro não troca mais o bioma.
+- Evidência: servidor 1.154 testes (71 de PostgreSQL real rodados à parte: 70 verdes, 1 pulado, com `--testTimeout=60000`); cliente 549 testes; Gauntlet PASS; `validate.mjs` PASS; prova ao vivo no `prismma_live`.
+- Medição do passo: 0,56 → 0,64 ms p50 (+0,08 ms, o mínimo para a correção).
+- Achados: o banco `prismma_live` não existia mais nesta máquina e foi recriado vazio (conta de teste `viajante@prismma.local` recriada); os testes de PostgreSQL real precisam de `--testTimeout=60000` nesta máquina (cada teste recria o esquema com 43 migrações); a barra de ação do cliente pode ficar presa quando ações terminam em sequência muito rápida (releituras que chegam fora de ordem).
+- Pendente: o PO confirmar os valores provisórios do desmonte (spec 049 Q1).
+

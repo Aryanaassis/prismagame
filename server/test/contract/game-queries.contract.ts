@@ -98,6 +98,16 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       });
     });
 
+    it('desmonte em andamento (spec 049 FR-002): o job ativo diz que é desmonte', async () => {
+      const { queries, uow } = await factory(SEED);
+      const structure = { id: 'wooden-wall', name: 'Parede', places: { object: 'WALL_WOOD' }, inputs: { wood: 3 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 6000, gainChance: 0.3, gainAmount: 1 };
+      await uow.run(async (s) => {
+        await s.insertJob({ id: J1, characterId: C1, type: 'BUILD', resourceId: null, target: { q: 1, r: 0 }, status: 'PENDING', createdAt: 10, completesAt: 20, build: { structure, level: 0, consumed: [], mask: 7, dismantle: true } });
+        await s.setCharacterBusy(C1, J1);
+      });
+      expect((await queries.getCharacter(C1))?.activeJob).toMatchObject({ type: 'BUILD', structureId: 'wooden-wall', dismantle: true });
+    });
+
     it('exploração em andamento (spec 014 FR-007): o job ativo diz o tipo do portal', async () => {
       const { queries, uow } = await factory(SEED);
       const kind = { id: 'RUIN', name: 'Ruína', weight: 1, loot: [] };

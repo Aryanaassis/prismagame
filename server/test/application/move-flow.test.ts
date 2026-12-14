@@ -3,6 +3,7 @@ import { startGather } from '../../src/application/start-gather';
 import { startMove } from '../../src/application/start-move';
 import { viewport } from '../../src/application/queries';
 import { hexesInRadius } from '../../src/domain/hex';
+import { edgeBetween } from '../../src/domain/modular-build';
 import { buildWorld } from '../support/world';
 
 /**
@@ -168,6 +169,38 @@ describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
     expect(w.character().position).toEqual(reached);
     expect(w.character().busyJobId).toBeNull();
     expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'PATH_BLOCKED' });
+  });
+
+  it.each([
+    ['na face de entrada do próximo hexágono', 'next'],
+    ['na face de saída do hexágono atual', 'here'],
+  ] as const)('parede erguida no caminho %s: para no hexágono atual com PATH_BLOCKED (spec 049 FR-001)', async (_n, where) => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    w.clock.advance(1000);
+    await resolveJob(w.resolveDeps, 'job-1');
+    const reached = { ...w.character().position };
+    const next = w.uow.snapshot().jobs['job-1']!.target;
+    const [tile, edge] = where === 'next' ? [next, edgeBetween(next, reached)] : [reached, edgeBetween(reached, next)];
+    await w.uow.run((s) => s.writeTileModular(tile, 0, { wallType: 'WALL_WOOD', wallMask: 1 << edge }));
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('CANCELLED');
+    expect(w.character().position).toEqual(reached);
+    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'PATH_BLOCKED' });
+  });
+
+  it('parede numa face que não é a do passo não atrapalha', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    w.clock.advance(1000);
+    await resolveJob(w.resolveDeps, 'job-1');
+    const reached = { ...w.character().position };
+    const next = w.uow.snapshot().jobs['job-1']!.target;
+    const other = (edgeBetween(next, reached) + 1) % 6;
+    await w.uow.run((s) => s.writeTileModular(next, 0, { wallType: 'WALL_WOOD', wallMask: 1 << other }));
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('RESOLVED');
+    expect(w.character().position).toEqual(next);
   });
 
   it('o passo que sumiu cancela com TARGET_GONE', async () => {

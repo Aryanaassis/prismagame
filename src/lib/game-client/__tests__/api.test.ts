@@ -10,6 +10,14 @@ function fakeFetch(status: number, body: unknown, capture: Array<{ url: string; 
 }
 
 describe('createGameApi', () => {
+  it('desmontar (spec 049 FR-002): a mesma rota de construir, com `dismantle`', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const api = createGameApi(fakeFetch(202, { jobId: 'j', completesAt: 5 }, calls));
+    await api.dismantle('c/1', 'wooden-wall', { q: 1, r: 0 }, 7);
+    expect(calls[0]).toMatchObject({ url: '/v1/characters/c%2F1/actions/build', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ structureId: 'wooden-wall', target: { q: 1, r: 0 }, mask: 7, dismantle: true });
+  });
+
   it('envia JSON na mesma origem e devolve os dados', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const api = createGameApi(fakeFetch(202, { jobId: 'j', completesAt: 5 }, calls));

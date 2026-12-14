@@ -164,6 +164,11 @@ describe('construção no diário (spec 011 FR-007)', () => {
     expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { structureId: 'wooden-wall', at, completesAt: 9 } }), withStructures)?.text).toBe('Começou: construir Parede de madeira');
     expect(journalEntry(event({ payload: { structureId: 'wooden-wall', at, skillGain: 1 } }), withStructures)).toMatchObject({ tone: 'success', text: 'Construiu Parede de madeira · Artesania +0,1' });
     expect(journalEntry(event({ payload: { structureId: 'castelo', at, skillGain: 0 } }), withStructures)?.text).toBe('Construiu castelo');
+    // spec 049 FR-002: o desmonte fala de desmontar e do que voltou
+    expect(journalEntry(event({ type: 'ACTION_STARTED', payload: { structureId: 'wooden-wall', dismantle: true, at, completesAt: 9 } }), withStructures)?.text).toBe('Começou: desmontar Parede de madeira');
+    const back = [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }];
+    expect(journalEntry(event({ payload: { structureId: 'wooden-wall', at, dismantled: 7, refunded: back, skillGain: 0 } }), withStructures)).toMatchObject({ tone: 'success', text: 'Desmontou Parede de madeira: +1 Madeira' });
+    expect(journalEntry(event({ payload: { structureId: 'wooden-wall', at, dismantled: 1, refunded: [], skillGain: 0 } }), withStructures)?.text).toBe('Desmontou Parede de madeira');
     const cancelled = event({ type: 'ACTION_CANCELLED', payload: { reason: 'TARGET_BLOCKED', refunded: [{ itemId: 'wood', quality: 'COMMON', quantity: 3 }] } });
     expect(journalEntry(cancelled, withStructures)?.text).toBe('Ação cancelada: o lugar deixou de servir · insumos devolvidos');
   });
@@ -171,6 +176,7 @@ describe('construção no diário (spec 011 FR-007)', () => {
   it('jobLabel: Construindo', () => {
     const job = { jobId: 'j', type: 'BUILD', resourceId: null, target: { q: 1, r: 0 }, completesAt: 1 };
     expect(jobLabel({ ...job, structureId: 'wooden-wall' }, withStructures)).toBe('Construindo Parede de madeira');
+    expect(jobLabel({ ...job, structureId: 'wooden-wall', dismantle: true }, withStructures)).toBe('Desmontando Parede de madeira');
     expect(jobLabel(job, withStructures)).toBe('Construindo');
   });
 });

@@ -74,7 +74,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     const character = await store.lockCharacter(job.characterId);
     if (!character || !character.isOnline) return cancelJob(store, job, now, 'OFFLINE');
     if (job.type === 'MOVE') {
-      const step = await completeStep(store, { job, now, rules: deps.walk });
+      const step = await completeStep(store, { job, character, now, rules: deps.walk });
       if (typeof step === 'number') rearmedAt = step;
       return typeof step === 'number' ? 'RESOLVED' : step;
     }
@@ -97,12 +97,16 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
  * job para o seguinte (devolve a nova hora); senão, conclui. Passo que sumiu ou deixou de ser passável para a
  * caminhada onde o personagem está.
  */
-async function completeStep(store: GameStore, input: { job: ActionJob; now: number; rules: ResolveJobDeps['walk'] }): Promise<ResolveOutcome | number> {
-  const { job, now, rules } = input;
+async function completeStep(store: GameStore, input: { job: ActionJob; character: CharacterRecord; now: number; rules: ResolveJobDeps['walk'] }): Promise<ResolveOutcome | number> {
+  const { job, character, now, rules } = input;
   const level = job.walk?.level ?? 0;
-  const tile = await store.lockTile(job.target, level);
+  // a parede pode ter sido erguida depois do plano, na face de saída daqui ou na de entrada de lá (spec 049 FR-001):
+  // no mesmo nível, os dois hexágonos vêm numa ida e volta só; subir ou descer no mesmo (q, r) não cruza face
+  const sameLevel = character.level === level;
+  const [tile, here] = sameLevel ? await store.lockTilePair(job.target, character.position, level) : [await store.lockTile(job.target, level), null];
   if (!tile) return cancelJob(store, job, now, 'TARGET_GONE');
-  if (rules && enterMs(rules, tile) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
+  const from = here ? { wallMask: here.wallMask ?? 0, q: character.position.q, r: character.position.r } : null;
+  if (rules && enterMs(rules, { ...tile, q: job.target.q, r: job.target.r }, from) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
   await store.moveCharacter(job.characterId, job.target, level);
   const at = { q: job.target.q, r: job.target.r, level };
   const [next, ...rest] = job.walk?.rest ?? [];

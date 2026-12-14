@@ -772,6 +772,10 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await build('castelo')).json()).toEqual({ error: 'UNKNOWN_STRUCTURE' });
     expect((await build('axe-post', { q: -1, r: 0 })).json()).toEqual({ error: 'UNBUILDABLE' });
     expect((await build('axe-post', { q: 0.5, r: 0 })).statusCode).toBe(400);
+    // spec 049 FR-002: desmontar é a mesma rota, com `dismantle` booleano; estrutura que não é modular não desmonta
+    const dismantle = (payload: Record<string, unknown>) => request(app, { method: 'POST', url: `/v1/characters/${characterId}/actions/build`, headers: { authorization: bearer }, payload: { structureId: 'axe-post', target: { q: 0, r: 1 }, ...payload } });
+    expect((await dismantle({ mask: 63, dismantle: 'sim' })).statusCode).toBe(400);
+    expect((await dismantle({ mask: 63, dismantle: true })).json()).toEqual({ error: 'UNBUILDABLE' });
     const ok = await build('axe-post');
     expect([ok.statusCode, ok.json()]).toEqual([202, { jobId: expect.any(String), completesAt: expect.any(Number) }]);
     expect(world.scheduler.scheduled).toHaveLength(1);

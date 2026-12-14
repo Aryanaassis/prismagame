@@ -83,7 +83,8 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   hexPath(ctx, c.x, c.y, size + 0.5);
   ctx.fillStyle = terrainFill(ctx, tile.terrain);
   ctx.fill();
-  if (tile.floorType && tile.floorMask && tile.floorMask < 63) {
+  // o piso inteiro também vem da camada de piso: o bioma de baixo continua o natural (spec 049 FR-003)
+  if (tile.floorType && tile.floorMask) {
     drawPartialFloor(ctx, c, size, tile.floorType, tile.floorMask);
   }
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);

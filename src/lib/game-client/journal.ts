@@ -126,6 +126,13 @@ function tradedText(trade: TradePayload, coins: unknown, catalog: Catalog | null
   return { tone: 'success', text: `Comprou ${item}: −${trade.gross + trade.fee} moedas (taxa ${trade.fee})${balance}` };
 }
 
+/** Desmonte concluído (spec 049 FR-002): o que voltou ao inventário, se voltou algo. */
+function dismantledText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> {
+  const back = Array.isArray(payload.refunded) ? (payload.refunded as Array<{ itemId: string; quantity: number }>) : [];
+  const items = back.map((r) => `+${r.quantity} ${itemName(r.itemId, catalog)}`).join(', ');
+  return { tone: 'success', text: `Desmontou ${structureName(payload.structureId, catalog)}${items ? `: ${items}` : ''}` };
+}
+
 function completedText(payload: GameEvent['payload'], catalog: Catalog | null): Pick<JournalEntry, 'tone' | 'text'> | null {
   if (isTrade(payload.trade)) return tradedText(payload.trade, payload.coins, catalog);
   // antes da chegada: a saída da masmorra também diz para onde (`to`)
@@ -135,6 +142,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
   if (typeof payload.portalId === 'string') return exploredText(payload, catalog);
   if (payload.prospect === true) return prospectedText(payload);
   if (typeof payload.terraform === 'string') return terraformedText(payload, catalog);
+  if (typeof payload.structureId === 'string' && typeof payload.dismantled === 'number') return dismantledText(payload, catalog);
   if (typeof payload.structureId === 'string') {
     const gain = gainText(payload.skillGain, structureOf(payload.structureId, catalog)?.skillId ?? null);
     return { tone: 'success', text: `Construiu ${structureName(payload.structureId, catalog)}${gain}` };
@@ -157,7 +165,7 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   if (payload.dungeon === 'leave') return 'Começou: sair da masmorra';
   if (typeof payload.terraform === 'string') return `Começou: ${(catalog?.terraforming?.find((t) => t.id === payload.terraform)?.name ?? payload.terraform).toLowerCase()}`;
   if (typeof payload.portalId === 'string') return `Começou: explorar ${portalName(String(payload.kind), catalog)}`;
-  if (typeof payload.structureId === 'string') return `Começou: construir ${structureName(payload.structureId, catalog)}`;
+  if (typeof payload.structureId === 'string') return `Começou: ${payload.dismantle === true ? 'desmontar' : 'construir'} ${structureName(payload.structureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
   const object = objectWithVerb(payload.objectId, catalog);
@@ -223,7 +231,10 @@ export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'MOVE') return `Viajando para ${coordText(job.destination ?? job.target)}${job.destination?.level === -1 ? ' (caverna)' : ''}`;
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
   if (job.type === 'EXPLORE') return job.portalKind ? `Explorando ${portalName(job.portalKind, catalog)}` : 'Explorando';
-  if (job.type === 'BUILD') return job.structureId ? `Construindo ${structureName(job.structureId, catalog)}` : 'Construindo';
+  if (job.type === 'BUILD') {
+    const verb = job.dismantle ? 'Desmontando' : 'Construindo';
+    return job.structureId ? `${verb} ${structureName(job.structureId, catalog)}` : verb;
+  }
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();
   const { item } = resourceInfo(job.resourceId, catalog);
   return item ? `Coletando ${item}` : 'Coletando';

@@ -48,6 +48,8 @@ export const buildBody = {
     structureId: ID,
     target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
     mask: { type: 'integer', minimum: 1, maximum: 63 },
+    /** Desmontar os bits de `mask` (spec 049 FR-002). */
+    dismantle: { type: 'boolean' },
   },
 } as const;
 

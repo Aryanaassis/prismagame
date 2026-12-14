@@ -55,6 +55,8 @@ export interface FaunaStepContext {
   readonly rng: Rng;
   walkable(coord: Axial): boolean;
   sanctuary(coord: Axial): boolean;
+  /** A face entre dois vizinhos está aberta (sem parede de nenhum lado, spec 049 FR-006); sem ela, todas estão. */
+  crossable?(from: Axial, to: Axial): boolean;
 }
 
 export const FAUNA_DEFAULTS = {
@@ -189,7 +191,7 @@ export function stepFaunaEntity(entity: FaunaEntity, spec: FaunaSpec, ctx: Fauna
   }
   if (now < entity.nextDecisionAt) return entity;
 
-  const valid = hexNeighbors(entity.coord).filter((n) => walkable(n) && !sanctuary(n));
+  const valid = hexNeighbors(entity.coord).filter((n) => walkable(n) && !sanctuary(n) && (ctx.crossable?.(entity.coord, n) ?? true));
   if (valid.length === 0) return idlePause(entity, rng, now);
 
   const reacted = tryElusive(entity, spec, valid, ctx) ?? tryAggro(entity, spec, valid, ctx);

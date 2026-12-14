@@ -30,4 +30,19 @@ describe('HexShapePicker (spec 045)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Setor N' }));
     expect(onChange).toHaveBeenCalledWith(SHAPE_PRESETS.HALF | 0b010000);
   });
+
+  it('desmonta só o que já está construído no formato escolhido (spec 049 FR-002)', () => {
+    const onDismantle = jest.fn();
+    render(<HexShapePicker kind="wall" mask={SHAPE_PRESETS.FULL} currentMask={SHAPE_PRESETS.HALF} onChange={jest.fn()} onConfirm={jest.fn()} onDismantle={onDismantle} />);
+    const button = screen.getByRole('button', { name: 'Desmontar 3 faces' });
+    fireEvent.click(button);
+    expect(onDismantle).toHaveBeenCalledWith(SHAPE_PRESETS.HALF);
+  });
+
+  it('sem nada construído no formato, Desmontar fica desabilitado; sem onDismantle, nem aparece', () => {
+    const { rerender } = render(<HexShapePicker kind="floor" mask={0b111000} currentMask={0b000111} onChange={jest.fn()} onConfirm={jest.fn()} onDismantle={jest.fn()} />);
+    expect(screen.getByRole('button', { name: /^Desmontar/ })).toBeDisabled();
+    rerender(<HexShapePicker kind="floor" mask={0b111000} currentMask={0b000111} onChange={jest.fn()} onConfirm={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Desmontar/ })).toBeNull();
+  });
 });

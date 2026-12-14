@@ -112,6 +112,11 @@ export class MemoryGameStore implements GameStore {
     return this.tileAt(coord, level);
   }
 
+  async lockTilePair(a: Axial, b: Axial, level: Level): Promise<[TileState | null, TileState | null]> {
+    this.beforeCall('lockTilePair');
+    return [this.tileAt(a, level), this.tileAt(b, level)];
+  }
+
   private tileAt(coord: Axial, level: Level): TileState | null {
     const tile = resolveTile(this.state, coord, level);
     if (!tile) return null;
