@@ -17,7 +17,7 @@ import type { CharacterSkill } from '../../domain/skills';
 import type { AuditEntry } from '../../application/admin-ports';
 import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
-import type { Axial } from '../../domain/hex';
+import { hexesInRadius, type Axial } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
@@ -38,7 +38,14 @@ const MS = 'to_timestamp($MS::double precision / 1000)';
 const ms = (placeholder: string) => MS.replace('$MS', placeholder);
 
 export class PgGameStore implements GameStore {
-  constructor(private readonly tx: SqlTx) {}
+  /**
+   * O atlas planetário completa o que não está em `hex_tiles`: com o mundo planetário (spec 048) os hexes não cabem na
+   * tabela, e o terreno vem do mesmo gerador determinístico que o caminho de memória usa (`tileFallback`).
+   */
+  constructor(
+    private readonly tx: SqlTx,
+    private readonly atlas?: { sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null } | null },
+  ) {}
 
   async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
     // A trava na linha do jogador serializa criações concorrentes da mesma conta: sem ela, duas transações contariam
@@ -140,7 +147,12 @@ export class PgGameStore implements GameStore {
       [coord.q, coord.r, level],
     );
     const row = rows[0];
-    if (!row) return null;
+    if (!row) {
+      // Mundo planetário (spec 048): fora de `hex_tiles` o hex existe no atlas, e é ele que diz terreno e obstáculo.
+      const tile = this.atlas?.sampleTile(coord, level);
+      if (!tile) return null;
+      return { coord: { q: coord.q, r: coord.r }, terrain: tile.terrain, object: tile.object ?? null, resources: {}, sanctuary: false };
+    }
     const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
     return {
       coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources,
@@ -159,11 +171,24 @@ export class PgGameStore implements GameStore {
           AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
       [center.q, center.r, radius, [...levels]],
     );
-    return rows.map((r) => ({
+    const stored = rows.map((r) => ({
       q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id,
       ...(r.floor_mask ? { floorType: r.floor_type, floorMask: r.floor_mask } : {}),
       ...(r.wall_mask ? { wallType: r.wall_type, wallMask: r.wall_mask } : {}),
     }));
+    // Sem mundo na tabela (planetário, spec 048), o terreno vem do atlas — o mesmo que o caminho de memória amostra.
+    return stored.length > 0 || !this.atlas ? stored : this.sampledArea(center, radius, levels);
+  }
+
+  private sampledArea(center: Axial, radius: number, levels: readonly Level[]): AreaTile[] {
+    const out: AreaTile[] = [];
+    for (const level of levels) {
+      for (const coord of hexesInRadius(center, radius)) {
+        const tile = this.atlas?.sampleTile(coord, level);
+        if (tile) out.push({ q: coord.q, r: coord.r, level, terrain: tile.terrain, object: tile.object ?? null });
+      }
+    }
+    return out;
   }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {

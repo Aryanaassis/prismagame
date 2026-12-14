@@ -319,15 +319,60 @@
       "weightGrams": 3600,
       "armorValue": 140
     },
-    { "id": "grimoire-frag-forest", "name": "Fragmento do Grimório das Matas", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "grimoire-frag-water", "name": "Fragmento do Grimório das Águas", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "grimoire-frag-mountain", "name": "Fragmento do Grimório da Serra", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "grimoire-frag-fire", "name": "Fragmento do Grimório do Fogo", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "grimoire-frag-frost", "name": "Fragmento do Grimório do Gelo", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "grimoire-frag-depths", "name": "Fragmento do Grimório das Profundezas", "type": "RESOURCE", "weightGrams": 80 },
-    { "id": "siphon-elixir", "name": "Elixir de Sifão", "type": "CONSUMABLE", "weightGrams": 150 },
-    { "id": "amber-chalice", "name": "Cálice de Âmbar", "type": "CONSUMABLE", "weightGrams": 200 },
-    { "id": "preservation-seal", "name": "Selo de Preservação", "type": "CONSUMABLE", "weightGrams": 120 }
+    {
+      "id": "grimoire-frag-forest",
+      "name": "Fragmento do Grimório das Matas",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "grimoire-frag-water",
+      "name": "Fragmento do Grimório das Águas",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "grimoire-frag-mountain",
+      "name": "Fragmento do Grimório da Serra",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "grimoire-frag-fire",
+      "name": "Fragmento do Grimório do Fogo",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "grimoire-frag-frost",
+      "name": "Fragmento do Grimório do Gelo",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "grimoire-frag-depths",
+      "name": "Fragmento do Grimório das Profundezas",
+      "type": "RESOURCE",
+      "weightGrams": 80
+    },
+    {
+      "id": "siphon-elixir",
+      "name": "Elixir de Sifão",
+      "type": "CONSUMABLE",
+      "weightGrams": 150
+    },
+    {
+      "id": "amber-chalice",
+      "name": "Cálice de Âmbar",
+      "type": "CONSUMABLE",
+      "weightGrams": 200
+    },
+    {
+      "id": "preservation-seal",
+      "name": "Selo de Preservação",
+      "type": "CONSUMABLE",
+      "weightGrams": 120
+    }
   ],
   "resources": [
     {
@@ -624,7 +669,11 @@
     {
       "id": "wild-boar",
       "name": "Javali Selvagem",
-      "biomes": ["FOREST", "PLAINS", "STEPPE"],
+      "biomes": [
+        "FOREST",
+        "PLAINS",
+        "STEPPE"
+      ],
       "tier": 1,
       "behavior": "NEUTRAL",
       "role": "PREY",
@@ -638,8 +687,16 @@
       "armor": 0,
       "huntTimeMs": 12000,
       "loot": [
-        { "itemId": "boar-hide", "chance": 1, "quantity": 1 },
-        { "itemId": "raw-meat", "chance": 0.5, "quantity": 2 }
+        {
+          "itemId": "boar-hide",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "raw-meat",
+          "chance": 0.5,
+          "quantity": 2
+        }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -647,7 +704,11 @@
     {
       "id": "wild-hyena",
       "name": "Hiena das Estepes",
-      "biomes": ["PLAINS", "HILLS", "STEPPE"],
+      "biomes": [
+        "PLAINS",
+        "HILLS",
+        "STEPPE"
+      ],
       "tier": 1,
       "behavior": "AGGRESSIVE",
       "role": "SKIRMISHER",
@@ -661,8 +722,16 @@
       "armor": 5,
       "huntTimeMs": 11000,
       "loot": [
-        { "itemId": "coarse-hide", "chance": 0.9, "quantity": 1 },
-        { "itemId": "bone-shards", "chance": 0.5, "quantity": 1 }
+        {
+          "itemId": "coarse-hide",
+          "chance": 0.9,
+          "quantity": 1
+        },
+        {
+          "itemId": "bone-shards",
+          "chance": 0.5,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -670,7 +739,11 @@
     {
       "id": "wild-swarm",
       "name": "Enxame Silvestre",
-      "biomes": ["PLAINS", "FOREST", "SAVANNA"],
+      "biomes": [
+        "PLAINS",
+        "FOREST",
+        "SAVANNA"
+      ],
       "tier": 1,
       "behavior": "DEFENSIVE",
       "role": "PREY",
@@ -684,7 +757,11 @@
       "armor": 0,
       "huntTimeMs": 10000,
       "loot": [
-        { "itemId": "honey", "chance": 1, "quantity": 1 }
+        {
+          "itemId": "honey",
+          "chance": 1,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -692,7 +769,10 @@
     {
       "id": "wolf-pup",
       "name": "Filhote de Lobo",
-      "biomes": ["FOREST", "TAIGA"],
+      "biomes": [
+        "FOREST",
+        "TAIGA"
+      ],
       "tier": 2,
       "behavior": "DEFENSIVE",
       "role": "SKIRMISHER",
@@ -706,7 +786,11 @@
       "armor": 20,
       "huntTimeMs": 15000,
       "loot": [
-        { "itemId": "wolf-pelt", "chance": 1, "quantity": 1 }
+        {
+          "itemId": "wolf-pelt",
+          "chance": 1,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -714,7 +798,11 @@
     {
       "id": "forest-wolf",
       "name": "Lobo da Floresta",
-      "biomes": ["FOREST", "TAIGA", "JUNGLE"],
+      "biomes": [
+        "FOREST",
+        "TAIGA",
+        "JUNGLE"
+      ],
       "tier": 2,
       "behavior": "AGGRESSIVE",
       "role": "SKIRMISHER",
@@ -728,8 +816,16 @@
       "armor": 25,
       "huntTimeMs": 15000,
       "loot": [
-        { "itemId": "wolf-pelt", "chance": 0.85, "quantity": 1 },
-        { "itemId": "wolf-fang", "chance": 0.7, "quantity": 1 }
+        {
+          "itemId": "wolf-pelt",
+          "chance": 0.85,
+          "quantity": 1
+        },
+        {
+          "itemId": "wolf-fang",
+          "chance": 0.7,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -737,7 +833,11 @@
     {
       "id": "forest-wisp",
       "name": "Eco Silvestre",
-      "biomes": ["FOREST", "BAMBOO_FOREST", "CLOUD_FOREST"],
+      "biomes": [
+        "FOREST",
+        "BAMBOO_FOREST",
+        "CLOUD_FOREST"
+      ],
       "tier": 2,
       "behavior": "ELUSIVE",
       "role": "PREY",
@@ -751,8 +851,16 @@
       "armor": 10,
       "huntTimeMs": 13000,
       "loot": [
-        { "itemId": "arcane-ash", "chance": 1, "quantity": 1 },
-        { "itemId": "grimoire-frag-forest", "chance": 0.75, "quantity": 1 }
+        {
+          "itemId": "arcane-ash",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "grimoire-frag-forest",
+          "chance": 0.75,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -760,7 +868,13 @@
     {
       "id": "cave-bat",
       "name": "Morcego da Caverna",
-      "biomes": ["CAVE_STONE", "CAVE_ICE", "CAVE_CRYSTAL", "CAVE_FUNGUS", "DUNGEON"],
+      "biomes": [
+        "CAVE_STONE",
+        "CAVE_ICE",
+        "CAVE_CRYSTAL",
+        "CAVE_FUNGUS",
+        "DUNGEON"
+      ],
       "tier": 1,
       "behavior": "ELUSIVE",
       "role": "PREY",
@@ -774,7 +888,11 @@
       "armor": 0,
       "huntTimeMs": 10000,
       "loot": [
-        { "itemId": "raw-meat", "chance": 1, "quantity": 1 }
+        {
+          "itemId": "raw-meat",
+          "chance": 1,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.5,
       "gainAmount": 1
@@ -782,7 +900,11 @@
     {
       "id": "cave-spider",
       "name": "Aranha da Caverna",
-      "biomes": ["CAVE_STONE", "CAVE_FUNGUS", "DUNGEON"],
+      "biomes": [
+        "CAVE_STONE",
+        "CAVE_FUNGUS",
+        "DUNGEON"
+      ],
       "tier": 2,
       "behavior": "TERRITORIAL",
       "role": "SKIRMISHER",
@@ -796,7 +918,11 @@
       "armor": 10,
       "huntTimeMs": 14000,
       "loot": [
-        { "itemId": "spider-silk", "chance": 1, "quantity": 2 }
+        {
+          "itemId": "spider-silk",
+          "chance": 1,
+          "quantity": 2
+        }
       ],
       "gainChance": 0.6,
       "gainAmount": 1
@@ -804,7 +930,11 @@
     {
       "id": "grizzly-bear",
       "name": "Urso Pardo",
-      "biomes": ["FOREST", "TAIGA", "REDWOOD_FOREST"],
+      "biomes": [
+        "FOREST",
+        "TAIGA",
+        "REDWOOD_FOREST"
+      ],
       "tier": 3,
       "behavior": "TERRITORIAL",
       "role": "BRUTE",
@@ -818,8 +948,16 @@
       "armor": 40,
       "huntTimeMs": 18000,
       "loot": [
-        { "itemId": "bear-claw", "chance": 0.9, "quantity": 1 },
-        { "itemId": "raw-meat", "chance": 0.8, "quantity": 2 }
+        {
+          "itemId": "bear-claw",
+          "chance": 0.9,
+          "quantity": 1
+        },
+        {
+          "itemId": "raw-meat",
+          "chance": 0.8,
+          "quantity": 2
+        }
       ],
       "gainChance": 0.65,
       "gainAmount": 1
@@ -827,7 +965,13 @@
     {
       "id": "abyssal-stalker",
       "name": "Sombra das Profundezas",
-      "biomes": ["CAVE_STONE", "CAVE_ICE", "CAVE_CRYSTAL", "CAVE_FUNGUS", "DUNGEON"],
+      "biomes": [
+        "CAVE_STONE",
+        "CAVE_ICE",
+        "CAVE_CRYSTAL",
+        "CAVE_FUNGUS",
+        "DUNGEON"
+      ],
       "tier": 3,
       "behavior": "TERRITORIAL",
       "role": "SKIRMISHER",
@@ -841,8 +985,16 @@
       "armor": 30,
       "huntTimeMs": 17000,
       "loot": [
-        { "itemId": "arcane-ash", "chance": 0.9, "quantity": 1 },
-        { "itemId": "grimoire-frag-depths", "chance": 0.8, "quantity": 1 }
+        {
+          "itemId": "arcane-ash",
+          "chance": 0.9,
+          "quantity": 1
+        },
+        {
+          "itemId": "grimoire-frag-depths",
+          "chance": 0.8,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.65,
       "gainAmount": 1
@@ -850,7 +1002,12 @@
     {
       "id": "rock-golem",
       "name": "Construto de Rocha",
-      "biomes": ["MOUNTAIN", "CANYON", "BADLANDS", "HILLS"],
+      "biomes": [
+        "MOUNTAIN",
+        "CANYON",
+        "BADLANDS",
+        "HILLS"
+      ],
       "tier": 4,
       "behavior": "TERRITORIAL",
       "role": "BRUTE",
@@ -864,9 +1021,21 @@
       "armor": 65,
       "huntTimeMs": 20000,
       "loot": [
-        { "itemId": "golem-fragment", "chance": 1, "quantity": 1 },
-        { "itemId": "stone", "chance": 0.8, "quantity": 3 },
-        { "itemId": "grimoire-frag-mountain", "chance": 0.85, "quantity": 1 }
+        {
+          "itemId": "golem-fragment",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "stone",
+          "chance": 0.8,
+          "quantity": 3
+        },
+        {
+          "itemId": "grimoire-frag-mountain",
+          "chance": 0.85,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.7,
       "gainAmount": 1
@@ -874,7 +1043,11 @@
     {
       "id": "mountain-cougar",
       "name": "Puma da Serra",
-      "biomes": ["MOUNTAIN", "HILLS", "BADLANDS"],
+      "biomes": [
+        "MOUNTAIN",
+        "HILLS",
+        "BADLANDS"
+      ],
       "tier": 4,
       "behavior": "AGGRESSIVE",
       "role": "BRUTE",
@@ -888,8 +1061,16 @@
       "armor": 55,
       "huntTimeMs": 21000,
       "loot": [
-        { "itemId": "cougar-pelt", "chance": 0.95, "quantity": 1 },
-        { "itemId": "bone-shards", "chance": 0.6, "quantity": 2 }
+        {
+          "itemId": "cougar-pelt",
+          "chance": 0.95,
+          "quantity": 1
+        },
+        {
+          "itemId": "bone-shards",
+          "chance": 0.6,
+          "quantity": 2
+        }
       ],
       "gainChance": 0.7,
       "gainAmount": 1
@@ -897,7 +1078,10 @@
     {
       "id": "swamp-basilisk",
       "name": "Basilisco do Pântano",
-      "biomes": ["SWAMP", "MANGROVE"],
+      "biomes": [
+        "SWAMP",
+        "MANGROVE"
+      ],
       "tier": 5,
       "behavior": "TERRITORIAL",
       "role": "ELITE",
@@ -911,8 +1095,16 @@
       "armor": 55,
       "huntTimeMs": 22000,
       "loot": [
-        { "itemId": "basilisk-hide", "chance": 1, "quantity": 1 },
-        { "itemId": "grimoire-frag-water", "chance": 0.9, "quantity": 1 }
+        {
+          "itemId": "basilisk-hide",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "grimoire-frag-water",
+          "chance": 0.9,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.75,
       "gainAmount": 2
@@ -920,7 +1112,11 @@
     {
       "id": "dune-scorpion",
       "name": "Escorpião das Dunas",
-      "biomes": ["DESERT", "MESA", "SHRUBLAND"],
+      "biomes": [
+        "DESERT",
+        "MESA",
+        "SHRUBLAND"
+      ],
       "tier": 5,
       "behavior": "AGGRESSIVE",
       "role": "SKIRMISHER",
@@ -934,8 +1130,16 @@
       "armor": 60,
       "huntTimeMs": 19000,
       "loot": [
-        { "itemId": "chitin-plate", "chance": 1, "quantity": 2 },
-        { "itemId": "grimoire-frag-fire", "chance": 0.85, "quantity": 1 }
+        {
+          "itemId": "chitin-plate",
+          "chance": 1,
+          "quantity": 2
+        },
+        {
+          "itemId": "grimoire-frag-fire",
+          "chance": 0.85,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.75,
       "gainAmount": 1
@@ -943,7 +1147,11 @@
     {
       "id": "frost-wolf",
       "name": "Lobo Glacial",
-      "biomes": ["TUNDRA", "GLACIER", "TAIGA"],
+      "biomes": [
+        "TUNDRA",
+        "GLACIER",
+        "TAIGA"
+      ],
       "tier": 6,
       "behavior": "AGGRESSIVE",
       "role": "ELITE",
@@ -957,9 +1165,21 @@
       "armor": 60,
       "huntTimeMs": 24000,
       "loot": [
-        { "itemId": "frost-wolf-pelt", "chance": 1, "quantity": 1 },
-        { "itemId": "wolf-fang", "chance": 0.85, "quantity": 2 },
-        { "itemId": "grimoire-frag-frost", "chance": 0.9, "quantity": 1 }
+        {
+          "itemId": "frost-wolf-pelt",
+          "chance": 1,
+          "quantity": 1
+        },
+        {
+          "itemId": "wolf-fang",
+          "chance": 0.85,
+          "quantity": 2
+        },
+        {
+          "itemId": "grimoire-frag-frost",
+          "chance": 0.9,
+          "quantity": 1
+        }
       ],
       "gainChance": 0.8,
       "gainAmount": 2
@@ -1288,7 +1508,7 @@
       "id": "DUNGEON",
       "name": "Masmorra",
       "traversal": "LAND",
-      "moveCost": 1.0,
+      "moveCost": 1,
       "layer": "DUNGEON"
     }
   ],
@@ -2129,9 +2349,21 @@
             "price": 300,
             "stock": 1
           },
-          { "itemId": "siphon-elixir", "price": 45, "stock": 10 },
-          { "itemId": "amber-chalice", "price": 120, "stock": 5 },
-          { "itemId": "preservation-seal", "price": 180, "stock": 5 }
+          {
+            "itemId": "siphon-elixir",
+            "price": 45,
+            "stock": 10
+          },
+          {
+            "itemId": "amber-chalice",
+            "price": 120,
+            "stock": 5
+          },
+          {
+            "itemId": "preservation-seal",
+            "price": 180,
+            "stock": 5
+          }
         ]
       },
       {
@@ -2154,6 +2386,30 @@
           {
             "itemId": "sea-salt",
             "price": 18
+          },
+          {
+            "itemId": "grimoire-frag-forest",
+            "price": 40
+          },
+          {
+            "itemId": "grimoire-frag-water",
+            "price": 40
+          },
+          {
+            "itemId": "grimoire-frag-mountain",
+            "price": 40
+          },
+          {
+            "itemId": "grimoire-frag-fire",
+            "price": 45
+          },
+          {
+            "itemId": "grimoire-frag-frost",
+            "price": 45
+          },
+          {
+            "itemId": "grimoire-frag-depths",
+            "price": 50
           }
         ],
         "sells": [
@@ -2176,23 +2432,170 @@
       }
     ],
     "commodities": [
-      { "id": "iron-ore", "name": "Minério de Ferro", "category": "WEAPONS", "originBiomes": ["MOUNTAIN", "HILLS", "CANYON"], "basePrice": 22, "rarity": 0.45 },
-      { "id": "hardwood", "name": "Madeira de Lei", "category": "TOOLS", "originBiomes": ["FOREST", "JUNGLE", "TAIGA"], "basePrice": 14, "rarity": 0.65 },
-      { "id": "obsidian-shard", "name": "Lasca de Obsidiana", "category": "WEAPONS", "originBiomes": ["VOLCANIC", "BASALT_PLAINS", "MOORLAND"], "basePrice": 30, "rarity": 0.25 },
-      { "id": "fine-flint", "name": "Sílex Fino", "category": "TOOLS", "originBiomes": ["STEPPE", "PLAINS", "MESA"], "basePrice": 12, "rarity": 0.7 },
-      { "id": "thick-hide", "name": "Couro Grosso", "category": "ARMOR", "originBiomes": ["TUNDRA", "TAIGA"], "basePrice": 18, "rarity": 0.5 },
-      { "id": "fine-silk", "name": "Seda Fina", "category": "ARMOR", "originBiomes": ["FOREST", "SWAMP", "MANGROVE"], "basePrice": 25, "rarity": 0.4 },
-      { "id": "highland-wool", "name": "Lã das Colinas", "category": "ARMOR", "originBiomes": ["HILLS", "SAVANNA"], "basePrice": 15, "rarity": 0.6 },
-      { "id": "swamp-amber", "name": "Âmbar do Pântano", "category": "POTIONS", "originBiomes": ["SWAMP", "MANGROVE", "CLOUD_FOREST"], "basePrice": 24, "rarity": 0.35 },
-      { "id": "frost-herb", "name": "Erva Glacial", "category": "POTIONS", "originBiomes": ["GLACIER", "TUNDRA"], "basePrice": 20, "rarity": 0.4 },
-      { "id": "desert-resin", "name": "Resina do Deserto", "category": "POTIONS", "originBiomes": ["DESERT", "SHRUBLAND", "BADLANDS"], "basePrice": 22, "rarity": 0.4 },
-      { "id": "sea-salt", "name": "Sal Marinho", "category": "FOOD", "originBiomes": ["ARCHIPELAGO", "RIVER", "MANGROVE"], "basePrice": 10, "rarity": 0.7 },
-      { "id": "spices", "name": "Especiarias", "category": "FOOD", "originBiomes": ["DESERT", "SAVANNA", "JUNGLE"], "basePrice": 26, "rarity": 0.35 }
+      {
+        "id": "iron-ore",
+        "name": "Minério de Ferro",
+        "category": "WEAPONS",
+        "originBiomes": [
+          "MOUNTAIN",
+          "HILLS",
+          "CANYON"
+        ],
+        "basePrice": 22,
+        "rarity": 0.45
+      },
+      {
+        "id": "hardwood",
+        "name": "Madeira de Lei",
+        "category": "TOOLS",
+        "originBiomes": [
+          "FOREST",
+          "JUNGLE",
+          "TAIGA"
+        ],
+        "basePrice": 14,
+        "rarity": 0.65
+      },
+      {
+        "id": "obsidian-shard",
+        "name": "Lasca de Obsidiana",
+        "category": "WEAPONS",
+        "originBiomes": [
+          "VOLCANIC",
+          "BASALT_PLAINS",
+          "MOORLAND"
+        ],
+        "basePrice": 30,
+        "rarity": 0.25
+      },
+      {
+        "id": "fine-flint",
+        "name": "Sílex Fino",
+        "category": "TOOLS",
+        "originBiomes": [
+          "STEPPE",
+          "PLAINS",
+          "MESA"
+        ],
+        "basePrice": 12,
+        "rarity": 0.7
+      },
+      {
+        "id": "thick-hide",
+        "name": "Couro Grosso",
+        "category": "ARMOR",
+        "originBiomes": [
+          "TUNDRA",
+          "TAIGA"
+        ],
+        "basePrice": 18,
+        "rarity": 0.5
+      },
+      {
+        "id": "fine-silk",
+        "name": "Seda Fina",
+        "category": "ARMOR",
+        "originBiomes": [
+          "FOREST",
+          "SWAMP",
+          "MANGROVE"
+        ],
+        "basePrice": 25,
+        "rarity": 0.4
+      },
+      {
+        "id": "highland-wool",
+        "name": "Lã das Colinas",
+        "category": "ARMOR",
+        "originBiomes": [
+          "HILLS",
+          "SAVANNA"
+        ],
+        "basePrice": 15,
+        "rarity": 0.6
+      },
+      {
+        "id": "swamp-amber",
+        "name": "Âmbar do Pântano",
+        "category": "POTIONS",
+        "originBiomes": [
+          "SWAMP",
+          "MANGROVE",
+          "CLOUD_FOREST"
+        ],
+        "basePrice": 24,
+        "rarity": 0.35
+      },
+      {
+        "id": "frost-herb",
+        "name": "Erva Glacial",
+        "category": "POTIONS",
+        "originBiomes": [
+          "GLACIER",
+          "TUNDRA"
+        ],
+        "basePrice": 20,
+        "rarity": 0.4
+      },
+      {
+        "id": "desert-resin",
+        "name": "Resina do Deserto",
+        "category": "POTIONS",
+        "originBiomes": [
+          "DESERT",
+          "SHRUBLAND",
+          "BADLANDS"
+        ],
+        "basePrice": 22,
+        "rarity": 0.4
+      },
+      {
+        "id": "sea-salt",
+        "name": "Sal Marinho",
+        "category": "FOOD",
+        "originBiomes": [
+          "ARCHIPELAGO",
+          "RIVER",
+          "MANGROVE"
+        ],
+        "basePrice": 10,
+        "rarity": 0.7
+      },
+      {
+        "id": "spices",
+        "name": "Especiarias",
+        "category": "FOOD",
+        "originBiomes": [
+          "DESERT",
+          "SAVANNA",
+          "JUNGLE"
+        ],
+        "basePrice": 26,
+        "rarity": 0.35
+      }
     ]
   },
   "transports": [
-    { "id": "pack-mule", "name": "Mula de Carga", "kind": "MOUNT", "speedFactor": 0.9, "carryBonusGrams": 50000 },
-    { "id": "riding-horse", "name": "Cavalo de Montaria", "kind": "MOUNT", "speedFactor": 0.6, "carryBonusGrams": 20000 },
-    { "id": "wooden-cart", "name": "Carroça de Madeira", "kind": "VEHICLE", "speedFactor": 0.85, "carryBonusGrams": 120000 }
+    {
+      "id": "pack-mule",
+      "name": "Mula de Carga",
+      "kind": "MOUNT",
+      "speedFactor": 0.9,
+      "carryBonusGrams": 50000
+    },
+    {
+      "id": "riding-horse",
+      "name": "Cavalo de Montaria",
+      "kind": "MOUNT",
+      "speedFactor": 0.6,
+      "carryBonusGrams": 20000
+    },
+    {
+      "id": "wooden-cart",
+      "name": "Carroça de Madeira",
+      "kind": "VEHICLE",
+      "speedFactor": 0.85,
+      "carryBonusGrams": 120000
+    }
   ]
 }

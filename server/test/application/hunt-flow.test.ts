@@ -9,12 +9,14 @@ import { viewCharacter } from '../../src/application/queries';
 import type { CreatureContent } from '../../src/domain/game-content';
 import { fixedRng } from '../../src/domain/random';
 import { BOAR, buildWorld, characterSeed } from '../support/world';
+import { createMemoryMagicStore } from '../../src/adapters/memory/memory-magic';
 
 const ITEMS = {
   'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' as const },
   'leather-jerkin': { weightGrams: 3000, armorValue: 60 },
   'boar-hide': { weightGrams: 800 },
   'raw-meat': { weightGrams: 500 },
+  'grimoire-frag-forest': { weightGrams: 50 },
 };
 const COMBAT = { attackSkillId: 'combat', defenseSkillId: 'defense' };
 const START = { playerId: 'player-of-c1', characterId: 'c1', creatureId: 'wild-boar' };
@@ -283,5 +285,40 @@ describe('Caça por área (spec 013)', () => {
     const w = world([...ring({ q: 0, r: 0 }, 5, 'FOREST'), ...ring({ q: 0, r: 0 }, 5, 'CAVE_STONE', -1)], { level: -1 });
     expect(await ids(w)).toEqual(['cave-bat']);
     expect(await startHunt(w.deps, { ...START, creatureId: 'cave-bat' })).toMatchObject({ ok: true });
+  });
+});
+
+describe('Caçada com magia (DEC-115, opções B+D)', () => {
+  /** Caçador que aprendeu Raízes Enredantes (custo vital 10 na skill 0) e carrega um fragmento das Matas. */
+  async function withSpell(fragment: string, creature: CreatureContent = BOAR) {
+    const w = hunt({ inventory: { 'stone-spear': 1, [fragment]: 2 } }, [0.1], creature);
+    const magic = createMemoryMagicStore();
+    await magic.unlockSpells('c1', ['thorn-bind'], w.clock.now());
+    return { ...w, deps: { ...w.deps, magic } };
+  }
+
+  it('o custo vital entra no retrato do caçador e não é devolvido ao fim da caçada', async () => {
+    const w = await withSpell('grimoire-frag-forest', { ...BOAR, damage: 0 });
+    expect(await startHunt(w.deps, { ...START, spellId: 'thorn-bind' })).toMatchObject({ ok: true });
+    expect(w.uow.snapshot().jobs['job-1']?.hunt?.hunter.health).toBe(90);
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(90);
+
+    w.clock.advance(12_000);
+    await resolveJob(w.deps, 'job-1');
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(90);
+  });
+
+  it('consome o fragmento na qualidade que o caçador tem, não só a Comum', async () => {
+    const w = await withSpell('grimoire-frag-forest#EXCELLENT');
+    expect(await startHunt(w.deps, { ...START, spellId: 'thorn-bind' })).toMatchObject({ ok: true });
+    expect(held(w, 'grimoire-frag-forest')).toBe(1);
+  });
+
+  it('sem fragmento, a magia é recusada e nada é cobrado', async () => {
+    const w = hunt();
+    const magic = createMemoryMagicStore();
+    await magic.unlockSpells('c1', ['thorn-bind'], w.clock.now());
+    expect(await startHunt({ ...w.deps, magic }, { ...START, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(100);
   });
 });

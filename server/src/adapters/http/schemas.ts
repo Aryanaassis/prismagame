@@ -62,7 +62,7 @@ export const huntBody = {
   type: 'object',
   additionalProperties: false,
   required: ['creatureId'],
-  properties: { creatureId: ID },
+  properties: { creatureId: ID, spellId: ID },
 } as const;
 
 export const moveBody = {

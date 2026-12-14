@@ -55,6 +55,22 @@ export interface MitigationDefinition {
 export const SPELL_SKILL_PREFIX = 'spell:';
 export const spellSkillId = (spellId: string): string => `${SPELL_SKILL_PREFIX}${spellId}`;
 
+/**
+ * Fragmento de grimório que a magia consome ao ser conjurada (DEC-115, opção D).
+ * Magia de grimório consome o fragmento daquele bioma; magia de tomo consome o fragmento
+ * do primeiro grimório que o compõe; as supremas consomem o fragmento das profundezas.
+ */
+export function spellFragmentId(spellId: string): string | null {
+  for (const g of GRIMOIRES) if (g.spellIds.includes(spellId)) return g.fragmentItemId;
+  for (const t of TOMES) {
+    if (!t.spellIds.includes(spellId)) continue;
+    const first = grimoireById(t.requiredGrimoires[0] ?? '');
+    return first ? first.fragmentItemId : null;
+  }
+  if (SUPREME_SPELL_IDS.includes(spellId)) return 'grimoire-frag-depths';
+  return null;
+}
+
 export const GRIMOIRES: readonly GrimoireDefinition[] = [
   { id: 'grimoire-forest', name: 'Grimório das Matas', biomes: ['FOREST', 'BAMBOO_FOREST', 'REDWOOD_FOREST', 'JUNGLE'], fragmentItemId: 'grimoire-frag-forest', fragmentsRequired: 3, spellIds: ['thorn-bind', 'sap-mend'] },
   { id: 'grimoire-water', name: 'Grimório das Águas e Brumas', biomes: ['SWAMP', 'MANGROVE', 'CLOUD_FOREST', 'RIVER', 'LAKE'], fragmentItemId: 'grimoire-frag-water', fragmentsRequired: 3, spellIds: ['mire-miasma', 'mist-veil'] },

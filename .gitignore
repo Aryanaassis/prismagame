@@ -61,3 +61,6 @@ jest-output.txt
 jest-results.json
 jest-crafting.json
 *.bak
+
+# PostgreSQL portátil de medição (binários + cluster local), nunca versionado
+.pgportable/

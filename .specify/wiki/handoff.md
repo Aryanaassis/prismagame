@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-10, depois das specs 022, 019, 023, II-5 (dívida declarada), 026 (lagos) e 027 (transporte).
+> **Atualizado em:** 2026-12-14, depois das specs 028 a 048 e da auditoria que corrigiu a magia na caçada (DEC-115).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,11 +63,13 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - `e2e028f`: mundo por placas tectônicas, spec 025;
-  - `267e699`: primeira versão deste handoff.
-- **Portões atuais (2026-12-10):**
-  - suíte do servidor: 1.084+ testes verdes (com PostgreSQL 16.6 nativo), cobertura ≥ 99% linhas / ≥ 93% ramos;
-  - suíte do cliente: 522/522 testes verdes, `next build` verde com checagem de tipos ativa;
+  - o commit deste handoff: magia na caçada (DEC-115), scripts de carga e medição, auditoria;
+  - `b889bd0`: nascimento validado no mundo planetário (DEC-114);
+  - `7b2fbdd`/`cf93169`: mundo planetário, 1 m/hex com proporções ×400 (spec 048, DEC-113).
+- **Portões atuais (2026-12-14):**
+  - suíte do servidor: 1.112 testes verdes, 69 pulados (os de PostgreSQL real, sem `DATABASE_URL` de teste); tsc 0 erros;
+  - suíte do cliente: 544/544 testes verdes, tsc 0 erros;
+  - **atenção:** os 69 testes de PostgreSQL real não rodam desde a Fase III; rode-os com o PG portátil antes do Portão III;
   - Gauntlet: PASS (0 regressões);
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
@@ -102,6 +104,9 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [043 Biomas Reais da Terra](../specs/043-biomas-reais-terra/spec.md) | ✅ concluída (DEC-106: 10 biomas fantásticos substituídos por biomas reais da Terra em `alpha.json`, paleta WCAG e texturas do Canvas) |
 | [044 Mapa Rasterizado + LoD 3 px](../specs/044-mapa-rasterizado-lod/spec.md) | ✅ concluída (DEC-107: pirâmide PNG `z=0..3` estilo Dynmap/Pl3xmap com relevo, zoom infinito com troca em 3 px/hex e camada clicável no Canvas) |
 | [045 Construção Modular](../specs/045-construcao-modular/spec.md) | ✅ concluída (DEC-108: bitmasks de 6 bits `1..63` para pisos parciais e paredes por face, colisão direcional no A*, `HexShapePicker` e renderização Canvas 2D) |
+| [046 Sistema de Magias](../specs/046-sistema-magias/spec.md) | ✅ concluída (DEC-110: grimórios por bioma, tomos, supremas e dreno vital; DEC-115: magia na caçada com custo vital e fragmento) |
+| [047 Alinhamento à lore](../specs/047-alinhamento-lore/spec.md) | ✅ concluída (DEC-111 lore canônica; DEC-112 conteúdo alinhado) |
+| [048 Mundo em escala da Terra](../specs/048-mundo-escala-terra/spec.md) | ✅ concluída (DEC-113: 1 m/hex com biomas e rios ×400, atlas planetário e delta esparso; DEC-114: nascimento validado) |
 
 ---
 
@@ -337,7 +342,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-87**.
+  - A próxima decisão é a **DEC-116**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

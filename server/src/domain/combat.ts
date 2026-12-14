@@ -22,6 +22,11 @@ export const COMBAT = {
   minHuntHealthRatio: 0.3,
   fistDamage: 2,
   riskSeeds: 200,
+  /** Opção B: o poder da magia entra como dano bruto; o teto é o dano da melhor arma (bear-claw-spear). */
+  spellPowerToDamage: 0.125,
+  spellPowerDamageCap: 15,
+  /** Opção D: cada conjuração consome 1 fragmento de grimório. */
+  spellFragmentsPerCast: 1,
 } as const;
 
 /** PROVISÓRIO (DEC-59 Q8): a qualidade multiplica dano e armadura pelos mesmos fatores da coleta. */
@@ -82,12 +87,30 @@ export function bestArmor(armors: readonly ArmorInstance[]): number {
   return armors.reduce((best, a) => Math.max(best, a.armor * COMBAT_QUALITY[a.quality]), 0);
 }
 
+/**
+ * Efeito de magia ativo na caçada (DEC-115, opção B+D).
+ * O poder da magia vira dano bruto ADICIONAL, limitado pelo teto da melhor arma:
+ * a magia complementa o combate, nunca o substitui.
+ */
+export interface SpellEffect {
+  readonly spellId: string;
+  readonly power: number;
+  readonly healthCost: number;
+}
+
 export interface HunterFighter {
   readonly attackSkill: number;
   readonly defenseSkill: number;
   readonly health: number;
   readonly rawDamage: number;
   readonly armor: number;
+  /** Magia conjurada para esta caçada; ausente = caçada sem magia. */
+  readonly spell?: SpellEffect;
+}
+
+/** Dano bruto da magia: `power × spellPowerToDamage`, limitado por `spellPowerDamageCap`. */
+export function spellDamage(effect: SpellEffect): number {
+  return Math.min(COMBAT.spellPowerDamageCap, Math.floor(effect.power * COMBAT.spellPowerToDamage));
 }
 
 export interface CreatureFighter {
@@ -115,7 +138,8 @@ export interface HuntReport {
  * (a criatura foge, Q2). Mesmo RNG → mesmo relato.
  */
 export function simulateHunt(hunter: HunterFighter, creature: CreatureFighter, rng: Rng): HuntReport {
-  const dealt = finalDamage(hunter.rawDamage, creature.armor);
+  const spellDealt = hunter.spell ? spellDamage(hunter.spell) : 0;
+  const dealt = finalDamage(hunter.rawDamage + spellDealt, creature.armor);
   const taken = finalDamage(creature.rawDamage, hunter.armor);
   const toHit = { hunter: hitChance(hunter.attackSkill, creature.skill), creature: hitChance(creature.skill, hunter.defenseSkill) };
   let hunterHealth = hunter.health;

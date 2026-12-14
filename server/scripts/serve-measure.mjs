@@ -22,6 +22,8 @@ import { PgIdentityUnitOfWork } from '../dist/adapters/postgres/pg-identity-stor
 import { PgAdminUnitOfWork } from '../dist/adapters/postgres/pg-admin-store.js';
 import { PgGameQueries } from '../dist/adapters/postgres/pg-game-queries.js';
 import { PgUnitOfWork } from '../dist/adapters/postgres/pg-unit-of-work.js';
+import { PgGameStore } from '../dist/adapters/postgres/pg-game-store.js';
+import { buildPlanetaryAtlas } from '../dist/domain/planetary-world.js';
 import { pgDatabase } from '../dist/adapters/postgres/sql.js';
 import { timerScheduler } from '../dist/adapters/queue/timer-scheduler.js';
 import { readContent, startRuntime } from '../dist/main/runtime.js';
@@ -91,8 +93,17 @@ const content = readContent();
 await loadContent(db, content);
 
 let scheduler;
+/**
+ * O mundo planetário (spec 048) não cabe em `hex_tiles`: o store de produção recebe o atlas e amostra o terreno
+ * que não está na tabela — o mesmo `tileFallback` do caminho de memória.
+ */
+const atlas = buildPlanetaryAtlas(content);
+const uow = {
+  run: (work) => db.transaction((tx) => work(new PgGameStore(tx, atlas))),
+};
+
 const runtime = await startRuntime({
-  uow: new PgUnitOfWork(db),
+  uow,
   queries: new PgGameQueries(db),
   admin: new PgAdminUnitOfWork(db),
   accounts: { identity: new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: sessionCacheTtlMs }), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
@@ -108,7 +119,8 @@ const runtime = await startRuntime({
   reconcileIntervalMs: 2_000,
   outboxIntervalMs: 200,
   regrowIntervalMs: 10_000,
-  logger: false,
+  // LOG=1 liga o log do Fastify: é como se vê o stack real de um 500 durante a medição.
+  logger: process.env.LOG === '1',
 });
 
 const memoryFile = process.env.MEASURE_MEMORY_FILE;

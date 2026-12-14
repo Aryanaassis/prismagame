@@ -6,6 +6,12 @@
     "GET /v1/characters/:id/viewport": { "p95Ms": 200 },
     "POST /v1/characters/:id/actions/gather": { "p95Ms": 250 },
     "POST /v1/characters/:id/actions/move": { "p95Ms": 250 },
-    "GET /v1/characters/:id/map": { "p95Ms": 250 }
+    "GET /v1/characters/:id/map": { "p95Ms": 250 },
+    "GET /v1/characters/:id/hunts": { "p95Ms": 200 },
+    "POST /v1/characters/:id/actions/hunt": { "p95Ms": 250 },
+    "POST /v1/characters/:id/actions/trade": { "p95Ms": 250 },
+    "GET /v1/characters/:id/screen": { "p95Ms": 200 },
+    "GET /v1/characters/:id/clan": { "p95Ms": 200 },
+    "POST /v1/characters/:id/clan/circular": { "p95Ms": 250 }
   }
 }

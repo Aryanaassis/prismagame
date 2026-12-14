@@ -108,7 +108,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   });
   const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
-  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
+  const magicStore = deps.magic ?? createMemoryMagicStore();
+  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve), magic: magicStore };
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
@@ -162,7 +163,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   });
   registerMagicRoutes(app, {
     uow,
-    magic: deps.magic ?? createMemoryMagicStore(),
+    magic: magicStore,
     clock,
     ids,
     rng,

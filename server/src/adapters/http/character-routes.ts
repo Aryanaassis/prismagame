@@ -258,13 +258,18 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
-  app.post<{ Params: CharacterParams; Body: { creatureId: string } }>(
+  app.post<{ Params: CharacterParams; Body: { creatureId: string; spellId?: string } }>(
     '/v1/characters/:characterId/actions/hunt',
     { schema: { params: characterParams, body: huntBody } },
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const input = { playerId: session.playerId, characterId: request.params.characterId, creatureId: request.body.creatureId };
+      const input = {
+        playerId: session.playerId,
+        characterId: request.params.characterId,
+        creatureId: request.body.creatureId,
+        ...(request.body.spellId ? { spellId: request.body.spellId } : {}),
+      };
       const result = await startHunt({ ...deps.game, combat: deps.combat }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });

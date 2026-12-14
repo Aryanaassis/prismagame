@@ -806,6 +806,13 @@
       "title": "Nascimento validado no mundo planetario (spec 048)",
       "choice": "O caminho de delta esparso (worldMacroScale > 1) passa a validar o hexe de nascimento e a vizinhanca com validateWorld antes de devolver o tileFallback; os testes do gerador pre-alocado usam CLASSIC_ALPHA (miniatura com worldMacroScale=1) para continuarem medindo os dois niveis.",
       "rationale": "Achado da retomada de 2026-12-12: a spec 048 trocou tiles pre-alocados por tileFallback e as duas invariantes do nascimento (terra e sem objeto solido) ficaram sem verificacao no modo planetario, aceitando nascimento na agua, ao contrario do loader PostgreSQL."
+    },
+    {
+      "id": "DEC-115",
+      "date": "2026-12-14",
+      "title": "Magia na cacada: poder vira dano extra e cada conjuracao custa vida e um fragmento (opcoes B+D; spec 046)",
+      "choice": "A cacada aceita spellId opcional. O poder da magia vira dano bruto adicional (power x 0,125, teto 15 = dano da melhor arma), o custo vital (Lei do Preco Vital, amenizado pela maestria) e cobrado no inicio e entra no retrato do cacador, de modo que a simulacao parte da vida ja paga e a resolucao nao o devolve; cada conjuracao consome 1 fragmento do grimorio da magia, em qualquer qualidade (tomos: o fragmento do primeiro grimorio; supremas: o das profundezas).",
+      "rationale": "Registro provisorio: o codigo das opcoes B+D foi escrito em sessao anterior citando a DEC-115 sem registra-la. A auditoria de 2026-12-14 achou o custo vital devolvido no fim da cacada e a remocao do fragmento presa a qualidade Comum; ambos corrigidos com teste. Os numeros de balanceamento seguem provisorios ate o PO confirmar."
     }
   ]
 }

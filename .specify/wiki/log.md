@@ -638,3 +638,10 @@
 - Dois testes do gerador (`timer-scheduler.test.ts`) mediam o caminho errado depois da 048 (`tiles: []`): passaram a usar `CLASSIC_ALPHA` (miniatura de raio 42 com `worldMacroScale: 1`), com o motivo comentado no apoio.
 - O teste "Ranks" do `ClanScreen.test.tsx` estourava o limite de 5 s quando a suíte do cliente rodava inteira nesta máquina; recebeu orçamento de 20 s (a intermitência por carga já estava registrada no diário de 2026-12-10).
 - Portões depois da correção: servidor `tsc` 0 erros e 1.103 testes verdes (69 pulados: PostgreSQL real fora do ar); cliente 544/544; Gauntlet PASS (0 regressões, 73 itens de baseline); `tsc-ratchet` 0/0; `validate.mjs` PASS (317 docs).
+
+## 2026-12-14 — Auditoria do trabalho recente e magia na caçada
+
+- Auditoria dos commits de 10 a 12/12 (specs 028 a 048): portões verdes; modo admin e auto-login confirmados só no servidor de desenvolvimento.
+- Corrigido: o custo vital da magia era devolvido ao fim da caçada (a simulação partia da vida antes da cobrança) e a remoção do fragmento exigia qualidade Comum. Três testes novos em `hunt-flow.test.ts`.
+- DEC-115 registrada (estava citada no código sem registro); trabalho pendente commitado (scripts de carga e medição, orçamentos, catálogo).
+- Pendente: rodar os 69 testes de PostgreSQL real; o PO confirmar os números de balanceamento da magia.

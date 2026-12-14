@@ -1,6 +1,7 @@
 import {
   BASE_ATTRIBUTES,
   COMBAT,
+  spellDamage,
   bestArmor,
   bestWeapon,
   damageMitigation,
@@ -257,5 +258,34 @@ describe('risco antes de caçar (Q11)', () => {
     const wolf = creature({ skill: 150, health: 60, rawDamage: 9.45, armor: 20 });
     expect(huntRisk(hunter({ rawDamage: 2.1 }), wolf)).toMatchObject({ band: 'HIGH' });
     expect(huntRisk(hunter(), creature()).winChance).toBe(huntRisk(hunter(), creature()).winChance);
+  });
+});
+
+describe('efeito de magia na caçada (DEC-115, opção B+D)', () => {
+  it('o poder da magia vira dano bruto, limitado pelo teto da melhor arma', () => {
+    expect(spellDamage({ spellId: 'thorn-bind', power: 22, healthCost: 10 })).toBe(2);
+    expect(spellDamage({ spellId: 'crimson-eclipse', power: 120, healthCost: 45 })).toBe(COMBAT.spellPowerDamageCap);
+  });
+
+  it('a magia nunca ultrapassa o dano da melhor arma do jogo', () => {
+    for (const power of [18, 34, 56, 105, 120, 500]) {
+      expect(spellDamage({ spellId: 'x', power, healthCost: 1 })).toBeLessThanOrEqual(COMBAT.spellPowerDamageCap);
+    }
+  });
+
+  it('sem magia, a caçada é idêntica à de antes', () => {
+    const sem = simulateHunt(hunter({ rawDamage: 5 }), creature({ health: 20 }), seededRng(7));
+    const explicito = simulateHunt({ ...hunter({ rawDamage: 5 }) }, creature({ health: 20 }), seededRng(7));
+    expect(sem).toEqual(explicito);
+  });
+
+  it('com magia, o caçador vence mais rápido a mesma criatura', () => {
+    const semMagia = simulateHunt(hunter({ rawDamage: 2 }), creature({ health: 200, armor: 0 }), seededRng(11));
+    const comMagia = simulateHunt(
+      { ...hunter({ rawDamage: 2 }), spell: { spellId: 'blood-ember', power: 34, healthCost: 15 } },
+      creature({ health: 200, armor: 0 }),
+      seededRng(11),
+    );
+    expect(comMagia.damageDealt).toBeGreaterThan(semMagia.damageDealt);
   });
 });

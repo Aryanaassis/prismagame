@@ -111,6 +111,14 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
 }
 
 /** Catálogo (skills, itens, recursos): upsert — a versão do conteúdo manda. */
+/**
+ * Só o catálogo (skills, itens, recursos, receitas e criaturas), sem tocar no mundo. É o que a carga de medição
+ * precisa: o mundo planetário (spec 048) é amostrado pelo PlanetaryAtlas e não precisa estar na tabela.
+ */
+export function loadCatalog(db: SqlDatabase, content: GameContent): Promise<void> {
+  return db.transaction((tx) => upsertCatalog(tx, content));
+}
+
 async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
   for (const s of content.skills) {
     await tx.query(
