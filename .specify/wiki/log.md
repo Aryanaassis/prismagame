@@ -680,4 +680,4 @@
 - Evidência: servidor 1.225 testes com PostgreSQL real; cliente 563; `tsc` 0; Gauntlet PASS; prova ao vivo da parede e do piso de pedra no `prismma_live`.
 - Achado: desmontar poucos bits de uma obra barata devolve 0 pela regra da DEC-118 (1 setor do piso de pedra → 0 pedra).
 - Pendente com o PO: Q1 a Q4 da spec 051 (portão, baú, forja, cerco) e a revisão das DEC-117 e DEC-119.
-
+- PO, 2026-12-14: respondeu as Q1 a Q4 da spec 051 (DEC-120): portão para dono e clã, fechado na guerra; baú de dono e clã com limite de peso; forja libera receitas novas; cerco só na guerra, com ferramentas, e reparo com material.

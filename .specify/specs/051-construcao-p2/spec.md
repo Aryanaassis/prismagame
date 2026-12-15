@@ -1,6 +1,6 @@
 # 051 — Lacunas de conteúdo das construções (P2 do Estudo 25) — Spec
 
-> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-14 · **Status:** concluída em 2026-12-14, com Q1 a Q4 abertas ao PO (ordem do PO em 2026-12-14: "3- sim", Fase 3 do plano do Estudo 25; `DEC-119`, provisória)
+> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-14 · **Status:** concluída em 2026-12-14; Q1 a Q4 respondidas pelo PO (`DEC-120`), para a próxima spec (ordem do PO em 2026-12-14: "3- sim", Fase 3 do plano do Estudo 25; `DEC-119`, provisória)
 > **Fontes:** [Estudo 25](../../../docs/study/25-auditoria-construcoes.md) §4 (P2), specs [`049`](../049-construcao-p0/spec.md) e [`050`](../050-construcao-p1/spec.md); `DEC-80`, `DEC-108`, `DEC-116` a `DEC-118`.
 
 ## Contexto
@@ -48,10 +48,10 @@ Portão, baú, forja e cerco criam regras novas (quem passa, o que se guarda, o 
 
 ## Questões ao PO
 
-- **Q1 (portão):** quem passa por um portão? Só o dono do hexágono, ou também o clã e os aliados? E na guerra de clãs?
-- **Q2 (baú):** o baú guarda itens no hexágono? Quem abre: só o dono, ou o clã? Tem limite de peso?
-- **Q3 (forja ou fogueira):** é uma bancada que acelera receitas de metal, como a bancada atual, ou libera receitas novas?
-- **Q4 (cerco):** as paredes devem ter vida e poder ser derrubadas na guerra de clãs (spec 031)? Com quais armas, e com reparo?
+- **Q1 (portão):** quem passa por um portão? Só o dono do hexágono, ou também o clã e os aliados? E na guerra de clãs? **PO (2026-12-14):** passam o dono e o clã dele; na guerra, o portão continua fechado para o inimigo (`DEC-120`).
+- **Q2 (baú):** o baú guarda itens no hexágono? Quem abre: só o dono, ou o clã? Tem limite de peso? **PO:** abrem o dono e o clã; limite de peso, como o inventário (`DEC-120`).
+- **Q3 (forja ou fogueira):** é uma bancada que acelera receitas de metal, como a bancada atual, ou libera receitas novas? **PO:** libera receitas novas (fundição, cozinha), só feitas perto dela (`DEC-120`).
+- **Q4 (cerco):** as paredes devem ter vida e poder ser derrubadas na guerra de clãs (spec 031)? Com quais armas, e com reparo? **PO:** só na guerra de clãs ativa contra o dono; derruba-se com ferramentas (martelo e picareta); o dono ou o clã repara com martelo, gastando material proporcional ao dano (`DEC-120`).
 
 ## Success Criteria
 

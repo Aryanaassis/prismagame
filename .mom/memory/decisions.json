@@ -841,6 +841,13 @@
       "title": "Lacunas de conteudo das construcoes (Estudo 25, P2; spec 051)",
       "choice": "Novas estruturas modulares: Parede de pedra (WALL_STONE, 6 pedras, martelo, 12 s) e Piso de pedra (FLOOR_STONE, bioma BUILT com moveCost 0,75, 4 pedras, martelo, 8 s); o objeto WALL_STONE existe so para validar o catalogo, como o WALL_WOOD. Previa translucida da obra no mapa enquanto o seletor de formato esta aberto, publicada por um modulo fora do React e desenhada fora da camada assada. O menu nao oferece piso nem passagem numa masmorra. Portao, bau, forja e cerco ficam sem implementacao ate o PO responder as Q1 a Q4 da spec 051.",
       "rationale": "Ordem do PO em 2026-12-14 para a Fase 3 do Estudo 25. Os custos da pedra sao provisorios: o dobro do tempo da madeira e mais material, porque a pedra e mais pesada e mais rara perto do nascimento. Regras novas de acesso, armazenamento e destruicao sao decisao do PO."
+    },
+    {
+      "id": "DEC-120",
+      "date": "2026-12-14",
+      "title": "Regras de portao, bau, forja e cerco (spec 051 Q1 a Q4)",
+      "choice": "Portao: passam o dono do hexagono e o cla dele; na guerra de clas o portao continua fechado para o inimigo. Bau: dono e cla guardam e retiram; limite de peso, como o inventario. Forja/fogueira: libera receitas novas (fundicao, cozinha) que so se fazem perto dela. Cerco: paredes e portoes tem vida e so podem ser atacados durante guerra de clas ativa contra o dono, com ferramentas (martelo e picareta); o dono ou o cla repara com martelo gastando material proporcional ao dano.",
+      "rationale": "Respostas do PO em 2026-12-14, uma a uma, as Q1 a Q4 da spec 051. Os numeros (vida, dano por ferramenta, peso do bau, receitas) ficam para a spec que implementar, como provisorios."
     }
   ]
 }

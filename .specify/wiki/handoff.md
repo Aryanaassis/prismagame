@@ -113,7 +113,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [048 Mundo em escala da Terra](../specs/048-mundo-escala-terra/spec.md) | ✅ concluída (DEC-113: 1 m/hex com biomas e rios ×400, atlas planetário e delta esparso; DEC-114: nascimento validado) |
 | [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores confirmados pelo PO, DEC-118) |
 | [050 Defeitos de alta severidade das construções](../specs/050-construcao-p1/spec.md) | ✅ concluída (DEC-117: A-01, A-02, A-04 e A-05.1 do Estudo 25; Fase 2 concluída) |
-| [051 Lacunas de conteúdo das construções](../specs/051-construcao-p2/spec.md) | ✅ concluída (DEC-119: parede e piso de pedra, prévia da obra no mapa, menu da masmorra; portão, baú, forja e cerco aguardam o PO nas Q1 a Q4) |
+| [051 Lacunas de conteúdo das construções](../specs/051-construcao-p2/spec.md) | ✅ concluída (DEC-119: parede e piso de pedra, prévia da obra no mapa, menu da masmorra; regras de portão, baú, forja e cerco decididas na DEC-120, a implementar) |
 
 ---
 
