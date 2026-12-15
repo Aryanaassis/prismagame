@@ -7,7 +7,7 @@ import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
-import { effectiveFloorCost, isEdgeBlocked } from '../domain/modular-build';
+import { FULL_MASK, effectiveFloorCost, isEdgeBlocked } from '../domain/modular-build';
 import { type TransportSpec, effectiveTransport, travelStepMs } from '../domain/transport';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -111,7 +111,8 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
     destinationTile: {
       exists: tile !== null,
       requiresVessel: tile ? deps.biomes.get(tile.terrain ?? '')?.requiresVessel ?? false : false,
-      blocked: tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false,
+      // fechado pelas 6 faces: recusa na hora, sem o A* ler a área inteira (spec 050 FR-006; DEC-80)
+      blocked: (tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false) || (tile?.wallMask ?? 0) === FULL_MASK,
     },
   });
   if (!validation.ok) return validation;

@@ -820,6 +820,13 @@
       "title": "Correcoes graves das construcoes (Estudo 25, C-01 a C-05 e A-03; spec 049)",
       "choice": "O passo da caminhada confere a parede nas duas faces lendo os dois hexagonos numa ida so (lockTilePair, travados em ordem q,r). A obra modular segue as mesmas regras de lugar da inteira (objeto, outro tipo, fechar as 6 faces com alguem dentro, mascara so em parede por face ou piso). A posse e conferida nos dois niveis da passagem e de novo na conclusao (cancela com TERRITORY_PROTECTED e devolve). A fauna respeita parede por face e Santuario (o viewport informa sanctuary so quando true). O piso inteiro fica so na camada de piso, sem trocar o bioma. Novo desmonte pela acao BUILD com dismantle: true e mask: remove so os bits existentes, metade do tempo da obra desses bits, devolve floor(qty x bits/6 x 2/3) de cada insumo, sem ganho de skill; o PostgreSQL passa a gravar NULL no tipo quando a mascara zera.",
       "rationale": "Ordem do PO em 2026-12-14 para atacar os defeitos graves do Estudo 25. Os valores do desmonte sao provisorios (spec 049 Q1): 2/3 repete a proporcao do desmonte da parede inteira pela coleta (3 para 2) e nunca devolve mais do que a obra custou, em qualquer ordem. Medicao do passo no PG real (2,3 mi de hexes, 3000 amostras): 1 hexagono 0,56 ms p50 contra 2 hexagonos 0,64 ms p50; +0,08 ms e o minimo para a correcao (duas leituras custariam +0,56 ms)."
+    },
+    {
+      "id": "DEC-117",
+      "date": "2026-12-14",
+      "title": "Defeitos de alta severidade das construcoes (Estudo 25, A-01, A-02, A-04 e A-05.1; spec 050)",
+      "choice": "A parede por face sem mascara vale as 6 faces (wallType + wallMask 63), como o piso: nenhuma obra nova cria o objeto WALL_WOOD, que fica so para as paredes antigas (desmonte pela coleta). O menu cota a obra modular pelo que falta (mesma escala do servidor) e o seletor de formato mostra custo, tempo e motivo de cada escolha; no proprio hexagono a parede inteira aponta para o Formato. O botao Formato continua visivel com o hexagono completo, porque o desmonte (spec 049) passa por ele. A camada assada do Canvas inclui floorType e wallType na assinatura e a parede usa a paleta do material. A caminhada para hexagono com wallMask 63 e recusada com BLOCKED antes do A*.",
+      "rationale": "Retomada da auditoria em 2026-12-14, Fase 2 do plano do Estudo 25, sob a autonomia das DEC-65 e DEC-73 a DEC-76. A unificacao segue a recomendacao do estudo e mantem custo (3 de madeira), tempo (6 s) e devolucao (2 de madeira) da parede antiga; provisoria ate o PO revisar. A-03 e A-05.2 ja tinham saido na spec 049."
     }
   ]
 }

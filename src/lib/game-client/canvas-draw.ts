@@ -30,11 +30,22 @@ interface BakedWorld {
 let lastBaked: { sig: string; world: BakedWorld } | null = null;
 const BAKE_SCALE = 2;
 
-function tilesSignature(tiles: readonly Tile[]): string {
+/** Hash curto de um id (FNV-1a): só entra na conta quando o hexágono tem a camada, para não pesar no mapa vazio. */
+function idHash(id: string | null | undefined): number {
+  if (!id) return 0;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return h;
+}
+
+/** Assinatura da camada assada: o material do piso e da parede também conta (spec 050 FR-005). */
+export function tilesSignature(tiles: readonly Tile[]): string {
   let h = tiles.length;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i]!;
     h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0) + (t.floorMask ?? 0) * 17 + (t.wallMask ?? 0) * 53) | 0;
+    if (t.floorMask) h = (h + Math.imul(idHash(t.floorType), 3)) | 0;
+    if (t.wallMask) h = (h + Math.imul(idHash(t.wallType), 5)) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
@@ -57,7 +68,24 @@ function drawPartialFloor(ctx: Ctx, c: Point, size: number, floorType: string, m
   }
 }
 
-function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number) {
+/** Cores de uma parede por material (spec 050 FR-005): contorno, corpo e pino das quinas. */
+export interface WallPalette {
+  readonly edge: string;
+  readonly body: string;
+  readonly post: string;
+}
+
+const WALL_PALETTES: Readonly<Record<string, WallPalette>> = {
+  WALL_WOOD: { edge: '#3b2412', body: '#9a6e41', post: '#6d4c2a' },
+  WALL_STONE: { edge: '#2f3033', body: '#8d8f94', post: '#5f6166' },
+};
+const NEUTRAL_WALL: WallPalette = { edge: '#26252b', body: '#6f6c78', post: '#4a4852' };
+
+export function wallPalette(wallType: string | null | undefined): WallPalette {
+  return (wallType && WALL_PALETTES[wallType]) || NEUTRAL_WALL;
+}
+
+function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number, palette: WallPalette) {
   const r = size * 0.94;
   ctx.save();
   ctx.lineCap = 'round';
@@ -67,14 +95,14 @@ function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number) {
     const [x2, y2] = HEX_UNIT[(i + 1) % 6]!;
     const p1 = { x: c.x + x1 * r, y: c.y + y1 * r };
     const p2 = { x: c.x + x2 * r, y: c.y + y2 * r };
-    ctx.strokeStyle = '#3b2412';
+    ctx.strokeStyle = palette.edge;
     ctx.lineWidth = Math.max(4, size * 0.22);
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    ctx.strokeStyle = '#9a6e41';
+    ctx.strokeStyle = palette.body;
     ctx.lineWidth = Math.max(2, size * 0.11);
     ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-    dot(ctx, p1, size * 0.11, { fill: '#6d4c2a', stroke: '#3b2412', lw: 1 });
-    dot(ctx, p2, size * 0.11, { fill: '#6d4c2a', stroke: '#3b2412', lw: 1 });
+    dot(ctx, p1, size * 0.11, { fill: palette.post, stroke: palette.edge, lw: 1 });
+    dot(ctx, p2, size * 0.11, { fill: palette.post, stroke: palette.edge, lw: 1 });
   }
   ctx.restore();
 }
@@ -88,7 +116,7 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
     drawPartialFloor(ctx, c, size, tile.floorType, tile.floorMask);
   }
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
-  if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask);
+  if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
 }
 
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {

@@ -45,4 +45,16 @@ describe('HexShapePicker (spec 045)', () => {
     rerender(<HexShapePicker kind="floor" mask={0b111000} currentMask={0b000111} onChange={jest.fn()} onConfirm={jest.fn()} />);
     expect(screen.queryByRole('button', { name: /^Desmontar/ })).toBeNull();
   });
+
+  it('mostra o custo e o tempo da escolha e inativa Construir com o motivo (spec 050 FR-003)', () => {
+    const quote = (m: number) => (m === SHAPE_PRESETS.SINGLE ? { materials: '1 Madeira', time: '0,9 s' } : { materials: '2 Madeira', time: '2,7 s', hint: 'Faltam materiais.' });
+    const { rerender } = render(<HexShapePicker kind="wall" mask={SHAPE_PRESETS.SINGLE} currentMask={0} onChange={jest.fn()} onConfirm={jest.fn()} quote={quote} />);
+    expect(screen.getByText('1 Madeira · 0,9 s')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Construir' })).toBeEnabled();
+    rerender(<HexShapePicker kind="wall" mask={SHAPE_PRESETS.HALF} currentMask={0} onChange={jest.fn()} onConfirm={jest.fn()} quote={quote} />);
+    expect(screen.getByText('2 Madeira · 2,7 s')).toBeInTheDocument();
+    expect(screen.getByText('Faltam materiais.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Construir' })).toBeDisabled();
+  });
 });
+

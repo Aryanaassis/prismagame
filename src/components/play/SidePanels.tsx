@@ -126,7 +126,7 @@ function BuildRow(props: {
         ) : null}
       </div>
       {o.modular && editing ? (
-        <HexShapePicker kind={o.modular} mask={mask} currentMask={o.currentMask ?? 0} onChange={onMask} onConfirm={(m) => onBuild(o.structureId, m)} onDismantle={(m) => onDismantle(o.structureId, m)} />
+        <HexShapePicker kind={o.modular} mask={mask} currentMask={o.currentMask ?? 0} onChange={onMask} onConfirm={(m) => onBuild(o.structureId, m)} onDismantle={(m) => onDismantle(o.structureId, m)} quote={o.quote} />
       ) : null}
     </div>
   );

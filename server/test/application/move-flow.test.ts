@@ -112,6 +112,13 @@ describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
     expect(await startMove(w.moveDeps, { ...input, target: { q: -3, r: 3 } })).toEqual({ ok: false, reason: 'NO_PATH' });
   });
 
+  it('destino fechado pelas 6 faces: BLOCKED sem rodar o A* (spec 050 FR-006)', async () => {
+    const w = world();
+    await w.uow.run((s) => s.writeTileModular({ q: 0, r: 2 }, 0, { wallType: 'WALL_WOOD', wallMask: 63 }));
+    // o A* daria NO_PATH depois de ler a área; BLOCKED só sai da recusa no início, antes dele
+    expect(await startMove(w.moveDeps, { ...input, target: { q: 0, r: 2 } })).toEqual({ ok: false, reason: 'BLOCKED' });
+  });
+
   it('arbusto não bloqueia (spec 008 FR-008)', async () => {
     const w = world();
     expect((await startMove(w.moveDeps, { ...input, target: { q: -1, r: 1 } })).ok).toBe(true);

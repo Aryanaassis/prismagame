@@ -1,4 +1,4 @@
-import { buildOptions } from '../build-view';
+import { OWN_HEX_WALL_HINT, buildOptions } from '../build-view';
 import type { Catalog, CatalogStructure, CharacterState, Tile } from '../protocol';
 
 const common = { skillId: 'crafting', gainChance: 0.3, gainAmount: 1 };
@@ -42,7 +42,7 @@ const byId = (tile: Tile, hero = HERO, catalog = CATALOG) => Object.fromEntries(
 describe('menu Construir (spec 011 FR-007)', () => {
   it('ao lado, com martelo e madeira: parede e piso prontos, com materiais e tempo; a passagem pede picareta', () => {
     const options = byId(at(1, 0));
-    expect(options['wooden-wall']).toEqual({
+    expect(options['wooden-wall']).toMatchObject({
       structureId: 'wooden-wall', label: 'Construir Parede de madeira', target: 'Parede de madeira', materials: '3 Madeira', time: '5,5 s', enabled: true, modular: 'wall', currentMask: 0,
     });
     expect(options['wood-floor']).toMatchObject({ materials: '2 Madeira', time: '4,5 s', enabled: true });
@@ -58,7 +58,7 @@ describe('menu Construir (spec 011 FR-007)', () => {
     ['ocupado', at(1, 0), { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 1 } }, 'wooden-wall', 'Seu personagem já está ocupado.'],
     ['piso sobre piso', at(1, 0, { terrain: 'FLOOR_WOOD' }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
     ['piso inteiro sobre piso inteiro (spec 049 FR-003)', at(1, 0, { floorType: 'FLOOR_WOOD', floorMask: 63 }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
-    ['parede sobre si mesmo', at(0, 0), HERO, 'wooden-wall', 'Há personagens neste hexágono.'],
+    ['parede inteira sobre si mesmo (spec 050 FR-004)', at(0, 0), HERO, 'wooden-wall', OWN_HEX_WALL_HINT],
     ['sem madeira', at(1, 0), { ...HERO, inventory: { wood: 2, 'stone-hammer': 1 } }, 'wooden-wall', 'Faltam materiais.'],
   ])('indisponível: %s', (_n, tile, hero, id, hint) => {
     expect(byId(tile, hero)[id]).toMatchObject({ enabled: false, hint });
@@ -70,5 +70,39 @@ describe('menu Construir (spec 011 FR-007)', () => {
 
   it('o piso vai no próprio hexágono, mesmo com o personagem nele', () => {
     expect(byId(at(0, 0))['wood-floor']).toMatchObject({ enabled: true });
+  });
+});
+
+describe('obra modular no menu (spec 050 FR-002 a FR-004)', () => {
+  const half = at(1, 0, { wallType: 'WALL_WOOD', wallMask: 0b000111 });
+
+  it('a linha da parede mostra o custo e o tempo das faces que faltam', () => {
+    expect(byId(half)['wooden-wall']).toMatchObject({ materials: '2 Madeira', time: '2,7 s', enabled: true, modular: 'wall', currentMask: 0b000111 });
+  });
+
+  it('parede completa: a linha fica inativa, mas o formato continua (é por ele que se desmonta)', () => {
+    expect(byId(at(1, 0, { wallType: 'WALL_WOOD', wallMask: 63 }))['wooden-wall']).toMatchObject({ enabled: false, hint: 'Já há algo neste hexágono.', modular: 'wall', currentMask: 63 });
+  });
+
+  it('com 1 de madeira: a parede inteira não sai, mas 1 face cabe no seletor', () => {
+    const wall = byId(at(1, 0), { ...HERO, inventory: { wood: 1, 'stone-hammer': 1 } })['wooden-wall']!;
+    expect(wall).toMatchObject({ enabled: false, hint: 'Faltam materiais.' });
+    expect(wall.quote?.(0b000001)).toEqual({ materials: '1 Madeira', time: '0,9 s' });
+    expect(wall.quote?.(0b000111)).toEqual({ materials: '2 Madeira', time: '2,7 s', hint: 'Faltam materiais.' });
+  });
+
+  it('o seletor cobra só o que é novo', () => {
+    expect(byId(half)['wooden-wall']!.quote?.(63)).toEqual({ materials: '2 Madeira', time: '2,7 s' });
+    expect(byId(half)['wooden-wall']!.quote?.(0b000011)).toEqual({ materials: '', time: '', hint: 'Já há algo neste hexágono.' });
+  });
+
+  it('no próprio hexágono: as 6 faces prenderiam o personagem; 5 faces podem', () => {
+    const wall = byId(at(0, 0))['wooden-wall']!;
+    expect(wall.quote?.(0b011111)).toEqual({ materials: '3 Madeira', time: '4,5 s' });
+    expect(wall.quote?.(63)).toMatchObject({ hint: OWN_HEX_WALL_HINT });
+  });
+
+  it('estrutura que não é modular não tem seletor', () => {
+    expect(byId(at(1, 0)).passage?.quote).toBeUndefined();
   });
 });

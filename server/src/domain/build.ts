@@ -65,8 +65,8 @@ export const isModularWall = (s: StructureContent): boolean => 'object' in s.pla
 /** Piso ou parede por face: as estruturas que vivem em máscara de 6 bits (spec 045; spec 049). */
 export const isModular = (s: StructureContent): boolean => 'floor' in s.places || isModularWall(s);
 
-/** O piso sem máscara é o piso inteiro (spec 049 FR-003); a parede sem máscara continua o objeto inteiro (spec 011). */
-export const effectiveMask = (s: StructureContent, mask: number | undefined): number | undefined => mask ?? ('floor' in s.places ? FULL_MASK : undefined);
+/** Sem máscara, o piso e a parede por face valem o hexágono inteiro (spec 049 FR-003; spec 050 FR-001: um modelo só). */
+export const effectiveMask = (s: StructureContent, mask: number | undefined): number | undefined => mask ?? (isModular(s) ? FULL_MASK : undefined);
 
 /** O tipo e a máscara que esta estrutura modular já tem no hexágono; `foreign` se outro tipo ocupa a camada. */
 function modularLayer(structure: StructureContent, here: SiteTile): { mask: number; foreign: boolean } {

@@ -660,3 +660,14 @@
 - Achados: o banco `prismma_live` não existia mais nesta máquina e foi recriado vazio (conta de teste `viajante@prismma.local` recriada); os testes de PostgreSQL real precisam de `--testTimeout=60000` nesta máquina (cada teste recria o esquema com 43 migrações); a barra de ação do cliente pode ficar presa quando ações terminam em sequência muito rápida (releituras que chegam fora de ordem).
 - Pendente: o PO confirmar os valores provisórios do desmonte (spec 049 Q1).
 
+## 2026-12-14 — Spec 050: defeitos de alta severidade das construções (Estudo 25, Fase 2; DEC-117)
+
+- Retomada da auditoria: corrigidos A-01, A-02, A-04 e A-05.1 (A-03 e A-05.2 já tinham saído na 049).
+  - A-02: a parede sem formato vale as 6 faces (`wallMask = 63`); nenhuma obra nova cria o objeto `WALL_WOOD`. Custo, tempo e devolução iguais aos da parede antiga;
+  - A-01: o menu cota a obra modular pelo que falta; o seletor mostra custo, tempo e motivo de cada formato; no próprio hexágono a parede inteira aponta para o Formato. O botão Formato continua com o hexágono completo, porque é por ele que se desmonta;
+  - A-04: a assinatura da camada assada inclui `floorType`/`wallType` (hash só quando há camada) e a parede usa a paleta do material;
+  - A-05.1: andar até hexágono com `wallMask = 63` é recusado com `BLOCKED` antes do A*.
+- Evidência: servidor 1.225 testes com PostgreSQL real; cliente 558; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS; prova ao vivo no `prismma_live`.
+- Achados: a prova ao vivo exige o personagem conectado por WebSocket (sem ele a obra cancela com `OFFLINE`), com origem permitida `http://localhost:9002`; rodar a suíte do servidor por `npx jest` sem `--experimental-vm-modules` derruba as 5 suítes de PGlite (use `npm test`).
+- Pendente: Fase 3 do Estudo 25 (conteúdo P2: pedra, portão, prévia no mapa, menu nas masmorras); o PO confirmar a Q1 da spec 049 e a DEC-117.
+

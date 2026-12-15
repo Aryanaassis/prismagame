@@ -59,7 +59,9 @@ describe('construir (spec 011 FR-002 a FR-004)', () => {
     w.clock.advance(60_000);
     expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
     const snap = w.uow.snapshot();
-    expect(snap.tiles['1,0']).toMatchObject({ object: 'WALL_WOOD', resources: { wood: 2 } });
+    // um modelo só (spec 050 FR-001): a parede sem formato é a das 6 faces, sem o objeto antigo
+    expect(snap.tiles['1,0']).toMatchObject({ wallType: 'WALL_WOOD', wallMask: 63 });
+    expect(snap.tiles['1,0']?.object ?? null).toBeNull();
     expect(snap.characters.c1?.skills.find((s) => s.skillId === 'crafting')?.value).toBe(101);
     expect(snap.events.map((e) => [e.type, e.payload.structureId])).toEqual([['ACTION_STARTED', 'wooden-wall'], ['ACTION_COMPLETED', 'wooden-wall']]);
     expect(snap.events[1]?.payload).toMatchObject({ at: { q: 1, r: 0, level: 0 }, skillGain: 1 });
@@ -190,6 +192,16 @@ describe('desmontar a obra modular (spec 049 FR-002)', () => {
     expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63, dismantle: true }))).toEqual({ ok: false, reason: 'NOTHING_TO_DISMANTLE' });
     const walk = { ...w.deps, moveTimeMs: 1000, climbTimeMs: 2000 };
     expect(await startMove(walk, { playerId: 'player-of-c1', characterId: 'c1', target: { q: 1, r: 0 } })).toMatchObject({ ok: true });
+  });
+
+  it('a parede erguida sem formato desmonta por faces e devolve o mesmo que a antiga pela coleta (spec 050 FR-001)', async () => {
+    const w = world();
+    await startBuild(w.deps, build('wooden-wall'));
+    expect(await finish(w, 'job-1')).toBe('RESOLVED');
+    expect(w.uow.snapshot().inventories.c1?.wood).toBe(7);
+    await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 63, dismantle: true }));
+    expect(await finish(w, 'job-2')).toBe('RESOLVED');
+    expect(w.uow.snapshot().inventories.c1?.wood).toBe(9);
   });
 
   it('o piso inteiro desmontado devolve o chão de antes', async () => {

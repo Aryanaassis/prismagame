@@ -21,7 +21,19 @@ export interface BuildOption {
   readonly modular?: 'floor' | 'wall';
   /** Máscara de 6 bits já construída nesse hexágono (0..63). */
   readonly currentMask?: number;
+  /** Custo, tempo e motivo de bloqueio de um formato, contando só os bits novos (spec 050 FR-003). */
+  readonly quote?: (mask: number) => ShapeQuote;
 }
+
+/** O que um formato custa no seletor; `hint` quando não dá para construir (spec 050 FR-003). */
+export interface ShapeQuote {
+  readonly materials: string;
+  readonly time: string;
+  readonly hint?: string;
+}
+
+/** A parede inteira no próprio hexágono prenderia o personagem (spec 049 C-03): o menu aponta para o Formato. */
+export const OWN_HEX_WALL_HINT = 'Escolha as faces em Formato: as 6 fechariam você aqui.';
 
 export const FULL_MASK = 63;
 
@@ -78,39 +90,83 @@ export function buildOptions(tile: Tile, character: CharacterState, catalog: Cat
 }
 
 function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
-  const skill = ctx.character.skills.find((s) => s.skillId === structure.skillId)?.value ?? 0;
   const mod = modularOf(structure, ctx.tile);
+  if (mod) return modularOption(structure, ctx, mod);
+  const skill = skillOf(structure, ctx);
   const base = {
     structureId: structure.id,
     label: `Construir ${structure.name}`,
     target: structure.name,
-    materials: materialsText(structure, ctx.catalog),
+    materials: materialsText(structure.inputs, ctx.catalog),
     time: formatSeconds(craftDuration(structure.baseTimeMs, skill)),
-    ...(mod ?? {}),
   };
-  const problem = problemOf(structure, ctx);
+  const problem = commonProblem(structure, structure.inputs, ctx) ?? objectProblem(structure, ctx);
   return problem ? { ...base, enabled: false, hint: ERROR_MESSAGES[problem] ?? problem } : { ...base, enabled: true };
 }
 
-function materialsText(structure: CatalogStructure, catalog: Catalog): string {
-  return Object.entries(structure.inputs)
+/**
+ * Piso ou parede por face (spec 050 FR-002): a linha vale o que falta para o hexágono inteiro, que é o que o servidor
+ * constrói sem formato; o seletor cota cada formato pela mesma escala.
+ */
+function modularOption(structure: CatalogStructure, ctx: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }): BuildOption {
+  const quote = (mask: number): ShapeQuote => quoteShape(structure, ctx, mod, mask);
+  const full = quote(FULL_MASK);
+  const base = { structureId: structure.id, label: `Construir ${structure.name}`, target: structure.name, materials: full.materials, time: full.time, ...mod, quote };
+  if (!full.hint) return { ...base, enabled: true };
+  // nada a erguer: mostra o custo da peça inteira, para a linha não ficar vazia
+  const shown = full.materials === '' ? { materials: materialsText(structure.inputs, ctx.catalog), time: formatSeconds(craftDuration(structure.baseTimeMs, skillOf(structure, ctx))) } : {};
+  return { ...base, ...shown, enabled: false, hint: full.hint };
+}
+
+/** A mesma conta do servidor: bits novos, `scaleBuildInputs` e `scaleBuildTime`, e as regras de lugar (spec 049). */
+function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }, mask: number): ShapeQuote {
+  const bits = popcount6(mask & ~mod.currentMask);
+  if (bits === 0) return { materials: '', time: '', hint: ERROR_MESSAGES.TILE_TAKEN };
+  const inputs = scaleInputs(structure.inputs, bits);
+  const quote = { materials: materialsText(inputs, ctx.catalog), time: formatSeconds(craftDuration(scaleTime(structure.baseTimeMs, bits), skillOf(structure, ctx))) };
+  const problem = commonProblem(structure, inputs, ctx) ?? placeProblem(structure, ctx, mod, mask);
+  if (problem === 'OWN_HEX') return { ...quote, hint: OWN_HEX_WALL_HINT };
+  return problem ? { ...quote, hint: ERROR_MESSAGES[problem] ?? problem } : quote;
+}
+
+function placeProblem(structure: CatalogStructure, { tile, distance }: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }, mask: number): string | null {
+  if ('floor' in structure.places) return structure.places.floor === tile.terrain ? 'TILE_TAKEN' : null;
+  // outro material de parede ocupa as faces; fechar as 6 em volta de si prende o personagem
+  if (tile.wallType && tile.wallType !== structure.places.object && (tile.wallMask ?? 0) > 0) return 'TILE_TAKEN';
+  if (distance === 0 && ((mod.currentMask | mask) & FULL_MASK) === FULL_MASK) return 'OWN_HEX';
+  return null;
+}
+
+const skillOf = (structure: CatalogStructure, ctx: BuildContext): number => ctx.character.skills.find((s) => s.skillId === structure.skillId)?.value ?? 0;
+
+/** Espelho de `scaleBuildInputs` do servidor (spec 045): proporcional aos bits, mínimo 1 por insumo. */
+function scaleInputs(inputs: Readonly<Record<string, number>>, bits: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, qty] of Object.entries(inputs)) out[id] = Math.max(1, Math.ceil((qty * bits) / 6));
+  return out;
+}
+
+/** Espelho de `scaleBuildTime` do servidor (spec 045): proporcional aos bits, mínimo 1 s. */
+const scaleTime = (baseTimeMs: number, bits: number): number => Math.max(1000, Math.round((baseTimeMs * bits) / 6));
+
+function materialsText(inputs: Readonly<Record<string, number>>, catalog: Catalog): string {
+  return Object.entries(inputs)
     .map(([itemId, qty]) => `${qty} ${catalog.items.find((i) => i.id === itemId)?.name ?? itemId}`)
     .join(', ');
 }
 
-/** A mesma ordem do servidor: estado, ferramenta, materiais, lugar. */
-function problemOf(structure: CatalogStructure, { tile, character, catalog, distance, tools }: BuildContext): string | null {
-  // terra sem objeto: o resto do lugar já foi conferido em buildOptions
+/** A mesma ordem do servidor: estado, ferramenta, materiais (terra sem objeto já foi conferida em buildOptions). */
+function commonProblem(structure: CatalogStructure, inputs: Readonly<Record<string, number>>, { character, tools }: BuildContext): string | null {
   if (character.activeJob !== null) return 'BUSY';
   if (structure.requiredToolTag !== null && !tools.has(structure.requiredToolTag)) return 'MISSING_TOOL';
-  if (Object.entries(structure.inputs).some(([itemId, qty]) => (character.inventory[itemId] ?? 0) < qty)) return 'MISSING_INPUTS';
-  // o piso inteiro fica na camada de piso, sem trocar o bioma (spec 049 FR-003)
-  if ('floor' in structure.places) {
-    const full = tile.floorType === structure.places.floor && (tile.floorMask ?? 0) === FULL_MASK;
-    return structure.places.floor === tile.terrain || full ? 'TILE_TAKEN' : null;
-  }
+  if (Object.entries(inputs).some(([itemId, qty]) => (character.inventory[itemId] ?? 0) < qty)) return 'MISSING_INPUTS';
+  return null;
+}
+
+/** Objeto inteiro (bancada, passagem): sólido não vai sobre o próprio personagem; os outros, só o servidor vê. */
+function objectProblem(structure: CatalogStructure, { catalog, distance }: BuildContext): string | null {
+  if (!('object' in structure.places)) return null;
   const placed = structure.places.object;
-  // sobre o próprio personagem, objeto sólido não vai; os outros, só o servidor vê
   if (distance === 0 && catalog.objects?.find((o) => o.id === placed)?.blocks) return 'TILE_OCCUPIED';
   return null;
 }

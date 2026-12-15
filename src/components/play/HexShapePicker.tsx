@@ -5,7 +5,7 @@
  * com presets rápidos (Inteiro, Metade, 1 Face, Canto, Corredor) e rotação de 60°.
  */
 import { RotateCw } from 'lucide-react';
-import { FULL_MASK, popcount6, rotateMask, SHAPE_PRESETS } from '@/lib/game-client/build-view';
+import { FULL_MASK, popcount6, rotateMask, SHAPE_PRESETS, type ShapeQuote } from '@/lib/game-client/build-view';
 
 const VERTS: readonly [number, number][] = Array.from({ length: 6 }, (_, i) => {
   const a = (Math.PI / 3) * i;
@@ -30,6 +30,8 @@ export interface HexShapePickerProps {
   onConfirm(mask: number): void;
   /** Desmontar a parte já construída que está no formato escolhido (spec 049 FR-002); sem ele, o botão não aparece. */
   onDismantle?(mask: number): void;
+  /** Custo, tempo e motivo de bloqueio do formato escolhido (spec 050 FR-003); sem ele, só a contagem. */
+  quote?(mask: number): ShapeQuote;
 }
 
 function ShapeSvg({ kind, mask, currentMask, onToggle }: { kind: 'floor' | 'wall'; mask: number; currentMask: number; onToggle(i: number): void }) {
@@ -121,13 +123,14 @@ function DismantleButton({ kind, removable, onDismantle }: { kind: 'floor' | 'wa
 }
 
 export function HexShapePicker(props: HexShapePickerProps) {
-  const { kind, mask, currentMask, onChange, onConfirm, onDismantle } = props;
+  const { kind, mask, currentMask, onChange, onConfirm, onDismantle, quote } = props;
   const toggleBit = (i: number) => {
     const next = mask ^ (1 << i);
     if (next > 0) onChange(next);
   };
   const added = popcount6(mask & ~currentMask);
   const total = popcount6(mask);
+  const cost = added > 0 ? quote?.(mask & FULL_MASK) : undefined;
 
   return (
     <div data-testid="hex-shape-picker" className="my-1 rounded-lg border border-amber-500/30 bg-black/30 p-2 text-xs">
@@ -142,15 +145,25 @@ export function HexShapePicker(props: HexShapePickerProps) {
             {onDismantle ? <DismantleButton kind={kind} removable={mask & currentMask & FULL_MASK} onDismantle={onDismantle} /> : null}
             <button
               type="button"
-              disabled={added === 0}
+              disabled={added === 0 || Boolean(cost?.hint)}
               onClick={() => onConfirm(mask & FULL_MASK)}
               className="rounded bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-stone-950 hover:bg-amber-400 disabled:opacity-40"
             >
               Construir
             </button>
           </div>
+          {cost ? <ShapeCost cost={cost} /> : null}
         </div>
       </div>
+    </div>
+  );
+}
+
+function ShapeCost({ cost }: { cost: ShapeQuote }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+      <span className="text-amber-100/80">{`${cost.materials} · ${cost.time}`}</span>
+      {cost.hint ? <span role="status" className="text-rose-300">{cost.hint}</span> : null}
     </div>
   );
 }
