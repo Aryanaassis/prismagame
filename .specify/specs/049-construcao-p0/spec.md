@@ -1,6 +1,6 @@
 # 049 — Correções graves das construções (P0 do Estudo 25) — Spec
 
-> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-14 · **Status:** concluída em 2026-12-14, com Q1 aberta ao PO (ordem do PO em 2026-12-14: "comece pelos defeitos graves das construções"; `DEC-116`)
+> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-14 · **Status:** concluída em 2026-12-14; Q1 confirmada pelo PO em 2026-12-14 (`DEC-118`) (ordem do PO em 2026-12-14: "comece pelos defeitos graves das construções"; `DEC-116`)
 > **Fontes:** [Estudo 25](../../../docs/study/25-auditoria-construcoes.md) (C-01 a C-05, e A-03 por dependência), specs `011`, `030`, `042` e `045`; `DEC-80`, `DEC-108`.
 
 ## Contexto
@@ -30,9 +30,9 @@ O Estudo 25 auditou o sistema de construções e achou cinco defeitos graves. Es
 - **FR-002 (C-02, desmontar):** a ação `BUILD` aceita `dismantle: true` com uma `mask` (1..63) para uma estrutura modular (parede por face ou piso). Regras:
   - remove só os bits que existem no hexágono; se nenhum existe, recusa com `NOTHING_TO_DISMANTLE`;
   - exige a mesma ferramenta e a mesma posse de território da construção;
-  - o tempo é **metade** do tempo da construção dos bits removidos (**provisório**, Q1);
-  - devolve `floor(qty × bits / 6 × 2/3)` de cada insumo (**provisório**, Q1). A proporção de 2/3 é a do desmonte da parede inteira pela coleta (3 de madeira → 2) e nunca devolve mais do que custou, seja qual for a ordem de construir e desmontar;
-  - o desmonte não sobe skill (**provisório**, Q1);
+  - o tempo é **metade** do tempo da construção dos bits removidos (confirmado pelo PO, Q1);
+  - devolve `floor(qty × bits / 6 × 2/3)` de cada insumo (confirmado pelo PO, Q1). A proporção de 2/3 é a do desmonte da parede inteira pela coleta (3 de madeira → 2) e nunca devolve mais do que custou, seja qual for a ordem de construir e desmontar;
+  - o desmonte não sobe skill (confirmado pelo PO, Q1);
   - a gravação no PostgreSQL limpa o tipo quando a máscara chega a 0, sem o `COALESCE` que impedia gravar `NULL`.
 - **FR-003 (A-03, piso inteiro):** o piso inteiro grava só `floorType` e `floorMask = 63`. O bioma original do hexágono fica intacto, e o custo de andar já vem do piso pela máscara (`effectiveFloorCost`).
 - **FR-004 (C-03, lugar da obra modular):** a obra com `mask` passa pelas mesmas regras de lugar da obra inteira:
@@ -47,7 +47,7 @@ O Estudo 25 auditou o sistema de construções e achou cinco defeitos graves. Es
 
 ## Questões ao PO
 
-- **Q1:** os valores do desmonte (metade do tempo, 2/3 do material, sem ganho de skill) são provisórios. Servem?
+- **Q1:** os valores do desmonte (metade do tempo, 2/3 do material, sem ganho de skill) são provisórios. Servem? **Resposta do PO (2026-12-14): confirmo** (`DEC-118`).
 
 ## Success Criteria
 

@@ -69,7 +69,7 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
 
 /**
  * Conclusão do desmonte (spec 049 FR-002): tira só os bits pedidos que ainda estão lá e devolve o material deles;
- * se nada sobrou (outro desmontou antes), cancela sem devolver. Não sobe skill (provisório, Q1).
+ * se nada sobrou (outro desmontou antes), cancela sem devolver. Não sobe skill (Q1 confirmada, DEC-118).
  */
 async function completeDismantle(store: GameStore, input: BuildCompletion, structure: StructureContent, here: Parameters<typeof dismantledBits>[1]): Promise<'RESOLVED' | 'CANCELLED'> {
   const { job, character, now } = input;

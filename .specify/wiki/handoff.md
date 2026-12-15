@@ -110,7 +110,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [046 Sistema de Magias](../specs/046-sistema-magias/spec.md) | ✅ concluída (DEC-110: grimórios por bioma, tomos, supremas e dreno vital; DEC-115: magia na caçada com custo vital e fragmento) |
 | [047 Alinhamento à lore](../specs/047-alinhamento-lore/spec.md) | ✅ concluída (DEC-111 lore canônica; DEC-112 conteúdo alinhado) |
 | [048 Mundo em escala da Terra](../specs/048-mundo-escala-terra/spec.md) | ✅ concluída (DEC-113: 1 m/hex com biomas e rios ×400, atlas planetário e delta esparso; DEC-114: nascimento validado) |
-| [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores provisórios, Q1 com o PO) |
+| [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores confirmados pelo PO, DEC-118) |
 | [050 Defeitos de alta severidade das construções](../specs/050-construcao-p1/spec.md) | ✅ concluída (DEC-117: A-01, A-02, A-04 e A-05.1 do Estudo 25; falta só a Fase 3, P2, de conteúdo) |
 
 ---

@@ -142,7 +142,7 @@ export function validateBuildStart({ character, structure, distance, site, rules
 }
 
 /**
- * Desmontar (spec 049 FR-002), valores provisórios (Q1): devolve 2/3 do material dos bits removidos, arredondado para
+ * Desmontar (spec 049 FR-002), valores confirmados pelo PO (Q1, DEC-118): devolve 2/3 do material dos bits removidos, arredondado para
  * baixo, como a parede inteira desmontada pela coleta (3 → 2). Nunca devolve mais do que a obra custou.
  */
 export const DISMANTLE_RETURN_NUM = 2;

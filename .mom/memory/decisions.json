@@ -827,6 +827,13 @@
       "title": "Defeitos de alta severidade das construcoes (Estudo 25, A-01, A-02, A-04 e A-05.1; spec 050)",
       "choice": "A parede por face sem mascara vale as 6 faces (wallType + wallMask 63), como o piso: nenhuma obra nova cria o objeto WALL_WOOD, que fica so para as paredes antigas (desmonte pela coleta). O menu cota a obra modular pelo que falta (mesma escala do servidor) e o seletor de formato mostra custo, tempo e motivo de cada escolha; no proprio hexagono a parede inteira aponta para o Formato. O botao Formato continua visivel com o hexagono completo, porque o desmonte (spec 049) passa por ele. A camada assada do Canvas inclui floorType e wallType na assinatura e a parede usa a paleta do material. A caminhada para hexagono com wallMask 63 e recusada com BLOCKED antes do A*.",
       "rationale": "Retomada da auditoria em 2026-12-14, Fase 2 do plano do Estudo 25, sob a autonomia das DEC-65 e DEC-73 a DEC-76. A unificacao segue a recomendacao do estudo e mantem custo (3 de madeira), tempo (6 s) e devolucao (2 de madeira) da parede antiga; provisoria ate o PO revisar. A-03 e A-05.2 ja tinham saido na spec 049."
+    },
+    {
+      "id": "DEC-118",
+      "date": "2026-12-14",
+      "title": "Valores do desmonte confirmados (spec 049 Q1)",
+      "choice": "O desmonte modular leva metade do tempo da obra dos bits removidos, devolve floor(qty x bits/6 x 2/3) de cada insumo e nao sobe skill. Os valores deixam de ser provisorios.",
+      "rationale": "Resposta do PO em 2026-12-14 a Q1 da spec 049: confirmo."
     }
   ]
 }

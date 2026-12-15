@@ -669,5 +669,6 @@
   - A-05.1: andar até hexágono com `wallMask = 63` é recusado com `BLOCKED` antes do A*.
 - Evidência: servidor 1.225 testes com PostgreSQL real; cliente 558; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS; prova ao vivo no `prismma_live`.
 - Achados: a prova ao vivo exige o personagem conectado por WebSocket (sem ele a obra cancela com `OFFLINE`), com origem permitida `http://localhost:9002`; rodar a suíte do servidor por `npx jest` sem `--experimental-vm-modules` derruba as 5 suítes de PGlite (use `npm test`).
-- Pendente: Fase 3 do Estudo 25 (conteúdo P2: pedra, portão, prévia no mapa, menu nas masmorras); o PO confirmar a Q1 da spec 049 e a DEC-117.
+- Pendente: Fase 3 do Estudo 25 (conteúdo P2: pedra, portão, prévia no mapa, menu nas masmorras); o PO revisar a DEC-117.
+- PO, 2026-12-14: confirmou a Q1 da spec 049 (valores do desmonte; DEC-118), autorizou a Fase 3 e o push.
 
