@@ -6,7 +6,7 @@
 import { isDungeonLevel } from '../domain/dungeon';
 import { canModifyTile } from '../domain/territory';
 import type { ActionJob } from '../domain/action-job';
-import { type BuildRejection, type BuildSite, type SiteRules, type StructureContent, validateBuildStart, validateDismantleStart } from '../domain/build';
+import { type BuildRejection, type BuildSite, type SiteRules, type StructureContent, isModularGate, validateBuildStart, validateDismantleStart } from '../domain/build';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
 import type { Level } from '../domain/walk';
@@ -85,6 +85,8 @@ function siteTile(tile: TileState | null): BuildSite['here'] {
     ...(tile.floorMask !== undefined ? { floorMask: tile.floorMask } : {}),
     ...(tile.wallType !== undefined ? { wallType: tile.wallType } : {}),
     ...(tile.wallMask !== undefined ? { wallMask: tile.wallMask } : {}),
+    ...(tile.gateType !== undefined ? { gateType: tile.gateType } : {}),
+    ...(tile.gateMask !== undefined ? { gateMask: tile.gateMask } : {}),
   };
 }
 
@@ -109,6 +111,8 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   const { site, tiles } = await readSite(store, structure, input.target, character.level);
   const territory = await territoryProblem(store, character.id, tiles);
   if (territory) return { ok: false, reason: territory };
+  // o portão obedece ao dono do hexágono: sem dono, não haveria a quem (spec 052 FR-002; DEC-121)
+  if (isModularGate(structure) && !tiles[0]?.owner) return { ok: false, reason: 'NEEDS_TERRITORY' };
   const distance = hexDistance(character.position, input.target);
   const validation = validateBuildStart({ character: { ...character, inventory }, structure, distance, site, rules: siteRules(deps), ...(input.mask !== undefined ? { mask: input.mask } : {}) });
   if (!validation.ok) return validation;

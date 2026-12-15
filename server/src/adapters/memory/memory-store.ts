@@ -13,6 +13,7 @@ import type { TileObjectState } from '../../domain/object-life';
 import { characterNameKey, characterNameSkeleton } from '../../domain/identity';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
+import type { GateKeys } from '../../domain/gate';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as wars from './memory-wars';
 import { createMemoryCityStore } from './memory-cities';
@@ -125,6 +126,13 @@ export class MemoryGameStore implements GameStore {
     return { ...state, object: tile.object ?? null, ...(sanctuary ? { sanctuary: true } : {}), ...(hasOwner ? { owner } : {}) };
   }
 
+  /** As chaves do portão (spec 052 FR-001): o dono e o clã dono, ou o clã do personagem dono. */
+  private gateKeysOf(owner: TileOwner | undefined): { gateKeys?: GateKeys } {
+    if (!owner || (!owner.characterId && !owner.clanId)) return {};
+    const clanId = owner.clanId ?? (owner.characterId ? clans.membershipOf(this.state, owner.characterId)?.clanId ?? null : null);
+    return { gateKeys: { characterId: owner.characterId ?? null, clanId } };
+  }
+
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
     this.beforeCall('readArea');
     return levels.flatMap((level) =>
@@ -135,6 +143,7 @@ export class MemoryGameStore implements GameStore {
           q: coord.q, r: coord.r, level, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null,
           ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
           ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
+          ...(t.gateMask ? { gateType: t.gateType ?? null, gateMask: t.gateMask, ...this.gateKeysOf(t.owner) } : {}),
         }];
       }),
     );
@@ -371,6 +380,8 @@ export class MemoryGameStore implements GameStore {
       ...(patch.floorMask !== undefined ? { floorMask: patch.floorMask } : {}),
       ...(patch.wallType !== undefined ? { wallType: patch.wallType } : {}),
       ...(patch.wallMask !== undefined ? { wallMask: patch.wallMask } : {}),
+      ...(patch.gateType !== undefined ? { gateType: patch.gateType } : {}),
+      ...(patch.gateMask !== undefined ? { gateMask: patch.gateMask } : {}),
     };
   }
 

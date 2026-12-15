@@ -169,6 +169,9 @@ export interface Tile {
   /** Paredes por face (spec 045): tipo + máscara de 6 bits (1..63). */
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  /** Portão por face (spec 052): tipo + máscara de 6 bits (1..63); passa o dono e o clã dele. */
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
 }
 
 export interface Viewport {

@@ -4,7 +4,8 @@ import { startMove } from '../../src/application/start-move';
 import { viewport } from '../../src/application/queries';
 import { hexesInRadius } from '../../src/domain/hex';
 import { edgeBetween } from '../../src/domain/modular-build';
-import { buildWorld } from '../support/world';
+import { DEFAULT_RANKS } from '../../src/domain/clan';
+import { buildWorld, characterSeed } from '../support/world';
 
 /**
  * Um campo de raio 6 (custo 1, passo de 1000 ms) com uma árvore, água, montanha, um arbusto e uma entrada de caverna
@@ -38,8 +39,8 @@ const BIOMES = new Map([
 const RULES = { moveTimeMs: 1000, climbTimeMs: 3000, biomes: BIOMES, objects: OBJECTS };
 const input = { playerId: 'player-of-c1', characterId: 'c1', target: { q: 3, r: 0 } };
 
-function world() {
-  const w = buildWorld({ tiles: TILES });
+function world(characters = [characterSeed('c1')]) {
+  const w = buildWorld({ tiles: TILES, characters });
   const resolveDeps = { ...w.deps, walk: RULES };
   return { ...w, moveDeps: { ...w.deps, ...RULES }, resolveDeps, character: () => w.uow.snapshot().characters['c1']! };
 }
@@ -254,3 +255,58 @@ describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
     expect((await walkAll(w, 'job-2')).at(-1)).toBe('3,-2@0');
   });
 });
+
+describe('portão na caminhada (spec 052 FR-003)', () => {
+  // (0, 2) fechado: parede em 5 faces e portão na face N, a que dá para (0, 1)
+  const ROOM = { q: 0, r: 2 };
+  const north = edgeBetween(ROOM, { q: 0, r: 1 });
+  async function room(w: ReturnType<typeof world>, owner: { characterId: string | null; clanId: string | null } | null) {
+    await w.uow.run(async (s) => {
+      await s.writeTileModular(ROOM, 0, { wallType: 'WALL_WOOD', wallMask: 63 & ~(1 << north), gateType: 'GATE_WOOD', gateMask: 1 << north });
+      if (owner) await s.setTileOwner(ROOM, owner, 0, 0);
+    });
+  }
+  async function clan(w: ReturnType<typeof world>, members: string[]) {
+    await w.uow.run(async (s) => {
+      await s.insertClan({ id: 'k1', name: 'Guardiões', nameKey: 'guardiões', nameSkeleton: 'guardiões', tag: 'GRD', founderId: members[0]!, createdAt: 0, ranks: DEFAULT_RANKS });
+      for (const [i, characterId] of members.entries()) await s.putMember('k1', { characterId, rankId: i === 0 ? 0 : 2, joinedAt: 0 });
+    });
+  }
+
+  it.each([
+    ['o dono', { characterId: 'c1', clanId: null }, []],
+    ['o clã dono', { characterId: null, clanId: 'k1' }, ['c1']],
+    ['o clã do personagem dono', { characterId: 'c2', clanId: null }, ['c2', 'c1']],
+    ['qualquer um, sem dono', null, []],
+  ] as const)('passa pelo portão: %s', async (_n, owner, members) => {
+    // o dono c2 fica longe, na outra ponta do campo
+    const w = world([characterSeed('c1'), characterSeed('c2', { position: { q: 5, r: -5 } })]);
+    if (members.length > 0) await clan(w, [...members]);
+    await room(w, owner);
+    expect(await startMove(w.moveDeps, { ...input, target: ROOM })).toMatchObject({ ok: true });
+    expect((await walkAll(w)).at(-1)).toBe('0,2@0');
+  });
+
+  it('o estranho esbarra: BLOCKED na hora', async () => {
+    const w = world();
+    await room(w, { characterId: 'c2', clanId: null });
+    expect(await startMove(w.moveDeps, { ...input, target: ROOM })).toEqual({ ok: false, reason: 'BLOCKED' });
+  });
+
+  it('portão de outro dono surge na frente do passo: PATH_BLOCKED', async () => {
+    const w = world();
+    await startMove(w.moveDeps, { ...input, target: { q: 0, r: 3 } });
+    w.clock.advance(1000);
+    await resolveJob(w.resolveDeps, 'job-1');
+    const reached = { ...w.character().position };
+    const next = w.uow.snapshot().jobs['job-1']!.target;
+    await w.uow.run(async (s) => {
+      await s.writeTileModular(next, 0, { gateType: 'GATE_WOOD', gateMask: 1 << edgeBetween(next, reached) });
+      await s.setTileOwner(next, { characterId: 'c2', clanId: null }, 0, 0);
+    });
+    w.clock.advance(1000);
+    expect(await resolveJob(w.resolveDeps, 'job-1')).toBe('CANCELLED');
+    expect(w.uow.snapshot().events.at(-1)?.payload).toEqual({ reason: 'PATH_BLOCKED' });
+  });
+});
+

@@ -7,7 +7,9 @@ import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
+import { type GateKeys, type MoverKey, closedEdges } from '../domain/gate';
 import { FULL_MASK, effectiveFloorCost, isEdgeBlocked } from '../domain/modular-build';
+import type { TileOwner } from '../domain/territory';
 import { type TransportSpec, effectiveTransport, travelStepMs } from '../domain/transport';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
@@ -71,9 +73,9 @@ export function enterMs(
   return Math.round(rules.moveTimeMs * cost);
 }
 
-/** O grafo do caminho sobre os hexágonos lidos (FR-002; spec 045). */
-export function walkGraph(rules: WalkRules, area: readonly AreaTile[]): WalkGraph {
-  const tiles = new Map(area.map((t) => [placeKey(t), t]));
+/** O grafo do caminho sobre os hexágonos lidos (FR-002; spec 045); o portão fecha para quem não tem a chave (spec 052). */
+export function walkGraph(rules: WalkRules, area: readonly AreaTile[], mover?: MoverKey): WalkGraph {
+  const tiles = new Map(area.map((t) => [placeKey(t), t.gateMask ? { ...t, wallMask: closedEdges(t, mover) } : t]));
   const costs = [...rules.biomes.values()].filter((b) => !b.requiresVessel).map((b) => b.moveCost);
   return {
     enterMs: (p, from) => enterMs(rules, tiles.get(placeKey(p)), from ? tiles.get(placeKey(from)) : undefined),
@@ -104,6 +106,8 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
   const from: Place = walking ? { ...walking.target, level: walking.walk?.level ?? 0 } : { ...character.position, level: character.level };
   const destination: Place = { q: input.target.q, r: input.target.r, level: input.level ?? character.level };
   const tile = state === 'BUSY' ? null : await store.lockTile(destination, destination.level);
+  let mover: Promise<MoverKey> | undefined;
+  const moverOf = () => (mover ??= moverKeyOf(store, character.id));
   const validation = validateWalkStart({
     state,
     from,
@@ -112,7 +116,7 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
       exists: tile !== null,
       requiresVessel: tile ? deps.biomes.get(tile.terrain ?? '')?.requiresVessel ?? false : false,
       // fechado pelas 6 faces: recusa na hora, sem o A* ler a área inteira (spec 050 FR-006; DEC-80)
-      blocked: (tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false) || (tile?.wallMask ?? 0) === FULL_MASK,
+      blocked: (tile?.object ? deps.objects.get(tile.object)?.blocks ?? false : false) || (tile ? (await closedEdgesOfTile(store, tile, moverOf)) === FULL_MASK : false),
     },
   });
   if (!validation.ok) return validation;
@@ -121,7 +125,7 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
     const profile = effectiveTransport(await store.inventoryOf(character.id), deps.transports);
     if (profile.speedFactor < 1) effectiveRules = { ...deps, moveTimeMs: travelStepMs(deps.moveTimeMs, profile) };
   }
-  const route = validation.stay ? planned([]) : planned(await shortestPath(store, effectiveRules, from, destination));
+  const route = validation.stay ? planned([]) : planned(await shortestPath(store, effectiveRules, from, destination, moverOf));
   if (!route.ok) return route;
   const path = route.path;
   if (walking) return redirect(store, walking, { path, destination });
@@ -137,15 +141,41 @@ export const NEAR_MARGIN = 3;
  * dá ao menos R + 1 passos, cada um custando ao menos `minStepMs`; se o achado não custa mais que isso, é o ótimo.
  * Antes, todo passo a um vizinho lia e montava os 4.921 hexes dentro da transação.
  */
-export async function shortestPath(store: Pick<GameStore, 'readArea'>, deps: WalkRules, from: Place, to: Place): Promise<WalkStep[] | null> {
+export async function shortestPath(store: Pick<GameStore, 'readArea'>, deps: WalkRules, from: Place, to: Place, moverOf?: () => Promise<MoverKey>): Promise<WalkStep[] | null> {
   const levels = levelsOf(from, to);
   const near = hexDistance(from, to) + NEAR_MARGIN;
+  // quem anda só é consultado (clã) quando a área tem portão: o caminho comum não paga a leitura (spec 052; DEC-80)
+  let mover: MoverKey | undefined;
+  const graphOf = async (area: AreaTile[]) => {
+    if (!mover && moverOf && area.some((t) => t.gateMask)) mover = await moverOf();
+    return walkGraph(deps, area, mover);
+  };
   if (near < WALK_RADIUS) {
-    const graph = walkGraph(deps, await store.readArea(from, near, levels));
+    const graph = await graphOf(await store.readArea(from, near, levels));
     const path = findPath(graph, from, to, near);
     if (path && totalMs(path) <= (near + 1) * graph.minStepMs) return path;
   }
-  return findPath(walkGraph(deps, await store.readArea(from, WALK_RADIUS, levels)), from, to);
+  return findPath(await graphOf(await store.readArea(from, WALK_RADIUS, levels)), from, to);
+}
+
+/** Quem anda, com o clã: a chave dos portões (spec 052 FR-003). */
+export async function moverKeyOf(store: Pick<GameStore, 'membershipOf'>, characterId: string): Promise<MoverKey> {
+  return { characterId, clanId: (await store.membershipOf(characterId))?.clanId ?? null };
+}
+
+/** As chaves do portão de um hexágono travado: o dono e o clã dono, ou o clã do personagem dono (spec 052 FR-001). */
+export async function gateKeysOfTile(store: Pick<GameStore, 'membershipOf'>, tile: { readonly gateMask?: number; readonly owner?: TileOwner }): Promise<GateKeys | undefined> {
+  const owner = tile.owner;
+  if (!tile.gateMask || !owner || (!owner.characterId && !owner.clanId)) return undefined;
+  const clanId = owner.clanId ?? (owner.characterId ? (await store.membershipOf(owner.characterId))?.clanId ?? null : null);
+  return { characterId: owner.characterId ?? null, clanId };
+}
+
+/** As faces fechadas de um hexágono travado para quem anda; sem portão, só a parede, sem ler nada. */
+export async function closedEdgesOfTile(store: Pick<GameStore, 'membershipOf'>, tile: { readonly wallMask?: number; readonly gateMask?: number; readonly owner?: TileOwner }, mover: () => Promise<MoverKey>): Promise<number> {
+  if (!tile.gateMask) return tile.wallMask ?? 0;
+  const gateKeys = await gateKeysOfTile(store, tile);
+  return closedEdges({ wallMask: tile.wallMask ?? 0, gateMask: tile.gateMask, ...(gateKeys ? { gateKeys } : {}) }, await mover());
 }
 
 function totalMs(path: readonly WalkStep[]): number {

@@ -47,6 +47,7 @@ export function tilesSignature(tiles: readonly Tile[]): string {
     h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0) + (t.floorMask ?? 0) * 17 + (t.wallMask ?? 0) * 53) | 0;
     if (t.floorMask) h = (h + Math.imul(idHash(t.floorType), 3)) | 0;
     if (t.wallMask) h = (h + Math.imul(idHash(t.wallType), 5)) | 0;
+    if (t.gateMask) h = (h + t.gateMask * 97 + Math.imul(idHash(t.gateType), 11)) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
@@ -108,6 +109,37 @@ function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number, palette: 
   ctx.restore();
 }
 
+/**
+ * Portão por face (spec 052 FR-005): duas folhas com uma fresta no meio e as dobradiças nas quinas, para não se
+ * confundir com a parede corrida.
+ */
+function drawEdgeGates(ctx: Ctx, c: Point, size: number, mask: number) {
+  const r = size * 0.94;
+  ctx.save();
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < 6; i++) {
+    if ((mask & (1 << i)) === 0) continue;
+    const [x1, y1] = HEX_UNIT[i]!;
+    const [x2, y2] = HEX_UNIT[(i + 1) % 6]!;
+    const p1 = { x: c.x + x1 * r, y: c.y + y1 * r };
+    const p2 = { x: c.x + x2 * r, y: c.y + y2 * r };
+    const at = (t: number) => ({ x: p1.x + (p2.x - p1.x) * t, y: p1.y + (p2.y - p1.y) * t });
+    for (const [a, b] of [[0, 0.44], [0.56, 1]] as const) {
+      const s = at(a);
+      const e = at(b);
+      ctx.strokeStyle = '#2a1a0c';
+      ctx.lineWidth = Math.max(4, size * 0.2);
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+      ctx.strokeStyle = '#c08a4a';
+      ctx.lineWidth = Math.max(2, size * 0.09);
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+    }
+    dot(ctx, p1, size * 0.1, { fill: '#7a8794', stroke: '#2a1a0c', lw: 1 });
+    dot(ctx, p2, size * 0.1, { fill: '#7a8794', stroke: '#2a1a0c', lw: 1 });
+  }
+  ctx.restore();
+}
+
 /** Só o que a obra acrescenta: o que já está construído não entra na prévia (spec 051 FR-003). */
 export function previewBits(preview: BuildPreview): number {
   return preview.mask & ~preview.currentMask & 63;
@@ -121,6 +153,7 @@ function drawBuildPreview(ctx: Ctx, preview: BuildPreview, size: number, pulse: 
   ctx.save();
   ctx.globalAlpha = 0.35 + 0.25 * pulse;
   if (preview.kind === 'floor') drawPartialFloor(ctx, c, size, preview.material, bits);
+  else if (preview.kind === 'gate') drawEdgeGates(ctx, c, size, bits);
   else drawEdgeWalls(ctx, c, size, bits, wallPalette(preview.material));
   ctx.restore();
 }
@@ -135,6 +168,7 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   }
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
   if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
+  if (tile.gateMask) drawEdgeGates(ctx, c, size, tile.gateMask);
 }
 
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {

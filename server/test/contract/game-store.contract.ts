@@ -180,6 +180,18 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ wallType: 'WALL_WOOD', wallMask: 1 });
     });
 
+    it('portão (spec 052 FR-001): grava a camada própria e a leitura do caminho traz as chaves do dono', async () => {
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { gateType: 'GATE_WOOD', gateMask: 0b000100 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ gateType: 'GATE_WOOD', gateMask: 0b000100 });
+      expect(await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0]))).toEqual([{ q: 0, r: 0, level: 0, terrain: 'FOREST', object: null, gateType: 'GATE_WOOD', gateMask: 0b000100 }]);
+      await tx((s) => s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 0, 0));
+      expect((await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0])))[0]).toMatchObject({ gateKeys: { characterId: C1, clanId: null } });
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { gateType: null, gateMask: 0 }));
+      const tile = await tx((s) => s.lockTile({ q: 0, r: 0 }));
+      expect(tile?.gateMask ?? 0).toBe(0);
+      expect(tile?.gateType ?? null).toBeNull();
+    });
+
     it('caminhada (spec 009 FR-004, FR-006): o job guarda o resto; rearma de RESOLVING para PENDING; muda de destino só PENDING', async () => {
       const walk = { level: 0 as const, rest: [{ q: 2, r: 0, level: 0 as const, durationMs: 700 }], destination: { q: 2, r: 0, level: 0 as const } };
       await tx((s) => s.insertJob(job({ id: uuid(801), type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, walk })));

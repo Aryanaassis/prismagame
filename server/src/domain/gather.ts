@@ -35,6 +35,9 @@ export interface TileState {
   /** Parede por face (spec 045): tipo de parede e máscara de 6 bits das arestas (0..63). */
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  /** Portão por face (spec 052): tipo e máscara de 6 bits das arestas (0..63). */
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
   readonly resources: Readonly<Record<string, number>>;
 }
 

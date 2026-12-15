@@ -24,7 +24,8 @@ import type { Terraform } from '../domain/terraform';
 import type { ProspectRules } from '../domain/prospect';
 import { scheduleSafely } from './scheduling';
 import type { SiteContent } from './start-build';
-import { type WalkRules, enterMs } from './start-move';
+import { type WalkRules, closedEdgesOfTile, enterMs, moverKeyOf } from './start-move';
+import type { MoverKey } from '../domain/gate';
 
 export interface ResolveJobDeps {
   readonly uow: UnitOfWork;
@@ -105,8 +106,12 @@ async function completeStep(store: GameStore, input: { job: ActionJob; character
   const sameLevel = character.level === level;
   const [tile, here] = sameLevel ? await store.lockTilePair(job.target, character.position, level) : [await store.lockTile(job.target, level), null];
   if (!tile) return cancelJob(store, job, now, 'TARGET_GONE');
-  const from = here ? { wallMask: here.wallMask ?? 0, q: character.position.q, r: character.position.r } : null;
-  if (rules && enterMs(rules, { ...tile, q: job.target.q, r: job.target.r }, from) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
+  // o portão fecha como parede para quem não tem a chave (spec 052 FR-003); sem portão, nada a mais é lido
+  let mover: Promise<MoverKey> | undefined;
+  const moverOf = () => (mover ??= moverKeyOf(store, character.id));
+  const from = here ? { wallMask: await closedEdgesOfTile(store, here, moverOf), q: character.position.q, r: character.position.r } : null;
+  const entering = tile.gateMask ? { ...tile, wallMask: await closedEdgesOfTile(store, tile, moverOf) } : tile;
+  if (rules && enterMs(rules, { ...entering, q: job.target.q, r: job.target.r }, from) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
   await store.moveCharacter(job.characterId, job.target, level);
   const at = { q: job.target.q, r: job.target.r, level };
   const [next, ...rest] = job.walk?.rest ?? [];

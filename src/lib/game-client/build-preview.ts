@@ -2,11 +2,12 @@
  * Prévia da obra no mapa (spec 051 FR-003): o seletor de formato publica a escolha; o mapa assina e redesenha.
  * Fica fora do estado do React e da camada assada: mudar a prévia não re-renderiza a tela nem refaz o mapa.
  */
+import type { ModularKind } from './build-view';
 import type { Axial } from './protocol';
 
 export interface BuildPreview {
   readonly coord: Axial;
-  readonly kind: 'floor' | 'wall';
+  readonly kind: ModularKind;
   /** A escolha no seletor (6 bits). */
   readonly mask: number;
   /** O que já está construído no hexágono: não entra na prévia. */

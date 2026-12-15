@@ -27,9 +27,11 @@ interface LockTileRow {
   floor_mask: number;
   wall_type: string | null;
   wall_mask: number;
+  gate_type: string | null;
+  gate_mask: number;
 }
 
-const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask';
+const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask';
 
 export async function lockTile(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level): Promise<TileState | null> {
   const { rows } = await tx.query<LockTileRow>(`SELECT ${COLUMNS} FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE`, [coord.q, coord.r, level]);
@@ -60,6 +62,7 @@ function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: L
     ...(row.sanctuary ? { sanctuary: true } : {}), ...(owner ? { owner } : {}),
     ...(row.floor_mask ? { floorType: row.floor_type, floorMask: row.floor_mask } : {}),
     ...(row.wall_mask ? { wallType: row.wall_type, wallMask: row.wall_mask } : {}),
+    ...(row.gate_mask ? { gateType: row.gate_type, gateMask: row.gate_mask } : {}),
   };
 }
 
@@ -74,9 +77,11 @@ export async function writeTileFloor(tx: SqlTx, coord: Axial, level: Level, terr
 export async function writeTileModular(tx: SqlTx, coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
   const { rows } = await tx.query(
     `UPDATE hex_tiles SET floor_type = CASE WHEN $8 THEN $4 ELSE floor_type END, floor_mask = COALESCE($5, floor_mask),
-            wall_type = CASE WHEN $9 THEN $6 ELSE wall_type END, wall_mask = COALESCE($7, wall_mask)
+            wall_type = CASE WHEN $9 THEN $6 ELSE wall_type END, wall_mask = COALESCE($7, wall_mask),
+            gate_type = CASE WHEN $12 THEN $10 ELSE gate_type END, gate_mask = COALESCE($11, gate_mask)
       WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord`,
-    [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null, 'floorType' in patch, 'wallType' in patch],
+    [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null, 'floorType' in patch, 'wallType' in patch,
+      patch.gateType ?? null, patch.gateMask ?? null, 'gateType' in patch],
   );
   if (rows.length === 0) throw missing(coord, level);
 }

@@ -150,6 +150,7 @@ export class MemoryGameQueries implements GameQueries {
           ...(at === undefined ? {} : { regrowsAt: at }),
           ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
           ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
+          ...(t.gateMask ? { gateType: t.gateType ?? null, gateMask: t.gateMask } : {}),
           ...(t.sanctuary ? { sanctuary: true as const } : {}),
         };
       });

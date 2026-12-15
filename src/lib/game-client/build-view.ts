@@ -19,7 +19,7 @@ export interface BuildOption {
   readonly enabled: boolean;
   readonly hint?: string;
   /** Construção modular por sub-hexágono (spec 045): piso (setores) ou parede (faces). */
-  readonly modular?: 'floor' | 'wall';
+  readonly modular?: ModularKind;
   /** Máscara de 6 bits já construída nesse hexágono (0..63). */
   readonly currentMask?: number;
   /** Tipo de piso ou de parede que a obra põe, para a prévia no mapa (spec 051 FR-003). */
@@ -39,6 +39,9 @@ export interface ShapeQuote {
 export const OWN_HEX_WALL_HINT = 'Escolha as faces em Formato: as 6 fechariam você aqui.';
 
 export const FULL_MASK = 63;
+
+/** Camadas da obra modular: piso (setores), parede e portão (faces; spec 052). */
+export type ModularKind = 'floor' | 'wall' | 'gate';
 
 export const SHAPE_PRESETS = {
   FULL: 0b111111,
@@ -61,7 +64,7 @@ export function rotateMask(mask: number, steps = 1): number {
   return ((m << s) | (m >> (6 - s))) & FULL_MASK;
 }
 
-type Modular = { modular: 'floor' | 'wall'; currentMask: number; material: string };
+type Modular = { modular: ModularKind; currentMask: number; material: string };
 
 function modularOf(structure: CatalogStructure, tile: Tile): Modular | null {
   if ('floor' in structure.places) {
@@ -71,6 +74,10 @@ function modularOf(structure: CatalogStructure, tile: Tile): Modular | null {
   if (structure.places.object.startsWith('WALL_')) {
     const material = structure.places.object;
     return { modular: 'wall', currentMask: tile.wallType === material ? (tile.wallMask ?? 0) : 0, material };
+  }
+  if (structure.places.object.startsWith('GATE_')) {
+    const material = structure.places.object;
+    return { modular: 'gate', currentMask: tile.gateType === material ? (tile.gateMask ?? 0) : 0, material };
   }
   return null;
 }
@@ -140,8 +147,14 @@ function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: Modular
 
 function placeProblem(structure: CatalogStructure, { tile, distance }: BuildContext, mod: Modular, mask: number): string | null {
   if ('floor' in structure.places) return structure.places.floor === tile.terrain ? 'TILE_TAKEN' : null;
-  // outro material de parede ocupa as faces; fechar as 6 em volta de si prende o personagem
+  // parede e portão não dividem a face (spec 052); cada camada tem um material só
+  if (mod.modular === 'gate') {
+    if (tile.gateType && tile.gateType !== structure.places.object && (tile.gateMask ?? 0) > 0) return 'TILE_TAKEN';
+    return (mask & (tile.wallMask ?? 0)) !== 0 ? 'TILE_TAKEN' : null;
+  }
   if (tile.wallType && tile.wallType !== structure.places.object && (tile.wallMask ?? 0) > 0) return 'TILE_TAKEN';
+  if ((mask & (tile.gateMask ?? 0)) !== 0) return 'TILE_TAKEN';
+  // fechar as 6 faces em volta de si prende o personagem
   if (distance === 0 && ((mod.currentMask | mask) & FULL_MASK) === FULL_MASK) return 'OWN_HEX';
   return null;
 }

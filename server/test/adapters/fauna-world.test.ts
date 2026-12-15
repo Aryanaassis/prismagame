@@ -93,6 +93,12 @@ describe('FaunaWorld respeita paredes e Santuário (spec 049 FR-006)', () => {
     for (const frame of seen) expect(frame).toEqual(seen[0]);
   });
 
+  it('portão é parede para a fauna, mesmo sem dono (spec 052 FR-004)', () => {
+    const seen = run(field(() => ({ wallType: 'WALL_WOOD', wallMask: 0b011111, gateType: 'GATE_WOOD', gateMask: 0b100000 })));
+    expect(seen[0]!.length).toBeGreaterThan(0);
+    for (const frame of seen) expect(frame).toEqual(seen[0]);
+  });
+
   it('não entram no Santuário', () => {
     const seen = run(field((q) => (q >= 5 ? { sanctuary: true } : {})));
     expect(seen[0]!.length).toBeGreaterThan(0);

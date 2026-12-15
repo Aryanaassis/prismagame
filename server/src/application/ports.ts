@@ -2,6 +2,7 @@
  * Portas da camada de aplicação (Clean Architecture: a aplicação define, os adaptadores implementam).
  * Ref: docs/central-system.md §4–§5.
  */
+import type { GateKeys } from '../domain/gate';
 import type { DungeonInstance } from '../domain/dungeon';
 import type { TileObjectState } from '../domain/object-life';
 import type { ActionJob, JobStatus } from '../domain/action-job';
@@ -54,6 +55,10 @@ export interface AreaTile extends Place {
   readonly floorMask?: number;
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
+  /** Só no hexágono com portão e dono: quem passa (spec 052 FR-001). */
+  readonly gateKeys?: GateKeys;
 }
 
 export interface TileModularPatch {
@@ -61,6 +66,8 @@ export interface TileModularPatch {
   readonly floorMask?: number;
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
 }
 
 export interface GatherApplication {
@@ -361,6 +368,9 @@ export interface TileView {
   /** Paredes por face (spec 045): tipo + máscara de 6 bits (1..63). */
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  /** Portão por face (spec 052): tipo + máscara de 6 bits (1..63). */
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
   /** Só presente (true) no hexágono com Santuário (spec 029; spec 049 FR-006): a fauna não entra. */
   readonly sanctuary?: true;
 }

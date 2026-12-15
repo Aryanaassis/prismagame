@@ -4,7 +4,7 @@
  * a skill. Tudo no mesmo commit (IMM-007).
  */
 import type { ActionJob, BuildJobData } from '../domain/action-job';
-import { type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularWall, placementProblem, resolveBuild } from '../domain/build';
+import { type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularGate, isModularWall, placementProblem, resolveBuild } from '../domain/build';
 import { FULL_MASK, popcount6 } from '../domain/modular-build';
 import { type ObjectBook, placed } from '../domain/object-life';
 import type { Rng } from '../domain/random';
@@ -45,6 +45,11 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
     // o piso, inteiro ou não, fica na camada de piso: o bioma de baixo não se perde (spec 049 FR-003)
     const prev = site.here?.floorType === structure.places.floor ? (site.here.floorMask ?? 0) : 0;
     await store.writeTileModular(job.target, level, { floorType: structure.places.floor, floorMask: (prev | (mask ?? FULL_MASK)) & FULL_MASK });
+  } else if (mask !== undefined && isModularGate(structure)) {
+    // o portão que perdeu o dono durante a obra não teria a quem obedecer (spec 052 FR-002)
+    if (!tiles[0]?.owner) return cancelJob(store, job, now, 'NEEDS_TERRITORY');
+    const prev = site.here?.gateType === structure.places.object ? (site.here.gateMask ?? 0) : 0;
+    await store.writeTileModular(job.target, level, { gateType: structure.places.object, gateMask: (prev | mask) & FULL_MASK });
   } else if (mask !== undefined && isModularWall(structure)) {
     const prev = site.here?.wallType === structure.places.object ? (site.here.wallMask ?? 0) : 0;
     await store.writeTileModular(job.target, level, { wallType: structure.places.object, wallMask: (prev | mask) & FULL_MASK });
@@ -79,6 +84,9 @@ async function completeDismantle(store: GameStore, input: BuildCompletion, struc
   if ('floor' in structure.places) {
     const left = (here.floorMask ?? 0) & ~removed & FULL_MASK;
     await store.writeTileModular(job.target, level, { floorType: left === 0 ? null : structure.places.floor, floorMask: left });
+  } else if (isModularGate(structure)) {
+    const left = (here.gateMask ?? 0) & ~removed & FULL_MASK;
+    await store.writeTileModular(job.target, level, { gateType: left === 0 ? null : here.gateType ?? null, gateMask: left });
   } else {
     const left = (here.wallMask ?? 0) & ~removed & FULL_MASK;
     await store.writeTileModular(job.target, level, { wallType: left === 0 ? null : here.wallType ?? null, wallMask: left });

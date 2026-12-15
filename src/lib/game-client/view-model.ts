@@ -90,6 +90,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   TERRITORY_LIMIT: 'Você atingiu o limite de hexágonos possuídos.',
   NOT_OWNER: 'Você não é o dono deste hexágono.',
   TERRITORY_PROTECTED: 'Apenas o dono (ou o clã dono) pode construir aqui.',
+  NEEDS_TERRITORY: 'O portão só vai em hexágono seu ou do seu clã.',
   WAR_ALREADY_ACTIVE: 'Já existe uma guerra em andamento entre estes clãs.',
   IN_TRUCE: 'Um dos clãs está em período de trégua (30 dias).',
   NO_ACTIVE_WAR: 'Não há guerra ativa contra este clã no momento.',

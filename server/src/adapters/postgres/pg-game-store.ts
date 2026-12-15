@@ -150,9 +150,11 @@ export class PgGameStore implements GameStore {
   }
 
   async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
-    // Caixa delimitadora (usa a PK) + distância hexagonal exata, nos níveis pedidos; sem trava (só planeja o caminho).
-    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; floor_type: string | null; floor_mask: number; wall_type: string | null; wall_mask: number }>(
-      `SELECT level, q_coord, r_coord, terrain_type, object_id, floor_type, floor_mask, wall_type, wall_mask FROM hex_tiles
+    // Caixa (PK) + distância hexagonal exata, sem trava; o portão traz as chaves do dono, com o clã só onde há portão (spec 052).
+    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; floor_type: string | null; floor_mask: number; wall_type: string | null; wall_mask: number; gate_type: string | null; gate_mask: number; owner_character_id: string | null; gate_clan_id: string | null }>(
+      `SELECT level, q_coord, r_coord, terrain_type, object_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, owner_character_id,
+              CASE WHEN gate_mask > 0 THEN COALESCE(owner_clan_id, (SELECT m.clan_id FROM clan_members m WHERE m.character_id = owner_character_id)) END AS gate_clan_id
+         FROM hex_tiles
         WHERE level = ANY($4::smallint[]) AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
           AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
           AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
@@ -162,6 +164,8 @@ export class PgGameStore implements GameStore {
       q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id,
       ...(r.floor_mask ? { floorType: r.floor_type, floorMask: r.floor_mask } : {}),
       ...(r.wall_mask ? { wallType: r.wall_type, wallMask: r.wall_mask } : {}),
+      ...(r.gate_mask ? { gateType: r.gate_type, gateMask: r.gate_mask } : {}),
+      ...(r.gate_mask && (r.owner_character_id || r.gate_clan_id) ? { gateKeys: { characterId: r.owner_character_id, clanId: r.gate_clan_id } } : {}),
     }));
     // Sem mundo na tabela (planetário, spec 048), o terreno vem do atlas — o mesmo que o caminho de memória amostra.
     return stored.length > 0 || !this.atlas ? stored : this.sampledArea(center, radius, levels);

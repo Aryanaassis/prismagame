@@ -96,6 +96,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['ENTRANCE', false, {}],
       ['WALL_WOOD', true, { wood: 2 }],
       ['WALL_STONE', true, { stone: 4 }],
+      ['GATE_WOOD', true, { wood: 2 }],
       ['WORKBENCH', false, { wood: 2 }],
       ['PASSAGE', false, {}],
       // spec 018: a masmorra; parede e saída sem estoque (não editável)
@@ -119,6 +120,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ENTRANCE: [undefined, undefined, undefined, undefined],
       WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
       WALL_STONE: ['Desmontar', undefined, undefined, undefined],
+      GATE_WOOD: ['Desmontar', undefined, undefined, undefined],
       WORKBENCH: ['Desmontar', undefined, undefined, undefined],
       PASSAGE: [undefined, undefined, undefined, undefined],
       DUNGEON_WALL: [undefined, undefined, undefined, undefined],
@@ -206,7 +208,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
-    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'WALL_STONE', 'DUNGEON_WALL']);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'WALL_STONE', 'GATE_WOOD', 'DUNGEON_WALL']);
   });
 
   it('SC-001: o mundo padrão tem os 31 biomas (incluindo LAKE) e 30–50% de água (DEC-86; spec 026)', () => {
@@ -257,6 +259,8 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
       // pedra (spec 051 FR-001; DEC-119, provisório): o dobro da madeira em tempo, mais material
       ['stone-wall', { object: 'WALL_STONE' }, { stone: 6 }, 'hammer', 'crafting', 12_000],
       ['stone-floor', { floor: 'FLOOR_STONE' }, { stone: 4 }, 'hammer', 'crafting', 8000],
+      // portão (spec 052; DEC-121, provisório)
+      ['wooden-gate', { object: 'GATE_WOOD' }, { wood: 4 }, 'hammer', 'crafting', 8000],
     ]);
     expect(ALPHA.objects.find((o) => o.id === 'WALL_STONE')).toMatchObject({ blocks: true, stock: { stone: 4 } });
     const passage = ALPHA.structures.find((x) => x.id === 'passage')!;

@@ -104,7 +104,9 @@ function groupTilesByRegion(
       sanctuary: t.sanctuary === true,
     });
     // só os hexágonos com parede entram no mapa: o comum (sem parede) não aloca nada
-    if (t.wallMask) group.walls.set(coordKey(t.coord), t.wallMask);
+    // o portão é parede para a fauna, que nunca tem chave (spec 052 FR-004)
+    const closed = (t.wallMask ?? 0) | (t.gateMask ?? 0);
+    if (closed) group.walls.set(coordKey(t.coord), closed);
   }
   return byRegion;
 }

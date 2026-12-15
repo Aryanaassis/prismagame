@@ -1631,6 +1631,15 @@
       "verb": "Desmontar"
     },
     {
+      "id": "GATE_WOOD",
+      "name": "Portão de madeira",
+      "blocks": true,
+      "stock": {
+        "wood": 2
+      },
+      "verb": "Desmontar"
+    },
+    {
       "id": "WORKBENCH",
       "name": "Bancada",
       "blocks": false,
@@ -1759,6 +1768,21 @@
       },
       "inputs": {
         "stone": 4
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 8000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "wooden-gate",
+      "name": "Portão de madeira",
+      "places": {
+        "object": "GATE_WOOD"
+      },
+      "inputs": {
+        "wood": 4
       },
       "requiredToolTag": "hammer",
       "skillId": "crafting",

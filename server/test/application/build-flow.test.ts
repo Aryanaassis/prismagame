@@ -11,11 +11,13 @@ const common = { requiredToolTag: 'hammer', skillId: 'crafting', gainChance: 1, 
 const WALL: StructureContent = { ...common, id: 'wooden-wall', name: 'Parede de madeira', places: { object: 'WALL_WOOD' }, inputs: { wood: 3 }, baseTimeMs: 6000 };
 const BENCH: StructureContent = { ...common, id: 'workbench', name: 'Bancada', places: { object: 'WORKBENCH' }, inputs: { wood: 4 }, baseTimeMs: 10_000 };
 const FLOOR: StructureContent = { ...common, id: 'wood-floor', name: 'Piso de madeira', places: { floor: 'FLOOR_WOOD' }, inputs: { wood: 2 }, baseTimeMs: 5000 };
+const GATE: StructureContent = { ...common, id: 'wooden-gate', name: 'Portão de madeira', places: { object: 'GATE_WOOD' }, inputs: { wood: 4 }, baseTimeMs: 8000 };
 const PASSAGE: StructureContent = {
   ...common, id: 'passage', name: 'Passagem', places: { object: 'PASSAGE' }, bothLevels: true, clears: ['ROCK'], inputs: { wood: 2 }, requiredToolTag: 'pickaxe', skillId: 'mining', baseTimeMs: 20_000,
 };
 const OBJECTS = [
   { id: 'WALL_WOOD', blocks: true, stock: { wood: 2 } },
+  { id: 'GATE_WOOD', blocks: true, stock: { wood: 2 } },
   { id: 'WORKBENCH', blocks: false, stock: { wood: 2 } },
   { id: 'PASSAGE', blocks: false, stock: {}, linksLevels: true },
   { id: 'ROCK', blocks: true, stock: { stone: 3 } },
@@ -27,7 +29,7 @@ const BIOMES = [
   { id: 'CAVE_STONE', traversal: 'LAND' as const, moveCost: 1 },
 ];
 const rules = {
-  structures: new Map([WALL, BENCH, FLOOR, PASSAGE].map((s) => [s.id, s])),
+  structures: new Map([WALL, BENCH, FLOOR, PASSAGE, GATE].map((s) => [s.id, s])),
   biomes: movementRules(BIOMES),
   objects: objectRules(OBJECTS),
   book: objectBook(OBJECTS),
@@ -265,3 +267,46 @@ describe('território na obra (spec 049 FR-005)', () => {
     expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
   });
 });
+
+describe('portão (spec 052 FR-002)', () => {
+  const finish = async (w: ReturnType<typeof world>, jobId: string) => { w.clock.advance(60_000); return resolveJob(w.rdeps, jobId); };
+  const mine = (w: ReturnType<typeof world>) => w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c1', clanId: null }, 0, 0));
+
+  it('só em hexágono com dono: sem dono, NEEDS_TERRITORY', async () => {
+    expect(await startBuild(world().deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 1 }))).toEqual({ ok: false, reason: 'NEEDS_TERRITORY' });
+  });
+
+  it('no hexágono do construtor: grava a camada de portão, com a escala por face, e desmonta', async () => {
+    const w = world();
+    await mine(w);
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 1 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-1')).toBe('RESOLVED');
+    let snap = w.uow.snapshot();
+    expect(snap.tiles['1,0']).toMatchObject({ gateType: 'GATE_WOOD', gateMask: 1 });
+    expect(snap.tiles['1,0']?.wallMask ?? 0).toBe(0);
+    expect(snap.inventories.c1?.wood).toBe(9);
+    await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 63, dismantle: true }));
+    expect(await finish(w, 'job-2')).toBe('RESOLVED');
+    snap = w.uow.snapshot();
+    expect(snap.tiles['1,0']?.gateMask ?? 0).toBe(0);
+    expect(snap.tiles['1,0']?.gateType ?? null).toBeNull();
+  });
+
+  it('portão e parede não dividem a mesma face; em faces diferentes, convivem', async () => {
+    const w = world();
+    await mine(w);
+    await w.uow.run((s) => s.writeTileModular({ q: 1, r: 0 }, 0, { wallType: 'WALL_WOOD', wallMask: 0b000011 }));
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 0b000010 }))).toEqual({ ok: false, reason: 'TILE_TAKEN' });
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 0b000100 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-1')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000100 }))).toEqual({ ok: false, reason: 'TILE_TAKEN' });
+    expect(await startBuild(w.deps, build('wooden-wall'))).toEqual({ ok: false, reason: 'TILE_TAKEN' });
+  });
+
+  it('no hexágono de outro dono: TERRITORY_PROTECTED', async () => {
+    const w = world();
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c2', clanId: null }, 0, 0));
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 1 }))).toEqual({ ok: false, reason: 'TERRITORY_PROTECTED' });
+  });
+});
+

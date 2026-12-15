@@ -30,7 +30,7 @@ export interface StructureContent {
   readonly gainAmount: number;
 }
 
-export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE';
+export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE' | 'NEEDS_TERRITORY';
 
 interface SiteTile {
   /** Hexágono sem chão conhecido não serve. */
@@ -40,6 +40,8 @@ interface SiteTile {
   readonly floorMask?: number;
   readonly wallType?: string | null;
   readonly wallMask?: number;
+  readonly gateType?: string | null;
+  readonly gateMask?: number;
 }
 
 /** O lugar: o hexágono-alvo, o do outro nível (só passagem) e se há personagem no alvo. */
@@ -62,15 +64,20 @@ const placedObject = (s: StructureContent): string | null => ('object' in s.plac
 /** Estruturas de parede por aresta aceitam máscara de 6 bits (spec 045). */
 export const isModularWall = (s: StructureContent): boolean => 'object' in s.places && s.places.object.startsWith('WALL_');
 
-/** Piso ou parede por face: as estruturas que vivem em máscara de 6 bits (spec 045; spec 049). */
-export const isModular = (s: StructureContent): boolean => 'floor' in s.places || isModularWall(s);
+/** Portão por face (spec 052): camada própria de faces, separada da parede. */
+export const isModularGate = (s: StructureContent): boolean => 'object' in s.places && s.places.object.startsWith('GATE_');
+
+/** Piso, parede ou portão por face: as estruturas que vivem em máscara de 6 bits (spec 045; spec 049; spec 052). */
+export const isModular = (s: StructureContent): boolean => 'floor' in s.places || isModularWall(s) || isModularGate(s);
 
 /** Sem máscara, o piso e a parede por face valem o hexágono inteiro (spec 049 FR-003; spec 050 FR-001: um modelo só). */
 export const effectiveMask = (s: StructureContent, mask: number | undefined): number | undefined => mask ?? (isModular(s) ? FULL_MASK : undefined);
 
 /** O tipo e a máscara que esta estrutura modular já tem no hexágono; `foreign` se outro tipo ocupa a camada. */
 function modularLayer(structure: StructureContent, here: SiteTile): { mask: number; foreign: boolean } {
-  const [type, mask] = 'floor' in structure.places ? [here.floorType, here.floorMask ?? 0] : [here.wallType, here.wallMask ?? 0];
+  const [type, mask] = 'floor' in structure.places
+    ? [here.floorType, here.floorMask ?? 0]
+    : isModularGate(structure) ? [here.gateType, here.gateMask ?? 0] : [here.wallType, here.wallMask ?? 0];
   const own = 'floor' in structure.places ? structure.places.floor : placedObject(structure);
   if (mask === 0) return { mask: 0, foreign: false };
   return type === own ? { mask, foreign: false } : { mask: 0, foreign: true };
@@ -94,8 +101,11 @@ export function placementProblem(structure: StructureContent, site: BuildSite, r
     if ('floor' in structure.places && structure.places.floor === here.terrain) return 'TILE_TAKEN';
     const layer = modularLayer(structure, here);
     if (layer.foreign || popcount6(addedBits(layer.mask, m)) === 0) return 'TILE_TAKEN';
+    // parede e portão não dividem a mesma face (spec 052 FR-002)
+    if (isModularWall(structure) && (m & (here.gateMask ?? 0)) !== 0) return 'TILE_TAKEN';
+    if (isModularGate(structure) && (m & (here.wallMask ?? 0)) !== 0) return 'TILE_TAKEN';
     // fechar as 6 faces prende quem está dentro (C-03): o piso não bloqueia ninguém
-    if (isModularWall(structure) && ((layer.mask | m) & FULL_MASK) === FULL_MASK && site.occupied) return 'TILE_OCCUPIED';
+    if (isModularWall(structure) && ((layer.mask | m | (here.gateMask ?? 0)) & FULL_MASK) === FULL_MASK && site.occupied) return 'TILE_OCCUPIED';
     return null;
   }
   const object = placedObject(structure);

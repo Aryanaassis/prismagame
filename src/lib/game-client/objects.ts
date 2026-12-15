@@ -15,6 +15,7 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   ENTRANCE: 'Entrada de caverna',
   WALL_WOOD: 'Parede de madeira',
   WALL_STONE: 'Parede de pedra',
+  GATE_WOOD: 'Portão de madeira',
   WORKBENCH: 'Bancada',
   PASSAGE: 'Passagem',
   // spec 018: a masmorra

@@ -681,3 +681,13 @@
 - Achado: desmontar poucos bits de uma obra barata devolve 0 pela regra da DEC-118 (1 setor do piso de pedra → 0 pedra).
 - Pendente com o PO: Q1 a Q4 da spec 051 (portão, baú, forja, cerco) e a revisão das DEC-117 e DEC-119.
 - PO, 2026-12-14: respondeu as Q1 a Q4 da spec 051 (DEC-120): portão para dono e clã, fechado na guerra; baú de dono e clã com limite de peso; forja libera receitas novas; cerco só na guerra, com ferramentas, e reparo com material.
+
+## 2026-12-14 — Spec 052: portão (DEC-120 Q1; DEC-121)
+
+- Portão por face numa camada própria (`gate_type`/`gate_mask`, migração 043), sem dividir face com a parede; só em hexágono com dono (`NEEDS_TERRITORY`).
+- Passam o personagem dono, o clã dono e o clã do personagem dono; para os outros, a face é parede no A*, no passo em curso e na recusa O(1). Sem dono, o portão abre; para a fauna, é sempre parede.
+- A chave de quem anda (o clã) só é lida quando há portão na área ou no passo, então o caminho comum não paga leitura a mais.
+- Cliente: o portão no menu Construir com seletor, custo e prévia; o mapa desenha duas folhas com fresta e dobradiças.
+- Evidência: testes de domínio, obra, caminhada, fauna e contrato; cliente 567; prova ao vivo (o dono entra pelo portão, o estranho recebe `BLOCKED`). Na prova, 300 moedas de desenvolvimento foram creditadas à conta de teste pelo `grant-coins` (DEC-88) para a posse; a posse foi abandonada no fim.
+- Próximos (DEC-120): baú, forja, cerco.
+

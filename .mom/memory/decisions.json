@@ -848,6 +848,13 @@
       "title": "Regras de portao, bau, forja e cerco (spec 051 Q1 a Q4)",
       "choice": "Portao: passam o dono do hexagono e o cla dele; na guerra de clas o portao continua fechado para o inimigo. Bau: dono e cla guardam e retiram; limite de peso, como o inventario. Forja/fogueira: libera receitas novas (fundicao, cozinha) que so se fazem perto dela. Cerco: paredes e portoes tem vida e so podem ser atacados durante guerra de clas ativa contra o dono, com ferramentas (martelo e picareta); o dono ou o cla repara com martelo gastando material proporcional ao dano.",
       "rationale": "Respostas do PO em 2026-12-14, uma a uma, as Q1 a Q4 da spec 051. Os numeros (vida, dano por ferramenta, peso do bau, receitas) ficam para a spec que implementar, como provisorios."
+    },
+    {
+      "id": "DEC-121",
+      "date": "2026-12-14",
+      "title": "Portao: camada propria, so em hexagono com dono (spec 052)",
+      "choice": "O portao e uma mascara de faces propria (gate_type, gate_mask; migracao 043), separada da parede: uma face tem parede ou portao, nunca os dois. So se ergue em hexagono que o construtor pode modificar (sem dono: NEEDS_TERRITORY, tambem na conclusao). Passam o personagem dono, o cla dono e, quando o dono e personagem, o cla dele; para os outros a face e parede no A*, no passo em curso e na recusa O(1) do hexagono fechado. Sem dono (abandono depois da obra), o portao fica aberto. Para a fauna e sempre parede. Portao de madeira: 4 de madeira, martelo, crafting, 8 s para 6 faces, com a escala e o desmonte da parede. A chave de quem anda (cla) so e lida quando ha portao na area ou no passo.",
+      "rationale": "Implementa a DEC-120 Q1 (ordem do PO em 2026-12-14). Detalhes provisorios ate o PO revisar: exigir posse evita portao sem a quem obedecer; abrir o portao sem dono evita prender quem ja estava cercado depois de um abandono."
     }
   ]
 }

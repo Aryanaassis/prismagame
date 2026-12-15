@@ -5,7 +5,7 @@
  * com presets rápidos (Inteiro, Metade, 1 Face, Canto, Corredor) e rotação de 60°.
  */
 import { RotateCw } from 'lucide-react';
-import { FULL_MASK, popcount6, rotateMask, SHAPE_PRESETS, type ShapeQuote } from '@/lib/game-client/build-view';
+import { FULL_MASK, popcount6, rotateMask, SHAPE_PRESETS, type ModularKind, type ShapeQuote } from '@/lib/game-client/build-view';
 
 const VERTS: readonly [number, number][] = Array.from({ length: 6 }, (_, i) => {
   const a = (Math.PI / 3) * i;
@@ -23,7 +23,7 @@ const PRESETS: readonly { label: string; mask: number }[] = [
 ];
 
 export interface HexShapePickerProps {
-  kind: 'floor' | 'wall';
+  kind: ModularKind;
   mask: number;
   currentMask: number;
   onChange(mask: number): void;
@@ -34,7 +34,7 @@ export interface HexShapePickerProps {
   quote?(mask: number): ShapeQuote;
 }
 
-function ShapeSvg({ kind, mask, currentMask, onToggle }: { kind: 'floor' | 'wall'; mask: number; currentMask: number; onToggle(i: number): void }) {
+function ShapeSvg({ kind, mask, currentMask, onToggle }: { kind: ModularKind; mask: number; currentMask: number; onToggle(i: number): void }) {
   return (
     <svg viewBox="0 0 100 100" className="h-20 w-20 shrink-0 select-none" aria-label="Formato no hexágono">
       <polygon points={VERTS.map((v) => v.join(',')).join(' ')} fill="#231e19" stroke="#574a3a" strokeWidth={1.5} />
@@ -70,7 +70,8 @@ function ShapeSvg({ kind, mask, currentMask, onToggle }: { kind: 'floor' | 'wall
             y1={v1[1]}
             x2={v2[0]}
             y2={v2[1]}
-            stroke={built ? '#926c3b' : active ? '#f59e0b' : '#4a3f33'}
+            stroke={kind === 'gate' ? (built ? '#4d7a8c' : active ? '#38bdf8' : '#4a3f33') : built ? '#926c3b' : active ? '#f59e0b' : '#4a3f33'}
+            strokeDasharray={kind === 'gate' && (active || built) ? '10 5' : undefined}
             strokeWidth={active || built ? 7 : 4}
             strokeLinecap="round"
             className="cursor-pointer hover:stroke-amber-300"
@@ -107,7 +108,7 @@ function ShapePresets({ mask, onChange }: { mask: number; onChange(mask: number)
   );
 }
 
-function DismantleButton({ kind, removable, onDismantle }: { kind: 'floor' | 'wall'; removable: number; onDismantle(mask: number): void }) {
+function DismantleButton({ kind, removable, onDismantle }: { kind: ModularKind; removable: number; onDismantle(mask: number): void }) {
   const n = popcount6(removable);
   const unit = kind === 'floor' ? (n === 1 ? 'setor' : 'setores') : n === 1 ? 'face' : 'faces';
   return (

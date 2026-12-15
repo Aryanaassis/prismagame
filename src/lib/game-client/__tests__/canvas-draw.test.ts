@@ -47,3 +47,15 @@ describe('piso de pedra e prévia da obra (spec 051)', () => {
     setBuildPreview(null);
   });
 });
+
+describe('portão no Canvas (spec 052 FR-005)', () => {
+  it('o portão entra na assinatura da camada assada', () => {
+    expect(tilesSignature([tile({ gateType: 'GATE_WOOD', gateMask: 1 })])).not.toBe(tilesSignature([tile()]));
+    expect(tilesSignature([tile({ gateType: 'GATE_WOOD', gateMask: 1 })])).not.toBe(tilesSignature([tile({ gateType: 'GATE_WOOD', gateMask: 2 })]));
+  });
+
+  it('a prévia do portão mostra só as faces novas', () => {
+    expect(previewBits({ coord: { q: 1, r: 0 }, kind: 'gate', mask: 0b000011, currentMask: 0b000001, material: 'GATE_WOOD' })).toBe(0b000010);
+  });
+});
+

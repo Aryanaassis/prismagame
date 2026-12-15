@@ -114,3 +114,22 @@ describe('masmorra no menu (spec 051 FR-004)', () => {
   });
 });
 
+describe('portão no menu (spec 052 FR-005)', () => {
+  const GATE: CatalogStructure = { ...common, id: 'wooden-gate', name: 'Portão de madeira', places: { object: 'GATE_WOOD' }, inputs: { wood: 4 }, requiredToolTag: 'hammer', baseTimeMs: 8000 };
+  const withGate = { ...CATALOG, structures: [WALL, GATE], objects: [...(CATALOG.objects ?? []), { id: 'GATE_WOOD', name: 'Portão de madeira', blocks: true }] };
+  const pick = (tile: Tile) => Object.fromEntries(buildOptions(tile, { ...HERO, inventory: { wood: 10, 'stone-hammer': 1 } }, withGate).map((o) => [o.structureId, o]));
+
+  it('o portão tem seletor de faces, com a camada dele', () => {
+    expect(pick(at(1, 0, { gateType: 'GATE_WOOD', gateMask: 0b000001 }))['wooden-gate']).toMatchObject({ modular: 'gate', currentMask: 0b000001, material: 'GATE_WOOD', enabled: true });
+  });
+
+  it('parede e portão não dividem a face', () => {
+    const tile = at(1, 0, { wallType: 'WALL_WOOD', wallMask: 0b000011, gateType: 'GATE_WOOD', gateMask: 0b000100 });
+    const options = pick(tile);
+    expect(options['wooden-gate']!.quote?.(0b000010)).toMatchObject({ hint: 'Já há algo neste hexágono.' });
+    expect(options['wooden-gate']!.quote?.(0b001000)?.hint).toBeUndefined();
+    expect(options['wooden-wall']!.quote?.(0b000100)).toMatchObject({ hint: 'Já há algo neste hexágono.' });
+    expect(options['wooden-wall']).toMatchObject({ enabled: false });
+  });
+});
+
