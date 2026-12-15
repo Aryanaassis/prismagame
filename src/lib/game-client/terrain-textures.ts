@@ -56,6 +56,8 @@ export const MOTIF_OF: Readonly<Record<string, Motif>> = {
   CAVE_FUNGUS: 'mushrooms',
   // piso construído (spec 011): tábuas
   FLOOR_WOOD: 'planks',
+  // piso de pedra (spec 051 FR-002): lajes, como a masmorra
+  FLOOR_STONE: 'cracks',
   // masmorra (spec 018): lajes de cantaria, como o piso
   DUNGEON: 'planks',
 };

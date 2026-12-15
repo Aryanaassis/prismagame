@@ -834,6 +834,13 @@
       "title": "Valores do desmonte confirmados (spec 049 Q1)",
       "choice": "O desmonte modular leva metade do tempo da obra dos bits removidos, devolve floor(qty x bits/6 x 2/3) de cada insumo e nao sobe skill. Os valores deixam de ser provisorios.",
       "rationale": "Resposta do PO em 2026-12-14 a Q1 da spec 049: confirmo."
+    },
+    {
+      "id": "DEC-119",
+      "date": "2026-12-14",
+      "title": "Lacunas de conteudo das construcoes (Estudo 25, P2; spec 051)",
+      "choice": "Novas estruturas modulares: Parede de pedra (WALL_STONE, 6 pedras, martelo, 12 s) e Piso de pedra (FLOOR_STONE, bioma BUILT com moveCost 0,75, 4 pedras, martelo, 8 s); o objeto WALL_STONE existe so para validar o catalogo, como o WALL_WOOD. Previa translucida da obra no mapa enquanto o seletor de formato esta aberto, publicada por um modulo fora do React e desenhada fora da camada assada. O menu nao oferece piso nem passagem numa masmorra. Portao, bau, forja e cerco ficam sem implementacao ate o PO responder as Q1 a Q4 da spec 051.",
+      "rationale": "Ordem do PO em 2026-12-14 para a Fase 3 do Estudo 25. Os custos da pedra sao provisorios: o dobro do tempo da madeira e mais material, porque a pedra e mais pesada e mais rara perto do nascimento. Regras novas de acesso, armazenamento e destruicao sao decisao do PO."
     }
   ]
 }

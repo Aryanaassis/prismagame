@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { buildPreview } from '@/lib/game-client/build-preview';
 import type { CatalogCreature, LodMap, Viewport } from '@/lib/game-client/protocol';
 import { PlayScreen } from '../PlayScreen';
 import { CATALOG, EAST, HERO, ORIGIN, VIEW, session } from '../__fixtures__/session';
@@ -427,6 +428,21 @@ describe('PlayScreen', () => {
     fireEvent.click(within(menu).getByRole('button', { name: 'Formato de Parede de madeira' }));
     fireEvent.click(within(menu).getByRole('button', { name: 'Desmontar 3 faces' }));
     expect(s.dismantle).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 }, 0b000111);
+  });
+
+  it('prévia da obra (spec 051 FR-003): o Formato aberto publica a escolha no mapa; fechado, some', () => {
+    const s = session({ catalog: { ...CATALOG, items: [...CATALOG.items, HAMMER], structures: [WALL], objects: [{ id: 'WALL_WOOD', name: 'Parede de madeira', blocks: true }] }, character: { ...HERO, inventory: { ...HERO.inventory, wood: 3, 'stone-hammer': 1 } } });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    const shape = within(menu).getByRole('button', { name: 'Formato de Parede de madeira' });
+    fireEvent.click(shape);
+    expect(buildPreview()).toEqual({ coord: { q: 1, r: 0 }, kind: 'wall', mask: 63, currentMask: 0, material: 'WALL_WOOD' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Metade' }));
+    expect(buildPreview()?.mask).toBe(0b000111);
+    fireEvent.click(shape);
+    expect(buildPreview()).toBeNull();
   });
 
   it('zoom (spec 012 FR-005): Região desenha as células; tocar numa mostra o resumo; Local volta ao mapa de hexágonos', async () => {

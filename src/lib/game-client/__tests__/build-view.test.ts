@@ -106,3 +106,11 @@ describe('obra modular no menu (spec 050 FR-002 a FR-004)', () => {
     expect(byId(at(1, 0)).passage?.quote).toBeUndefined();
   });
 });
+
+describe('masmorra no menu (spec 051 FR-004)', () => {
+  it('piso e passagem não aparecem numa masmorra; a parede, sim', () => {
+    const below = { ...HERO, level: -100 as const } as CharacterState;
+    expect(buildOptions(at(1, 0), below, CATALOG).map((o) => o.structureId)).toEqual(['wooden-wall']);
+  });
+});
+

@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-14, depois da spec 050 (defeitos de alta severidade das construções, DEC-117).
+> **Atualizado em:** 2026-12-14, depois da spec 051 (lacunas de conteúdo das construções, DEC-119).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: defeitos de alta severidade das construções (spec 050, DEC-117);
+  - o commit deste handoff: lacunas de conteúdo das construções (spec 051, DEC-119);
+  - `0ab01a7`: valores do desmonte confirmados (DEC-118); `3dc8bf7`: defeitos de alta severidade das construções (spec 050, DEC-117);
   - `4b24645`: correções graves das construções (spec 049, DEC-116);
   - `696f466`: magia na caçada (DEC-115), scripts de carga e medição, auditoria;
   - `b889bd0`: nascimento validado no mundo planetário (DEC-114);
@@ -71,7 +72,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 - **Portões atuais (2026-12-14):**
   - suíte do servidor (spec 050): 1.225 testes verdes e 1 pulado **com** PostgreSQL real; tsc 0 erros. Rode sempre por `npm test` (o `--experimental-vm-modules` é obrigatório para o PGlite; `npx jest` direto derruba as suítes de adaptador);
   - PostgreSQL real (2026-12-14): rodado com `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test` e **`--testTimeout=60000`** (sem ele, o preparo de cada teste passa dos 5 s nesta máquina e os impasses viram cascata);
-  - suíte do cliente: 558/558 testes verdes, tsc 0 erros;
+  - suíte do cliente: 563/563 testes verdes, tsc 0 erros;
   - Gauntlet: PASS (0 regressões);
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
@@ -111,7 +112,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [047 Alinhamento à lore](../specs/047-alinhamento-lore/spec.md) | ✅ concluída (DEC-111 lore canônica; DEC-112 conteúdo alinhado) |
 | [048 Mundo em escala da Terra](../specs/048-mundo-escala-terra/spec.md) | ✅ concluída (DEC-113: 1 m/hex com biomas e rios ×400, atlas planetário e delta esparso; DEC-114: nascimento validado) |
 | [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores confirmados pelo PO, DEC-118) |
-| [050 Defeitos de alta severidade das construções](../specs/050-construcao-p1/spec.md) | ✅ concluída (DEC-117: A-01, A-02, A-04 e A-05.1 do Estudo 25; falta só a Fase 3, P2, de conteúdo) |
+| [050 Defeitos de alta severidade das construções](../specs/050-construcao-p1/spec.md) | ✅ concluída (DEC-117: A-01, A-02, A-04 e A-05.1 do Estudo 25; Fase 2 concluída) |
+| [051 Lacunas de conteúdo das construções](../specs/051-construcao-p2/spec.md) | ✅ concluída (DEC-119: parede e piso de pedra, prévia da obra no mapa, menu da masmorra; portão, baú, forja e cerco aguardam o PO nas Q1 a Q4) |
 
 ---
 

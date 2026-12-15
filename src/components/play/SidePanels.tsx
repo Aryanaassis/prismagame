@@ -1,7 +1,8 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Coins, Crosshair, Flag, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
+import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
@@ -132,10 +133,16 @@ function BuildRow(props: {
   );
 }
 
-function BuildCommands({ options, onBuild, onDismantle }: { options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
+function BuildCommands({ coord, options, onBuild, onDismantle }: { coord: Tile['coord']; options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [mask, setMask] = useState<number>(FULL_MASK);
+  // o seletor aberto publica a escolha para o mapa desenhar a prévia (spec 051 FR-003); fechado ou desmontado, some
+  const shaping = open ? options.find((o) => o.structureId === editing && o.modular && o.material) : undefined;
+  useEffect(() => {
+    setBuildPreview(shaping?.modular && shaping.material ? { coord, kind: shaping.modular, mask, currentMask: shaping.currentMask ?? 0, material: shaping.material } : null);
+  }, [coord, shaping?.modular, shaping?.material, shaping?.currentMask, mask]);
+  useEffect(() => () => setBuildPreview(null), []);
   if (options.length === 0) return null;
   const Chevron = open ? ChevronDown : ChevronRight;
   const toggleShape = (id: string) => { setEditing((prev) => (prev === id ? null : id)); setMask(FULL_MASK); };
@@ -361,7 +368,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TerraformCommand option={terraform} onTerraform={onTerraform} />
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
-      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
+      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
       {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );

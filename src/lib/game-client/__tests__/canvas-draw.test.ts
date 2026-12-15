@@ -1,4 +1,7 @@
-import { tilesSignature, wallPalette } from '../canvas-draw';
+import { biomeStyle } from '../biomes';
+import { setBuildPreview, subscribeBuildPreview } from '../build-preview';
+import { previewBits, tilesSignature, wallPalette } from '../canvas-draw';
+import { MOTIF_OF } from '../terrain-textures';
 import type { Tile } from '../protocol';
 
 const tile = (over: Partial<Tile> = {}): Tile => ({ coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {}, ...over });
@@ -17,5 +20,30 @@ describe('camada assada e paredes no Canvas (spec 050 FR-005)', () => {
     expect(stone).not.toEqual(wood);
     expect(wallPalette('WALL_MITHRIL')).not.toEqual(wood);
     expect(wallPalette(null)).toEqual(wallPalette('WALL_MITHRIL'));
+  });
+});
+
+describe('piso de pedra e prévia da obra (spec 051)', () => {
+  it('o piso de pedra tem nome, cor própria e textura no mapa (FR-002)', () => {
+    expect(biomeStyle('FLOOR_STONE')).toMatchObject({ name: 'Piso de pedra' });
+    expect(biomeStyle('FLOOR_STONE').fill).not.toBe(biomeStyle('FLOOR_WOOD').fill);
+    expect(MOTIF_OF.FLOOR_STONE).toBeDefined();
+  });
+
+  it('a prévia desenha só o que é novo (FR-003)', () => {
+    expect(previewBits({ coord: { q: 1, r: 0 }, kind: 'wall', mask: 63, currentMask: 0b000111, material: 'WALL_WOOD' })).toBe(0b111000);
+  });
+
+  it('a prévia avisa quem desenha o mapa e não repete o aviso para a mesma escolha', () => {
+    const seen = jest.fn();
+    const off = subscribeBuildPreview(seen);
+    const p = { coord: { q: 1, r: 0 }, kind: 'floor' as const, mask: 7, currentMask: 0, material: 'FLOOR_WOOD' };
+    setBuildPreview(p);
+    setBuildPreview({ ...p });
+    setBuildPreview(null);
+    off();
+    setBuildPreview(p);
+    expect(seen).toHaveBeenCalledTimes(2);
+    setBuildPreview(null);
   });
 });

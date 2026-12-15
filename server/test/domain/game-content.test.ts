@@ -95,6 +95,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['BUSH_BARE', false, {}],
       ['ENTRANCE', false, {}],
       ['WALL_WOOD', true, { wood: 2 }],
+      ['WALL_STONE', true, { stone: 4 }],
       ['WORKBENCH', false, { wood: 2 }],
       ['PASSAGE', false, {}],
       // spec 018: a masmorra; parede e saída sem estoque (não editável)
@@ -117,6 +118,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       BUSH_BARE: [undefined, undefined, 'BUSH', 8 * h],
       ENTRANCE: [undefined, undefined, undefined, undefined],
       WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
+      WALL_STONE: ['Desmontar', undefined, undefined, undefined],
       WORKBENCH: ['Desmontar', undefined, undefined, undefined],
       PASSAGE: [undefined, undefined, undefined, undefined],
       DUNGEON_WALL: [undefined, undefined, undefined, undefined],
@@ -204,7 +206,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
-    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'DUNGEON_WALL']);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'WALL_STONE', 'DUNGEON_WALL']);
   });
 
   it('SC-001: o mundo padrão tem os 31 biomas (incluindo LAKE) e 30–50% de água (DEC-86; spec 026)', () => {
@@ -225,7 +227,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     const rules = movementRules(ALPHA.biomes);
     expect(rules.get('MOUNTAIN')).toEqual({ requiresVessel: false, moveCost: 1.6 });
     expect(rules.get('WATER')?.requiresVessel).toBe(true);
-    expect(rules.size).toBe(37);
+    expect(rules.size).toBe(38); // + FLOOR_STONE (spec 051)
     expect(rules.get('FLOOR_WOOD')).toEqual({ requiresVessel: false, moveCost: 0.8 });
   });
 
@@ -252,12 +254,16 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
       ['workbench', { object: 'WORKBENCH' }, { wood: 4, stone: 1 }, 'hammer', 'crafting', 10_000],
       ['wood-floor', { floor: 'FLOOR_WOOD' }, { wood: 2 }, 'hammer', 'crafting', 5000],
       ['passage', { object: 'PASSAGE' }, { wood: 2 }, 'pickaxe', 'mining', 20_000],
+      // pedra (spec 051 FR-001; DEC-119, provisório): o dobro da madeira em tempo, mais material
+      ['stone-wall', { object: 'WALL_STONE' }, { stone: 6 }, 'hammer', 'crafting', 12_000],
+      ['stone-floor', { floor: 'FLOOR_STONE' }, { stone: 4 }, 'hammer', 'crafting', 8000],
     ]);
+    expect(ALPHA.objects.find((o) => o.id === 'WALL_STONE')).toMatchObject({ blocks: true, stock: { stone: 4 } });
     const passage = ALPHA.structures.find((x) => x.id === 'passage')!;
     expect([passage.bothLevels, passage.clears]).toEqual([true, ['ROCK', 'VEIN']]);
     expect(ALPHA.objects.find((o) => o.id === 'PASSAGE')?.linksLevels).toBe(true);
     expect(ALPHA.workbench).toEqual({ object: 'WORKBENCH', speed: 1.25 });
-    expect(ALPHA.biomes.filter((b) => b.layer === 'BUILT').map((b) => [b.id, b.traversal, b.moveCost])).toEqual([['FLOOR_WOOD', 'LAND', 0.8]]);
+    expect(ALPHA.biomes.filter((b) => b.layer === 'BUILT').map((b) => [b.id, b.traversal, b.moveCost])).toEqual([['FLOOR_WOOD', 'LAND', 0.8], ['FLOOR_STONE', 'LAND', 0.75]]);
   });
 
   it.each<[string, Partial<GameContent>, RegExp]>([

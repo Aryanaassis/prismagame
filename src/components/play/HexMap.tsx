@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, ZOOM, type Camera, type ViewSize } from '@/lib/game-client/camera';
+import { buildPreview, subscribeBuildPreview } from '@/lib/game-client/build-preview';
 import { drawHexMap, type CanvasMapState } from '@/lib/game-client/canvas-draw';
 import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
@@ -134,7 +135,8 @@ interface EngineState {
 }
 
 const shouldAnimate = (s: EngineState, moving: boolean) =>
-  moving || Boolean(s.destination || s.journey || s.portals.length > 0 || s.fauna.some((f) => f.target !== null || f.state === 'ALERT'));
+  // a prévia da obra pulsa só enquanto o seletor está aberto (spec 051 FR-003)
+  moving || buildPreview() !== null || Boolean(s.destination || s.journey || s.portals.length > 0 || s.fauna.some((f) => f.target !== null || f.state === 'ALERT'));
 
 function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
   return {
@@ -195,6 +197,7 @@ function useCanvasEngine(props: EngineState) {
   const schedule = useCallback(() => { if (!rafRef.current) rafRef.current = requestAnimationFrame(draw); }, [draw]);
   useCanvasResize(wrapRef, canvasRef, camRef, viewRef, schedule);
   useEffect(() => subscribeTileLoads(schedule), [schedule]);
+  useEffect(() => subscribeBuildPreview(schedule), [schedule]);
   useScaleJump(props.scaleRequest, props.showRaster, home, { camRef, viewRef, userPannedRef }, schedule);
 
   const syncScale = useCallback((k: number) => {

@@ -4,6 +4,7 @@
  */
 import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
+import { buildPreview, type BuildPreview } from './build-preview';
 import { terrainFill } from './canvas-terrain';
 import { axialToPixel, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
@@ -104,6 +105,23 @@ function drawEdgeWalls(ctx: Ctx, c: Point, size: number, mask: number, palette: 
     dot(ctx, p1, size * 0.11, { fill: palette.post, stroke: palette.edge, lw: 1 });
     dot(ctx, p2, size * 0.11, { fill: palette.post, stroke: palette.edge, lw: 1 });
   }
+  ctx.restore();
+}
+
+/** Só o que a obra acrescenta: o que já está construído não entra na prévia (spec 051 FR-003). */
+export function previewBits(preview: BuildPreview): number {
+  return preview.mask & ~preview.currentMask & 63;
+}
+
+/** Prévia translúcida da obra sobre o hexágono-alvo, por cima da camada assada (spec 051 FR-003). */
+function drawBuildPreview(ctx: Ctx, preview: BuildPreview, size: number, pulse: number) {
+  const bits = previewBits(preview);
+  if (bits === 0) return;
+  const c = axialToPixel(preview.coord, size);
+  ctx.save();
+  ctx.globalAlpha = 0.35 + 0.25 * pulse;
+  if (preview.kind === 'floor') drawPartialFloor(ctx, c, size, preview.material, bits);
+  else drawEdgeWalls(ctx, c, size, bits, wallPalette(preview.material));
   ctx.restore();
 }
 
@@ -258,6 +276,7 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
   ENTRANCE: (c, p, s) => drawBox(c, p, s, '#121010', '#8d8984'),
   PASSAGE: (c, p, s) => drawBox(c, p, s, '#121010', '#9a6b3f'),
   WALL_WOOD: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
+  WALL_STONE: (c, p, s) => drawBox(c, p, s, '#8d8f94', '#2f3033'),
   WORKBENCH: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
   DUNGEON_EXIT: (c, p, s) => drawBox(c, p, s, '#e9d9a6', '#5a4a2a'),
   DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),
@@ -490,6 +509,8 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   ctx.save();
   ctx.globalAlpha = alpha;
   drawLocalHexLayer(ctx, state, frame);
+  const preview = buildPreview();
+  if (preview) drawBuildPreview(ctx, preview, state.size, pulse);
   drawWorldMarkers(ctx, state, frame, pulse);
   drawFauna(ctx, state, frame, pulse);
   ctx.restore();

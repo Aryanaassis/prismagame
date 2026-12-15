@@ -1505,6 +1505,13 @@
       "layer": "BUILT"
     },
     {
+      "id": "FLOOR_STONE",
+      "name": "Piso de pedra",
+      "traversal": "LAND",
+      "moveCost": 0.75,
+      "layer": "BUILT"
+    },
+    {
       "id": "DUNGEON",
       "name": "Masmorra",
       "traversal": "LAND",
@@ -1615,6 +1622,15 @@
       "verb": "Desmontar"
     },
     {
+      "id": "WALL_STONE",
+      "name": "Parede de pedra",
+      "blocks": true,
+      "stock": {
+        "stone": 4
+      },
+      "verb": "Desmontar"
+    },
+    {
       "id": "WORKBENCH",
       "name": "Bancada",
       "blocks": false,
@@ -1717,6 +1733,36 @@
       "requiredToolTag": "pickaxe",
       "skillId": "mining",
       "baseTimeMs": 20000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "stone-wall",
+      "name": "Parede de pedra",
+      "places": {
+        "object": "WALL_STONE"
+      },
+      "inputs": {
+        "stone": 6
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 12000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "stone-floor",
+      "name": "Piso de pedra",
+      "places": {
+        "floor": "FLOOR_STONE"
+      },
+      "inputs": {
+        "stone": 4
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 8000,
       "gainChance": 0.3,
       "gainAmount": 1
     }

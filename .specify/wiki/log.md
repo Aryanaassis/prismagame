@@ -672,3 +672,12 @@
 - Pendente: Fase 3 do Estudo 25 (conteúdo P2: pedra, portão, prévia no mapa, menu nas masmorras); o PO revisar a DEC-117.
 - PO, 2026-12-14: confirmou a Q1 da spec 049 (valores do desmonte; DEC-118), autorizou a Fase 3 e o push.
 
+## 2026-12-14 — Spec 051: lacunas de conteúdo das construções (Estudo 25, Fase 3; DEC-119)
+
+- Parede de pedra (6 pedras, 12 s) e piso de pedra (4 pedras, 8 s, `moveCost` 0,75), valores provisórios, sobre a obra modular já existente; o cliente ganhou nome, cor e textura do `FLOOR_STONE`.
+- Prévia translúcida da obra no mapa com o seletor aberto: módulo `build-preview.ts` fora do React; o Canvas desenha por cima da camada assada, sem refazê-la, e só anima enquanto o seletor está aberto.
+- Na masmorra, o menu não oferece piso nem passagem.
+- Evidência: servidor 1.225 testes com PostgreSQL real; cliente 563; `tsc` 0; Gauntlet PASS; prova ao vivo da parede e do piso de pedra no `prismma_live`.
+- Achado: desmontar poucos bits de uma obra barata devolve 0 pela regra da DEC-118 (1 setor do piso de pedra → 0 pedra).
+- Pendente com o PO: Q1 a Q4 da spec 051 (portão, baú, forja, cerco) e a revisão das DEC-117 e DEC-119.
+

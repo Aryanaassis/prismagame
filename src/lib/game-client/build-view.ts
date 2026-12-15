@@ -3,6 +3,7 @@
  * Só dica ao jogador: o servidor confere tudo de novo (alcance, lugar, materiais) e decide.
  */
 import { craftDuration } from './craft-view';
+import { isDungeonLevel } from './dungeon-view';
 import { hexDistance } from './hex-layout';
 import type { Catalog, CatalogStructure, CharacterState, Tile } from './protocol';
 import { ERROR_MESSAGES, formatSeconds } from './view-model';
@@ -21,6 +22,8 @@ export interface BuildOption {
   readonly modular?: 'floor' | 'wall';
   /** Máscara de 6 bits já construída nesse hexágono (0..63). */
   readonly currentMask?: number;
+  /** Tipo de piso ou de parede que a obra põe, para a prévia no mapa (spec 051 FR-003). */
+  readonly material?: string;
   /** Custo, tempo e motivo de bloqueio de um formato, contando só os bits novos (spec 050 FR-003). */
   readonly quote?: (mask: number) => ShapeQuote;
 }
@@ -58,12 +61,16 @@ export function rotateMask(mask: number, steps = 1): number {
   return ((m << s) | (m >> (6 - s))) & FULL_MASK;
 }
 
-function modularOf(structure: CatalogStructure, tile: Tile): { modular: 'floor' | 'wall'; currentMask: number } | null {
+type Modular = { modular: 'floor' | 'wall'; currentMask: number; material: string };
+
+function modularOf(structure: CatalogStructure, tile: Tile): Modular | null {
   if ('floor' in structure.places) {
-    return { modular: 'floor', currentMask: tile.floorType === structure.places.floor ? (tile.floorMask ?? 0) : 0 };
+    const material = structure.places.floor;
+    return { modular: 'floor', currentMask: tile.floorType === material ? (tile.floorMask ?? 0) : 0, material };
   }
   if (structure.places.object.startsWith('WALL_')) {
-    return { modular: 'wall', currentMask: tile.wallType === structure.places.object ? (tile.wallMask ?? 0) : 0 };
+    const material = structure.places.object;
+    return { modular: 'wall', currentMask: tile.wallType === material ? (tile.wallMask ?? 0) : 0, material };
   }
   return null;
 }
@@ -86,7 +93,9 @@ export function buildOptions(tile: Tile, character: CharacterState, catalog: Cat
   if (catalog.biomes.find((b) => b.id === tile.terrain)?.traversal !== 'LAND' || tile.object) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   const ctx = { tile, character, catalog, distance, tools };
-  return catalog.structures.map((s) => option(s, ctx));
+  // numa masmorra o servidor recusa piso e passagem (spec 018): o menu nem os oferece (spec 051 FR-004)
+  const below = isDungeonLevel(character.level);
+  return catalog.structures.filter((s) => !below || !('floor' in s.places || s.bothLevels)).map((s) => option(s, ctx));
 }
 
 function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
@@ -108,7 +117,7 @@ function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
  * Piso ou parede por face (spec 050 FR-002): a linha vale o que falta para o hexágono inteiro, que é o que o servidor
  * constrói sem formato; o seletor cota cada formato pela mesma escala.
  */
-function modularOption(structure: CatalogStructure, ctx: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }): BuildOption {
+function modularOption(structure: CatalogStructure, ctx: BuildContext, mod: Modular): BuildOption {
   const quote = (mask: number): ShapeQuote => quoteShape(structure, ctx, mod, mask);
   const full = quote(FULL_MASK);
   const base = { structureId: structure.id, label: `Construir ${structure.name}`, target: structure.name, materials: full.materials, time: full.time, ...mod, quote };
@@ -119,7 +128,7 @@ function modularOption(structure: CatalogStructure, ctx: BuildContext, mod: { mo
 }
 
 /** A mesma conta do servidor: bits novos, `scaleBuildInputs` e `scaleBuildTime`, e as regras de lugar (spec 049). */
-function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }, mask: number): ShapeQuote {
+function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: Modular, mask: number): ShapeQuote {
   const bits = popcount6(mask & ~mod.currentMask);
   if (bits === 0) return { materials: '', time: '', hint: ERROR_MESSAGES.TILE_TAKEN };
   const inputs = scaleInputs(structure.inputs, bits);
@@ -129,7 +138,7 @@ function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: { modul
   return problem ? { ...quote, hint: ERROR_MESSAGES[problem] ?? problem } : quote;
 }
 
-function placeProblem(structure: CatalogStructure, { tile, distance }: BuildContext, mod: { modular: 'floor' | 'wall'; currentMask: number }, mask: number): string | null {
+function placeProblem(structure: CatalogStructure, { tile, distance }: BuildContext, mod: Modular, mask: number): string | null {
   if ('floor' in structure.places) return structure.places.floor === tile.terrain ? 'TILE_TAKEN' : null;
   // outro material de parede ocupa as faces; fechar as 6 em volta de si prende o personagem
   if (tile.wallType && tile.wallType !== structure.places.object && (tile.wallMask ?? 0) > 0) return 'TILE_TAKEN';
