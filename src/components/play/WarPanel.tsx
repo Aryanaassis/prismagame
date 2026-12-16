@@ -1,5 +1,6 @@
 'use client';
 /** Guerra de Clãs (spec 036; spec 031): guerras, declaração e Torre de Controle. */
+import { formatCoins, gameCost } from '@/lib/game-client/costs';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import type { ClanPublicData, ClanWarData, WarStatus } from '@/lib/game-client/protocol';
@@ -48,9 +49,9 @@ export function WarPanel({ load, declare, buildTower, browseClans }: WarPanelPro
         ) : (
           <input aria-label="Clã alvo" placeholder="ID do clã alvo" value={target} onChange={(e) => setTarget(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" />
         )}
-        <Button type="submit" size="sm" variant="destructive" disabled={target.trim() === ''}>Declarar · 50.000</Button>
+        <Button type="submit" size="sm" variant="destructive" disabled={target.trim() === ''}>{`Declarar · ${formatCoins(gameCost('warDeclare'))}`}</Button>
       </form>
-      <Button size="sm" variant="outline" onClick={() => void buildTower().then(reload)}>Erguer Torre de Controle (500 moedas)</Button>
+      <Button size="sm" variant="outline" onClick={() => void buildTower().then(reload)}>{`Erguer Torre de Controle (${formatCoins(gameCost('controlTower'))} moedas)`}</Button>
     </section>
   );
 }

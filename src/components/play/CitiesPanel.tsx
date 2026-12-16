@@ -1,5 +1,6 @@
 'use client';
 /** Cidades de jogadores (spec 036; specs 032): lista, fundação, eleição e política do Prefeito. */
+import { formatCoins, gameCost } from '@/lib/game-client/costs';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import type { CityData, CityPolicyInput } from '@/lib/game-client/protocol';
@@ -41,7 +42,7 @@ function CityRow({ city, me, act }: { city: CityData; me: string; act: Omit<Citi
       <p className="font-semibold">{city.name}</p>
       <p className="text-xs text-muted-foreground">{`Centro ${city.center.q},${city.center.r} · terra ${city.landTaxPct}% · mercado ${city.marketTaxPct}%${city.sanctuary ? ' · Santuário' : ''}${isMayor ? ' · você é o Prefeito' : ''}`}</p>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        <Button size="sm" variant="outline" onClick={() => void act.run(city.id)}>Candidatar-se (10k)</Button>
+        <Button size="sm" variant="outline" onClick={() => void act.run(city.id)}>{`Candidatar-se (${formatCoins(gameCost('mayorFee'))})`}</Button>
         <input aria-label={`Candidato em ${city.name}`} placeholder="ID do candidato" value={candidate} onChange={(e) => setCandidate(e.target.value)} className={`${inputClass} w-32`} />
         <Button size="sm" variant="outline" disabled={candidate.trim() === ''} onClick={() => void act.vote(city.id, candidate.trim())}>Votar</Button>
       </div>
@@ -69,7 +70,7 @@ export function CitiesPanel(props: CitiesPanelProps) {
       </ul>
       <form aria-label="Fundar cidade" onSubmit={submit} className="flex gap-1.5">
         <input aria-label="Nome da cidade" placeholder="Nome da cidade" maxLength={32} value={name} onChange={(e) => setName(e.target.value)} className={`${inputClass} flex-1`} />
-        <Button type="submit" size="sm" disabled={name.trim().length < 3}>Fundar · 10.000</Button>
+        <Button type="submit" size="sm" disabled={name.trim().length < 3}>{`Fundar · ${formatCoins(gameCost('cityFound'))}`}</Button>
       </form>
     </section>
   );

@@ -1,4 +1,5 @@
 'use client';
+import { formatCoins, gameCost } from '@/lib/game-client/costs';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +27,6 @@ import { DiplomacyTab, TreasuryTab } from './ClanTabs';
 import { WarPanel, type WarPanelProps } from './WarPanel';
 
 /** Taxa de fundação (DEC-82); o servidor confere. */
-const FOUND_COST = 100;
 
 type Act = (action: ClanCommand, body?: object) => Promise<void>;
 type Browse = () => Promise<{ readonly clans: readonly ClanPublicData[]; readonly total: number } | null>;
@@ -159,7 +159,7 @@ function FoundForm({ act }: { act: Act }) {
       <Input aria-label="Nome do clã" placeholder="Nome (3 a 50 letras)" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
       <Input aria-label="Tag" placeholder="Tag (2 a 5, A–Z e 0–9)" value={tag} maxLength={5} onChange={(e) => setTag(e.target.value.toUpperCase())} />
       <Button type="submit" className="w-full" disabled={name.trim() === '' || tag.trim() === ''}>
-        {`Fundar · ${FOUND_COST} moedas`}
+        {`Fundar · ${formatCoins(gameCost('clanFound'))} moedas`}
       </Button>
     </form>
   );

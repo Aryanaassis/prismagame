@@ -12,6 +12,7 @@ import { appendEvent } from '@/lib/game-client/journal';
 import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
+import { setGameCosts } from '@/lib/game-client/costs';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -174,7 +175,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const ensureCatalog = useCallback(async () => {
     if (catalog) return;
     const result = await api.catalog();
-    if (check(result)) setCatalog(result.data);
+    if (check(result)) { setGameCosts(result.data.costs); setCatalog(result.data); }
   }, [api, catalog, check]);
 
   const clear = useCallback(() => {

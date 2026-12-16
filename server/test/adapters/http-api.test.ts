@@ -831,6 +831,7 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const { app } = server();
     // o catálogo traz a vida das faces e o dano das ferramentas, para o cliente mostrar o que o servidor usa
     expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().siege).toEqual({ faceHealth: { WALL_WOOD: 100, WALL_STONE: 300, GATE_WOOD: 150 }, toolDamage: { pickaxe: 20, hammer: 12 } });
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().costs).toEqual({ landClaim: 200, controlTower: 500, cityFound: 10_000, mayorFee: 10_000, warDeclare: 50_000, clanFound: 100 });
     const { bearer } = await signedIn(app, 'cerco@b.co');
     const h = { authorization: bearer };
     const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Sitiante' } })).json().characterId;

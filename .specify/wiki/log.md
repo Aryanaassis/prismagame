@@ -781,3 +781,4 @@
 ## 2026-12-16 — Números do cerco vindos do servidor (spec 057; DEC-126)
 
 - O cliente repetia a vida das faces numa constante própria; se a DEC-126 mudasse, o menu mostraria um número e o servidor usaria outro. O catálogo agora traz `siege.faceHealth` e `siege.toolDamage`, e o menu usa esses números (a constante do cliente fica só para servidor anterior).
+- Na mesma linha (DEC-132): seis custos estavam escritos à mão nos botões do cliente (terra 200, torre 500, cidade 10.000, candidatura 10.000, guerra 50.000, clã 100). O catálogo agora traz `costs`, e os botões mostram o que o servidor cobra.

@@ -13,6 +13,7 @@ import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-
 import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
 import type { DungeonOption } from '@/lib/game-client/dungeon-view';
 import { siegeOptions, type SiegeOption } from '@/lib/game-client/siege-view';
+import { formatCoins, gameCost } from '@/lib/game-client/costs';
 import { ownerLabel, ownershipOf, towerAttackLabel, type Ownership } from '@/lib/game-client/territory-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
@@ -313,7 +314,7 @@ function TerritoryCommands({ here, level, ownership, onClaim, onAbandon }: { her
   if (!here || level !== 0 || ownership === 'OTHER') return null;
   return (
     <Group title="Território">
-      {ownership === null ? <Command action={{ label: 'Reivindicar terra (200 moedas)', target: 'Reivindicar terra (200 moedas)', enabled: true }} icon={Flag} onRun={onClaim} /> : null}
+      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas)`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={onClaim} /> : null}
       {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
     </Group>
   );

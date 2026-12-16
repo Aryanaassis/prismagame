@@ -925,6 +925,13 @@
       "title": "Mercado regional de verdade: a troca cobra a cotacao (spec 023 FR-004)",
       "choice": "Os precos das commodities que cada mercador compra e vende sao a cotacao regional dele (escassez pela distancia ate a origem e imposto de importacao), calculada uma vez ao subir o servidor (regionalEconomy) e usada pela troca, pelo catalogo do cliente e pela consulta de cotacoes. O volume entra como 0 (sem memoria de vendas). O cliente marca a commodity importada na compra e calcula a taxa com a mesma tolerancia de arredondamento do servidor. No conteudo atual mudam dois precos: a Serra paga 28 (era 24) pela madeira nobre e 20 (era 18) pelo sal marinho.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a cotacao regional da spec 023 era calculada numa consulta que o jogo nunca mostrava, e a troca usava o preco fixo do conteudo; o mercado regional (DEC-89) so existia no papel."
+    },
+    {
+      "id": "DEC-132",
+      "date": "2026-12-16",
+      "title": "Custos e numeros do servidor no catalogo",
+      "choice": "O catalogo traz costs (terra, torre, cidade, candidatura, guerra, cla) e siege (vida das faces, dano das ferramentas). Os botoes do cliente mostram esses numeros; os valores escritos no cliente ficam so como reserva para servidor anterior.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): seis custos e a vida das faces estavam escritos a mao no cliente; qualquer ajuste dos valores provisorios (DEC-93/94/95/126) faria o botao mostrar um numero e o servidor cobrar outro."
     }
   ]
 }
