@@ -27,7 +27,7 @@ export interface StartCraftInput {
   readonly recipeId: string;
 }
 
-export type StartCraftRejection = CraftRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RECIPE';
+export type StartCraftRejection = CraftRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RECIPE' | 'NEEDS_STATION';
 
 export type StartCraftResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: StartCraftRejection };
 
@@ -49,7 +49,10 @@ async function createCraftJob(store: GameStore, deps: StartCraftDeps, input: Sta
   const validation = validateCraftStart({ character: { ...character, inventory }, recipe, itemWeights });
   if (!validation.ok) return validation;
 
-  const near = deps.workbench ? await nearWorkbench(store, character, deps.workbench.object) : false;
+  // uma leitura da área só, e só quando há bancada ou estação a conferir (spec 054 FR-003)
+  const around = deps.workbench || recipe.station ? await objectsAround(store, character) : null;
+  if (recipe.station && !around?.has(recipe.station)) return { ok: false, reason: 'NEEDS_STATION' };
+  const near = deps.workbench ? around!.has(deps.workbench.object) : false;
   const durationMs = workbenchDuration(validation.durationMs, near, deps.workbench?.speed ?? 1);
   const now = deps.clock.now();
   const job: ActionJob = {
@@ -76,8 +79,10 @@ async function createCraftJob(store: GameStore, deps: StartCraftDeps, input: Sta
   return { ok: true, jobId: job.id, completesAt: job.completesAt };
 }
 
-/** Uma bancada a até 1 m, no nível do personagem (spec 011 FR-005). */
-async function nearWorkbench(store: GameStore, character: { position: { q: number; r: number }; level: Level }, object: string): Promise<boolean> {
+/** Objetos a até 1 m, no nível do personagem: bancada (spec 011 FR-005) e estação (spec 054 FR-003). */
+export async function objectsAround(store: GameStore, character: { position: { q: number; r: number }; level: Level }): Promise<Set<string>> {
   const area = await store.readArea(character.position, 1, [character.level]);
-  return area.some((t) => t.object === object && hexDistance(character.position, t) <= 1);
+  const found = new Set<string>();
+  for (const t of area) if (t.object && hexDistance(character.position, t) <= 1) found.add(t.object);
+  return found;
 }

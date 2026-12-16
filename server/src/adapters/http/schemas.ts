@@ -341,6 +341,7 @@ export const recipeEditBody = {
     requiredToolTag: { anyOf: [{ type: 'null' }, { type: 'string', maxLength: 30 }] },
     gainChance: { type: 'number' },
     gainAmount: { type: 'integer' },
+    station: { type: 'string', minLength: 1, maxLength: 30 },
   },
 } as const;
 

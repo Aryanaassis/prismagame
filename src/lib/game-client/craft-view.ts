@@ -3,10 +3,11 @@
  * jogador: quem valida, retira os insumos e sorteia é o servidor. A chance usa os parâmetros que o servidor publica
  * (`craftRules`); sem eles, fica desconhecida em vez de inventada.
  */
-import type { Catalog, CatalogRecipe, CharacterState, CraftRules } from './protocol';
+import { hexDistance } from './hex-layout';
+import type { Axial, Catalog, CatalogRecipe, CharacterState, CraftRules, Tile } from './protocol';
 
 /** Motivos com o mesmo código e a mesma ordem da validação do servidor (`validateCraftStart`). */
-export type CraftBlock = 'BUSY' | 'SKILL_TOO_LOW' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'OVERWEIGHT';
+export type CraftBlock = 'BUSY' | 'SKILL_TOO_LOW' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'OVERWEIGHT' | 'NEEDS_STATION';
 
 export interface CraftInputView {
   readonly itemId: string;
@@ -27,6 +28,8 @@ export interface CraftRow {
   /** Estimativa em [0, 1]; null se o servidor não publicou as regras. */
   readonly chance: number | null;
   readonly blocked: CraftBlock | null;
+  /** Nome da estação exigida (spec 054), ou null. */
+  readonly stationName: string | null;
 }
 
 const QUALITY_LABEL: Readonly<Record<string, string>> = { COMMON: 'Comum', EXCELLENT: 'Excelente', MASTERWORK: 'Obra-Prima' };
@@ -56,6 +59,7 @@ interface Context {
   readonly character: CharacterState;
   readonly catalog: Catalog;
   readonly tools: ReadonlySet<string>;
+  readonly nearby: ReadonlySet<string>;
 }
 
 const itemOf = (catalog: Catalog, id: string) => catalog.items.find((i) => i.id === id);
@@ -73,6 +77,7 @@ function blockOf(recipe: CatalogRecipe, inputs: readonly CraftInputView[], skill
   if (recipe.requiredToolTag !== null && !ctx.tools.has(recipe.requiredToolTag)) return 'MISSING_TOOL';
   if (inputs.some((i) => i.have < i.need)) return 'MISSING_INPUTS';
   if (weightAfter(recipe, ctx) > ctx.character.inventoryWeightMax) return 'OVERWEIGHT';
+  if (recipe.station && !ctx.nearby.has(recipe.station)) return 'NEEDS_STATION';
   return null;
 }
 
@@ -91,14 +96,22 @@ function craftRow(recipe: CatalogRecipe, ctx: Context): CraftRow {
     durationMs: craftDuration(recipe.baseTimeMs, skill),
     chance: successEstimate(skill, recipe.difficulty, catalog.craftRules),
     blocked: blockOf(recipe, inputs, skill, ctx),
+    stationName: recipe.station ? (catalog.objects?.find((o) => o.id === recipe.station)?.name ?? recipe.station) : null,
   };
 }
 
-/** Receitas do catálogo: as possíveis primeiro, depois por nome. */
-export function craftRows(character: CharacterState, catalog: Catalog | null): CraftRow[] {
+/** Objetos a até 1 hexágono da posição (a mesma regra do servidor para bancada e estação). */
+export function objectsNear(tiles: readonly Pick<Tile, 'coord' | 'object'>[], at: Axial): Set<string> {
+  const found = new Set<string>();
+  for (const t of tiles) if (t.object && hexDistance(t.coord, at) <= 1) found.add(t.object);
+  return found;
+}
+
+/** Receitas do catálogo: as possíveis primeiro, depois por nome. `nearby`: objetos ao lado do personagem. */
+export function craftRows(character: CharacterState, catalog: Catalog | null, nearby: ReadonlySet<string> = new Set()): CraftRow[] {
   if (!catalog?.recipes) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => itemOf(catalog, id)?.toolTag ?? []));
-  const ctx: Context = { character, catalog, tools };
+  const ctx: Context = { character, catalog, tools, nearby };
   return catalog.recipes
     .map((recipe) => craftRow(recipe, ctx))
     .sort((a, b) => Number(a.blocked !== null) - Number(b.blocked !== null) || a.name.localeCompare(b.name, 'pt-BR'));

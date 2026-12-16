@@ -862,6 +862,13 @@
       "title": "Bau: objeto inteiro com armazem preso ao hexagono (spec 053)",
       "choice": "O bau e o objeto CHEST_WOOD (nao bloqueia a passagem): 6 de madeira, martelo, crafting, 10 s; desmonta pela coleta e devolve ate 2 de madeira. So se ergue em hexagono com dono (NEEDS_TERRITORY, no inicio e na conclusao). Usam o bau as mesmas chaves do portao (personagem dono, cla dono, cla do personagem dono); os outros recebem CHEST_LOCKED; sem dono, o bau abandonado abre para todos. Capacidade de 100 kg pelo peso unitario. Guardar e retirar sao instantaneos, sem job, a ate 1 hexagono e no mesmo nivel, com o personagem livre; itens e peso mudam na mesma transacao (tabela chest_items, migracao 044). Retirar respeita a carga (OVERWEIGHT). Desmontar so vazio (CHEST_NOT_EMPTY) e com a chave, conferido no inicio e na conclusao.",
       "rationale": "Implementa a DEC-120 Q2 (ordem do PO em 2026-12-14: comecar pelo bau). Numeros provisorios ate o PO revisar: 100 kg e o custo de 6 de madeira seguem a escala da parede e da bancada; so o bau vazio desmonta para que nenhum item se perca."
+    },
+    {
+      "id": "DEC-123",
+      "date": "2026-12-16",
+      "title": "Forja e fogueira: estacao na receita (spec 054)",
+      "choice": "A receita ganha o campo opcional station (id de objeto; coluna recipe_definitions.station, migracao 045). Com estacao, a criacao exige o objeto a ate 1 hexagono e no mesmo nivel, no inicio (NEEDS_STATION) e na conclusao (cancela e devolve os insumos). A leitura da area so acontece quando ha bancada ou estacao, uma vez. Forja (FORGE): 8 pedras, 2 de madeira, martelo, 15 s, devolve ate 3 pedras. Fogueira (FIREPIT): 3 pedras, 2 de madeira, sem ferramenta, 6 s, devolve ate 1 pedra. Receitas: lingote de cobre (2 minerios de cobre + 1 madeira, dificuldade 100, 12 s, na forja) e carne assada (1 carne crua + 1 madeira, dificuldade 0, 6 s, na fogueira), ambas em crafting. O Relicario da Orla compra a carne assada por 4; o da Serra, o lingote de cobre por 30. A fundicao de ferro fica para quando a alcancabilidade contar compras no mercador. Uma receita com estacao so e alcancavel se uma obra alcancavel coloca o objeto.",
+      "rationale": "Implementa a DEC-120 Q3 (ordem do PO em 2026-12-16: seguir para a forja). Numeros provisorios ate o PO revisar. Efeito colateral aceito: a fogueira, sem ferramenta, deixa a Artesania subir pela cozinha mesmo sem martelo."
     }
   ]
 }

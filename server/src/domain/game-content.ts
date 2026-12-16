@@ -235,6 +235,8 @@ export function validateContent(c: GameContent): string[] {
   if (!isPositiveInt(c.climbTimeMs)) errors.push('climbTimeMs inválido');
   errors.push(...validateTemplate(c, skills, items));
   errors.push(...c.recipes.flatMap((r) => recipeErrors(r, skills, items, toolTags)));
+  const placed = new Set((c.structures ?? []).map((s) => ('object' in s.places ? s.places.object : null)));
+  errors.push(...c.recipes.filter((r) => r.station && !placed.has(r.station)).map((r) => `receita ${r.id}: nenhuma obra coloca a estação ${r.station}`));
   errors.push(...combatErrors(c, skills, items));
   const reach = reachability(c);
   errors.push(...c.recipes.filter((r) => !reach.done.has(r.id)).map((r) => `receita ${r.id}: inalcançável a partir do personagem novo`));
@@ -394,6 +396,8 @@ export interface ReachGraph {
   readonly recipes: readonly RecipeDefinition[];
   /** Caçada (spec 006 FR-010): sem ela, material de caça não tem fonte. */
   readonly creatures?: readonly HuntCreature[];
+  /** Obras (spec 054 FR-005): a estação de uma receita exige uma obra alcançável que a coloque; sem a lista, não se confere. */
+  readonly structures?: readonly Pick<StructureContent, 'places' | 'inputs' | 'requiredToolTag'>[];
   readonly combat?: CombatContent;
 }
 
@@ -408,10 +412,12 @@ function reachability(c: ReachGraph): Reach {
   const tagOf = new Map(items.map((i) => [i.id, i.toolTag]));
   const hasTag = (tag: string | null) => tag === null || [...reach.owned].some((id) => tagOf.get(id) === tag);
   const owned = items.filter((i) => reach.owned.has(i.id));
+  const stationReady = (station?: string) =>
+    !station || !c.structures || c.structures.some((s) => 'object' in s.places && s.places.object === station && hasTag(s.requiredToolTag) && Object.keys(s.inputs).every((id) => reach.owned.has(id)));
   let changed = true;
   while (changed) {
     changed = c.resources.map((r) => gatherStep(reach, r, hasTag)).includes(true);
-    changed = c.recipes.map((r) => craftStep(reach, r, hasTag)).includes(true) || changed;
+    changed = c.recipes.map((r) => stationReady(r.station) && craftStep(reach, r, hasTag)).includes(true) || changed;
     if (c.combat) changed = (c.creatures ?? []).map((x) => huntStep(reach, x, { ...c.combat!, healthMax: t.healthMax }, owned)).includes(true) || changed;
     owned.splice(0, owned.length, ...items.filter((i) => reach.owned.has(i.id)));
   }

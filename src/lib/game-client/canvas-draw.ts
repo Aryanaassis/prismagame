@@ -314,6 +314,16 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
   // baú (spec 053): caixa pequena de madeira com aro escuro
   CHEST_WOOD: (c, p, s) => drawBox(c, p, s * 0.6, '#a8763e', '#3b2412'),
   WORKBENCH: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
+  // forja (spec 054): bloco de pedra com a boca em brasa
+  FORGE: (c, p, s) => {
+    drawBox(c, p, s * 0.9, '#5d5f66', '#232428');
+    dot(c, { x: p.x, y: p.y + 0.02 * s }, 0.12 * s, { fill: '#e0702a', stroke: '#7a2e0c' });
+  },
+  // fogueira (spec 054): anel de pedras em volta da chama
+  FIREPIT: (c, p, s) => {
+    dot(c, p, 0.26 * s, { fill: '#3a3632', stroke: '#8d8984' });
+    dot(c, { x: p.x, y: p.y - 0.02 * s }, 0.12 * s, { fill: '#f2a03d', stroke: '#c4471a' });
+  },
   DUNGEON_EXIT: (c, p, s) => drawBox(c, p, s, '#e9d9a6', '#5a4a2a'),
   DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),
 };

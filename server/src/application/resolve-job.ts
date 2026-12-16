@@ -23,6 +23,7 @@ import type { DungeonRules } from '../domain/dungeon';
 import type { Terraform } from '../domain/terraform';
 import type { ProspectRules } from '../domain/prospect';
 import { scheduleSafely } from './scheduling';
+import { objectsAround } from './start-craft';
 import type { SiteContent } from './start-build';
 import { type WalkRules, closedEdgesOfTile, enterMs, moverKeyOf } from './start-move';
 import type { MoverKey } from '../domain/gate';
@@ -194,6 +195,8 @@ function craftOf(job: ActionJob): CraftJobData {
  */
 async function completeCraft(store: GameStore, { job, character, now, rng }: CompletionInput): Promise<ResolveOutcome> {
   const { recipe } = craftOf(job);
+  // a estação pode ter sido desmontada no meio (spec 054 FR-004): sem ela, os insumos voltam
+  if (recipe.station && !(await objectsAround(store, character)).has(recipe.station)) return cancelJob(store, job, now, 'NEEDS_STATION');
   const outcome = resolveCraft({ character, recipe }, rng);
   if (outcome.quality !== null) {
     await store.changeInventory(character.id, { remove: [], add: [{ itemId: recipe.outputItemId, quality: outcome.quality, quantity: outcome.quantity }] });

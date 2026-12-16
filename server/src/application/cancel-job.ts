@@ -6,7 +6,7 @@ import type { ActionJob } from '../domain/action-job';
 import { interruptionRefund } from '../domain/pvp';
 import type { GameStore } from './ports';
 
-export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS' | 'DUNGEON_CLOSED' | 'MISSING_ITEMS' | 'NOT_ENOUGH_COINS' | 'OUT_OF_STOCK' | 'OVERWEIGHT' | 'PVP_INTERRUPTED' | 'TERRITORY_PROTECTED' | 'NEEDS_TERRITORY' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY';
+export type CancelReason = 'OFFLINE' | 'TARGET_GONE' | 'PATH_BLOCKED' | 'TARGET_BLOCKED' | 'NO_PORTAL' | 'MISSING_INPUTS' | 'DUNGEON_CLOSED' | 'MISSING_ITEMS' | 'NOT_ENOUGH_COINS' | 'OUT_OF_STOCK' | 'OVERWEIGHT' | 'PVP_INTERRUPTED' | 'TERRITORY_PROTECTED' | 'NEEDS_TERRITORY' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY' | 'NEEDS_STATION';
 
 export async function cancelJob(store: GameStore, job: ActionJob, now: number, reason: CancelReason): Promise<'CANCELLED'> {
   await store.finishJob(job.id, 'CANCELLED');

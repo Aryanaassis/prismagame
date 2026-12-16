@@ -49,6 +49,11 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, id: 'axe-2', name: 'Machado Duplo', inputs: { wood: 4 }, requiredToolTag: null }));
       await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, baseTimeMs: 4_000 }));
       expect(await uow.runAdmin((s) => s.getRecipe('axe-2'))).toEqual({ ...ROUGH_AXE, id: 'axe-2', name: 'Machado Duplo', inputs: { wood: 4 }, requiredToolTag: null });
+      // spec 054 FR-002: a estação vai e volta; sem ela, o campo não aparece
+      await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, id: 'axe-3', station: 'FORGE' }));
+      expect(await uow.runAdmin((s) => s.getRecipe('axe-3'))).toEqual({ ...ROUGH_AXE, id: 'axe-3', station: 'FORGE' });
+      await uow.runAdmin((s) => s.upsertRecipe({ ...ROUGH_AXE, id: 'axe-3' }));
+      expect(await uow.runAdmin((s) => s.getRecipe('axe-3'))).toEqual({ ...ROUGH_AXE, id: 'axe-3' });
 
       const graph = await uow.runAdmin((s) => s.contentGraph());
       expect(graph.skillIds).toEqual(['crafting', 'woodcutting']);
@@ -60,6 +65,7 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       expect(graph.resources.map((r) => r.id)).toEqual(['wood']);
       expect(graph.recipes.map((r) => [r.id, r.baseTimeMs])).toEqual([
         ['axe-2', 8_000],
+        ['axe-3', 8_000],
         ['rough-axe', 4_000],
       ]);
 

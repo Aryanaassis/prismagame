@@ -18,6 +18,8 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   GATE_WOOD: 'Portão de madeira',
   CHEST_WOOD: 'Baú de madeira',
   WORKBENCH: 'Bancada',
+  FORGE: 'Forja',
+  FIREPIT: 'Fogueira',
   PASSAGE: 'Passagem',
   // spec 018: a masmorra
   DUNGEON_WALL: 'Parede da masmorra',

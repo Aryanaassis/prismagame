@@ -147,6 +147,8 @@ interface InventoryScreenProps {
   catalog: Catalog | null;
   /** Relógio da tela, para a barra da ação em andamento. */
   now: number;
+  /** Objetos a até 1 hexágono (bancada, forja, fogueira; spec 054). */
+  nearby?: ReadonlySet<string>;
   onCraft(recipeId: string): void;
 }
 
@@ -154,7 +156,7 @@ interface InventoryScreenProps {
  * Tela de Inventário (Manifesto Cap. III 2.2; spec 004 FR-014): carga, filtro, ordenação e detalhe. A aba "Criar"
  * mora aqui porque é daqui que saem os insumos (spec 005, DEC-56 Q8).
  */
-export function InventoryScreen({ character, catalog, now: clock, onCraft }: InventoryScreenProps) {
+export function InventoryScreen({ character, catalog, now: clock, nearby, onCraft }: InventoryScreenProps) {
   const [tab, setTab] = useState<InventoryTab>('items');
   const { inventoryWeightCurrent: now, inventoryWeightMax: max } = character;
   return (
@@ -168,7 +170,7 @@ export function InventoryScreen({ character, catalog, now: clock, onCraft }: Inv
       {/* quem cria por aqui vê o andamento sem voltar ao Mapa (achado ao vivo, spec 005 T-503) */}
       {character.activeJob ? <ActiveActions character={character} catalog={catalog} now={clock} /> : null}
       <Tabs tab={tab} onTab={setTab} />
-      {tab === 'items' ? <ItemsTab character={character} catalog={catalog} /> : <CraftPanel character={character} catalog={catalog} onCraft={onCraft} />}
+      {tab === 'items' ? <ItemsTab character={character} catalog={catalog} /> : <CraftPanel character={character} catalog={catalog} nearby={nearby} onCraft={onCraft} />}
     </section>
   );
 }

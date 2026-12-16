@@ -699,3 +699,12 @@
 - Evidência: servidor 1.189 testes verdes (PGlite) e 72/72 no PostgreSQL real com `--testTimeout=60000`; cliente 571; `tsc` 0 nos dois; Gauntlet PASS; `validate.mjs` PASS. Prova ao vivo no `prismma_live`: o Viajante guardou 3 madeiras (peso −3 kg, baú com 3 kg) e retirou 1; uma conta estranha ao lado recebeu `CHEST_LOCKED` ao abrir, guardar, retirar e desmontar; o dono, com itens no baú, recebeu `CHEST_NOT_EMPTY`. Para a posse, 150 moedas de desenvolvimento foram creditadas pelo `grant-coins` (DEC-88); o baú e a posse em (9, 22) ficaram no mundo.
 - Achado: com o personagem em cima do baú, o ícone do baú fica coberto no mapa.
 - Próximos (DEC-120): forja, cerco.
+
+## 2026-12-16 — Spec 054: forja e fogueira (DEC-120 Q3; DEC-123)
+
+- A receita ganhou a **estação** (`station`, migração 045): o objeto tem de estar a até 1 hexágono, no início (`NEEDS_STATION`) e na conclusão (cancela e devolve os insumos). Uma leitura da área só, e só quando há bancada ou estação.
+- Conteúdo: Forja (8 pedras, 2 de madeira, martelo) e Fogueira (3 pedras, 2 de madeira); lingote de cobre na forja e carne assada na fogueira; os mercadores compram os dois. A alcançabilidade exige uma obra alcançável que coloque a estação. O editor de receitas grava a estação.
+- Cliente: o cartão da receita mostra "na Forja"/"na Fogueira" sempre, e "Precisa de Forja ao lado." quando falta; o mapa desenha os dois objetos.
+- Evidência: servidor 1.194 testes e 72/72 no PostgreSQL real; cliente 575; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS. Prova ao vivo com a conta descartável `Ferreiro`: coletou, fez martelo e picareta, recebeu `NEEDS_STATION` sem forja, ergueu a forja e fundiu um lingote de cobre; ergueu a fogueira. A árvore, a pedra e o veio de apoio foram postos pelo editor de mapa (admin) e restaurados no fim; a forja e a fogueira ficaram em (21, 16) e (20, 17), ao lado do nascimento.
+- Achados (fora do escopo): o modo admin (DEC-109) dá 500 no PostgreSQL, porque soma 50 de cada recurso (1.238 kg) e viola a carga máxima; o `DELETE /v1/admin/tiles` apaga o hexágono em vez de devolvê-lo ao gerado (deixa buraco). Com a Artesania de um personagem novo, a fundição tem ~26% de chance e a falha consome o minério (3 falhas seguidas na prova).
+- Próximo (DEC-120): cerco.

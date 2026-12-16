@@ -129,6 +129,26 @@ describe('criação e qualidade (spec 005 FR-013, FR-014)', () => {
     expect(within(inv).getByRole('list', { name: 'Itens' })).toBeInTheDocument();
   });
 
+  it('estação (spec 054 FR-006): sempre visível; sem a forja ao lado, diz qual falta; com ela no viewport, libera', () => {
+    const SMELT: CatalogRecipe = { ...HAMMER, id: 'copper-ingot', name: 'Lingote de Cobre', inputs: { wood: 1 }, station: 'FORGE' };
+    const catalog = { ...FORGE, recipes: [SMELT], objects: [{ id: 'FORGE', name: 'Forja', blocks: false }] } as Catalog;
+    const open = (viewport = VIEW) => {
+      render(<PlayScreen session={session({ catalog, character: crafter, viewport })} />);
+      fireEvent.click(nav('Inventário'));
+      const inv = screen.getByRole('region', { name: 'Inventário' });
+      fireEvent.click(within(inv).getByRole('tab', { name: 'Criar' }));
+      return within(inv).getByRole('listitem', { name: 'Lingote de Cobre' });
+    };
+    const far = open();
+    expect(far).toHaveTextContent('na Forja');
+    expect(far).toHaveTextContent('Precisa de Forja ao lado.');
+    expect(within(far).getByRole('button', { name: 'Criar Lingote de Cobre' })).toBeDisabled();
+    document.body.innerHTML = '';
+    const withForge = { ...VIEW, tiles: [...VIEW.tiles.filter((t) => t.coord.q !== 1 || t.coord.r !== 0), { coord: { q: 1, r: 0 }, terrain: 'PLAINS', object: 'FORGE', resources: {} }] };
+    const near = open(withForge);
+    expect(within(near).getByRole('button', { name: 'Criar Lingote de Cobre' })).toBeEnabled();
+  });
+
   it('servidor sem receitas: a aba Criar explica, sem lista vazia', () => {
     render(<PlayScreen session={session()} />);
     fireEvent.click(nav('Inventário'));

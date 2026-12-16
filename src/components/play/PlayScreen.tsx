@@ -18,6 +18,7 @@ import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
 import { hexDistance } from '@/lib/game-client/hex-layout';
+import { objectsNear } from '@/lib/game-client/craft-view';
 import { InventoryScreen } from './InventoryScreen';
 import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
@@ -120,7 +121,7 @@ function SidePanes(props: SidePanesProps) {
         <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} onMap={onMap} />
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
-        <InventoryScreen character={character} catalog={session.catalog} now={now} onCraft={(id) => void session.craft(id)} />
+        <InventoryScreen character={character} catalog={session.catalog} now={now} nearby={objectsNear(session.viewport?.tiles ?? [], character.position)} onCraft={(id) => void session.craft(id)} />
       </div>
       <OtherPanes screen={screen} session={session} character={character} journal={journal} />
     </aside>

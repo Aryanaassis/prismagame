@@ -55,5 +55,7 @@ export interface RecipeDefinition {
   readonly requiredToolTag: string | null;
   readonly gainChance: number;
   readonly gainAmount: number;
+  /** Objeto que precisa estar a até 1 hexágono, no mesmo nível (spec 054: forja, fogueira); ausente = nenhum. */
+  readonly station?: string;
 }
 

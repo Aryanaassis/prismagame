@@ -99,6 +99,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['GATE_WOOD', true, { wood: 2 }],
       ['CHEST_WOOD', false, { wood: 2 }],
       ['WORKBENCH', false, { wood: 2 }],
+      ['FORGE', false, { stone: 3 }],
+      ['FIREPIT', false, { stone: 1 }],
       ['PASSAGE', false, {}],
       // spec 018: a masmorra; parede e saída sem estoque (não editável)
       ['DUNGEON_WALL', true, {}],
@@ -121,6 +123,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ENTRANCE: [undefined, undefined, undefined, undefined],
       WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
       WALL_STONE: ['Desmontar', undefined, undefined, undefined],
+      FORGE: ['Desmontar', undefined, undefined, undefined],
+      FIREPIT: ['Desmontar', undefined, undefined, undefined],
       GATE_WOOD: ['Desmontar', undefined, undefined, undefined],
       CHEST_WOOD: ['Desmontar', undefined, undefined, undefined],
       WORKBENCH: ['Desmontar', undefined, undefined, undefined],
@@ -256,6 +260,8 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
     expect(ALPHA.structures.map((x) => [x.id, x.places, x.inputs, x.requiredToolTag, x.skillId, x.baseTimeMs])).toEqual([
       ['wooden-wall', { object: 'WALL_WOOD' }, { wood: 3 }, 'hammer', 'crafting', 6000],
       ['workbench', { object: 'WORKBENCH' }, { wood: 4, stone: 1 }, 'hammer', 'crafting', 10_000],
+      ['forge', { object: 'FORGE' }, { stone: 8, wood: 2 }, 'hammer', 'crafting', 15_000],
+      ['firepit', { object: 'FIREPIT' }, { stone: 3, wood: 2 }, null, 'crafting', 6000],
       ['wood-floor', { floor: 'FLOOR_WOOD' }, { wood: 2 }, 'hammer', 'crafting', 5000],
       ['passage', { object: 'PASSAGE' }, { wood: 2 }, 'pickaxe', 'mining', 20_000],
       // pedra (spec 051 FR-001; DEC-119, provisório): o dobro da madeira em tempo, mais material
@@ -388,6 +394,18 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
     expect(unreachable({ skills, recipes: [...ALPHA.recipes, iron, starter] })).toEqual([]);
   });
 
+  it('estação (spec 054 FR-005): só alcançável se alguma obra alcançável coloca o objeto; estação sem obra é erro', () => {
+    const forged = { ...recipe, id: 'forged', station: 'FORGE' };
+    const forge = { id: 'forge', name: 'Forja', places: { object: 'FORGE' }, inputs: { stone: 8 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 1000, gainChance: 0, gainAmount: 0 };
+    const objects = [...ALPHA.objects, { id: 'FORGE', name: 'Forja', blocks: false, stock: {} }];
+    const noForge = (ALPHA.structures ?? []).filter((s) => !('object' in s.places) || s.places.object !== 'FORGE');
+    expect(unreachable({ objects, structures: noForge, recipes: [...ALPHA.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
+    expect(validateContent({ ...ALPHA, objects, structures: noForge, recipes: [...ALPHA.recipes, forged] })).toContain('receita forged: nenhuma obra coloca a estação FORGE');
+    const costly = { ...forge, inputs: { 'nada-disso': 1 } };
+    expect(unreachable({ objects, structures: [...noForge, costly], recipes: [...ALPHA.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
+    expect(unreachable({ objects, structures: [...noForge, forge], recipes: [...ALPHA.recipes, forged] })).toEqual([]);
+  });
+
   it('cadeias: insumo que só sai de outra receita conta quando aquela é alcançável; ciclo sem entrada falha', () => {
     const handle = { ...recipe, id: 'handle', inputs: { 'stone-axe': 1 } };
     expect(unreachable({ recipes: [...ALPHA.recipes, handle] })).toEqual([]);
@@ -401,16 +419,17 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
     const blocked = [
       'stone-hammer', 'stone-axe', 'stone-pickaxe', 'stone-spear', 'leather-jerkin',
       'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
-      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
+      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal', 'copper-ingot', 'cooked-meat',
     ];
-    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
-    expect(unreachable({ recipes: noHammer })).toEqual(blocked);
+    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
+    // a fogueira não pede ferramenta: sem martelo, a carne assada segue possível (spec 054)
+    expect(unreachable({ recipes: noHammer })).toEqual(blocked.filter((id) => id !== 'cooked-meat'));
     const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
     expect(unreachable({ characterTemplate: noMiners })).toEqual(blocked);
   });
 
   it('o validador de conteúdo recusa receita inalcançável (o conteúdo ruim nunca chega ao banco)', () => {
-    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, minSkill: 7000 } : r));
+    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
     expect(validateContent({ ...ALPHA, recipes: noHammer })).toContain('receita stone-hammer: inalcançável a partir do personagem novo');
   });
 });
@@ -449,7 +468,7 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
     const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(ALPHA).filter(([k]) => k !== key)) as Omit<GameContent, K>;
     expect(unreachableRecipes(without('combat'))).toEqual([
       'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
-      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
+      'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal', 'cooked-meat',
     ]);
     expect(unreachableCreatures(without('creatures'))).toEqual([]);
   });

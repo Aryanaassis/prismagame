@@ -44,6 +44,7 @@ describe('rascunho da receita (spec 005 FR-015)', () => {
       requiredToolTag: 'hammer',
       gainChancePercent: '30',
       gainAmount: '0,1',
+      station: '',
     });
   });
 
@@ -97,6 +98,16 @@ describe('rascunho da receita (spec 005 FR-015)', () => {
       ok: false,
       errors: ['Escolha a skill.', 'Pelo menos um insumo.', 'Escolha o produto.', 'Ferramenta: minúsculas, dígitos e hífen (ex.: hammer).'],
     });
+  });
+
+  it('estação (spec 054 FR-002): vai e volta pelo rascunho; vazia some; formato inválido é recusado', () => {
+    const forged = { ...AXE, station: 'FORGE' };
+    expect(recipeDraft(forged).station).toBe('FORGE');
+    const built = buildRecipeEdit(recipeDraft(forged));
+    expect(built.ok && built.value.edit.station).toBe('FORGE');
+    const plain = buildRecipeEdit(recipeDraft(AXE));
+    expect(plain.ok && 'station' in plain.value.edit).toBe(false);
+    expect(buildRecipeEdit({ ...recipeDraft(AXE), station: 'forja!' })).toMatchObject({ ok: false });
   });
 
   it('resume a receita com os nomes do catálogo (id desconhecido aparece cru)', () => {

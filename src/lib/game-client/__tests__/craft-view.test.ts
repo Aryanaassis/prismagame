@@ -1,4 +1,4 @@
-import { craftDuration, craftRows, formatChance, qualityLabel, successEstimate } from '../craft-view';
+import { craftDuration, craftRows, formatChance, objectsNear, qualityLabel, successEstimate } from '../craft-view';
 import type { Catalog, CatalogRecipe, CharacterState } from '../protocol';
 
 const HAMMER: CatalogRecipe = {
@@ -63,6 +63,7 @@ describe('tela de criação (spec 005 FR-013)', () => {
       durationMs: 8000,
       chance: 0.5,
       blocked: null,
+      stationName: null,
     });
     // o machado exige martelo, que ele ainda não tem
     // dificuldade 5,0 com skill 0,0: Δ = −5, chance 50% − 12,5%
@@ -109,5 +110,21 @@ describe('tela de criação (spec 005 FR-013)', () => {
     expect([formatChance(0.5), formatChance(0.987), formatChance(null)]).toEqual(['50%', '99%', '—']);
     expect(['COMMON', 'EXCELLENT', 'MASTERWORK', 'LENDARIA'].map(qualityLabel)).toEqual(['Comum', 'Excelente', 'Obra-Prima', 'LENDARIA']);
     expect(craftDuration(8000, 1000)).toBe(4000);
+  });
+
+  it('estação (spec 054 FR-006): sem a forja ao lado, NEEDS_STATION com o nome; com ela, livre', () => {
+    const SMELT: CatalogRecipe = { ...HAMMER, id: 'copper-ingot', name: 'Lingote de Cobre', inputs: { wood: 1 }, outputItemId: 'wood', station: 'FORGE' };
+    const withForge = { ...catalog, recipes: [SMELT], objects: [{ id: 'FORGE', name: 'Forja', blocks: false }] } as Catalog;
+    const smith = hero({ inventory: { wood: 1 } });
+    const far = craftRows(smith, withForge)[0];
+    expect([far?.blocked, far?.stationName]).toEqual(['NEEDS_STATION', 'Forja']);
+    expect(craftRows(smith, withForge, new Set(['FORGE']))[0]?.blocked).toBeNull();
+    // sem insumos, o motivo é o da ordem do servidor: a estação vem por último
+    expect(craftRows(hero({ inventory: {} }), withForge)[0]?.blocked).toBe('MISSING_INPUTS');
+  });
+
+  it('objetos a até 1 hexágono da posição, sem os vazios', () => {
+    const tile = (q: number, r: number, object?: string) => ({ coord: { q, r }, terrain: 'PLAINS', resources: {}, ...(object ? { object } : {}) });
+    expect([...objectsNear([tile(0, 0, 'TREE'), tile(1, 0, 'FORGE'), tile(2, 0, 'FIREPIT'), tile(0, 1)], { q: 0, r: 0 })]).toEqual(['TREE', 'FORGE']);
   });
 });

@@ -260,6 +260,8 @@ export interface CatalogRecipe {
   readonly requiredToolTag: string | null;
   readonly gainChance: number;
   readonly gainAmount: number;
+  /** Objeto que precisa estar a até 1 hexágono (spec 054: forja, fogueira). */
+  readonly station?: string;
 }
 
 /** Receita como o Editor de Receitas a envia (spec 005 FR-015): o id vai na rota. */

@@ -24,10 +24,13 @@ export interface RecipeDraft {
   readonly requiredToolTag: string;
   readonly gainChancePercent: string;
   readonly gainAmount: string;
+  /** Objeto exigido ao lado (spec 054), vazio = nenhum. */
+  readonly station: string;
 }
 
 const RECIPE_ID = /^[a-z][a-z0-9-]{0,49}$/;
 const TOOL_TAG = /^[a-z][a-z0-9-]{0,29}$/;
+const STATION = /^[A-Z][A-Z0-9_]{0,29}$/;
 const SKILL_MAX_POINTS = 700;
 const MAX_SECONDS = 86_400;
 
@@ -36,7 +39,7 @@ const points = (stored: number) => (stored / 10).toLocaleString('pt-BR', { minim
 
 export function recipeDraft(recipe: CatalogRecipe | null): RecipeDraft {
   if (!recipe) {
-    return { id: '', name: '', skillId: 'crafting', difficulty: '0,0', minSkill: '0,0', inputs: [{ itemId: '', quantity: '1' }], outputItemId: '', outputQuantity: '1', baseTimeSeconds: '8', requiredToolTag: '', gainChancePercent: '30', gainAmount: '0,1' };
+    return { id: '', name: '', skillId: 'crafting', difficulty: '0,0', minSkill: '0,0', inputs: [{ itemId: '', quantity: '1' }], outputItemId: '', outputQuantity: '1', baseTimeSeconds: '8', requiredToolTag: '', gainChancePercent: '30', gainAmount: '0,1', station: '' };
   }
   return {
     id: recipe.id,
@@ -51,6 +54,7 @@ export function recipeDraft(recipe: CatalogRecipe | null): RecipeDraft {
     requiredToolTag: recipe.requiredToolTag ?? '',
     gainChancePercent: pt(Math.round(recipe.gainChance * 1000) / 10, 1),
     gainAmount: points(recipe.gainAmount),
+    station: recipe.station ?? '',
   };
 }
 
@@ -105,6 +109,8 @@ export function buildRecipeEdit(draft: RecipeDraft): Built<{ id: string; edit: R
   const outputQuantity = positiveInt(draft.outputQuantity);
   if (outputQuantity === null) errors.push('Quantidade produzida: inteiro positivo.');
   if (tool !== '' && !TOOL_TAG.test(tool)) errors.push('Ferramenta: minúsculas, dígitos e hífen (ex.: hammer).');
+  const station = draft.station.trim();
+  if (station !== '' && !STATION.test(station)) errors.push('Estação: id de objeto em maiúsculas (ex.: FORGE).');
   const timing = buildTiming(draft, errors);
   const gainAmount = skillPoints(draft.gainAmount, 'Ganho de skill', errors);
   if (errors.length > 0) return { ok: false, errors };
@@ -120,6 +126,7 @@ export function buildRecipeEdit(draft: RecipeDraft): Built<{ id: string; edit: R
     requiredToolTag: tool === '' ? null : tool,
     gainChance: timing.gainChance,
     gainAmount,
+    ...(station !== '' ? { station } : {}),
   };
   return { ok: true, value: { id, edit } };
 }

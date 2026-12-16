@@ -109,6 +109,12 @@
       "weightGrams": 500
     },
     {
+      "id": "cooked-meat",
+      "name": "Carne Assada",
+      "type": "RESOURCE",
+      "weightGrams": 400
+    },
+    {
       "id": "wolf-pelt",
       "name": "Pele de Lobo",
       "type": "RESOURCE",
@@ -125,6 +131,12 @@
       "name": "Minério de Cobre",
       "type": "RESOURCE",
       "weightGrams": 1500
+    },
+    {
+      "id": "copper-ingot",
+      "name": "Lingote de Cobre",
+      "type": "RESOURCE",
+      "weightGrams": 1000
     },
     {
       "id": "iron-ore",
@@ -663,6 +675,42 @@
       "requiredToolTag": null,
       "gainChance": 0.4,
       "gainAmount": 1
+    },
+    {
+      "id": "copper-ingot",
+      "name": "Lingote de Cobre",
+      "skillId": "crafting",
+      "difficulty": 100,
+      "minSkill": 0,
+      "inputs": {
+        "copper-ore": 2,
+        "wood": 1
+      },
+      "outputItemId": "copper-ingot",
+      "outputQuantity": 1,
+      "baseTimeMs": 12000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FORGE"
+    },
+    {
+      "id": "cooked-meat",
+      "name": "Carne Assada",
+      "skillId": "crafting",
+      "difficulty": 0,
+      "minSkill": 0,
+      "inputs": {
+        "raw-meat": 1,
+        "wood": 1
+      },
+      "outputItemId": "cooked-meat",
+      "outputQuantity": 1,
+      "baseTimeMs": 6000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
     }
   ],
   "creatures": [
@@ -1658,6 +1706,24 @@
       "verb": "Desmontar"
     },
     {
+      "id": "FORGE",
+      "name": "Forja",
+      "blocks": false,
+      "stock": {
+        "stone": 3
+      },
+      "verb": "Desmontar"
+    },
+    {
+      "id": "FIREPIT",
+      "name": "Fogueira",
+      "blocks": false,
+      "stock": {
+        "stone": 1
+      },
+      "verb": "Desmontar"
+    },
+    {
       "id": "PASSAGE",
       "name": "Passagem",
       "blocks": false,
@@ -1716,6 +1782,38 @@
       "requiredToolTag": "hammer",
       "skillId": "crafting",
       "baseTimeMs": 10000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "forge",
+      "name": "Forja",
+      "places": {
+        "object": "FORGE"
+      },
+      "inputs": {
+        "stone": 8,
+        "wood": 2
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 15000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "firepit",
+      "name": "Fogueira",
+      "places": {
+        "object": "FIREPIT"
+      },
+      "inputs": {
+        "stone": 3,
+        "wood": 2
+      },
+      "requiredToolTag": null,
+      "skillId": "crafting",
+      "baseTimeMs": 6000,
       "gainChance": 0.3,
       "gainAmount": 1
     },
@@ -2410,6 +2508,10 @@
           {
             "itemId": "raw-meat",
             "price": 2
+          },
+          {
+            "itemId": "cooked-meat",
+            "price": 4
           }
         ],
         "sells": [
@@ -2504,6 +2606,10 @@
           {
             "itemId": "grimoire-frag-depths",
             "price": 50
+          },
+          {
+            "itemId": "copper-ingot",
+            "price": 30
           }
         ],
         "sells": [

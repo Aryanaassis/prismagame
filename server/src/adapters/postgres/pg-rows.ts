@@ -114,6 +114,7 @@ export interface RecipeRow {
   required_tool_tag: string | null;
   gain_chance: number;
   gain_amount: number;
+  station: string | null;
 }
 
 export const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
@@ -122,7 +123,7 @@ export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord,
   ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore, trade`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
-  rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount
+  rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount, rd.station
   FROM recipe_definitions rd JOIN skills s ON s.id = rd.skill_id JOIN items i ON i.id = rd.output_item_id`;
 
 export function toRecipe(row: RecipeRow): RecipeDefinition {
@@ -139,6 +140,8 @@ export function toRecipe(row: RecipeRow): RecipeDefinition {
     requiredToolTag: row.required_tool_tag,
     gainChance: row.gain_chance,
     gainAmount: row.gain_amount,
+    // só quando existe: a receita sem estação é igual à de antes da spec 054 (memória e PostgreSQL concordam)
+    ...(row.station ? { station: row.station } : {}),
   };
 }
 

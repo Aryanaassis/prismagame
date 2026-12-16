@@ -103,7 +103,14 @@ function formOptions(catalog: Catalog, draft: RecipeDraft) {
   const skills = [...skillIds].filter(Boolean).map((id) => ({ value: id, label: skillLabel(id) }));
   const tags = new Set([...catalog.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])), ...(draft.requiredToolTag ? [draft.requiredToolTag] : [])]);
   const tools = [{ value: '', label: 'nenhuma' }, ...[...tags].map((t) => ({ value: t, label: t }))];
-  return { items, skills, tools };
+  return { items, skills, tools, stations: stationOptions(catalog, draft.station) };
+}
+
+/** Estações (spec 054): os objetos que alguma obra coloca, mais a da receita aberta. */
+function stationOptions(catalog: Catalog, current: string): Option[] {
+  const placed = (catalog.structures ?? []).flatMap((s) => ('object' in s.places ? [s.places.object] : []));
+  const ids = [...new Set([...placed, ...(current ? [current] : [])])];
+  return [{ value: '', label: 'nenhuma' }, ...ids.map((o) => ({ value: o, label: catalog.objects?.find((x) => x.id === o)?.name ?? o }))];
 }
 
 type FieldSpec = { key: keyof RecipeDraft; label: string; numeric?: boolean };
@@ -132,7 +139,7 @@ function RecipeForm({ current, catalog, onSave, onNew }: { current: CatalogRecip
   const [draft, setDraft] = useState<RecipeDraft>(recipeDraft(current));
   const [busy, setBusy] = useState(false);
   useEffect(() => setDraft(recipeDraft(current)), [current, catalog]);
-  const { items, skills, tools } = formOptions(catalog, draft);
+  const { items, skills, tools, stations } = formOptions(catalog, draft);
   const submit = (e: { preventDefault(): void }) => {
     e.preventDefault();
     setBusy(true);
@@ -162,6 +169,9 @@ function RecipeForm({ current, catalog, onSave, onNew }: { current: CatalogRecip
         </Field>
         <Field id="recipe-tool" label="Ferramenta exigida">
           <Select id="recipe-tool" value={draft.requiredToolTag} options={tools} onChange={(requiredToolTag) => setDraft({ ...draft, requiredToolTag })} />
+        </Field>
+        <Field id="recipe-station" label="Estação ao lado">
+          <Select id="recipe-station" value={draft.station} options={stations} onChange={(station) => setDraft({ ...draft, station })} />
         </Field>
       </div>
       <InputRows rows={draft.inputs} items={items} onChange={(inputs) => setDraft({ ...draft, inputs })} />
