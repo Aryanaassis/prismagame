@@ -20,12 +20,11 @@ import {
 } from '../domain/magic';
 import type { Rng } from '../domain/random';
 import { SKILL_TOTAL_CAP, totalSkillValue } from '../domain/skills';
-import type { ActiveStatDrain, MagicStore } from './magic-ports';
+import type { ActiveStatDrain } from './magic-ports';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
 
 export interface MagicDeps {
   readonly uow: UnitOfWork;
-  readonly magic: MagicStore;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly rng: Rng;
@@ -124,7 +123,7 @@ export async function viewMagic(deps: MagicDeps, playerId: string, characterId: 
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
     const inv = await store.inventoryOf(ch.id);
-    const profile = await deps.magic.getProfile(ch.id, now);
+    const profile = await store.magic.getProfile(ch.id, now);
     return { ok: true, data: buildMagicView(healthAt(ch.health, now), ch.health.max, inv, profile) };
   });
 }
@@ -137,13 +136,13 @@ export async function assembleGrimoire(deps: MagicDeps, playerId: string, charac
     const ch = await store.lockCharacter(characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const profile = await deps.magic.getProfile(ch.id, now);
+    const profile = await store.magic.getProfile(ch.id, now);
     if (profile.grimoires.includes(grimoire.id)) return { ok: false, reason: 'ALREADY_UNLOCKED' };
     const inv = await store.inventoryOf(ch.id);
     const consumed = pickInputs(inv, { [grimoire.fragmentItemId]: grimoire.fragmentsRequired });
     if (!consumed) return { ok: false, reason: 'MISSING_INPUTS' };
     await store.changeInventory(ch.id, { remove: consumed, add: [] });
-    await deps.magic.unlockGrimoire(ch.id, grimoire.id, grimoire.spellIds, now);
+    await store.magic.unlockGrimoire(ch.id, grimoire.id, grimoire.spellIds, now);
     return { ok: true, data: { grimoireId: grimoire.id, spellIds: grimoire.spellIds } };
   });
 }
@@ -156,10 +155,10 @@ export async function bindTome(deps: MagicDeps, playerId: string, characterId: s
     const ch = await store.lockCharacter(characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const profile = await deps.magic.getProfile(ch.id, now);
+    const profile = await store.magic.getProfile(ch.id, now);
     if (profile.tomes.includes(tome.id)) return { ok: false, reason: 'ALREADY_UNLOCKED' };
     if (!tome.requiredGrimoires.every((id) => profile.grimoires.includes(id))) return { ok: false, reason: 'MISSING_GRIMOIRES' };
-    await deps.magic.unlockTome(ch.id, tome.id, tome.spellIds, now);
+    await store.magic.unlockTome(ch.id, tome.id, tome.spellIds, now);
     return { ok: true, data: { tomeId: tome.id, spellIds: tome.spellIds } };
   });
 }
@@ -170,10 +169,10 @@ export async function awakenSupreme(deps: MagicDeps, playerId: string, character
     const ch = await store.lockCharacter(characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const profile = await deps.magic.getProfile(ch.id, now);
+    const profile = await store.magic.getProfile(ch.id, now);
     if (SUPREME_SPELL_IDS.every((id) => profile.spells.includes(id))) return { ok: false, reason: 'ALREADY_UNLOCKED' };
     if (!TOMES.every((t) => profile.tomes.includes(t.id))) return { ok: false, reason: 'MISSING_TOMES' };
-    await deps.magic.unlockSpells(ch.id, SUPREME_SPELL_IDS, now);
+    await store.magic.unlockSpells(ch.id, SUPREME_SPELL_IDS, now);
     return { ok: true, data: { spellIds: SUPREME_SPELL_IDS } };
   });
 }
@@ -197,7 +196,7 @@ export async function castSpell(deps: MagicDeps, input: { playerId: string; char
     const ch = await store.lockCharacter(input.characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const profile = await deps.magic.getProfile(ch.id, now);
+    const profile = await store.magic.getProfile(ch.id, now);
     const inv = await store.inventoryOf(ch.id);
     const skillVal = profile.spellSkills[spell.id] ?? 0;
     const cost = effectiveSpellCost(spell, skillVal, mitigation);
@@ -218,12 +217,12 @@ export async function castSpell(deps: MagicDeps, input: { playerId: string; char
         amount: outcome.statDrain.amount,
         expiresAt: outcome.statDrain.durationMs === null ? null : now + outcome.statDrain.durationMs,
       };
-      await deps.magic.addStatDrain(ch.id, drainRecord, now);
+      await store.magic.addStatDrain(ch.id, drainRecord, now);
     }
     const magicSum = Object.values(profile.spellSkills).reduce((a, v) => a + v, 0);
     const headroom = Math.max(0, SKILL_TOTAL_CAP - (totalSkillValue(ch.skills) + magicSum));
     const gained = Math.max(0, Math.min(outcome.skillGain, headroom, 1000 - skillVal));
-    if (gained > 0) await deps.magic.setSpellSkill(ch.id, spell.id, skillVal + gained);
+    if (gained > 0) await store.magic.setSpellSkill(ch.id, spell.id, skillVal + gained);
     return {
       ok: true,
       data: {

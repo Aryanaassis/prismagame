@@ -209,6 +209,39 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(tile).toMatchObject({ gateDamage: 7 });
     });
 
+    it('magia (spec 046; DEC-128): o perfil mágico muda na transação do jogo e some com a conta', async () => {
+      expect(await tx((s) => s.magic.getProfile(C1, 1000))).toEqual({ grimoires: [], tomes: [], spells: [], spellSkills: {}, drains: [] });
+      await tx(async (s) => {
+        await s.magic.unlockGrimoire(C1, 'grimoire-forest', ['thorn-bind', 'sap-mend'], 1000);
+        await s.magic.unlockTome(C1, 'tome-life', ['sap-mend', 'bloom'], 1000);
+        await s.magic.unlockSpells(C1, ['supreme-a'], 1000);
+        await s.magic.setSpellSkill(C1, 'thorn-bind', 30);
+        await s.magic.setSpellSkill(C1, 'nao-aprendida', 99);
+        await s.magic.addStatDrain(C1, { id: uuid(771), stat: 'strength', amount: 2, expiresAt: 5000 }, 1000);
+        await s.magic.addStatDrain(C1, { id: uuid(772), stat: 'dexterity', amount: 1, expiresAt: null }, 1000);
+      });
+      expect(await tx((s) => s.magic.getProfile(C1, 2000))).toEqual({
+        grimoires: ['grimoire-forest'],
+        tomes: ['tome-life'],
+        spells: ['bloom', 'sap-mend', 'supreme-a', 'thorn-bind'],
+        spellSkills: { bloom: 0, 'sap-mend': 0, 'supreme-a': 0, 'thorn-bind': 30 },
+        drains: [
+          { id: uuid(771), stat: 'strength', amount: 2, expiresAt: 5000 },
+          { id: uuid(772), stat: 'dexterity', amount: 1, expiresAt: null },
+        ],
+      });
+      // o dreno vencido some; o permanente fica
+      expect((await tx((s) => s.magic.getProfile(C1, 6000))).drains).toEqual([{ id: uuid(772), stat: 'dexterity', amount: 1, expiresAt: null }]);
+      // a transação que falha não deixa o desbloqueio (gasto e desbloqueio andam juntos)
+      await expect(tx(async (s) => {
+        await s.magic.unlockGrimoire(C1, 'grimoire-sea', ['tide'], 1000);
+        throw new Error('falhou depois');
+      })).rejects.toThrow('falhou depois');
+      expect((await tx((s) => s.magic.getProfile(C1, 6000))).grimoires).toEqual(['grimoire-forest']);
+      await tx((s) => s.deleteCharactersOf(P1));
+      expect(await tx((s) => s.magic.getProfile(C1, 6000))).toEqual({ grimoires: [], tomes: [], spells: [], spellSkills: {}, drains: [] });
+    });
+
     it('baú (spec 053 FR-001): o conteúdo muda por pilhas, na transação; tirar o que não há lança', async () => {
       const at = { q: 0, r: 0, level: 0 as const };
       expect(await tx((s) => s.chests.lockChest(at))).toEqual([]);

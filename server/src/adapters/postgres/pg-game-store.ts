@@ -4,6 +4,7 @@
  * - `claimDueJob` é um UPDATE condicional: sob concorrência, só uma transação vence;
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
+import { createPgMagicStore } from './pg-magic-store';
 import type { ClanRanks, RelationKind, RelationStatus } from '../../domain/clan';
 import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
@@ -160,6 +161,7 @@ export class PgGameStore implements GameStore {
   }
 
   get chests() { return createPgChestStore(this.tx); }
+  get magic() { return createPgMagicStore(this.tx); }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
     const { rows } = await this.tx.query<ResourceRow>(`${RESOURCE_SELECT} WHERE rd.id = $1`, [resourceId]);

@@ -32,7 +32,6 @@ import { findSkill } from '../domain/skills';
 import type { Quality } from '../domain/quality';
 import { LOD_RADIUS, cellCenter, cellOf } from '../domain/lod';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
-import type { MagicStore } from './magic-ports';
 import { effectiveSpellCost, spellById, spellFragmentId } from '../domain/magic';
 import { scheduleSafely } from './scheduling';
 import { capacityFor } from './carry';
@@ -46,7 +45,6 @@ export interface StartHuntDeps {
   /** Skills de ataque e defesa do conteúdo (spec 006 Q3). */
   readonly combat: CombatContent;
   /** Magia: o efeito da magia conjurada entra na caçada (DEC-115, opção B). */
-  readonly magic?: MagicStore;
   /** Transportes (spec 027): somam capacidade (spec 055). */
   readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
@@ -67,7 +65,6 @@ export type StartHuntRejection =
   | 'UNKNOWN_SPELL'
   | 'SPELL_NOT_LEARNED'
   | 'INSUFFICIENT_HEALTH'
-  | 'MAGIC_UNAVAILABLE'
   | 'MISSING_FRAGMENT';
 
 export type StartHuntResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: StartHuntRejection };
@@ -136,7 +133,6 @@ async function validate(store: GameStore, scene: HuntScene, creature: CreatureCo
  */
 async function prepareSpell(
   store: GameStore,
-  deps: StartHuntDeps,
   character: CharacterRecord,
   spellId: string | undefined,
   now: number,
@@ -144,8 +140,7 @@ async function prepareSpell(
   if (!spellId) return null;
   const spell = spellById(spellId);
   if (!spell) return { reason: 'UNKNOWN_SPELL' };
-  if (!deps.magic) return { reason: 'MAGIC_UNAVAILABLE' };
-  const profile = await deps.magic.getProfile(character.id, now);
+  const profile = await store.magic.getProfile(character.id, now);
   if (!profile.spells.includes(spellId)) return { reason: 'SPELL_NOT_LEARNED' };
   const skillValue = profile.spellSkills[spellId] ?? 0;
   const cost = effectiveSpellCost(spell, skillValue, null);
@@ -171,7 +166,7 @@ async function createHuntJob(store: GameStore, deps: StartHuntDeps, input: Start
   if (!creature) return { ok: false, reason: 'UNKNOWN_CREATURE' };
 
   const now = deps.clock.now();
-  const spell = await prepareSpell(store, deps, character, input.spellId, now);
+  const spell = await prepareSpell(store, character, input.spellId, now);
   if (spell && 'reason' in spell) return { ok: false, reason: spell.reason };
   const scene = await sceneOf(store, deps, character, now, spell?.effect);
   const validation = await validate(store, scene, creature, deps.transports);

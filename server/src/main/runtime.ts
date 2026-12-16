@@ -11,7 +11,6 @@ import { createFaunaWorld } from '../adapters/fauna/fauna-world';
 import { registerAdminModeRoutes } from '../adapters/http/admin-mode-routes';
 import { registerMagicRoutes } from '../adapters/http/magic-routes';
 import { registerTileRoutes } from '../adapters/http/tile-routes';
-import { createMemoryMagicStore } from '../adapters/memory/memory-magic';
 import { createWorldTileCache } from '../adapters/tiles/world-tile-cache';
 import { fixedWindowRateLimiter, loginFailureGuard } from '../adapters/http/rate-limiter';
 import { buildHttpServer } from '../adapters/http/server';
@@ -21,7 +20,6 @@ import { attachEventGateway } from '../adapters/ws/event-gateway';
 import { authenticate, type AccountDeps } from '../application/accounts';
 import { resetPresence, setPresence } from '../application/presence';
 import type { AdminUnitOfWork } from '../application/admin-ports';
-import type { MagicStore } from '../application/magic-ports';
 import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
@@ -76,8 +74,6 @@ export interface RuntimeDeps {
   readonly allowDevAdminMode?: boolean;
   /** Login automático só em desenvolvimento para cair direto na seleção de personagem. */
   readonly devAutoLogin?: { readonly email: string; readonly password: string };
-  /** Armazenamento do Sistema de Magias (spec 046; padrão em memória). */
-  readonly magic?: MagicStore;
   readonly logger: boolean;
 }
 
@@ -109,8 +105,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   });
   const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
-  const magicStore = deps.magic ?? createMemoryMagicStore();
-  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve), magic: magicStore };
+  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
@@ -164,7 +159,6 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   });
   registerMagicRoutes(app, {
     uow,
-    magic: magicStore,
     clock,
     ids,
     rng,

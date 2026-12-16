@@ -72,3 +72,53 @@ describe('cidades, Prefeito, eleições e Santuário (spec 032; Manifesto IV 3.2
     expect((await w.uow.run((s) => s.lockTile({ q: 31, r: 0 })))?.sanctuary).toBe(true);
   });
 });
+
+describe('cidades: recusas (spec 032)', () => {
+  async function founded() {
+    const w = world();
+    await claimHex({ ...w.cityDeps, biomes: BIOMES, spawn: SPAWN }, { playerId: 'p1', characterId: 'c1' });
+    const city = await foundCity(w.cityDeps, { playerId: 'p1', characterId: 'c1', name: 'Vila Recusa' });
+    if (!city.ok) throw new Error('cidade');
+    return { w, cityId: city.city.id };
+  }
+
+  it('fundar: personagem, dono e nome repetido', async () => {
+    const { w } = await founded();
+    expect(await foundCity(w.cityDeps, { playerId: 'p1', characterId: 'ninguem', name: 'X' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await foundCity(w.cityDeps, { playerId: 'p2', characterId: 'c1', name: 'X' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+  });
+
+  it('candidatar-se: personagem, dono, cidade, sem propriedade, sem moedas, duas vezes', async () => {
+    const { w, cityId } = await founded();
+    const run = (characterId: string, playerId: string, id = cityId) => runForMayor(w.cityDeps, { playerId, characterId, cityId: id });
+    expect(await run('ninguem', 'p1')).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await run('c1', 'p2')).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await run('c1', 'p1', 'outra')).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await run('c2', 'p2')).toEqual({ ok: false, reason: 'NO_PROPERTY_IN_CITY' });
+    expect(await run('c1', 'p1')).toMatchObject({ ok: true });
+    expect(await run('c1', 'p1')).toEqual({ ok: false, reason: 'NOT_ENOUGH_COINS' });
+    await w.uow.run((s) => s.postLedger('c1', [{ delta: 20_000, source: 'dev', sink: 'character', reason: 'DEV_GRANT' }], 'grant', 1));
+    expect(await run('c1', 'p1')).toEqual({ ok: false, reason: 'ALREADY_CANDIDATE' });
+  });
+
+  it('votar: personagem, dono, cidade, sem propriedade, candidato que não é', async () => {
+    const { w, cityId } = await founded();
+    const vote = (characterId: string, playerId: string, candidateId = 'c1', id = cityId) => voteMayor(w.cityDeps, { playerId, characterId, cityId: id, candidateId });
+    expect(await vote('ninguem', 'p1')).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await vote('c1', 'p2')).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await vote('c1', 'p1', 'c1', 'outra')).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await vote('c2', 'p2')).toEqual({ ok: false, reason: 'NO_PROPERTY_IN_CITY' });
+    expect(await vote('c1', 'p1', 'c2')).toEqual({ ok: false, reason: 'NOT_A_CANDIDATE' });
+  });
+
+  it('política e apuração: personagem, dono, cidade, quem não é prefeito, eleição em curso', async () => {
+    const { w, cityId } = await founded();
+    const policy = { landTaxPct: 5, marketTaxPct: 5, sanctuary: false };
+    expect(await setCityPolicy(w.cityDeps, { playerId: 'p1', characterId: 'ninguem', cityId, policy })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await setCityPolicy(w.cityDeps, { playerId: 'p2', characterId: 'c1', cityId, policy })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await setCityPolicy(w.cityDeps, { playerId: 'p1', characterId: 'c1', cityId: 'outra', policy })).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await setCityPolicy(w.cityDeps, { playerId: 'p2', characterId: 'c2', cityId, policy })).toEqual({ ok: false, reason: 'NOT_MAYOR' });
+    expect(await concludeElection(w.cityDeps, 'outra')).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await concludeElection(w.cityDeps, cityId)).toEqual({ ok: false, reason: 'ELECTION_NOT_ENDED' });
+  });
+});

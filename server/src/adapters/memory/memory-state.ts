@@ -2,6 +2,7 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { MagicState } from './memory-magic';
 import type { LedgerEntry } from '../../domain/trade';
 import type { ClanState } from './memory-clans';
 import { emptyWarState, type WarState } from './memory-wars';
@@ -89,6 +90,8 @@ export interface MemoryState {
   cities: CityState;
   p2pMarket: P2pMarketState;
   chests: ChestState;
+  /** Perfil mágico por personagem (spec 046; DEC-128). */
+  magic: MagicState;
   chat: ChatState;
   inventories: Record<string, Record<string, number>>;
   tiles: Record<string, TileSeed>;
@@ -182,7 +185,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), p2pMarket: emptyP2pMarketState(), chests: {}, chat: emptyChatState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
+  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), p2pMarket: emptyP2pMarketState(), chests: {}, magic: {}, chat: emptyChatState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

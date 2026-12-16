@@ -2,6 +2,7 @@
  * Portas da camada de aplicação (Clean Architecture: a aplicação define, os adaptadores implementam).
  * Ref: docs/central-system.md §4–§5.
  */
+import type { MagicStore } from './magic-ports';
 import type { GateKeys } from '../domain/gate';
 import type { DungeonInstance } from '../domain/dungeon';
 import type { TileObjectState } from '../domain/object-life';
@@ -228,6 +229,8 @@ export interface GameStore extends ClanStore {
   /** Mercado entre jogadores local por cidade (spec 033; DEC-89, DEC-96). */
   readonly p2pMarket: P2pMarketStore;
   readonly chests: ChestStore;
+  /** Perfil mágico (spec 046), na mesma transação do jogo (DEC-128). */
+  readonly magic: MagicStore;
   /** Social: chat regional e de clã (spec 034; DEC-97). */
   readonly chat: ChatStore;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */

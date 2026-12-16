@@ -1,56 +1,55 @@
-/** Adaptador em memória do Sistema de Magias (spec 046). */
+/**
+ * Adaptador em memória do Sistema de Magias (spec 046), sobre o estado transacional da memória (DEC-128): o que a
+ * transação que falha escreveu some com ela, como no PostgreSQL.
+ */
 import type { ActiveStatDrain, MagicProfile, MagicStore } from '../../application/magic-ports';
 
-interface CharMagic {
-  grimoires: Set<string>;
-  tomes: Set<string>;
-  spells: Map<string, number>;
+export interface CharMagic {
+  grimoires: string[];
+  tomes: string[];
+  spells: Record<string, number>;
   drains: ActiveStatDrain[];
 }
 
-export function createMemoryMagicStore(): MagicStore {
-  const byChar = new Map<string, CharMagic>();
-  const entry = (id: string): CharMagic => {
-    let e = byChar.get(id);
-    if (!e) {
-      e = { grimoires: new Set(), tomes: new Set(), spells: new Map(), drains: [] };
-      byChar.set(id, e);
-    }
-    return e;
-  };
+export type MagicState = Record<string, CharMagic>;
 
+const addAll = (list: string[], ids: readonly string[]) => { for (const id of ids) if (!list.includes(id)) list.push(id); };
+
+export function createMemoryMagicStore(state: MagicState): MagicStore {
+  const entry = (id: string): CharMagic => (state[id] ??= { grimoires: [], tomes: [], spells: {}, drains: [] });
+  const learn = (e: CharMagic, spellIds: readonly string[]) => { for (const s of spellIds) if (!(s in e.spells)) e.spells[s] = 0; };
   return {
     async getProfile(characterId, now): Promise<MagicProfile> {
-      const e = entry(characterId);
-      e.drains = e.drains.filter((d) => d.expiresAt === null || d.expiresAt > now);
+      const e = state[characterId];
+      if (!e) return { grimoires: [], tomes: [], spells: [], spellSkills: {}, drains: [] };
+      const spells = Object.keys(e.spells).sort();
       return {
-        grimoires: [...e.grimoires],
-        tomes: [...e.tomes],
-        spells: [...e.spells.keys()],
-        spellSkills: Object.fromEntries(e.spells),
-        drains: [...e.drains],
+        grimoires: [...e.grimoires].sort(),
+        tomes: [...e.tomes].sort(),
+        spells,
+        spellSkills: Object.fromEntries(spells.map((s) => [s, e.spells[s]!])),
+        drains: e.drains.filter((d) => d.expiresAt === null || d.expiresAt > now).map((d) => ({ ...d })),
       };
     },
-    async unlockGrimoire(characterId, grimoireId, spellIds): Promise<void> {
+    async unlockGrimoire(characterId, grimoireId, spellIds) {
       const e = entry(characterId);
-      e.grimoires.add(grimoireId);
-      for (const s of spellIds) if (!e.spells.has(s)) e.spells.set(s, 0);
+      addAll(e.grimoires, [grimoireId]);
+      learn(e, spellIds);
     },
-    async unlockTome(characterId, tomeId, spellIds): Promise<void> {
+    async unlockTome(characterId, tomeId, spellIds) {
       const e = entry(characterId);
-      e.tomes.add(tomeId);
-      for (const s of spellIds) if (!e.spells.has(s)) e.spells.set(s, 0);
+      addAll(e.tomes, [tomeId]);
+      learn(e, spellIds);
     },
-    async unlockSpells(characterId, spellIds): Promise<void> {
-      const e = entry(characterId);
-      for (const s of spellIds) if (!e.spells.has(s)) e.spells.set(s, 0);
+    async unlockSpells(characterId, spellIds) {
+      learn(entry(characterId), spellIds);
     },
-    async setSpellSkill(characterId, spellId, value): Promise<void> {
-      const e = entry(characterId);
-      if (e.spells.has(spellId)) e.spells.set(spellId, value);
+    async setSpellSkill(characterId, spellId, value) {
+      const e = state[characterId];
+      if (e && spellId in e.spells) e.spells[spellId] = value;
     },
-    async addStatDrain(characterId, drain): Promise<void> {
-      entry(characterId).drains.push(drain);
+    async addStatDrain(characterId, drain) {
+      entry(characterId).drains.push({ ...drain });
     },
   };
 }

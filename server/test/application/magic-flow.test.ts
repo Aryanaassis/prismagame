@@ -1,5 +1,4 @@
 /** Testes de fluxo completo do Sistema de Magias (spec 046 SC-001; DEC-110). */
-import { createMemoryMagicStore } from '../../src/adapters/memory/memory-magic';
 import { MemoryUnitOfWork } from '../../src/adapters/memory/memory-unit-of-work';
 import { memorySeedFromContent } from '../../src/adapters/memory/seed-from-content';
 import { createCharacter } from '../../src/application/characters';
@@ -11,11 +10,10 @@ import { MINI_ALPHA } from '../support/alpha';
 describe('magic flow (spec 046)', () => {
   it('nasce sem magias; monta grimórios com fragmentos, encaderna tomos, desperta supremo e conjura com dreno vital e contramedida', async () => {
     const uow = new MemoryUnitOfWork(memorySeedFromContent(MINI_ALPHA));
-    const magic = createMemoryMagicStore();
     const clock = { now: () => 10_000 };
     let seq = 0;
     const ids = { newId: () => `m-${++seq}` };
-    const deps = { uow, magic, clock, ids, rng: seededRng(42) };
+    const deps = { uow, clock, ids, rng: seededRng(42) };
 
     const created = await createCharacter({ uow, ids, template: MINI_ALPHA.characterTemplate }, { playerId: 'p1', name: 'Arcanista' });
     if (!created.ok) throw new Error('expected ok');

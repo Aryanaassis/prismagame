@@ -9,7 +9,6 @@ import { viewCharacter } from '../../src/application/queries';
 import type { CreatureContent } from '../../src/domain/game-content';
 import { fixedRng } from '../../src/domain/random';
 import { BOAR, buildWorld, characterSeed } from '../support/world';
-import { createMemoryMagicStore } from '../../src/adapters/memory/memory-magic';
 
 const ITEMS = {
   'stone-spear': { weightGrams: 2000, weaponDamage: 8, weaponAttribute: 'dexterity' as const },
@@ -292,9 +291,8 @@ describe('Caçada com magia (DEC-115, opções B+D)', () => {
   /** Caçador que aprendeu Raízes Enredantes (custo vital 10 na skill 0) e carrega um fragmento das Matas. */
   async function withSpell(fragment: string, creature: CreatureContent = BOAR) {
     const w = hunt({ inventory: { 'stone-spear': 1, [fragment]: 2 } }, [0.1], creature);
-    const magic = createMemoryMagicStore();
-    await magic.unlockSpells('c1', ['thorn-bind'], w.clock.now());
-    return { ...w, deps: { ...w.deps, magic } };
+    await w.uow.run((s) => s.magic.unlockSpells('c1', ['thorn-bind'], w.clock.now()));
+    return w;
   }
 
   it('o custo vital entra no retrato do caçador e não é devolvido ao fim da caçada', async () => {
@@ -316,9 +314,8 @@ describe('Caçada com magia (DEC-115, opções B+D)', () => {
 
   it('sem fragmento, a magia é recusada e nada é cobrado', async () => {
     const w = hunt();
-    const magic = createMemoryMagicStore();
-    await magic.unlockSpells('c1', ['thorn-bind'], w.clock.now());
-    expect(await startHunt({ ...w.deps, magic }, { ...START, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });
+    await w.uow.run((s) => s.magic.unlockSpells('c1', ['thorn-bind'], w.clock.now()));
+    expect(await startHunt(w.deps, { ...START, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });
     expect(w.uow.snapshot().characters.c1?.health.current).toBe(100);
   });
 });

@@ -897,6 +897,13 @@
       "title": "Relogio do mundo: guerra, eleicao e imposto rodam sozinhos (spec 058, provisoria)",
       "choice": "O laco periodico do servidor (com a trava de lider, junto da manutencao dos clas) conclui as guerras cujo fim passou, fecha as eleicoes vencidas e cobra o imposto semanal da terra, em lotes de 100. O imposto e idempotente por semana (last_tax_week; a semana da reivindicacao conta como paga). O personagem dono paga com moedas (LAND_TAX, sumidouro tax); o cla dono paga pela tesouraria (extrato LAND_TAX, migracao 049); sem saldo, a terra e liberada (DEC-93). A taxa do prefeito e a landTaxPct da cidade que cobre o hexagono. Pagar nao reescreve a data da reivindicacao. Arredondamento de moeda unico (domain/money.ts) com tolerancia de 1e-9: o ponto flutuante cobrava 1 moeda a mais no imposto da terra (32 combinacoes) e no preco de compra das commodities (153 precos de 2 a 5000).",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): as specs 030, 031 e 032 tinham as regras, mas nenhum processo as chamava; guerras nunca terminavam, prefeitos nunca mudavam e a terra nao pagava imposto; o hexagono do cla nunca pagava e a taxa da cidade nunca entrava. Regras de jogo ja decididas nas DEC-93/94/95; o que e novo (cla pela tesouraria, imposto para o sumidouro) e reversivel."
+    },
+    {
+      "id": "DEC-128",
+      "date": "2026-12-16",
+      "title": "Magia na transacao do jogo (spec 046)",
+      "choice": "O perfil magico (grimorios, tomos, feiticos, maestria e drenos) passa a ser um sub-armazem da transacao do jogo (store.magic), como o bau e as cidades, nos dois adaptadores. Sai o armazem de magia solto: o runtime caia num armazem em memoria quando nao recebia um (cluster.ts e o servidor de medicao), e o feitico aprendido sumia ao reiniciar e nao era visto pelos outros processos; em producao, o armazem PostgreSQL gravava em transacoes proprias, fora da transacao que gasta os fragmentos. A exclusao de conta apaga o perfil magico tambem na memoria. Os feiticos de um desbloqueio sao gravados num comando so.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias). Prova ao vivo: montar um grimorio gastava os 3 fragmentos e nao gravava nada no banco. Regra central do Codice (IMM-002, resolucao atomica)."
     }
   ]
 }

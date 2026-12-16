@@ -751,3 +751,10 @@
 - Exclusão de conta (LGPD): a memória não fazia o que o PostgreSQL faz em cascata (ordens à venda, posse, prefeito, candidaturas, masmorras), e no PostgreSQL os hexágonos da masmorra do personagem apagado ficavam órfãos, quebrando o nível quando reaproveitado. Os dois adaptadores agora concordam (contrato). O mercado P2P recusa a compra de ordem sem vendedor, em vez de cobrar o comprador.
 - Prova ao vivo: com o fim da guerra de teste da spec 057 adiantado, o servidor a encerrou sozinho em menos de 10 s.
 - Evidência: servidor 1.253 testes verdes com o PostgreSQL real; `tsc` 0; Gauntlet PASS. Cobertura: 93,7/84,9 (sobe; ainda abaixo do portão).
+
+## 2026-12-16 — Magia na transação do jogo (spec 046; DEC-128)
+
+- Achado ao vivo: montar um grimório gastava os 3 fragmentos e **não gravava nada no banco**. O servidor caía num armazém de magia em memória quando não recebia um (o cluster e o servidor de medição não passavam), então o feitiço sumia ao reiniciar e os outros processos não o viam. Em produção, o armazém PostgreSQL gravava em transações próprias, fora da que gasta os fragmentos.
+- Correção: a magia virou sub-armazém da transação do jogo (`store.magic`), nos dois adaptadores; o que a transação que falha escreveu some com ela (contrato na memória e no PGlite). A exclusão de conta apaga o perfil mágico também na memória.
+- Prova ao vivo: o grimório montado aparece em `character_grimoires` e os feitiços em `character_spells`, com os fragmentos gastos na mesma transação.
+- Evidência: servidor 1.260 testes verdes; `tsc` 0; Gauntlet PASS.

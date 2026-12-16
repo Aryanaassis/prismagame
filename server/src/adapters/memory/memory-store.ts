@@ -19,6 +19,7 @@ import * as wars from './memory-wars';
 import * as holdings from './memory-holdings';
 import { createMemoryCityStore } from './memory-cities';
 import { createMemoryChestStore } from './memory-chests';
+import { createMemoryMagicStore } from './memory-magic';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import { createMemoryChatStore } from './memory-chat';
 import type { TileModularPatch } from '../../application/ports';
@@ -227,6 +228,7 @@ export class MemoryGameStore implements GameStore {
   get cities() { this.beforeCall('cities'); return createMemoryCityStore(this.state, () => undefined); }
   get p2pMarket() { this.beforeCall('p2pMarket'); return createMemoryP2pMarketStore(this.state.p2pMarket); }
   get chests() { this.beforeCall('chests'); return createMemoryChestStore(this.state.chests); }
+  get magic() { this.beforeCall('magic'); return createMemoryMagicStore(this.state.magic); }
   get chat() { this.beforeCall('chat'); return createMemoryChatStore(this.state); }
   deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 

@@ -30,6 +30,7 @@ export function forgetHoldings(state: MemoryState, ids: ReadonlySet<string>): vo
   for (const city of Object.values(cities)) if (city.mayorId && ids.has(city.mayorId)) cities[city.id] = { ...city, mayorId: null };
   for (const key of Object.keys(candidates)) if (ids.has(key.split(':')[2]!)) delete candidates[key];
   for (const [key, candidateId] of Object.entries(votes)) if (ids.has(candidateId)) delete votes[key];
+  for (const id of ids) delete state.magic[id];
   const orders = state.p2pMarket.orders;
   for (const [id, o] of Object.entries(orders)) if (ids.has(o.sellerId)) delete orders[id];
   for (const [level, d] of Object.entries(state.dungeons)) {
