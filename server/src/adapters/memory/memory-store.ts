@@ -16,6 +16,7 @@ import type { TileOwner } from '../../domain/territory';
 import type { GateKeys } from '../../domain/gate';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as wars from './memory-wars';
+import * as holdings from './memory-holdings';
 import { createMemoryCityStore } from './memory-cities';
 import { createMemoryChestStore } from './memory-chests';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
@@ -85,6 +86,7 @@ export class MemoryGameStore implements GameStore {
     this.state.events = this.state.events.filter((e) => !ids.includes(e.characterId));
     this.state.ledger = this.state.ledger.filter((e) => !ids.includes(e.characterId));
     clans.forgetCharacters(this.state, ids);
+    holdings.forgetHoldings(this.state, new Set(ids));
     this.state.outboxCursor = 0;
     return ids.length;
   }
@@ -191,9 +193,9 @@ export class MemoryGameStore implements GameStore {
     const tile = resolveTile(this.state, coord, 0);
     if (!tile) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
     if (owner && (owner.characterId || owner.clanId)) {
-      this.state.tiles[key] = { ...tile, owner };
+      this.state.tiles[key] = { ...tile, owner, taxWeek: _taxWeek };
     } else {
-      const { owner: _removed, ...rest } = tile;
+      const { owner: _removed, taxWeek: _week, ...rest } = tile;
       this.state.tiles[key] = rest;
     }
   }
@@ -215,6 +217,10 @@ export class MemoryGameStore implements GameStore {
   listWarsOf = async (id: string) => { this.beforeCall('listWarsOf'); return wars.listWarsOf(this.state.wars, id); };
   addWarScore = async (id: string, s: 'attacker' | 'defender', p: number) => { this.beforeCall('addWarScore'); wars.addWarScore(this.state.wars, id, s, p); };
   finishWar = async (id: string, w: string | null, t: number) => { this.beforeCall('finishWar'); wars.finishWar(this.state.wars, id, w, t); };
+  listWarsToConclude = async (now: number, limit: number) => { this.beforeCall('listWarsToConclude'); return wars.listWarsToConclude(this.state.wars, now, limit); };
+
+  listTilesDueTax = async (week: number, limit: number) => { this.beforeCall('listTilesDueTax'); return holdings.listTilesDueTax(this.state, week, limit); };
+  setTileTaxWeek = async (coord: Axial, week: number) => { this.beforeCall('setTileTaxWeek'); holdings.setTileTaxWeek(this.state, coord, week); };
   putControlTower = async (t: ControlTower) => { this.beforeCall('putControlTower'); wars.putControlTower(this.state.wars, t); };
   lockControlTower = async (c: Axial) => { this.beforeCall('lockControlTower'); return wars.lockControlTower(this.state.wars, c); };
   updateControlTowerHealth = async (c: Axial, h: number) => { this.beforeCall('updateControlTowerHealth'); wars.updateControlTowerHealth(this.state.wars, c, h); };

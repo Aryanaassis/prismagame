@@ -743,3 +743,11 @@
 - Prova ao vivo (`prismma_live`, contas de teste `sitiante-…`/`defensor-…`, papel de admin só durante a prova): golpe no aviso prévio → `NO_ACTIVE_WAR`; com o início **só desta guerra de teste** adiantado no banco, 5 golpes derrubaram a face NW (máscara 9 → 1), o golpe imediato deu `PVP_COOLDOWN`, o estranho recebeu `NOT_ALLOWED` ao reparar, o dono reparou o portão com 1 madeira e o atacante entrou pela brecha.
 - Evidência: servidor 1.236 testes verdes com o PostgreSQL real; cliente 594; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS.
 - Achado: a cobertura do servidor está em 93,5% linhas e 84,4% ramos (portão: 95/90), por código antigo das specs 032 a 048 sem teste (rotas de cidade, magia e hexágono; `world-tile-cache`; `cached-queries`). O código novo tem 92–100%. Próxima frente.
+
+## 2026-12-16 — Spec 058: relógio do mundo, e incoerências achadas na auditoria da cobertura (DEC-127)
+
+- Auditando o código sem teste (cobertura do servidor em 93,5/84,4, abaixo do portão 95/90), achei regras que nenhum processo rodava: **guerras nunca terminavam**, **eleições nunca fechavam** e **a terra nunca pagava imposto**. O laço periódico agora roda `runWorldClock` (lotes de 100, trava de líder). O imposto passou a valer uma vez por semana, para o personagem (moedas) e para o clã (tesouraria, migração 049), com a taxa do prefeito da cidade; pagar não reescreve mais a data da reivindicação.
+- Ponto flutuante cobrando moeda a mais: o imposto da terra (`ceil(50 × 1,10)` = 56) errava em 32 combinações e o preço de compra das commodities (`ceil(25 × 1,12)` = 29) em 153 preços de 2 a 5.000. Arredondamento único em `domain/money.ts`.
+- Exclusão de conta (LGPD): a memória não fazia o que o PostgreSQL faz em cascata (ordens à venda, posse, prefeito, candidaturas, masmorras), e no PostgreSQL os hexágonos da masmorra do personagem apagado ficavam órfãos, quebrando o nível quando reaproveitado. Os dois adaptadores agora concordam (contrato). O mercado P2P recusa a compra de ordem sem vendedor, em vez de cobrar o comprador.
+- Prova ao vivo: com o fim da guerra de teste da spec 057 adiantado, o servidor a encerrou sozinho em menos de 10 s.
+- Evidência: servidor 1.253 testes verdes com o PostgreSQL real; `tsc` 0; Gauntlet PASS. Cobertura: 93,7/84,9 (sobe; ainda abaixo do portão).

@@ -25,6 +25,9 @@ describe('territory domain (spec 030; Manifesto IV 3.2 e 4.1)', () => {
       expect(weeklyLandTax(10_000, 200, 10)).toBe(88); // (50 + 10 + 20) * 1.1 = 88
       expect(weeklyLandTax(500, 0, 0)).toBe(51); // ceil(50.5) = 51
       expect(weeklyLandTax(0, 100, 25)).toBe(75); // (50 + 10) * 1.25 = 75
+      // ponto flutuante: 50 × 1,10 = 55,000000000000004 no JavaScript; o imposto é 55, não 56 (spec 058)
+      expect(weeklyLandTax(0, 0, 10)).toBe(55);
+      for (let pct = 0; pct <= 25; pct++) expect(weeklyLandTax(0, 0, pct)).toBe(Math.ceil((50 * (100 + pct)) / 100));
     });
 
     it('limita TaxaPrefeitura entre 0% e 25% e trata valores negativos como 0', () => {

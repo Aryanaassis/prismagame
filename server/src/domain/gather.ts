@@ -29,6 +29,8 @@ export interface TileState {
   readonly sanctuary?: boolean;
   /** Posse de terra por personagem ou clã (spec 030; Manifesto IV 4.1). */
   readonly owner?: TileOwner;
+  /** Semana do último imposto pago; só no hexágono com dono (spec 058). */
+  readonly taxWeek?: number;
   /** Piso parcial (spec 045): tipo de piso e máscara de 6 bits dos setores (0..63). */
   readonly floorType?: string | null;
   readonly floorMask?: number;

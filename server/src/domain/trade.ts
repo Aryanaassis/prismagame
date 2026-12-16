@@ -2,6 +2,7 @@
  * Moeda e mercador (spec 020; Manifesto IV Art. 3): a moeda nasce da venda de troféus a um NPC (fonte) e some na compra
  * e na taxa de 5% sobre toda transação (sumidouros). Todo saldo muda por lançamento com fonte e destino (DEC-48).
  */
+import { ceilMoney } from './money';
 import type { CommodityDef } from './commodities';
 import { type InventoryStack, pickInputs } from './craft';
 import { type Axial, hexDistance } from './hex';
@@ -79,7 +80,7 @@ export type TradeRejection = 'BUSY' | 'NO_MERCHANT' | 'NOT_AT_LOCATION' | 'NOT_T
 
 /** Taxa de uma transação: arredondada para cima, no mínimo 1 moeda. */
 export function tradeFee(gross: number, rate: number): number {
-  return Math.max(1, Math.ceil(gross * rate));
+  return Math.max(1, ceilMoney(gross * rate));
 }
 
 /** O contador do que o mercador já vendeu deste item. */

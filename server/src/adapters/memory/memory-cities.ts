@@ -51,6 +51,10 @@ export function createMemoryCityStore(state: MemoryState, beforeCall: (op: strin
       beforeCall('lockCity');
       return cs().cities[cityId] ?? null;
     },
+    async listCitiesDueElection(now, limit) {
+      beforeCall('listCitiesDueElection');
+      return Object.values(cs().cities).filter((c) => c.electionEndsAt <= now).sort((a, b) => a.electionEndsAt - b.electionEndsAt).slice(0, limit).map((c) => c.id);
+    },
     async listCities() {
       beforeCall('listCities');
       return Object.values(cs().cities).sort((a, b) => a.foundedAt - b.foundedAt);

@@ -26,6 +26,7 @@ import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '
 import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
 import { closeExpiredDungeons } from '../application/dungeon';
+import { runWorldClock } from '../application/world-clock';
 import { chargeClanUpkeep } from '../application/clan-treasury';
 import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
@@ -230,6 +231,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
           if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
           const upkeep = await chargeClanUpkeep({ uow, clock, ids });
           if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
+          // guerras vencidas, eleições vencidas e imposto da terra (spec 058): nenhum processo os rodava
+          const worldClock = await runWorldClock({ uow, clock, ids });
+          if (worldClock.wars + worldClock.elections + worldClock.taxPaid + worldClock.taxReleased > 0) log.info({ worldClock }, 'relógio do mundo');
         }),
         deps.regrowIntervalMs ?? 10_000,
         (error) => log.error({ err: error }, 'renascimento de objetos falhou'),

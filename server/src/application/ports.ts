@@ -213,6 +213,12 @@ export interface GameStore extends ClanStore {
   listWarsOf(clanId: string): Promise<ClanWar[]>;
   addWarScore(warId: string, side: 'attacker' | 'defender', points: number): Promise<void>;
   finishWar(warId: string, winnerClanId: string | null, truceUntil: number): Promise<void>;
+  /** Guerras ainda abertas cujo fim já passou, das mais antigas (spec 058 FR-001). */
+  listWarsToConclude(now: number, limit: number): Promise<string[]>;
+  /** Hexágonos com dono cujo imposto está atrás da semana `week` (spec 058 FR-001). */
+  listTilesDueTax(week: number, limit: number): Promise<{ coord: Axial; owner: TileOwner }[]>;
+  /** Marca a semana do imposto pago, sem mexer no dono nem na reivindicação. */
+  setTileTaxWeek(coord: Axial, week: number): Promise<void>;
   putControlTower(tower: ControlTower): Promise<void>;
   lockControlTower(coord: Axial): Promise<ControlTower | null>;
   updateControlTowerHealth(coord: Axial, health: number): Promise<void>;

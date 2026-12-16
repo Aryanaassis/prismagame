@@ -126,3 +126,8 @@ export async function updateControlTowerHealth(tx: SqlTx, coord: Axial, health: 
 export async function deleteControlTower(tx: SqlTx, coord: Axial): Promise<void> {
   await tx.query('DELETE FROM control_towers WHERE q_coord = $1 AND r_coord = $2', [coord.q, coord.r]);
 }
+
+export async function listWarsToConclude(tx: SqlTx, now: number, limit: number): Promise<string[]> {
+  const { rows } = await tx.query<{ id: string }>(`SELECT id FROM clan_wars WHERE status <> 'ENDED' AND ends_at <= $1 ORDER BY ends_at LIMIT $2`, [now, limit]);
+  return rows.map((r) => r.id);
+}

@@ -55,9 +55,10 @@ interface LockTileRow {
   gate_mask: number;
   wall_damage: number;
   gate_damage: number;
+  last_tax_week: number;
 }
 
-const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage';
+const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage, last_tax_week';
 
 /**
  * Trava o hexágono para mudar. Só do atlas: grava a amostra e trava a linha (spec 056 FR-001), para que a mudança
@@ -91,7 +92,7 @@ function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: L
   const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
   return {
     coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources,
-    ...(row.sanctuary ? { sanctuary: true } : {}), ...(owner ? { owner } : {}),
+    ...(row.sanctuary ? { sanctuary: true } : {}), ...(owner ? { owner, taxWeek: Number(row.last_tax_week) } : {}),
     ...(row.floor_mask ? { floorType: row.floor_type, floorMask: row.floor_mask } : {}),
     ...(row.wall_mask ? { wallType: row.wall_type, wallMask: row.wall_mask } : {}),
     ...(row.gate_mask ? { gateType: row.gate_type, gateMask: row.gate_mask } : {}),

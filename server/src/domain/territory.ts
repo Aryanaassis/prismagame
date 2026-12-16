@@ -2,6 +2,7 @@
  * Regras puras da Lei da Terra: posse de hexágono e Imposto Semanal (spec 030; Manifesto IV 3.2 e 4.1).
  * A fórmula do imposto é canônica; custos e limites são PROVISÓRIOS (DEC-93).
  */
+import { ceilMoney } from './money';
 import { type Axial, hexDistance } from './hex';
 import type { Level } from './walk';
 
@@ -52,7 +53,8 @@ export function weeklyLandTax(resourceValue: number, improvementValue: number, m
   const imp = Math.max(0, improvementValue);
   const pct = Math.min(TERRITORY.maxMayorTaxPct, Math.max(0, mayorTaxPct));
   const base = TERRITORY.taxBase + res / TERRITORY.taxResourceDivisor + imp * TERRITORY.taxImprovementRate;
-  return Math.ceil(base * (1 + pct / 100));
+  // em centésimos: `base * (1 + pct / 100)` dava 55,000000000000004 para 50 e 10% e cobrava 56 (spec 058)
+  return ceilMoney((base * (100 + pct)) / 100);
 }
 
 export function validateClaim(input: ClaimValidationInput): ClaimValidation {

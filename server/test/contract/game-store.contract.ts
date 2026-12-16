@@ -503,6 +503,37 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.deleteCharactersOf(P1))).toBe(0);
     });
 
+    it('deleteCharactersOf (LGPD): solta o que era do personagem como o banco faz (posse, prefeito) e apaga as ordens à venda', async () => {
+      const CT = uuid(760);
+      const order = { id: uuid(761), cityId: CT, sellerId: C1, itemId: 'wood', quality: 'COMMON' as const, quantity: 3, remaining: 3, unitPrice: 5, status: 'OPEN' as const, createdAt: 1000 };
+      await tx(async (s) => {
+        await s.cities.insertCity({ id: CT, name: 'Vila Apagada', center: { q: 0, r: 0 }, radius: 3, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 99_000, foundedAt: 1000 });
+        await s.p2pMarket.insertOrder(order);
+        await s.p2pMarket.insertOrder({ ...order, id: uuid(762), sellerId: C2 });
+        await s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 1000, 0);
+      });
+      await tx((s) => s.deleteCharactersOf(P1));
+      // a ordem do personagem apagado some: comprá-la levaria a moeda do comprador a ninguém
+      expect(await tx((s) => s.p2pMarket.lockOrder(order.id))).toBeNull();
+      expect(await tx((s) => s.p2pMarket.listOpenOrders(CT))).toEqual([expect.objectContaining({ id: uuid(762), sellerId: C2 })]);
+      expect(await tx((s) => s.p2pMarket.countOpenOrders(C1))).toBe(0);
+      // o hexágono fica sem dono e a cidade sem prefeito (ON DELETE SET NULL)
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.owner).toBeUndefined();
+      expect((await tx((s) => s.cities.lockCity(CT)))?.mayorId).toBeNull();
+    });
+
+    it('deleteCharactersOf (LGPD): a masmorra do personagem fecha inteira; o nível volta a abrir sem colisão', async () => {
+      const instance = { level: -100, characterId: C1, portalId: 'P3.-2', anchor: { q: 0, r: 0 }, radius: 1, openedAt: 1_000, expiresAt: 5_000 };
+      const tiles = [{ coord: { q: 0, r: 0 }, terrain: 'CAVE_STONE', object: 'PASSAGE', resources: {} }];
+      await tx((s) => s.openDungeon(instance, tiles));
+      await tx((s) => s.deleteCharactersOf(P1));
+      expect(await tx((s) => s.findDungeon(-100))).toBeNull();
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }, -100))).toBeNull();
+      // 30.000 masmorras depois, o nível é reaproveitado: os hexágonos órfãos davam chave duplicada aqui
+      await tx((s) => s.openDungeon({ ...instance, characterId: C2 }, tiles));
+      expect(await tx((s) => s.findDungeon(-100))).toMatchObject({ characterId: C2 });
+    });
+
     it('rito RT04 S-20: depois de deleteCharactersOf, o jogador não cria mais personagens (ACCOUNT_CLOSED)', async () => {
       const novo = {
         id: uuid(800),
@@ -834,6 +865,40 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.hasActiveTruce(K2, 50_000))).toBe(true);
       expect(await tx((s) => s.hasActiveTruce(K1, 50_000))).toBe(false);
       expect(await tx((s) => s.lockControlTower({ q: 0, r: 0 }))).toBeNull();
+    });
+
+    it('relógio do mundo (spec 058 FR-001): guerras e eleições vencidas, hexágonos com imposto atrasado', async () => {
+      const K1 = uuid(731);
+      const K2 = uuid(732);
+      const war = { attackerClanId: K1, defenderClanId: K2, declaredAt: 1000, startsAt: 2000, scoreAttacker: 0, scoreDefender: 0, status: 'WARMUP' as const, winnerClanId: null, truceUntil: 0 };
+      const city = { landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, foundedAt: 1000, mayorId: null, radius: 2 };
+      await tx(async (s) => {
+        await s.insertClan({ id: K1, name: 'Orla', tag: 'ORL', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'orla', nameSkeleton: 'orla' });
+        await s.insertClan({ id: K2, name: 'Serra', tag: 'SER', founderId: C2, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'serra', nameSkeleton: 'serra' });
+        await s.insertWar({ ...war, id: uuid(733), endsAt: 3000 });
+        await s.insertWar({ ...war, id: uuid(734), endsAt: 9000 });
+        await s.insertWar({ ...war, id: uuid(735), endsAt: 2500 });
+        await s.cities.insertCity({ ...city, id: uuid(736), name: 'Vencida', center: { q: 0, r: 0 }, electionEndsAt: 3000 });
+        await s.cities.insertCity({ ...city, id: uuid(737), name: 'Em curso', center: { q: 30, r: 0 }, electionEndsAt: 9000 });
+        await s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 1000, 4);
+        await s.setTileOwner({ q: 3, r: 0 }, { characterId: null, clanId: K1 }, 1000, 5);
+      });
+      await tx((s) => s.finishWar(uuid(735), null, 0));
+      expect(await tx((s) => s.listWarsToConclude(5000, 10))).toEqual([uuid(733)]);
+      expect(await tx((s) => s.listWarsToConclude(9000, 1))).toHaveLength(1);
+      expect(await tx((s) => s.cities.listCitiesDueElection(5000, 10))).toEqual([uuid(736)]);
+      // o hexágono travado traz a semana do imposto; a lista traz só os atrasados, com o dono
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ owner: { characterId: C1 }, taxWeek: 4 });
+      expect(await tx((s) => s.listTilesDueTax(5, 10))).toEqual([{ coord: { q: 0, r: 0 }, owner: { characterId: C1, clanId: null } }]);
+      expect(await tx((s) => s.listTilesDueTax(6, 10))).toHaveLength(2);
+      expect(await tx((s) => s.listTilesDueTax(6, 1))).toHaveLength(1);
+      // marcar a semana não mexe no dono
+      await tx((s) => s.setTileTaxWeek({ q: 0, r: 0 }, 6));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ owner: { characterId: C1 }, taxWeek: 6 });
+      expect(await tx((s) => s.listTilesDueTax(6, 10))).toEqual([{ coord: { q: 3, r: 0 }, owner: { characterId: null, clanId: K1 } }]);
+      // sem dono, sem semana
+      await tx((s) => s.setTileOwner({ q: 0, r: 0 }, null, 0, 0));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).not.toHaveProperty('taxWeek');
     });
 
     it('Cidades e Eleições (spec 032): persiste cidade, 1 voto por conta Player e Santuário por raio', async () => {

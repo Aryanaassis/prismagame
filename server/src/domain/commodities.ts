@@ -3,6 +3,7 @@
  * cada bioma produz itens ligados às atividades centrais do jogo (armas, ferramentas, armaduras, poções e comidas).
  * O preço de um mercado local depende da distância até a fonte mais próxima, do volume recente e do imposto de importação.
  */
+import { ceilMoney, floorMoney } from './money';
 import { type Axial, hexDistance } from './hex';
 
 export type CommodityCategory = 'WEAPONS' | 'ARMOR' | 'TOOLS' | 'POTIONS' | 'FOOD';
@@ -86,9 +87,9 @@ export function distanceToOrigin(def: CommodityDef, market: RegionalMarket, allM
 export function quoteCommodity(def: CommodityDef, market: RegionalMarket, distance: number, netVolume = 0): CommodityQuote {
   const isLocal = distance <= 0;
   const mid = Math.max(2, Math.round(def.basePrice * scarcityFactor(distance) * volumeFactor(netVolume)));
-  const sellPrice = Math.max(1, Math.floor(mid * (1 - SPREAD)));
-  const rawBuy = Math.max(sellPrice + 1, Math.ceil(mid * (1 + SPREAD)));
-  const importTax = isLocal ? 0 : Math.floor(rawBuy * market.importTaxRate);
+  const sellPrice = Math.max(1, floorMoney(mid * (1 - SPREAD)));
+  const rawBuy = Math.max(sellPrice + 1, ceilMoney(mid * (1 + SPREAD)));
+  const importTax = isLocal ? 0 : floorMoney(rawBuy * market.importTaxRate);
   return {
     commodityId: def.id,
     name: def.name,

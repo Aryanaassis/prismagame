@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-16, depois da spec 057 (cerco, DEC-126). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-16, depois da spec 058 (relógio do mundo, DEC-127). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: cerco (spec 057, DEC-126);
+  - o commit deste handoff: relógio do mundo, exclusão de conta igual nos adaptadores, mercado P2P sem vendedor fantasma e arredondamento de moeda (spec 058, DEC-127);
+  - `83ebb13`: cerco (spec 057, DEC-126);
   - `4e87102`: "Entrar no Mundo" leva ao /play e o objeto sob o personagem aparece no mapa; `460026e`: zoom planetário pelo atlas e barra de ação sem releitura antiga;
   - `e956a2a`: mundo planetário no PostgreSQL (spec 056, DEC-125);
   - `8dbb5d9`: carga coerente (spec 055, DEC-124);
@@ -126,7 +127,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [054 Forja e fogueira](../specs/054-forja/spec.md) | ✅ concluída (DEC-123: estação na receita; lingote de cobre e carne assada) |
 | [055 Carga coerente](../specs/055-carga-coerente/spec.md) | ✅ concluída (DEC-124: base mais transporte em toda ação) |
 | [056 Mundo planetário no PostgreSQL](../specs/056-mundo-planetario-pg/spec.md) | ✅ concluída (DEC-125: atlas mais delta esparso nos dois adaptadores; `prismma_live` regenerado) |
-| [057 Cerco](../specs/057-cerco/spec.md) | ✅ concluída (DEC-126: paredes e portões com vida, golpe só em guerra ativa, reparo pelo dono; Q1 e Q2 com o PO; próximo: cobertura do servidor de volta a 95/90) |
+| [057 Cerco](../specs/057-cerco/spec.md) | ✅ concluída (DEC-126: paredes e portões com vida, golpe só em guerra ativa, reparo pelo dono; Q1 e Q2 com o PO) |
+| [058 Relógio do mundo](../specs/058-relogio-do-mundo/spec.md) | ✅ concluída (DEC-127: guerras, eleições e imposto da terra rodam sozinhos; próximo: cobertura do servidor de volta a 95/90, auditando as regras sem teste) |
 
 ---
 
@@ -362,7 +364,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-127**.
+  - A próxima decisão é a **DEC-128**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

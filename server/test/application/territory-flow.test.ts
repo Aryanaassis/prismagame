@@ -1,5 +1,6 @@
 import { foundClan } from '../../src/application/clans';
 import { abandonHex, claimHex, collectLandTax, type TerritoryDeps } from '../../src/application/territory';
+import { upkeepWeekOf } from '../../src/domain/clan';
 import { movementRules } from '../../src/domain/game-content';
 import { buildWorld, characterSeed } from '../support/world';
 
@@ -71,17 +72,48 @@ describe('territory (spec 030; Manifesto IV 3.2 e 4.1)', () => {
     expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: true });
   });
 
-  it('collectLandTax cobra o imposto semanal canônico (50+) e libera a posse sem saldo', async () => {
+  it('collectLandTax cobra o imposto semanal canônico (50+) uma vez por semana e libera a posse sem saldo (spec 058)', async () => {
     const w = world(260);
-    await claimHex(w.tDeps, as('c1')); // sobram 60 moedas
-    const paid = await collectLandTax(w.tDeps, { q: 10, r: 0 }, 0);
-    expect(paid).toEqual({ status: 'PAID', tax: 50 });
+    await claimHex(w.tDeps, as('c1')); // sobram 60 moedas; a semana da reivindicação conta como paga
+    const week = upkeepWeekOf(1_700_000_000_000);
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week)).toEqual({ status: 'SKIP' });
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 1)).toEqual({ status: 'PAID', tax: 50 });
     expect(w.uow.snapshot().characters.c1?.coins).toBe(10);
-
-    // Próxima semana: só tem 10 moedas < 50 → libera a posse
-    const released = await collectLandTax(w.tDeps, { q: 10, r: 0 }, 0);
-    expect(released).toEqual({ status: 'RELEASED', tax: 50 });
+    expect(w.uow.snapshot().ledger.at(-1)).toMatchObject({ characterId: 'c1', delta: -50, reason: 'LAND_TAX' });
+    // a mesma semana não paga de novo
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 1)).toEqual({ status: 'SKIP' });
+    expect(w.uow.snapshot().characters.c1?.coins).toBe(10);
+    // na seguinte, só tem 10 moedas < 50 → libera a posse
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 2)).toEqual({ status: 'RELEASED', tax: 50 });
     expect((await w.uow.run((s) => s.lockTile({ q: 10, r: 0 })))?.owner).toBeUndefined();
-    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, 0)).toEqual({ status: 'UNOWNED' });
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 3)).toEqual({ status: 'UNOWNED' });
+  });
+
+  it('o hexágono do clã paga pela tesouraria; sem saldo na tesouraria, a terra é liberada (spec 058)', async () => {
+    const w = world(5000);
+    const founded = await foundClan(w.deps, { ...as('c1'), name: 'Orla', tag: 'ORL' });
+    if (!founded.ok || !founded.clanId) throw new Error('clã');
+    await claimHex(w.tDeps, { ...as('c1'), forClan: true });
+    const clanId = founded.clanId;
+    const week = upkeepWeekOf(1_700_000_000_000);
+    await w.uow.run(async (s) => {
+      const clan = await s.lockClan(clanId);
+      await s.updateTreasury(clanId, { treasury: 60, arrears: clan!.arrears }, []);
+    });
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 1)).toEqual({ status: 'PAID', tax: 50 });
+    expect((await w.uow.run((s) => s.lockClan(clanId)))?.treasury).toBe(10);
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 2)).toEqual({ status: 'RELEASED', tax: 50 });
+    expect((await w.uow.run((s) => s.lockTile({ q: 10, r: 0 })))?.owner).toBeUndefined();
+  });
+
+  it('dentro de uma cidade, a taxa do prefeito entra na conta (Manifesto IV 3.2; spec 058)', async () => {
+    const w = world(500);
+    await claimHex(w.tDeps, as('c1'));
+    const week = upkeepWeekOf(1_700_000_000_000);
+    const city = { id: 'cid', name: 'Vila', center: { q: 11, r: 0 }, radius: 3, mayorId: null, landTaxPct: 10, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 0, foundedAt: 0 };
+    // ceil(50 × 1,10) = 55
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 1, [city])).toEqual({ status: 'PAID', tax: 55 });
+    // fora do raio, sem taxa
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 2, [{ ...city, center: { q: 40, r: 0 } }])).toEqual({ status: 'PAID', tax: 50 });
   });
 });

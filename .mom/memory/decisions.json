@@ -890,6 +890,13 @@
       "title": "Cerco de paredes e portoes (spec 057, provisoria)",
       "choice": "Regras do PO na DEC-120 Q4; numeros provisorios sob DEC-65: vida por face (parede de madeira 100, parede de pedra 300, portao de madeira 150); dano por golpe pela etiqueta da ferramenta (picareta 20, martelo 12); golpe instantaneo com o relogio de 2 s do PvP (last_pvp_at), a ate 1 hexagono, so com guerra ativa entre o cla de quem golpeia e o cla do dono (cla dono ou cla do personagem dono). Dano guardado por hexagono e camada (wall_damage, gate_damage; migracao 048); quando chega a vida de uma face, a face golpeada cai sem devolver material nem dar pontos, e o dano volta a 0; camada sem faces tem dano 0. Reparo instantaneo por quem tem a chave do hexagono, com martelo, custo ceil(qtd_da_obra/6 x dano/vida_da_face) por insumo (minimo 1). Recusas reaproveitam os nomes existentes (MISSING_TOOL, MISSING_INPUTS, PVP_COOLDOWN, NO_ACTIVE_WAR).",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a guerra de clas existia, mas paredes e portoes eram indestrutiveis (Estudo 25 4.2). A DEC-120 deixou os numeros para a spec que implementasse; ficam provisorios e reversiveis (Q1 e Q2 da spec 057 com o PO). Dano por camada, e nao por face, cabe em dois SMALLINT (DEC-80)."
+    },
+    {
+      "id": "DEC-127",
+      "date": "2026-12-16",
+      "title": "Relogio do mundo: guerra, eleicao e imposto rodam sozinhos (spec 058, provisoria)",
+      "choice": "O laco periodico do servidor (com a trava de lider, junto da manutencao dos clas) conclui as guerras cujo fim passou, fecha as eleicoes vencidas e cobra o imposto semanal da terra, em lotes de 100. O imposto e idempotente por semana (last_tax_week; a semana da reivindicacao conta como paga). O personagem dono paga com moedas (LAND_TAX, sumidouro tax); o cla dono paga pela tesouraria (extrato LAND_TAX, migracao 049); sem saldo, a terra e liberada (DEC-93). A taxa do prefeito e a landTaxPct da cidade que cobre o hexagono. Pagar nao reescreve a data da reivindicacao. Arredondamento de moeda unico (domain/money.ts) com tolerancia de 1e-9: o ponto flutuante cobrava 1 moeda a mais no imposto da terra (32 combinacoes) e no preco de compra das commodities (153 precos de 2 a 5000).",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): as specs 030, 031 e 032 tinham as regras, mas nenhum processo as chamava; guerras nunca terminavam, prefeitos nunca mudavam e a terra nao pagava imposto; o hexagono do cla nunca pagava e a taxa da cidade nunca entrava. Regras de jogo ja decididas nas DEC-93/94/95; o que e novo (cla pela tesouraria, imposto para o sumidouro) e reversivel."
     }
   ]
 }

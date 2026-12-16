@@ -80,6 +80,8 @@ export async function buyOrder(
 
     const [buyer, seller] = await lockPair(store, input.characterId, order.sellerId);
     if (!buyer) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
+    // sem vendedor, a moeda do comprador não teria destino (conservação, spec 020)
+    if (!seller) return { ok: false, reason: 'ORDER_NOT_FOUND' };
     if (buyer.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
     const city = await store.cities.lockCity(input.cityId);
     if (!city) return { ok: false, reason: 'CITY_NOT_FOUND' };
@@ -101,7 +103,7 @@ export async function buyOrder(
     const buyerSrc = `${CHARACTER}:${buyer.id}`;
     const sellerSink = `${CHARACTER}:${order.sellerId}`;
     await store.postLedger(buyer.id, [{ delta: -fill.gross, source: buyerSrc, sink: sellerSink, reason: 'P2P_TRADE' }], txId, now);
-    if (seller && fill.sellerNet > 0) {
+    if (fill.sellerNet > 0) {
       await store.postLedger(seller.id, [{ delta: fill.sellerNet, source: buyerSrc, sink: sellerSink, reason: 'P2P_TRADE' }], txId, now);
     }
     if (fill.fee > 0) {

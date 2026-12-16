@@ -64,6 +64,10 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
       const { rows } = await tx.query<CityRow>('SELECT * FROM cities WHERE id = $1 FOR UPDATE', [cityId]);
       return rows[0] ? toCity(rows[0]) : null;
     },
+    async listCitiesDueElection(now, limit) {
+      const { rows } = await tx.query<{ id: string }>('SELECT id FROM cities WHERE election_ends_at <= $1 ORDER BY election_ends_at LIMIT $2', [now, limit]);
+      return rows.map((r) => r.id);
+    },
     async listCities() {
       const { rows } = await tx.query<CityRow>('SELECT * FROM cities ORDER BY founded_at ASC');
       return rows.map(toCity);

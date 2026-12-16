@@ -109,6 +109,11 @@ export class PgGameStore implements GameStore {
     await this.tx.query('UPDATE characters SET busy_job_id = NULL WHERE player_id = $1', [playerId]);
     await this.tx.query('DELETE FROM event_outbox WHERE character_id IN (SELECT id FROM characters WHERE player_id = $1)', [playerId]);
     await clans.forgetCharactersOf(this.tx, playerId);
+    // a cascata apaga a instância da masmorra, mas não os hexágonos dela: o nível reaproveitado colidiria (spec 018)
+    await this.tx.query(
+      'DELETE FROM hex_tiles WHERE level IN (SELECT d.level FROM dungeon_instances d JOIN characters c ON c.id = d.character_id WHERE c.player_id = $1)',
+      [playerId],
+    );
     const { rows } = await this.tx.query('DELETE FROM characters WHERE player_id = $1 RETURNING id', [playerId]);
     return rows.length;
   }
@@ -362,6 +367,21 @@ export class PgGameStore implements GameStore {
   listWarsOf = (id: string) => pgWars.listWarsOf(this.tx, id);
   addWarScore = (id: string, s: 'attacker' | 'defender', p: number) => pgWars.addWarScore(this.tx, id, s, p);
   finishWar = (id: string, w: string | null, t: number) => pgWars.finishWar(this.tx, id, w, t);
+  listWarsToConclude = (now: number, limit: number) => pgWars.listWarsToConclude(this.tx, now, limit);
+
+  async listTilesDueTax(week: number, limit: number): Promise<{ coord: Axial; owner: TileOwner }[]> {
+    const { rows } = await this.tx.query<{ q_coord: number; r_coord: number; owner_character_id: string | null; owner_clan_id: string | null }>(
+      `SELECT q_coord, r_coord, owner_character_id, owner_clan_id FROM hex_tiles
+        WHERE level = 0 AND (owner_character_id IS NOT NULL OR owner_clan_id IS NOT NULL) AND last_tax_week < $1
+        ORDER BY q_coord, r_coord LIMIT $2`,
+      [week, limit],
+    );
+    return rows.map((r) => ({ coord: { q: r.q_coord, r: r.r_coord }, owner: { characterId: r.owner_character_id, clanId: r.owner_clan_id } }));
+  }
+
+  async setTileTaxWeek(coord: Axial, week: number): Promise<void> {
+    await this.tx.query('UPDATE hex_tiles SET last_tax_week = $3 WHERE level = 0 AND q_coord = $1 AND r_coord = $2', [coord.q, coord.r, week]);
+  }
   putControlTower = (t: ControlTower) => pgWars.putControlTower(this.tx, t);
   lockControlTower = (c: Axial) => pgWars.lockControlTower(this.tx, c);
   updateControlTowerHealth = (c: Axial, h: number) => pgWars.updateControlTowerHealth(this.tx, c, h);

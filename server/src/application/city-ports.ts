@@ -14,5 +14,7 @@ export interface CityStore {
   castVote(cityId: string, cycle: number, playerId: string, candidateId: string, at: number): Promise<'OK' | 'ALREADY_VOTED'>;
   tallyVotes(cityId: string, cycle: number): Promise<{ readonly candidateId: string; readonly votes: number }[]>;
   setPolicy(cityId: string, policy: CityPolicy, center: Axial, radius: number): Promise<void>;
+  /** Cidades cuja eleição já venceu (spec 058 FR-001). */
+  listCitiesDueElection(now: number, limit: number): Promise<string[]>;
   advanceElection(cityId: string, mayorId: string | null, nextCycle: number, nextEndsAt: number): Promise<void>;
 }

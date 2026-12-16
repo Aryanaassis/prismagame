@@ -79,3 +79,11 @@ export function updateControlTowerHealth(state: WarState, coord: Axial, health: 
 export function deleteControlTower(state: WarState, coord: Axial): void {
   delete state.towers[towerKey(coord)];
 }
+
+export function listWarsToConclude(state: WarState, now: number, limit: number): string[] {
+  return Object.values(state.wars)
+    .filter((w) => w.status !== 'ENDED' && w.endsAt <= now)
+    .sort((a, b) => a.endsAt - b.endsAt)
+    .slice(0, limit)
+    .map((w) => w.id);
+}

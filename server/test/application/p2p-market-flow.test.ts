@@ -60,3 +60,74 @@ describe('mercado P2P local por cidade (spec 033; Manifesto IV 3.2; DEC-84, DEC-
     expect(w.uow.snapshot().inventories.c1?.wood).toBe(6);
   });
 });
+
+describe('mercado P2P: recusas (spec 033)', () => {
+  async function opened() {
+    const w = world();
+    await claimHex({ ...w.mDeps, biomes: BIOMES, spawn: SPAWN }, { playerId: 'p1', characterId: 'c1' });
+    const city = await foundCity(w.mDeps, { playerId: 'p1', characterId: 'c1', name: 'Porto Recusa' });
+    if (!city.ok) throw new Error('cidade');
+    const cityId = city.city.id;
+    const posted = await postSellOrder(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId, itemId: 'wood', quality: 'COMMON', quantity: 5, unitPrice: 10 });
+    if (!posted.ok) throw new Error('ordem');
+    return { w, cityId, orderId: posted.order.id };
+  }
+
+  it('publicar: personagem, dono, cidade e itens', async () => {
+    const { w, cityId } = await opened();
+    const sell = { playerId: 'p1', characterId: 'c1', cityId, itemId: 'wood', quality: 'COMMON' as const, quantity: 1, unitPrice: 10 };
+    expect(await postSellOrder(w.mDeps, { ...sell, characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await postSellOrder(w.mDeps, { ...sell, playerId: 'p2' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await postSellOrder(w.mDeps, { ...sell, cityId: 'cidade-x' })).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await postSellOrder(w.mDeps, { ...sell, quantity: 6 })).toEqual({ ok: false, reason: 'MISSING_ITEMS' });
+    expect(await postSellOrder(w.mDeps, { ...sell, itemId: 'stone' })).toEqual({ ok: false, reason: 'MISSING_ITEMS' });
+  });
+
+  it('comprar: ordem de outra cidade, própria, fechada, longe, de outro jogador', async () => {
+    const { w, cityId, orderId } = await opened();
+    const buy = { playerId: 'p2', characterId: 'c2', cityId, orderId, quantity: 1 };
+    expect(await buyOrder(w.mDeps, { ...buy, orderId: 'nada' })).toEqual({ ok: false, reason: 'ORDER_NOT_FOUND' });
+    expect(await buyOrder(w.mDeps, { ...buy, cityId: 'outra' })).toEqual({ ok: false, reason: 'ORDER_NOT_FOUND' });
+    expect(await buyOrder(w.mDeps, { ...buy, playerId: 'p1', characterId: 'c1' })).toEqual({ ok: false, reason: 'CANNOT_BUY_OWN_ORDER' });
+    expect(await buyOrder(w.mDeps, { ...buy, playerId: 'p3', characterId: 'far' })).toEqual({ ok: false, reason: 'NOT_AT_LOCATION' });
+    expect(await buyOrder(w.mDeps, { ...buy, playerId: 'p1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await buyOrder(w.mDeps, { ...buy, characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await buyOrder(w.mDeps, { ...buy, quantity: 5 })).toMatchObject({ ok: true, remaining: 0 });
+    expect(await buyOrder(w.mDeps, buy)).toEqual({ ok: false, reason: 'ORDER_CLOSED' });
+  });
+
+  it('comprar acima da carga é recusado, sem mexer em moeda nem itens', async () => {
+    const { w, cityId, orderId } = await opened();
+    await w.uow.run((s) => s.changeInventory('c2', { remove: [], add: [{ itemId: 'wood', quality: 'COMMON', quantity: 58 }] }));
+    const before = w.uow.snapshot().characters.c2?.coins;
+    expect(await buyOrder(w.mDeps, { playerId: 'p2', characterId: 'c2', cityId, orderId, quantity: 5 })).toEqual({ ok: false, reason: 'OVERWEIGHT' });
+    expect(w.uow.snapshot().characters.c2?.coins).toBe(before);
+  });
+
+  it('a ordem de um vendedor que não existe mais não cobra o comprador (conservação da moeda)', async () => {
+    const { w, cityId, orderId } = await opened();
+    // a ordem fica órfã por fora do caminho normal (o apagamento de conta já a remove)
+    const state = (w.uow as unknown as { state: { characters: Record<string, unknown> } }).state;
+    delete state.characters.c1;
+    const before = w.uow.snapshot().characters.c2?.coins;
+    expect(await buyOrder(w.mDeps, { playerId: 'p2', characterId: 'c2', cityId, orderId, quantity: 1 })).toEqual({ ok: false, reason: 'ORDER_NOT_FOUND' });
+    expect(w.uow.snapshot().characters.c2?.coins).toBe(before);
+  });
+
+  it('cancelar e listar: personagem, dono, cidade, longe, ordem alheia ou fechada', async () => {
+    const { w, cityId, orderId } = await opened();
+    const cancel = { playerId: 'p1', characterId: 'c1', cityId, orderId };
+    expect(await cancelOrder(w.mDeps, { ...cancel, characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await cancelOrder(w.mDeps, { ...cancel, playerId: 'p2' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await cancelOrder(w.mDeps, { ...cancel, cityId: 'outra' })).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await cancelOrder(w.mDeps, { ...cancel, playerId: 'p3', characterId: 'far' })).toEqual({ ok: false, reason: 'NOT_AT_LOCATION' });
+    expect(await cancelOrder(w.mDeps, { ...cancel, orderId: 'nada' })).toEqual({ ok: false, reason: 'ORDER_NOT_FOUND' });
+    expect(await cancelOrder(w.mDeps, { ...cancel, playerId: 'p2', characterId: 'c2' })).toEqual({ ok: false, reason: 'NOT_OWNER' });
+    expect(await cancelOrder(w.mDeps, cancel)).toEqual({ ok: true, refunded: 5 });
+    expect(await cancelOrder(w.mDeps, cancel)).toEqual({ ok: false, reason: 'ORDER_CLOSED' });
+    expect(await listCityOrders(w.mDeps, { playerId: 'p1', characterId: 'ninguem', cityId })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await listCityOrders(w.mDeps, { playerId: 'p2', characterId: 'c1', cityId })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await listCityOrders(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId: 'outra' })).toEqual({ ok: false, reason: 'CITY_NOT_FOUND' });
+    expect(await listCityOrders(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId })).toEqual({ ok: true, orders: [] });
+  });
+});
