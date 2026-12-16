@@ -932,6 +932,13 @@
       "title": "Custos e numeros do servidor no catalogo",
       "choice": "O catalogo traz costs (terra, torre, cidade, candidatura, guerra, cla) e siege (vida das faces, dano das ferramentas). Os botoes do cliente mostram esses numeros; os valores escritos no cliente ficam so como reserva para servidor anterior.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): seis custos e a vida das faces estavam escritos a mao no cliente; qualquer ajuste dos valores provisorios (DEC-93/94/95/126) faria o botao mostrar um numero e o servidor cobrar outro."
+    },
+    {
+      "id": "DEC-133",
+      "date": "2026-12-16",
+      "title": "Piramide do mapa reaproveita o atlas e sobe junto com o servidor",
+      "choice": "O cache de imagens do mapa recebe o atlas planetario que o servidor ja constroi (index, cluster e medicao) e monta a piramide na subida. Antes ele construia um segundo atlas (24 s) e rasterizava o mundo (5 s) de forma sincrona na primeira imagem pedida, parando o laco de eventos de todos os jogadores. Medido ao vivo: primeira imagem do planeta de 28,7 s para 16 ms; a subida leva 25 s.",
+      "rationale": "DEC-80 (cada ciclo conta) e meta do PO em 2026-12-16 (eliminar incoerencias): a primeira pessoa a afastar o mapa congelava o jogo de todo mundo por meio minuto, e o mesmo atlas ficava duas vezes na memoria."
     }
   ]
 }

@@ -782,3 +782,10 @@
 
 - O cliente repetia a vida das faces numa constante própria; se a DEC-126 mudasse, o menu mostraria um número e o servidor usaria outro. O catálogo agora traz `siege.faceHealth` e `siege.toolDamage`, e o menu usa esses números (a constante do cliente fica só para servidor anterior).
 - Na mesma linha (DEC-132): seis custos estavam escritos à mão nos botões do cliente (terra 200, torre 500, cidade 10.000, candidatura 10.000, guerra 50.000, clã 100). O catálogo agora traz `costs`, e os botões mostram o que o servidor cobra.
+
+## 2026-12-16 — Pirâmide do mapa sem congelar o servidor (DEC-133)
+
+- Achado: a primeira imagem do mapa construía um **segundo** atlas planetário (24 s) e rasterizava o mundo (5 s) de forma síncrona: quem primeiro afastava o mapa parava o laço de eventos de todos os jogadores por ~29 s, e o atlas ficava duas vezes na memória.
+- Correção: o cache de imagens recebe o atlas que o servidor já constrói (produção, cluster e medição) e monta a pirâmide na subida.
+- Medido ao vivo: primeira imagem do planeta de 28,7 s para 16 ms; subida do servidor em 25 s.
+- Pendências menores registradas: o indicador "Admin ON" vive na memória do processo (some ao reiniciar; ferramenta de desenvolvimento); o zoom de Continente leva ~0,7 s na primeira leitura de cada área.

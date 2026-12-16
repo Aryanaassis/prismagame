@@ -34,9 +34,11 @@ export interface WorldTileMeta {
 export interface WorldTileCache {
   meta(): WorldTileMeta;
   getTile(z: number, x: number, y: number): Buffer | null;
+  /** Monta a pirâmide agora (na subida do servidor), para a primeira imagem não parar o jogo de todos. */
+  warm(): void;
 }
 
-export function createWorldTileCache(content: GameContent): WorldTileCache {
+export function createWorldTileCache(content: GameContent, sharedAtlas?: PlanetaryAtlas): WorldTileCache {
   const macroScale = Math.max(1, content.worldMacroScale ?? 1);
   const worldHalf = RASTER_WORLD_HALF * macroScale;
   const maxZoom = macroScale > 1 ? Math.min(15, RASTER_MAX_ZOOM + Math.ceil(Math.log2(macroScale))) : RASTER_MAX_ZOOM;
@@ -46,7 +48,8 @@ export function createWorldTileCache(content: GameContent): WorldTileCache {
 
   function ensureBuilt() {
     if (state) return state;
-    const atlas = buildPlanetaryAtlas(content);
+    // o atlas do servidor, se houver: construir outro levava 24 s com o laço parado (DEC-133)
+    const atlas = sharedAtlas ?? buildPlanetaryAtlas(content);
     const spawn = content.characterTemplate.spawn;
     const offset = macroScale > 1
       ? { q: spawn.q * (1 - 1 / macroScale), r: spawn.r * (1 - 1 / macroScale) }
@@ -69,6 +72,7 @@ export function createWorldTileCache(content: GameContent): WorldTileCache {
   }
 
   return {
+    warm: () => { ensureBuilt(); },
     meta: () => ({
       worldHalf,
       worldSpan: worldHalf * 2,

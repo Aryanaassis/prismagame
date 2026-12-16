@@ -73,6 +73,7 @@ if (cluster.isPrimary) {
   let scheduler;
   const runtime = await startRuntime({
     uow: new PgUnitOfWork(db, atlas),
+    ...(atlas ? { atlas } : {}),
     queries,
     admin: new PgAdminUnitOfWork(db, atlas),
     accounts: { identity, hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },

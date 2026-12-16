@@ -2,6 +2,7 @@
  * Montagem comum do servidor (HTTP + WebSocket + laços de reconciliação e outbox).
  * Produção (index.ts) e desenvolvimento (dev.ts) só diferem nos adaptadores injetados.
  */
+import type { PlanetaryAtlas } from '../domain/planetary-world';
 import { readFileSync } from 'fs';
 import { BlockList, isIP } from 'net';
 import { join } from 'path';
@@ -76,6 +77,8 @@ export interface RuntimeDeps {
   /** Login automático só em desenvolvimento para cair direto na seleção de personagem. */
   readonly devAutoLogin?: { readonly email: string; readonly password: string };
   readonly logger: boolean;
+  /** O atlas planetário que o servidor já construiu (spec 048); a pirâmide do mapa o reaproveita (DEC-133). */
+  readonly atlas?: PlanetaryAtlas;
 }
 
 export interface Runtime {
@@ -147,7 +150,11 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     trustedProxies: deps.trustedProxies,
     logger: deps.logger,
   });
-  registerTileRoutes(app, createWorldTileCache(deps.content));
+  const worldTiles = createWorldTileCache(deps.content, deps.atlas);
+  // com o atlas do servidor (produção, cluster, medição), a pirâmide é montada agora, na subida: montada na primeira
+  // imagem do mapa, parava o laço de eventos de todos os jogadores por ~29 s (DEC-133)
+  if (deps.atlas) worldTiles.warm();
+  registerTileRoutes(app, worldTiles);
   const devMode = Boolean(deps.allowDevAdminMode && process.env.NODE_ENV !== 'production');
   registerAdminModeRoutes(app, {
     uow,

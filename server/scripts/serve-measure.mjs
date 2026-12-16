@@ -105,6 +105,7 @@ const uow = {
 const runtime = await startRuntime({
   uow,
   queries: new PgGameQueries(db, atlas),
+  ...(atlas ? { atlas } : {}),
   admin: new PgAdminUnitOfWork(db, atlas),
   accounts: { identity: new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: sessionCacheTtlMs }), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
   clock,
