@@ -161,6 +161,8 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
       onClaim={() => run(() => session.claimHex(false))}
       onAbandon={() => run(() => session.abandonHex())}
+      viewTiles={session.viewport?.tiles ?? []}
+      onSiege={(option) => run(() => session.siege(option))}
       chest={chestInReach(current, character) ? {
         load: () => session.loadChest(current.coord),
         deposit: (stack) => session.chestDeposit(current.coord, stack),

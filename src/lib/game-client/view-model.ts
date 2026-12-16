@@ -41,6 +41,10 @@ export function formatKg(grams: number): string {
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   BUSY: 'Seu personagem já está ocupado.',
   NOT_AT_LOCATION: 'Você precisa estar neste hexágono ou ao lado dele.',
+  NO_STRUCTURE: 'Não há parede ou portão nesta face.',
+  NOTHING_TO_REPAIR: 'Não há dano para reparar.',
+  NOT_IN_CLAN: 'Você precisa estar num clã.',
+  NOT_ALLOWED: 'Você não tem permissão para isso.',
   BLOCKED: 'Há algo sólido no caminho.',
   RESOURCE_UNAVAILABLE: 'Não há mais deste recurso aqui.',
   MISSING_TOOL: 'Você não tem a ferramenta necessária.',

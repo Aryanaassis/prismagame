@@ -24,6 +24,8 @@ import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
+import { repairStructure, strikeStructure } from '../../application/siege';
+import type { SiegeLayer } from '../../domain/siege';
 import type { FaunaWorld } from '../fauna/fauna-world';
 import { registerChestRoutes } from './chest-routes';
 import { registerCityRoutes } from './city-routes';
@@ -36,7 +38,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { attackTowerBody, buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { attackTowerBody, buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -358,6 +360,27 @@ function registerWarRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void
     if (!result.ok) return denied(reply, result.reason);
     const { ok: _ok, ...body } = result;
     return reply.send(body);
+  });
+  registerSiegeRoutes(app, deps);
+}
+
+/** Cerco (spec 057 FR-003, FR-004; DEC-120): golpear e reparar paredes e portões. */
+function registerSiegeRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  const sDeps = { uow: deps.game.uow, clock: deps.game.clock, structures: new Map((deps.structures ?? []).map((x) => [x.id, x])) };
+  app.post<{ Params: CharacterParams; Body: { target: Axial; layer: SiegeLayer; edge: number } }>('/v1/characters/:characterId/siege/strike', { schema: { params: characterParams, body: siegeStrikeBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await strikeStructure(sDeps, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+    if (!result.ok) return denied(reply, result.reason);
+    const { ok: _ok, ...body } = result;
+    return reply.send(body);
+  });
+  app.post<{ Params: CharacterParams; Body: { target: Axial; layer: SiegeLayer } }>('/v1/characters/:characterId/siege/repair', { schema: { params: characterParams, body: siegeRepairBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await repairStructure(sDeps, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+    if (!result.ok) return denied(reply, result.reason);
+    return reply.send({ consumed: result.consumed });
   });
 }
 

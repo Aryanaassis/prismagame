@@ -1,6 +1,6 @@
 import { biomeStyle } from '../biomes';
 import { setBuildPreview, subscribeBuildPreview } from '../build-preview';
-import { objectUnderPlayer, previewBits, tilesSignature, wallPalette } from '../canvas-draw';
+import { damageShare, objectUnderPlayer, previewBits, tilesSignature, wallPalette } from '../canvas-draw';
 import { axialToPixel } from '../hex-layout';
 import { MOTIF_OF } from '../terrain-textures';
 import type { Tile } from '../protocol';
@@ -87,5 +87,20 @@ describe('objeto sob o personagem (achado da spec 053)', () => {
     const b = at(3, 1);
     expect(objectUnderPlayer(tiles, { x: a.x + (b.x - a.x) * 0.3, y: a.y + (b.y - a.y) * 0.3 }, size)?.object).toBe('FORGE');
     expect(objectUnderPlayer(tiles, { x: a.x + (b.x - a.x) * 0.7, y: a.y + (b.y - a.y) * 0.7 }, size)).toBeNull();
+  });
+});
+
+describe('dano de cerco no Canvas (spec 057 FR-005)', () => {
+  it('o dano da parede ou do portão refaz a camada assada', () => {
+    const base = tile({ wallType: 'WALL_WOOD', wallMask: 9, gateType: 'GATE_WOOD', gateMask: 2 });
+    expect(tilesSignature([{ ...base, wallDamage: 40 }])).not.toBe(tilesSignature([base]));
+    expect(tilesSignature([{ ...base, gateDamage: 40 }])).not.toBe(tilesSignature([base]));
+    expect(tilesSignature([{ ...base, wallDamage: 40 }])).not.toBe(tilesSignature([{ ...base, wallDamage: 60 }]));
+  });
+
+  it('a parte danificada vai de 0 a 1 pela vida da face', () => {
+    expect(damageShare('WALL_WOOD', 40)).toBeCloseTo(0.4);
+    expect(damageShare('WALL_STONE', 150)).toBeCloseTo(0.5);
+    expect(damageShare('GATE_WOOD', undefined)).toBe(0);
   });
 });

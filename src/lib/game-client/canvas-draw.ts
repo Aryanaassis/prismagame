@@ -9,6 +9,7 @@ import { terrainFill } from './canvas-terrain';
 import { axialToPixel, pixelToAxial, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
 import { bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
+import { faceHealthOf } from './siege-view';
 import { SELECTION_RING } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -48,6 +49,7 @@ export function tilesSignature(tiles: readonly Tile[]): string {
     if (t.floorMask) h = (h + Math.imul(idHash(t.floorType), 3)) | 0;
     if (t.wallMask) h = (h + Math.imul(idHash(t.wallType), 5)) | 0;
     if (t.gateMask) h = (h + t.gateMask * 97 + Math.imul(idHash(t.gateType), 11)) | 0;
+    if (t.wallDamage || t.gateDamage) h = (h + (t.wallDamage ?? 0) * 7919 + (t.gateDamage ?? 0) * 104_729) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
@@ -140,6 +142,39 @@ function drawEdgeGates(ctx: Ctx, c: Point, size: number, mask: number) {
   ctx.restore();
 }
 
+/** Parte danificada da camada (spec 057): 0 inteira, 1 a ponto de cair. */
+export function damageShare(material: string | null | undefined, damage: number | undefined): number {
+  return Math.min(1, (damage ?? 0) / faceHealthOf(material));
+}
+
+/** Rachaduras em cada face, mais fortes quanto maior o dano (spec 057 FR-005). */
+function drawEdgeDamage(ctx: Ctx, c: Point, size: number, mask: number, share: number) {
+  if (share <= 0) return;
+  const r = size * 0.94;
+  ctx.save();
+  ctx.globalAlpha *= 0.35 + 0.65 * share;
+  ctx.strokeStyle = '#1a0605';
+  ctx.lineWidth = Math.max(1, size * 0.05);
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 6; i++) {
+    if ((mask & (1 << i)) === 0) continue;
+    const [x1, y1] = HEX_UNIT[i]!;
+    const [x2, y2] = HEX_UNIT[(i + 1) % 6]!;
+    const nx = -(y2 - y1) * size * 0.08;
+    const ny = (x2 - x1) * size * 0.08;
+    ctx.beginPath();
+    for (let k = 0; k <= 4; k++) {
+      const t = 0.2 + 0.6 * (k / 4);
+      const side = k % 2 === 0 ? 1 : -1;
+      const x = c.x + (x1 + (x2 - x1) * t) * r + nx * side;
+      const y = c.y + (y1 + (y2 - y1) * t) * r + ny * side;
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Só o que a obra acrescenta: o que já está construído não entra na prévia (spec 051 FR-003). */
 export function previewBits(preview: BuildPreview): number {
   return preview.mask & ~preview.currentMask & 63;
@@ -169,6 +204,8 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
   if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
   if (tile.gateMask) drawEdgeGates(ctx, c, size, tile.gateMask);
+  if (tile.wallMask && tile.wallDamage) drawEdgeDamage(ctx, c, size, tile.wallMask, damageShare(tile.wallType, tile.wallDamage));
+  if (tile.gateMask && tile.gateDamage) drawEdgeDamage(ctx, c, size, tile.gateMask, damageShare(tile.gateType, tile.gateDamage));
 }
 
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {

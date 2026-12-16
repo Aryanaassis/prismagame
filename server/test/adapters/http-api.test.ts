@@ -827,6 +827,23 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(bad.statusCode).toBe(400);
   });
 
+  it('Cerco (spec 057 FR-003, FR-004): exige sessão, valida corpo e recusa pelas regras', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'cerco@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Sitiante' } })).json().characterId;
+    const strike = { target: { q: 1, r: 0 }, layer: 'wall', edge: 3 };
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/strike`, payload: strike })).statusCode).toBe(401);
+    const noClan = await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/strike`, headers: h, payload: strike });
+    expect([noClan.statusCode, noClan.json()]).toEqual([422, { error: 'NOT_IN_CLAN' }]);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/strike`, headers: h, payload: { ...strike, edge: 6 } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/strike`, headers: h, payload: { ...strike, layer: 'floor' } })).statusCode).toBe(400);
+    const nothing = await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/repair`, headers: h, payload: { target: { q: 0, r: 0 }, layer: 'gate' } });
+    expect([nothing.statusCode, nothing.json()]).toEqual([422, { error: 'NOTHING_TO_REPAIR' }]);
+    const far = await request(app, { method: 'POST', url: `/v1/characters/${cid}/siege/repair`, headers: h, payload: { target: { q: 9, r: 9 }, layer: 'wall' } });
+    expect([far.statusCode, far.json()]).toEqual([422, { error: 'NOT_AT_LOCATION' }]);
+  });
+
   it('Guerra de Clãs (spec 031 FR-004): exige sessão, lista guerras e valida pré-requisitos', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app, 'guerra@b.co');

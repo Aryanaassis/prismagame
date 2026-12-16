@@ -192,6 +192,23 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(tile?.gateType ?? null).toBeNull();
     });
 
+    it('cerco (spec 057 FR-001): o dano da parede e do portão é gravado por camada; a camada que zera a máscara zera o dano', async () => {
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: 'WALL_WOOD', wallMask: 0b000011, gateType: 'GATE_WOOD', gateMask: 0b000100 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).not.toHaveProperty('wallDamage');
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallDamage: 40, gateDamage: 7 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).toMatchObject({ wallMask: 0b000011, wallDamage: 40, gateMask: 0b000100, gateDamage: 7 });
+      // só o dano muda; as máscaras ficam
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallDamage: 0 }));
+      expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).not.toHaveProperty('wallDamage');
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallDamage: 30 }));
+      // a parede some (desmonte ou queda da última face): o dano dela não fica para a próxima obra
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: null, wallMask: 0 }));
+      await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { wallType: 'WALL_WOOD', wallMask: 1 }));
+      const tile = await tx((s) => s.lockTile({ q: 0, r: 0 }));
+      expect(tile).not.toHaveProperty('wallDamage');
+      expect(tile).toMatchObject({ gateDamage: 7 });
+    });
+
     it('baú (spec 053 FR-001): o conteúdo muda por pilhas, na transação; tirar o que não há lança', async () => {
       const at = { q: 0, r: 0, level: 0 as const };
       expect(await tx((s) => s.chests.lockChest(at))).toEqual([]);

@@ -736,3 +736,10 @@
 - A página inicial mandava "Entrar no Mundo" para o protótipo single-player `/game` (regras antigas, estado local), não para o jogo `/play`. Agora o botão leva ao `/play`; o `/game` continua acessível como "Protótipo antigo" (DEC-16); o atalho "Admin" do protótipo sem autenticação virou "Editor" (`/editor`, API de admin do servidor); saíram os números de vitrine ("20+ sprites").
 - Mapa: o disco do personagem cobria o objeto do hexágono onde ele está (o baú sumia, achado da spec 053). O objeto reaparece como selo no canto do hexágono, por cima do personagem; índice por lista de hexágonos (WeakMap, sem varredura por quadro).
 - Evidência: cliente 582/582; `tsc` 0; Gauntlet PASS (dívida 73 → 72).
+
+## 2026-12-16 — Spec 057: cerco (DEC-120 Q4; DEC-126)
+
+- Incoerência: a guerra de clãs existia, mas paredes e portões eram indestrutíveis. Agora cada face tem vida (madeira 100, pedra 300, portão 150); o golpe (picareta 20, martelo 12; relógio de 2 s do PvP) só vale em guerra ativa contra o clã do dono; a face golpeada cai quando o dano da camada chega à vida da face. O dono e o clã reparam com martelo, com material proporcional ao dano. Migração 048 (`wall_damage`, `gate_damage`); o mapa mostra rachaduras e o menu do hexágono ganhou o grupo **Cerco**.
+- Prova ao vivo (`prismma_live`, contas de teste `sitiante-…`/`defensor-…`, papel de admin só durante a prova): golpe no aviso prévio → `NO_ACTIVE_WAR`; com o início **só desta guerra de teste** adiantado no banco, 5 golpes derrubaram a face NW (máscara 9 → 1), o golpe imediato deu `PVP_COOLDOWN`, o estranho recebeu `NOT_ALLOWED` ao reparar, o dono reparou o portão com 1 madeira e o atacante entrou pela brecha.
+- Evidência: servidor 1.236 testes verdes com o PostgreSQL real; cliente 594; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS.
+- Achado: a cobertura do servidor está em 93,5% linhas e 84,4% ramos (portão: 95/90), por código antigo das specs 032 a 048 sem teste (rotas de cidade, magia e hexágono; `world-tile-cache`; `cached-queries`). O código novo tem 92–100%. Próxima frente.

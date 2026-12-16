@@ -12,6 +12,7 @@ import type { ExploreOption } from '@/lib/game-client/portals';
 import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-view';
 import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
 import type { DungeonOption } from '@/lib/game-client/dungeon-view';
+import { siegeOptions, type SiegeOption } from '@/lib/game-client/siege-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -294,6 +295,18 @@ function PvpCommands({ targets, tile, character, onAttack }: { targets: readonly
   );
 }
 
+/** Cerco (spec 057 FR-005): golpear a face entre o personagem e o vizinho; reparar a camada danificada. */
+function SiegeCommands({ options, onSiege }: { options: readonly SiegeOption[]; onSiege(option: SiegeOption): void }) {
+  if (options.length === 0) return null;
+  return (
+    <Group title="Cerco">
+      {options.map((o) => (
+        <Command key={`${o.kind}-${o.layer}-${o.target.q},${o.target.r}-${o.edge ?? ''}`} action={{ label: o.label, target: o.label, enabled: true }} icon={o.kind === 'strike' ? Pickaxe : Hammer} onRun={() => onSiege(o)} />
+      ))}
+    </Group>
+  );
+}
+
 function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean; level: Level; onClaim(): void; onAbandon(): void }) {
   if (!here || level !== 0) return null;
   return (
@@ -304,7 +317,7 @@ function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean;
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], onSiege = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -339,11 +352,15 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onAbandon?(): void;
   /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
   chest?: ChestActions | null;
+  /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
+  viewTiles?: readonly Tile[];
+  onSiege?(option: SiegeOption): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
   const prospect = prospectOption(tile, character, catalog);
   const terraform = terraformOption(tile, character, catalog);
+  const siege = siegeOptions(tile, character, catalog, viewTiles);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
@@ -362,8 +379,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && siege.length === 0 && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
+      <SiegeCommands options={siege} onSiege={onSiege} />
       <TradeCommands option={trade} onTrade={onTrade} />
       <DungeonCommand option={dungeon} onDungeon={onDungeon} />
       <ExploreCommand option={explore} onExplore={onExplore} />

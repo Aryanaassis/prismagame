@@ -151,6 +151,8 @@ export class MemoryGameQueries implements GameQueries {
           ...(t.floorMask ? { floorType: t.floorType ?? null, floorMask: t.floorMask } : {}),
           ...(t.wallMask ? { wallType: t.wallType ?? null, wallMask: t.wallMask } : {}),
           ...(t.gateMask ? { gateType: t.gateType ?? null, gateMask: t.gateMask } : {}),
+          ...(t.wallDamage ? { wallDamage: t.wallDamage } : {}),
+          ...(t.gateDamage ? { gateDamage: t.gateDamage } : {}),
           ...(t.sanctuary ? { sanctuary: true as const } : {}),
         };
       });

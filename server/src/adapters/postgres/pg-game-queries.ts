@@ -234,7 +234,7 @@ export class PgGameQueries implements GameQueries {
     return readOnly(this.db, async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
       const { rows } = await tx.query<TileRow>(
-        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, sanctuary FROM hex_tiles
+        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage, sanctuary FROM hex_tiles
           WHERE level = $4 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
@@ -273,6 +273,8 @@ interface TileRow {
   floor_mask: number;
   wall_type: string | null;
   wall_mask: number;
+  wall_damage?: number;
+  gate_damage?: number;
   gate_type: string | null;
   gate_mask: number;
   sanctuary: boolean;
@@ -307,6 +309,8 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.floor_mask ? { floorType: r.floor_type, floorMask: Number(r.floor_mask) } : {}),
   ...(r.wall_mask ? { wallType: r.wall_type, wallMask: Number(r.wall_mask) } : {}),
   ...(r.gate_mask ? { gateType: r.gate_type, gateMask: Number(r.gate_mask) } : {}),
+  ...(r.wall_damage ? { wallDamage: Number(r.wall_damage) } : {}),
+  ...(r.gate_damage ? { gateDamage: Number(r.gate_damage) } : {}),
   ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
 
@@ -348,7 +352,7 @@ viewer AS (
   SELECT clan_id FROM clan_members WHERE character_id = $1
 ),
 t AS (
-  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask, h.gate_type, h.gate_mask, h.sanctuary
+  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask, h.gate_type, h.gate_mask, h.wall_damage, h.gate_damage, h.sanctuary
     FROM me JOIN hex_tiles h ON h.level = me.level
    WHERE h.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
      AND h.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int

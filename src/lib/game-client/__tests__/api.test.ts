@@ -18,6 +18,16 @@ describe('createGameApi', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ structureId: 'wooden-wall', target: { q: 1, r: 0 }, mask: 7, dismantle: true });
   });
 
+  it('cerco (spec 057): golpear e reparar', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const api = createGameApi(fakeFetch(200, { damage: 20, layerDamage: 20, faceHealth: 100, fell: false }, calls));
+    await api.siegeStrike!('c/1', { target: { q: 1, r: 0 }, layer: 'wall', edge: 3 });
+    expect(calls[0]).toMatchObject({ url: '/v1/characters/c%2F1/siege/strike', init: { method: 'POST' } });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ target: { q: 1, r: 0 }, layer: 'wall', edge: 3 });
+    await api.siegeRepair!('c/1', { target: { q: 1, r: 0 }, layer: 'gate' });
+    expect(calls[1]).toMatchObject({ url: '/v1/characters/c%2F1/siege/repair', init: { method: 'POST' } });
+  });
+
   it('envia JSON na mesma origem e devolve os dados', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const api = createGameApi(fakeFetch(202, { jobId: 'j', completesAt: 5 }, calls));

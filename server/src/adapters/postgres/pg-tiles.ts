@@ -53,9 +53,11 @@ interface LockTileRow {
   wall_mask: number;
   gate_type: string | null;
   gate_mask: number;
+  wall_damage: number;
+  gate_damage: number;
 }
 
-const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask';
+const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage';
 
 /**
  * Trava o hexágono para mudar. Só do atlas: grava a amostra e trava a linha (spec 056 FR-001), para que a mudança
@@ -93,6 +95,8 @@ function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: L
     ...(row.floor_mask ? { floorType: row.floor_type, floorMask: row.floor_mask } : {}),
     ...(row.wall_mask ? { wallType: row.wall_type, wallMask: row.wall_mask } : {}),
     ...(row.gate_mask ? { gateType: row.gate_type, gateMask: row.gate_mask } : {}),
+    ...(row.wall_damage ? { wallDamage: row.wall_damage } : {}),
+    ...(row.gate_damage ? { gateDamage: row.gate_damage } : {}),
   };
 }
 
@@ -108,10 +112,13 @@ export async function writeTileModular(tx: SqlTx, atlas: TileAtlas | undefined, 
   const ok = await updateTile(tx, atlas, coord, level,
     `UPDATE hex_tiles SET floor_type = CASE WHEN $8 THEN $4 ELSE floor_type END, floor_mask = COALESCE($5, floor_mask),
             wall_type = CASE WHEN $9 THEN $6 ELSE wall_type END, wall_mask = COALESCE($7, wall_mask),
-            gate_type = CASE WHEN $12 THEN $10 ELSE gate_type END, gate_mask = COALESCE($11, gate_mask)
+            gate_type = CASE WHEN $12 THEN $10 ELSE gate_type END, gate_mask = COALESCE($11, gate_mask),
+            -- dano de cerco (spec 057 FR-001): a camada que fica sem faces zera o dela
+            wall_damage = CASE WHEN COALESCE($7, wall_mask) = 0 THEN 0 ELSE COALESCE($13, wall_damage) END,
+            gate_damage = CASE WHEN COALESCE($11, gate_mask) = 0 THEN 0 ELSE COALESCE($14, gate_damage) END
       WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord`,
     [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null, 'floorType' in patch, 'wallType' in patch,
-      patch.gateType ?? null, patch.gateMask ?? null, 'gateType' in patch],
+      patch.gateType ?? null, patch.gateMask ?? null, 'gateType' in patch, patch.wallDamage ?? null, patch.gateDamage ?? null],
   );
   if (!ok) throw missing(coord, level);
 }

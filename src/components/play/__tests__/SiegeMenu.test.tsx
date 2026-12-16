@@ -1,0 +1,24 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { TileMenu } from '../SidePanels';
+import type { Catalog, CharacterState, Tile } from '@/lib/game-client/protocol';
+
+const CATALOG = {
+  items: [{ id: 'stone-pickaxe', name: 'Picareta de Pedra', type: 'TOOL', weightGrams: 2500, toolTag: 'pickaxe' }],
+  resources: [], biomes: [], structures: [], moveTimeMs: 1000,
+} as unknown as Catalog;
+const HERO = { id: 'c1', name: 'Herói', position: { q: 0, r: 0 }, level: 0, inventory: { 'stone-pickaxe': 1 }, activeJob: null, skills: [] } as unknown as CharacterState;
+const FORT: Tile = { coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {}, wallType: 'WALL_WOOD', wallMask: 0b001000, wallDamage: 20 };
+
+describe('menu do hexágono: cerco (spec 057 FR-005)', () => {
+  it('mostra o grupo Cerco com a vida da parede e manda a face voltada para o personagem', () => {
+    const onSiege = jest.fn();
+    render(<TileMenu tile={FORT} character={HERO} catalog={CATALOG} onGather={() => undefined} onMove={() => undefined} viewTiles={[FORT]} onSiege={onSiege} />);
+    fireEvent.click(screen.getByRole('button', { name: /Golpear parede \(80\/100\)/ }));
+    expect(onSiege).toHaveBeenCalledWith({ kind: 'strike', label: 'Golpear parede (80/100)', target: { q: 1, r: 0 }, layer: 'wall', edge: 3 });
+  });
+
+  it('sem parede entre os dois, nenhum grupo Cerco', () => {
+    render(<TileMenu tile={{ ...FORT, wallMask: 0b000001 }} character={HERO} catalog={CATALOG} onGather={() => undefined} onMove={() => undefined} viewTiles={[]} />);
+    expect(screen.queryByText('Cerco')).toBeNull();
+  });
+});

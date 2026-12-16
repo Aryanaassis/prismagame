@@ -172,6 +172,9 @@ export interface Tile {
   /** Portão por face (spec 052): tipo + máscara de 6 bits (1..63); passa o dono e o clã dele. */
   readonly gateType?: string | null;
   readonly gateMask?: number;
+  /** Dano de cerco da parede e do portão (spec 057); ausente, 0. */
+  readonly wallDamage?: number;
+  readonly gateDamage?: number;
 }
 
 export interface Viewport {

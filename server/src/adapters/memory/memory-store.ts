@@ -26,7 +26,7 @@ import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
-import { type MemoryState, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
+import { type MemoryState, type TileSeed, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -376,7 +376,7 @@ export class MemoryGameStore implements GameStore {
     const key = tileKey(coord, level);
     const tile = resolveTile(this.state, coord, level);
     if (!tile) throw new Error(`hexágono inexistente: ${key}`);
-    this.state.tiles[key] = {
+    const next: TileSeed = {
       ...tile,
       ...(patch.floorType !== undefined ? { floorType: patch.floorType } : {}),
       ...(patch.floorMask !== undefined ? { floorMask: patch.floorMask } : {}),
@@ -384,6 +384,15 @@ export class MemoryGameStore implements GameStore {
       ...(patch.wallMask !== undefined ? { wallMask: patch.wallMask } : {}),
       ...(patch.gateType !== undefined ? { gateType: patch.gateType } : {}),
       ...(patch.gateMask !== undefined ? { gateMask: patch.gateMask } : {}),
+      ...(patch.wallDamage !== undefined ? { wallDamage: patch.wallDamage } : {}),
+      ...(patch.gateDamage !== undefined ? { gateDamage: patch.gateDamage } : {}),
+    };
+    // dano 0, ou camada sem faces (spec 057 FR-001): sem dano guardado
+    const { wallDamage, gateDamage, ...rest } = next;
+    this.state.tiles[key] = {
+      ...rest,
+      ...(wallDamage && next.wallMask ? { wallDamage } : {}),
+      ...(gateDamage && next.gateMask ? { gateDamage } : {}),
     };
   }
 

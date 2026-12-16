@@ -212,6 +212,17 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(tiles.filter((t) => 'regrowsAt' in t)).toHaveLength(1);
     });
 
+    it('viewport: o dano de cerco aparece no hexágono, só quando maior que 0 (spec 057 FR-005)', async () => {
+      const { queries, uow } = await factory(SEED);
+      await uow.run((s) => s.writeTileModular({ q: 1, r: 0 }, 0, { wallType: 'WALL_STONE', wallMask: 3, gateType: 'GATE_WOOD', gateMask: 4, wallDamage: 120 }));
+      const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      expect(tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toMatchObject({ wallMask: 3, wallDamage: 120, gateMask: 4 });
+      expect(tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).not.toHaveProperty('gateDamage');
+      expect(tiles.filter((t) => 'wallDamage' in t)).toHaveLength(1);
+      const view = await queries.viewportSnapshot!(C1, 1);
+      expect(view?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toMatchObject({ wallDamage: 120 });
+    });
+
     it('tela de Clã (spec 021 FR-004): o clã com membros por rank e nome, e convites; sem clã, os convites recebidos', async () => {
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';

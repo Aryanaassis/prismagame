@@ -11,6 +11,7 @@ import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
 import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
+import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -439,6 +440,13 @@ function useLoadClan(api: GameApi, check: (result: ApiResult<unknown>) => boolea
 
 type Command = (send: (id: string) => Promise<ApiResult<unknown>>) => Promise<void>;
 
+/** Cerco (spec 057): golpe ou reparo; servidor antigo sem as rotas não recebe nada. */
+function sendSiege(api: GameApi, id: string, option: SiegeOption): Promise<ApiResult<unknown>> {
+  if (option.kind === 'strike' && api.siegeStrike) return api.siegeStrike(id, { target: option.target, layer: option.layer, edge: option.edge ?? 0 });
+  if (option.kind === 'repair' && api.siegeRepair) return api.siegeRepair(id, { target: option.target, layer: option.layer });
+  return Promise.resolve({ ok: true as const, data: undefined });
+}
+
 /** Intenções do jogador: o servidor valida cada uma (coleta no hexágono do personagem ou num vizinho, spec 008 FR-012). */
 function actionCommands(api: GameApi, command: Command, position: Axial) {
   return {
@@ -447,6 +455,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
     chestDeposit: (at: Axial, stack: ChestStack) => command((id) => (api.chestDeposit ? api.chestDeposit(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     chestWithdraw: (at: Axial, stack: ChestStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
+    siege: (option: SiegeOption) => command((id) => sendSiege(api, id, option)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),

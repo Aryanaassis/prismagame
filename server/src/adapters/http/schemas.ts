@@ -138,6 +138,21 @@ export const attackTowerBody = {
   properties: { target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } },
 } as const;
 
+/** Cerco (spec 057 FR-003, FR-004): a camada e, no golpe, a face (0..5) do hexágono alvo. */
+const SIEGE_TARGET = { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } } as const;
+export const siegeStrikeBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['target', 'layer', 'edge'],
+  properties: { target: SIEGE_TARGET, layer: { type: 'string', enum: ['wall', 'gate'] }, edge: { type: 'integer', minimum: 0, maximum: 5 } },
+} as const;
+export const siegeRepairBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['target', 'layer'],
+  properties: { target: SIEGE_TARGET, layer: { type: 'string', enum: ['wall', 'gate'] } },
+} as const;
+
 /** Fundar cidade (spec 032 FR-004). */
 export const foundCityBody = {
   type: 'object',

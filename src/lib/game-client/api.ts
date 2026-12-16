@@ -104,6 +104,9 @@ export interface GameApi {
   chest?(id: string, at: Axial): Promise<ApiResult<ChestContents>>;
   chestDeposit?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
   chestWithdraw?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
+  /** Cerco (spec 057): golpear uma face e reparar uma camada; opcionais para clientes de teste antigos. */
+  siegeStrike?(id: string, body: { target: Axial; layer: 'wall' | 'gate'; edge: number }): Promise<ApiResult<{ damage: number; layerDamage: number; faceHealth: number; fell: boolean }>>;
+  siegeRepair?(id: string, body: { target: Axial; layer: 'wall' | 'gate' }): Promise<ApiResult<{ consumed: Readonly<Record<string, number>> }>>;
   assembleGrimoire?(id: string, grimoireId: string): Promise<ApiResult<{ grimoireId: string; spellIds: readonly string[] }>>;
   bindTome?(id: string, tomeId: string): Promise<ApiResult<{ tomeId: string; spellIds: readonly string[] }>>;
   awakenSupreme?(id: string): Promise<ApiResult<{ spellIds: readonly string[] }>>;
@@ -128,6 +131,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     chest: (id, at) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}`),
     chestDeposit: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/deposit`, stack),
     chestWithdraw: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/withdraw`, stack),
+    siegeStrike: (id, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/siege/strike`, body),
+    siegeRepair: (id, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/siege/repair`, body),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
     hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),

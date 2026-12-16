@@ -69,6 +69,9 @@ export interface TileModularPatch {
   readonly wallMask?: number;
   readonly gateType?: string | null;
   readonly gateMask?: number;
+  /** Dano de cerco (spec 057); a camada que fica com máscara 0 zera o dela. */
+  readonly wallDamage?: number;
+  readonly gateDamage?: number;
 }
 
 export interface GatherApplication {
@@ -373,6 +376,9 @@ export interface TileView {
   /** Portão por face (spec 052): tipo + máscara de 6 bits (1..63). */
   readonly gateType?: string | null;
   readonly gateMask?: number;
+  /** Dano de cerco (spec 057 FR-005): só quando maior que 0. */
+  readonly wallDamage?: number;
+  readonly gateDamage?: number;
   /** Só presente (true) no hexágono com Santuário (spec 029; spec 049 FR-006): a fauna não entra. */
   readonly sanctuary?: true;
 }
