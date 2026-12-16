@@ -104,3 +104,11 @@ describe('dano de cerco no Canvas (spec 057 FR-005)', () => {
     expect(damageShare('GATE_WOOD', undefined)).toBe(0);
   });
 });
+
+describe('terra com dono no Canvas (spec 030 FR-005; DEC-129)', () => {
+  it('a posse entra na assinatura da camada assada (reivindicar redesenha o mapa)', () => {
+    const owned = tile({ owner: { characterId: 'c1', clanId: null, name: 'Eu' } });
+    expect(tilesSignature([owned])).not.toBe(tilesSignature([tile()]));
+    expect(tilesSignature([owned])).not.toBe(tilesSignature([tile({ owner: { characterId: null, clanId: 'k9', name: '[X]' } })]));
+  });
+});

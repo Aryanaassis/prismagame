@@ -13,6 +13,7 @@ import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-
 import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
 import type { DungeonOption } from '@/lib/game-client/dungeon-view';
 import { siegeOptions, type SiegeOption } from '@/lib/game-client/siege-view';
+import { ownerLabel, ownershipOf, type Ownership } from '@/lib/game-client/territory-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -307,17 +308,18 @@ function SiegeCommands({ options, onSiege }: { options: readonly SiegeOption[]; 
   );
 }
 
-function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean; level: Level; onClaim(): void; onAbandon(): void }) {
-  if (!here || level !== 0) return null;
+/** Reivindicar a terra livre; abandonar a sua ou a do clã (spec 030 FR-005; o servidor confere a permissão). */
+function TerritoryCommands({ here, level, ownership, onClaim, onAbandon }: { here: boolean; level: Level; ownership: Ownership | null; onClaim(): void; onAbandon(): void }) {
+  if (!here || level !== 0 || ownership === 'OTHER') return null;
   return (
     <Group title="Território">
-      <Command action={{ label: 'Reivindicar terra (200 moedas)', target: 'Reivindicar terra (200 moedas)', enabled: true }} icon={Flag} onRun={onClaim} />
-      <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} />
+      {ownership === null ? <Command action={{ label: 'Reivindicar terra (200 moedas)', target: 'Reivindicar terra (200 moedas)', enabled: true }} icon={Flag} onRun={onClaim} /> : null}
+      {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
     </Group>
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], onSiege = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -354,13 +356,17 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   chest?: ChestActions | null;
   /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
   viewTiles?: readonly Tile[];
+  /** O clã de quem joga, para saber de quem é a terra (DEC-129). */
+  viewerClanId?: string | null;
   onSiege?(option: SiegeOption): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
   const prospect = prospectOption(tile, character, catalog);
   const terraform = terraformOption(tile, character, catalog);
-  const siege = siegeOptions(tile, character, catalog, viewTiles);
+  const siege = siegeOptions(tile, character, catalog, viewTiles, viewerClanId);
+  const viewer = { characterId: character.id, clanId: viewerClanId };
+  const owner = ownerLabel(tile, viewer);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
@@ -376,6 +382,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
           ({tile.coord.q}, {tile.coord.r}){here ? ' · você está aqui' : ''}
         </span>
       </div>
+      {owner ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{owner}</p> : null}
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
@@ -391,7 +398,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
-      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} onClaim={onClaim} onAbandon={onAbandon} /> : null}
+      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );
 }

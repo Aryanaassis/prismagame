@@ -234,13 +234,17 @@ export class PgGameQueries implements GameQueries {
     return readOnly(this.db, async (tx) => {
       // Caixa delimitadora (usa a PK) + distância hexagonal exata.
       const { rows } = await tx.query<TileRow>(
-        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage, sanctuary FROM hex_tiles
+        `SELECT q_coord, r_coord, terrain_type, object_id, resources, regrows_at, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, wall_damage, gate_damage, sanctuary,
+         owner_character_id, owner_clan_id,
+         CASE WHEN owner_clan_id IS NOT NULL THEN '[' || (SELECT tag FROM clans WHERE id = owner_clan_id) || ']'
+              WHEN owner_character_id IS NOT NULL THEN (SELECT char_name FROM characters WHERE id = owner_character_id) END AS owner_name
+          FROM hex_tiles
           WHERE level = $4 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
             AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
             AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int
           ORDER BY q_coord, r_coord`,
         [center.q, center.r, radius, level],
-        'tiles_in_radius_v3',
+        'tiles_in_radius_v5',
       );
       return withAtlas(rows.map(toTileView), this.atlas, center, radius, level);
     });
@@ -248,11 +252,12 @@ export class PgGameQueries implements GameQueries {
 
   viewportSnapshot(characterId: string, radius: number): Promise<ViewportSnapshot | null> {
     return readOnly(this.db, async (tx) => {
-      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v3');
+      const { rows } = await tx.query<ViewportSnapshotRow>(VIEWPORT_SNAPSHOT_SQL, [characterId, radius], 'viewport_snap_v5');
       const row = rows[0];
       if (!row) return null;
       return {
         playerId: row.player_id,
+        viewerClanId: row.viewer_clan,
         position: { q: row.q_coord, r: row.r_coord },
         level: row.level as Level,
         tiles: withAtlas(row.tiles.map(toTileView), this.atlas, { q: row.q_coord, r: row.r_coord }, radius, row.level as Level),
@@ -275,6 +280,9 @@ interface TileRow {
   wall_mask: number;
   wall_damage?: number;
   gate_damage?: number;
+  owner_character_id?: string | null;
+  owner_clan_id?: string | null;
+  owner_name?: string | null;
   gate_type: string | null;
   gate_mask: number;
   sanctuary: boolean;
@@ -293,6 +301,7 @@ interface CharSnapRow {
 
 interface ViewportSnapshotRow {
   player_id: string;
+  viewer_clan: string | null;
   q_coord: number;
   r_coord: number;
   level: number;
@@ -311,6 +320,7 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.gate_mask ? { gateType: r.gate_type, gateMask: Number(r.gate_mask) } : {}),
   ...(r.wall_damage ? { wallDamage: Number(r.wall_damage) } : {}),
   ...(r.gate_damage ? { gateDamage: Number(r.gate_damage) } : {}),
+  ...(r.owner_character_id || r.owner_clan_id ? { owner: { characterId: r.owner_character_id ?? null, clanId: r.owner_clan_id ?? null, name: r.owner_name ?? '' } } : {}),
   ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
 
@@ -352,7 +362,10 @@ viewer AS (
   SELECT clan_id FROM clan_members WHERE character_id = $1
 ),
 t AS (
-  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask, h.gate_type, h.gate_mask, h.wall_damage, h.gate_damage, h.sanctuary
+  SELECT h.q_coord, h.r_coord, h.terrain_type, h.object_id, h.resources, h.regrows_at, h.floor_type, h.floor_mask, h.wall_type, h.wall_mask, h.gate_type, h.gate_mask, h.wall_damage, h.gate_damage, h.sanctuary,
+         h.owner_character_id, h.owner_clan_id,
+         CASE WHEN h.owner_clan_id IS NOT NULL THEN '[' || (SELECT tag FROM clans WHERE id = h.owner_clan_id) || ']'
+              WHEN h.owner_character_id IS NOT NULL THEN (SELECT char_name FROM characters WHERE id = h.owner_character_id) END AS owner_name
     FROM me JOIN hex_tiles h ON h.level = me.level
    WHERE h.q_coord BETWEEN me.q_coord - $2::int AND me.q_coord + $2::int
      AND h.r_coord BETWEEN me.r_coord - $2::int AND me.r_coord + $2::int
@@ -381,7 +394,7 @@ c AS (
         OR (r.clan_b = (SELECT clan_id FROM viewer) AND r.clan_a = m.clan_id))
    ORDER BY ch.char_name
 )
-SELECT me.player_id, me.q_coord, me.r_coord, me.level,
+SELECT me.player_id, me.q_coord, me.r_coord, me.level, (SELECT clan_id FROM viewer) AS viewer_clan,
        COALESCE((SELECT json_agg(t) FROM t), '[]'::json) AS tiles,
        COALESCE((SELECT json_agg(c) FROM c), '[]'::json) AS chars
   FROM me`;

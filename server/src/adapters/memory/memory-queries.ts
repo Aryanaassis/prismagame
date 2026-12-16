@@ -1,5 +1,6 @@
 /** GameQueries sobre o estado em memória (lê o estado confirmado; nunca a cópia de uma transação). */
-import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView, ViewportSnapshot } from '../../application/ports';
+import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileOwnerView, TileView, ViewportSnapshot } from '../../application/ports';
+import type { TileOwner } from '../../domain/territory';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
@@ -9,6 +10,13 @@ import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, V
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './memory-clans';
 
 /** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
+/** O dono da terra para a vista (DEC-129): o nome do personagem ou a tag do clã. */
+function ownerView(state: MemoryState, owner: TileOwner | undefined): { owner?: TileOwnerView } {
+  if (!owner || (!owner.characterId && !owner.clanId)) return {};
+  const name = owner.clanId ? `[${state.clans[owner.clanId]?.tag ?? ''}]` : state.characters[owner.characterId!]?.name ?? '';
+  return { owner: { characterId: owner.characterId ?? null, clanId: owner.clanId ?? null, name } };
+}
+
 function inventoryViews(inventory: Readonly<Record<string, number>>): Pick<CharacterView, 'inventory' | 'stacks'> {
   const stacks = inventoryStacks(inventory);
   const totals: Record<string, number> = {};
@@ -153,6 +161,7 @@ export class MemoryGameQueries implements GameQueries {
           ...(t.gateMask ? { gateType: t.gateType ?? null, gateMask: t.gateMask } : {}),
           ...(t.wallDamage ? { wallDamage: t.wallDamage } : {}),
           ...(t.gateDamage ? { gateDamage: t.gateDamage } : {}),
+          ...ownerView(state, t.owner),
           ...(t.sanctuary ? { sanctuary: true as const } : {}),
         };
       });
@@ -165,6 +174,7 @@ export class MemoryGameQueries implements GameQueries {
       this.tilesInRadius(ch.position, radius, ch.level),
       this.charactersInRadius(characterId, ch.position, radius, ch.level),
     ]);
-    return { playerId: ch.playerId, position: ch.position, level: ch.level, tiles, characters };
+    const viewerClanId = this.read().clanMembers[characterId]?.clanId ?? null;
+    return { playerId: ch.playerId, viewerClanId, position: ch.position, level: ch.level, tiles, characters };
   }
 }

@@ -61,14 +61,14 @@ export async function viewport(
   queries: GameQueries,
   input: { playerId: string; characterId: string; radius?: number },
   extra?: ViewportPortals,
-): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; characters: VisibleCharacter[]; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; radius: number; tiles: TileView[]; characters: VisibleCharacter[]; viewerClanId: string | null; portals?: Portal[] } | Denied | { ok: false; reason: 'INVALID_RADIUS' }> {
   const radius = input.radius ?? VIEWPORT_DEFAULT_RADIUS;
   if (!Number.isInteger(radius) || radius < 0 || radius > VIEWPORT_MAX_RADIUS) return { ok: false, reason: 'INVALID_RADIUS' };
   const base = await loadViewportBase(queries, input.playerId, input.characterId, radius);
   if (!base.ok) return base;
-  if (!extra) return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters };
+  if (!extra) return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters, viewerClanId: base.viewerClanId };
   const portals = base.level === 0 ? await portalsNear(queries, extra.portals, base.center, radius, extra.now()) : [];
-  return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters, portals };
+  return { ok: true, center: base.center, level: base.level, radius, tiles: base.tiles, characters: base.characters, viewerClanId: base.viewerClanId, portals };
 }
 
 async function loadViewportBase(
@@ -76,17 +76,17 @@ async function loadViewportBase(
   playerId: string,
   characterId: string,
   radius: number,
-): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; tiles: TileView[]; characters: VisibleCharacter[] } | Denied> {
+): Promise<{ ok: true; center: CharacterView['position']; level: CharacterView['level']; tiles: TileView[]; characters: VisibleCharacter[]; viewerClanId: string | null } | Denied> {
   if (queries.viewportSnapshot) {
     const snap = await queries.viewportSnapshot(characterId, radius);
     if (!snap || snap.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
-    return { ok: true, center: snap.position, level: snap.level, tiles: snap.tiles, characters: snap.characters };
+    return { ok: true, center: snap.position, level: snap.level, tiles: snap.tiles, characters: snap.characters, viewerClanId: snap.viewerClanId };
   }
   const seen = await ownedCharacter(queries, playerId, characterId);
   if (!seen.ok) return seen;
   const { position: center, level } = seen.character;
-  const [tiles, characters] = await Promise.all([queries.tilesInRadius(center, radius, level), queries.charactersInRadius(characterId, center, radius, level)]);
-  return { ok: true, center, level, tiles, characters };
+  const [tiles, characters, screen] = await Promise.all([queries.tilesInRadius(center, radius, level), queries.charactersInRadius(characterId, center, radius, level), queries.clanScreen(characterId)]);
+  return { ok: true, center, level, tiles, characters, viewerClanId: screen.clan?.id ?? null };
 }
 
 /**

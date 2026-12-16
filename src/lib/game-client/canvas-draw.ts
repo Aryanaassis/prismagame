@@ -50,6 +50,7 @@ export function tilesSignature(tiles: readonly Tile[]): string {
     if (t.wallMask) h = (h + Math.imul(idHash(t.wallType), 5)) | 0;
     if (t.gateMask) h = (h + t.gateMask * 97 + Math.imul(idHash(t.gateType), 11)) | 0;
     if (t.wallDamage || t.gateDamage) h = (h + (t.wallDamage ?? 0) * 7919 + (t.gateDamage ?? 0) * 104_729) | 0;
+    if (t.owner) h = (h + Math.imul(idHash(t.owner.clanId ?? t.owner.characterId), 13) + 1) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
@@ -142,6 +143,17 @@ function drawEdgeGates(ctx: Ctx, c: Point, size: number, mask: number) {
   ctx.restore();
 }
 
+/** Terra com dono (spec 030 FR-005; DEC-129): borda tracejada por dentro do hexágono. */
+function drawOwnedBorder(ctx: Ctx, c: Point, size: number) {
+  ctx.save();
+  hexPath(ctx, c.x, c.y, size * 0.86);
+  ctx.setLineDash([size * 0.12, size * 0.1]);
+  ctx.strokeStyle = 'rgba(245, 212, 138, 0.55)';
+  ctx.lineWidth = Math.max(1, size * 0.05);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Parte danificada da camada (spec 057): 0 inteira, 1 a ponto de cair. */
 export function damageShare(material: string | null | undefined, damage: number | undefined): number {
   return Math.min(1, (damage ?? 0) / faceHealthOf(material));
@@ -201,6 +213,7 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   if (tile.floorType && tile.floorMask) {
     drawPartialFloor(ctx, c, size, tile.floorType, tile.floorMask);
   }
+  if (tile.owner) drawOwnedBorder(ctx, c, size);
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
   if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
   if (tile.gateMask) drawEdgeGates(ctx, c, size, tile.gateMask);

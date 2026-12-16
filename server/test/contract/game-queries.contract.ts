@@ -223,6 +223,26 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(view?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toMatchObject({ wallDamage: 120 });
     });
 
+    it('viewport: o dono da terra aparece com o nome (personagem) ou a tag (clã), e o clã de quem olha (spec 030 FR-005; DEC-129)', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000741';
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Guardiões', nameKey: 'guardiões', nameSkeleton: 'guardiões', tag: 'GRD', founderId: C1, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.putMember(K1, { characterId: C1, rankId: 0, joinedAt: 1_000 });
+        await s.setTileOwner({ q: 1, r: 0 }, { characterId: null, clanId: K1 }, 1000, 1);
+        await s.setTileOwner({ q: 0, r: -1 }, { characterId: C2, clanId: null }, 1000, 1);
+      });
+      const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      const at = (q: number, r: number) => tiles.find((t) => t.coord.q === q && t.coord.r === r);
+      expect(at(1, 0)?.owner).toEqual({ characterId: null, clanId: K1, name: '[GRD]' });
+      expect(at(0, -1)?.owner).toEqual({ characterId: C2, clanId: null, name: expect.any(String) });
+      expect(at(0, 0)).not.toHaveProperty('owner');
+      const view = await queries.viewportSnapshot!(C1, 1);
+      expect(view?.viewerClanId).toBe(K1);
+      expect(view?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)?.owner).toEqual({ characterId: null, clanId: K1, name: '[GRD]' });
+      expect((await queries.viewportSnapshot!(C2, 1))?.viewerClanId).toBeNull();
+    });
+
     it('tela de Clã (spec 021 FR-004): o clã com membros por rank e nome, e convites; sem clã, os convites recebidos', async () => {
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';

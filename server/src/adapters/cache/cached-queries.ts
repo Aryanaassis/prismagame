@@ -44,10 +44,11 @@ export class CachedGameQueries implements GameQueries {
     if (this.inner.viewportSnapshot) return this.inner.viewportSnapshot(characterId, radius);
     const ch = await this.inner.getCharacter(characterId);
     if (!ch) return null;
-    const [tiles, characters] = await Promise.all([
+    const [tiles, characters, screen] = await Promise.all([
       this.inner.tilesInRadius(ch.position, radius, ch.level),
       this.inner.charactersInRadius(characterId, ch.position, radius, ch.level),
+      this.inner.clanScreen(characterId),
     ]);
-    return { playerId: ch.playerId, position: ch.position, level: ch.level, tiles, characters };
+    return { playerId: ch.playerId, viewerClanId: screen.clan?.id ?? null, position: ch.position, level: ch.level, tiles, characters };
   }
 }

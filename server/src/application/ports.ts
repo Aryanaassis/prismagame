@@ -388,6 +388,8 @@ export interface TileView {
   /** Dano de cerco (spec 057 FR-005): só quando maior que 0. */
   readonly wallDamage?: number;
   readonly gateDamage?: number;
+  /** Dono da terra (spec 030 FR-005; DEC-129): o nome é o do personagem ou a tag do clã entre colchetes. */
+  readonly owner?: TileOwnerView;
   /** Só presente (true) no hexágono com Santuário (spec 029; spec 049 FR-006): a fauna não entra. */
   readonly sanctuary?: true;
 }
@@ -444,8 +446,16 @@ export interface CatalogBiome {
 }
 
 /** Leitura unificada do viewport numa única ida ao banco (spec 037 FR-002). */
+export interface TileOwnerView {
+  readonly characterId: string | null;
+  readonly clanId: string | null;
+  readonly name: string;
+}
+
 export interface ViewportSnapshot {
   readonly playerId: string;
+  /** O clã de quem olha, para o cliente saber se a terra é do clã dele (DEC-129). */
+  readonly viewerClanId: string | null;
   readonly position: Axial;
   readonly level: Level;
   readonly tiles: TileView[];

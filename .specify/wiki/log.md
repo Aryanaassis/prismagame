@@ -758,3 +758,9 @@
 - Correção: a magia virou sub-armazém da transação do jogo (`store.magic`), nos dois adaptadores; o que a transação que falha escreveu some com ela (contrato na memória e no PGlite). A exclusão de conta apaga o perfil mágico também na memória.
 - Prova ao vivo: o grimório montado aparece em `character_grimoires` e os feitiços em `character_spells`, com os fragmentos gastos na mesma transação.
 - Evidência: servidor 1.260 testes verdes; `tsc` 0; Gauntlet PASS.
+
+## 2026-12-16 — Dono da terra visível (spec 030 FR-005; DEC-129)
+
+- Incoerência: a spec 030 pedia o dono no menu do hexágono, mas o viewport não trazia dono. O menu oferecia **Reivindicar** e **Abandonar** sempre, o mapa não mostrava posse e o cerco oferecia golpear a própria parede.
+- Correção: o hexágono com dono traz `owner` (ids e nome ou `[TAG]`) nos dois adaptadores, e o viewport traz o clã de quem olha. O menu diz "Sua terra", "Terra do seu clã [TAG]" ou "Terra de X"; reivindicar só na terra livre, abandonar só na sua ou do clã; golpear só a terra de outros, reparar só a sua ou do clã. O mapa desenha uma borda tracejada na terra com dono.
+- Medido: viewport raio 12, de ponta a ponta, 29,4 → 29,0 ms (mediana). Ao vivo, o forte da prova de cerco aparece como do clã para o Defensor e de outro para o Sitiante.

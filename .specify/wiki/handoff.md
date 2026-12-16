@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: magia na transação do jogo (DEC-128);
+  - o commit deste handoff: dono da terra visível (DEC-129);
+  - `c63f6ec`: magia na transação do jogo (DEC-128);
   - `0420720`: relógio do mundo, exclusão de conta igual nos adaptadores, mercado P2P sem vendedor fantasma e arredondamento de moeda (spec 058, DEC-127);
   - `83ebb13`: cerco (spec 057, DEC-126);
   - `4e87102`: "Entrar no Mundo" leva ao /play e o objeto sob o personagem aparece no mapa; `460026e`: zoom planetário pelo atlas e barra de ação sem releitura antiga;
@@ -365,7 +366,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-129**.
+  - A próxima decisão é a **DEC-130**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

@@ -175,6 +175,8 @@ export interface Tile {
   /** Dano de cerco da parede e do portão (spec 057); ausente, 0. */
   readonly wallDamage?: number;
   readonly gateDamage?: number;
+  /** Dono da terra (spec 030 FR-005; DEC-129): nome do personagem ou `[TAG]` do clã. */
+  readonly owner?: { readonly characterId: string | null; readonly clanId: string | null; readonly name: string };
 }
 
 export interface Viewport {
@@ -183,6 +185,8 @@ export interface Viewport {
   readonly level?: Level;
   readonly radius: number;
   readonly tiles: readonly Tile[];
+  /** O clã de quem olha (DEC-129); ausente em servidores anteriores. */
+  readonly viewerClanId?: string | null;
   /** Portais vagantes no raio (spec 014 FR-005). Ausente em servidores anteriores ou sem portais no conteúdo. */
   readonly portals?: readonly Portal[];
   /** Outros personagens visíveis no raio com tag de clã e relação diplomática (spec 022 FR-006). */

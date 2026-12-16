@@ -3,6 +3,7 @@
  * reparar o que está danificado. O servidor decide guerra, chave e material; aqui só o que dá para ver.
  */
 import type { Axial, Catalog, CharacterState, Tile } from './protocol';
+import { ownershipOf } from './territory-view';
 
 export type SiegeLayer = 'wall' | 'gate';
 
@@ -53,31 +54,33 @@ function toolTags(character: CharacterState, catalog: Catalog): Set<string> {
 
 const same = (a: Axial, b: Axial) => a.q === b.q && a.r === b.r;
 
-/** As faces que separam o hexágono `from` do vizinho `to` e que existem nele. */
-function strikesOn(from: Tile, to: Axial, own: boolean): SiegeOption[] {
+/** As faces que separam o hexágono `from` do vizinho `to` e que existem nele; só em terra de outros (a guerra é contra o dono). */
+function strikesOn(from: Tile, to: Axial, own: boolean, viewer: { characterId: string; clanId: string | null }): SiegeOption[] {
   const edge = edgeToward(from.coord, to);
-  if (edge < 0) return [];
+  if (edge < 0 || ownershipOf(from, viewer) !== 'OTHER') return [];
   return (['wall', 'gate'] as const).flatMap((layer) => {
     const l = layerOf(from, layer);
     if ((l.mask & (1 << edge)) === 0) return [];
-    const name = own ? `a sua ${NAMES[layer]}` : NAMES[layer];
+    const name = own ? `${NAMES[layer]} daqui` : NAMES[layer];
     return [{ kind: 'strike' as const, label: `Golpear ${name} (${layerHealthText(l.type, l.damage)})`, target: from.coord, layer, edge }];
   });
 }
 
 /** Opções de cerco para o hexágono selecionado; `tiles` é o viewport, para achar o hexágono do próprio personagem. */
-export function siegeOptions(tile: Tile, character: CharacterState, catalog: Catalog, tiles: readonly Tile[]): SiegeOption[] {
+export function siegeOptions(tile: Tile, character: CharacterState, catalog: Catalog, tiles: readonly Tile[], viewerClanId: string | null = null): SiegeOption[] {
   const tags = toolTags(character, catalog);
+  const viewer = { characterId: character.id, clanId: viewerClanId };
   const at = character.position;
   const near = Math.abs(tile.coord.q - at.q) + Math.abs(tile.coord.r - at.r) + Math.abs(tile.coord.q + tile.coord.r - at.q - at.r) <= 2;
   if (!near) return [];
   const strikes: SiegeOption[] = [];
   if (!same(tile.coord, at) && [...tags].some((t) => SIEGE_TOOLS.has(t))) {
-    strikes.push(...strikesOn(tile, at, false));
+    strikes.push(...strikesOn(tile, at, false, viewer));
     const mine = tiles.find((t) => same(t.coord, at));
-    if (mine) strikes.push(...strikesOn(mine, tile.coord, true));
+    if (mine) strikes.push(...strikesOn(mine, tile.coord, true, viewer));
   }
-  const repairs: SiegeOption[] = !tags.has('hammer') ? [] : (['wall', 'gate'] as const).flatMap((layer) => {
+  const ours = ['MINE', 'CLAN'].includes(ownershipOf(tile, viewer) ?? '');
+  const repairs: SiegeOption[] = !tags.has('hammer') || !ours ? [] : (['wall', 'gate'] as const).flatMap((layer) => {
     const l = layerOf(tile, layer);
     if (l.mask === 0 || !l.damage) return [];
     return [{ kind: 'repair' as const, label: `Reparar ${NAMES[layer]} (${layerHealthText(l.type, l.damage)})`, target: tile.coord, layer }];

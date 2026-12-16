@@ -162,6 +162,7 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onClaim={() => run(() => session.claimHex(false))}
       onAbandon={() => run(() => session.abandonHex())}
       viewTiles={session.viewport?.tiles ?? []}
+      viewerClanId={session.viewport?.viewerClanId ?? null}
       onSiege={(option) => run(() => session.siege(option))}
       chest={chestInReach(current, character) ? {
         load: () => session.loadChest(current.coord),

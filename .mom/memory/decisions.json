@@ -904,6 +904,13 @@
       "title": "Magia na transacao do jogo (spec 046)",
       "choice": "O perfil magico (grimorios, tomos, feiticos, maestria e drenos) passa a ser um sub-armazem da transacao do jogo (store.magic), como o bau e as cidades, nos dois adaptadores. Sai o armazem de magia solto: o runtime caia num armazem em memoria quando nao recebia um (cluster.ts e o servidor de medicao), e o feitico aprendido sumia ao reiniciar e nao era visto pelos outros processos; em producao, o armazem PostgreSQL gravava em transacoes proprias, fora da transacao que gasta os fragmentos. A exclusao de conta apaga o perfil magico tambem na memoria. Os feiticos de um desbloqueio sao gravados num comando so.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias). Prova ao vivo: montar um grimorio gastava os 3 fragmentos e nao gravava nada no banco. Regra central do Codice (IMM-002, resolucao atomica)."
+    },
+    {
+      "id": "DEC-129",
+      "date": "2026-12-16",
+      "title": "Dono da terra visivel no viewport (spec 030 FR-005)",
+      "choice": "Cada hexagono com dono traz owner {characterId, clanId, name} no viewport (name = nome do personagem ou [TAG] do cla), e o viewport traz viewerClanId. O cliente mostra no menu Sua terra, Terra do seu cla [TAG] ou Terra de X; oferece Reivindicar so na terra livre e Abandonar so na propria ou do cla; o cerco so oferece golpear terra de outros e reparar a propria ou do cla; o mapa desenha borda tracejada na terra com dono. Medido: viewport raio 12 de ponta a ponta 29,4 ms antes, 29,0 ms depois (os nomes sao subconsultas so nos hexagonos com dono).",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a spec 030 FR-005 pedia o dono no menu, mas o viewport nao trazia dono; o menu oferecia reivindicar e abandonar sempre, e o cerco oferecia golpear a propria parede."
     }
   ]
 }
