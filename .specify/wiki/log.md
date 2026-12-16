@@ -770,3 +770,10 @@
 - Incoerência: a torre era erguida pelo painel de guerra, mas não aparecia no mapa e o cliente não tinha como atacá-la. Como a guerra se vence por pontos de torre destruída, nenhuma guerra podia ser vencida jogando.
 - Correção: o viewport traz a torre (clã e vida) nos dois adaptadores; o mapa desenha a torre com barra de vida; o menu do hexágono mostra a vida e oferece **Atacar Torre de Controle** contra a de outro clã, ao alcance.
 - Prova ao vivo: o Defensor ergueu a torre no forte (500/500); em guerra (início adiantado só desta guerra de teste), o Sitiante a atacou e o viewport passou a mostrar 480/500.
+
+## 2026-12-16 — Mercado regional de verdade (spec 023 FR-004; DEC-131)
+
+- Incoerência: a cotação regional das commodities (distância até a origem e imposto de importação, DEC-89) era calculada numa consulta que o cliente nunca chamava, e a troca cobrava o preço fixo do conteúdo. O mercado regional só existia no papel.
+- Correção: `regionalEconomy` aplica a cotação aos preços das commodities de cada mercador ao subir o servidor; a troca, o catálogo do cliente e a consulta usam o mesmo número. O cliente marca a commodity importada na compra e calcula a taxa com a mesma tolerância de arredondamento do servidor.
+- Efeito no conteúdo atual: a Serra paga 28 (era 24) pela madeira nobre e 20 (era 18) pelo sal marinho; os outros preços já coincidiam. Conferido ao vivo no catálogo.
+- Nota: a máquina ficou suspensa ~1 h 45 min durante a suíte (atraso do laço de eventos de 6.313.601 ms no log do servidor); a suíte foi rodada de novo: 1.266 verdes.

@@ -87,6 +87,8 @@ export interface CatalogMerchant {
   readonly at: Axial;
   readonly buys: readonly { readonly itemId: string; readonly price: number }[];
   readonly sells: readonly { readonly itemId: string; readonly price: number; readonly stock: number }[];
+  /** Biomas da província do mercado: a commodity deles é local (spec 023). */
+  readonly localBiomes?: readonly string[];
 }
 
 export type TradeSide = 'sell' | 'buy';
@@ -362,7 +364,14 @@ export interface Catalog {
   /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
   readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
   /** Moeda e mercadores (spec 020): a taxa sobre toda transação, a duração, o período do estoque e os mercadores. */
-  readonly economy?: { readonly feeRate: number; readonly tradeMs: number; readonly restockMs: number; readonly merchants: readonly CatalogMerchant[] };
+  readonly economy?: {
+    readonly feeRate: number;
+    readonly tradeMs: number;
+    readonly restockMs: number;
+    readonly merchants: readonly CatalogMerchant[];
+    /** Commodities regionais (spec 023): os preços dos mercadores já são a cotação regional (DEC-131). */
+    readonly commodities?: readonly { readonly id: string; readonly originBiomes: readonly string[] }[];
+  };
   /** Terraformação (spec 017): transições do chão, com o custo de cada passo. */
   readonly terraforming?: readonly {
     readonly id: string;

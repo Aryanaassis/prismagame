@@ -918,6 +918,13 @@
       "title": "Torre de Controle visivel e atacavel no cliente (spec 031)",
       "choice": "O hexagono do viewport traz a Torre de Controle (cla e vida), nos dois adaptadores. O mapa desenha a torre com bandeira e barra de vida; o menu mostra a vida e oferece Atacar Torre de Controle contra a torre de outro cla a ate 1 hexagono (o servidor confere a guerra ativa).",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a torre podia ser erguida pelo painel de guerra, mas nao aparecia no mapa e o cliente nao tinha como ataca-la; como a guerra se vence por pontos de torre destruida, nenhuma guerra podia ser vencida jogando."
+    },
+    {
+      "id": "DEC-131",
+      "date": "2026-12-16",
+      "title": "Mercado regional de verdade: a troca cobra a cotacao (spec 023 FR-004)",
+      "choice": "Os precos das commodities que cada mercador compra e vende sao a cotacao regional dele (escassez pela distancia ate a origem e imposto de importacao), calculada uma vez ao subir o servidor (regionalEconomy) e usada pela troca, pelo catalogo do cliente e pela consulta de cotacoes. O volume entra como 0 (sem memoria de vendas). O cliente marca a commodity importada na compra e calcula a taxa com a mesma tolerancia de arredondamento do servidor. No conteudo atual mudam dois precos: a Serra paga 28 (era 24) pela madeira nobre e 20 (era 18) pelo sal marinho.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a cotacao regional da spec 023 era calculada numa consulta que o jogo nunca mostrava, e a troca usava o preco fixo do conteudo; o mercado regional (DEC-89) so existia no papel."
     }
   ]
 }

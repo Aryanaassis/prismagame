@@ -25,9 +25,16 @@ export interface MerchantOption {
   readonly blocked: string | null;
 }
 
-/** A mesma regra do servidor: arredondada para cima, no mínimo 1 moeda. */
+/** A mesma regra do servidor: arredondada para cima, no mínimo 1 moeda, sem o erro do ponto flutuante (DEC-127). */
 export function tradeFee(gross: number, rate: number): number {
-  return Math.max(1, Math.ceil(gross * rate));
+  return Math.max(1, Math.ceil(gross * rate - 1e-9));
+}
+
+/** A commodity vem de outra província: o preço já traz a escassez e o imposto de importação (spec 023 FR-004). */
+export function isImported(itemId: string, merchant: CatalogMerchant, catalog: Catalog): boolean {
+  const def = catalog.economy?.commodities?.find((c) => c.id === itemId);
+  if (!def) return false;
+  return !def.originBiomes.some((b) => (merchant.localBiomes ?? []).includes(b));
 }
 
 /** As tendas no mapa: só na superfície (spec 020). */
@@ -68,7 +75,8 @@ export function merchantOption(coord: Axial, character: CharacterState, catalog:
     const cost = offer.price + tradeFee(offer.price, economy.feeRate);
     const request = { merchantId: merchant.id, side: 'buy' as const, itemId: offer.itemId, quantity: 1 };
     const poor = coins < cost;
-    const base = { key: `buy:${offer.itemId}`, label: `Comprar ${name(offer.itemId)}`, net: `−${cost}`, request };
+    const origin = isImported(offer.itemId, merchant, catalog) ? ' (importado)' : '';
+    const base = { key: `buy:${offer.itemId}`, label: `Comprar ${name(offer.itemId)}${origin}`, net: `−${cost}`, request };
     lines.push(poor && blocked === null ? { ...base, enabled: false, hint: ERROR_MESSAGES.NOT_ENOUGH_COINS ?? '' } : { ...base, enabled: blocked === null });
   }
   const missing = merchant.buys.filter((b) => (character.inventory[b.itemId] ?? 0) === 0);

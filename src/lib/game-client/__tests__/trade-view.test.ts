@@ -69,3 +69,21 @@ describe('mercador (spec 020 FR-005)', () => {
     expect(merchantMarks(null, 0)).toEqual([]);
   });
 });
+
+describe('mercado regional no cliente (spec 023 FR-004; DEC-131)', () => {
+  const SERRA = { id: 'serra', name: 'Mercador da Serra', at: { q: 1, r: 0 }, localBiomes: ['MOUNTAINS'], buys: [], sells: [{ itemId: 'iron-ore', price: 30, stock: 5 }, { itemId: 'sea-salt', price: 25, stock: 5 }, { itemId: 'stone-axe', price: 60, stock: 3 }] };
+  const catalog = {
+    ...CATALOG,
+    items: [...CATALOG.items, { id: 'iron-ore', name: 'Minério de Ferro' }, { id: 'sea-salt', name: 'Sal Marinho' }],
+    economy: { ...CATALOG.economy!, merchants: [SERRA], commodities: [{ id: 'iron-ore', originBiomes: ['MOUNTAINS'] }, { id: 'sea-salt', originBiomes: ['BEACH'] }] },
+  } as unknown as Catalog;
+
+  it('a commodity de outra província aparece como importada; a local e o que não é commodity, não', () => {
+    const labels = merchantOption(AT, { ...HERO, coins: 1000 } as CharacterState, catalog)!.lines.map((l) => l.label);
+    expect(labels).toEqual(['Comprar Minério de Ferro', 'Comprar Sal Marinho (importado)', 'Comprar Machado de Pedra']);
+  });
+
+  it('a taxa não cobra a mais pelo ponto flutuante', () => {
+    for (let g = 1; g <= 2000; g++) expect(tradeFee(g, 0.05)).toBe(Math.max(1, Math.ceil((g * 5) / 100)));
+  });
+});

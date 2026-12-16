@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: Torre de Controle visível e atacável (DEC-130);
+  - o commit deste handoff: mercado regional de verdade (DEC-131);
+  - `0cabde0`: Torre de Controle visível e atacável (DEC-130);
   - `a56fcfe`: dono da terra visível (DEC-129);
   - `c63f6ec`: magia na transação do jogo (DEC-128);
   - `0420720`: relógio do mundo, exclusão de conta igual nos adaptadores, mercado P2P sem vendedor fantasma e arredondamento de moeda (spec 058, DEC-127);
@@ -367,7 +368,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-131**.
+  - A próxima decisão é a **DEC-132**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

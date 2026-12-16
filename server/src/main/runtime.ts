@@ -25,6 +25,7 @@ import { reconcileJobs } from '../application/reconcile-jobs';
 import { regrowObjects } from '../application/regrow-objects';
 import { closeExpiredDungeons } from '../application/dungeon';
 import { runWorldClock } from '../application/world-clock';
+import { regionalEconomy } from '../domain/commodities';
 import { chargeClanUpkeep } from '../application/clan-treasury';
 import { objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
@@ -103,7 +104,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     blockingObjects: new Set(deps.content.objects.filter((o) => o.blocks).map((o) => o.id)),
     rng,
   });
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(deps.content.economy ? { economy: deps.content.economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
+  // os preços das commodities são a cotação regional de cada mercador (spec 023 FR-004; DEC-131)
+  const economy = deps.content.economy ? regionalEconomy(deps.content.economy) : undefined;
+  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 
@@ -127,7 +130,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}),
     ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}),
     ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}),
-    ...(deps.content.economy ? { economy: deps.content.economy } : {}),
+    ...(economy ? { economy } : {}),
     ...(transports.size > 0 ? { transports } : {}),
     fauna,
     isPlayerOnline: (playerId) => isConnected(playerId),

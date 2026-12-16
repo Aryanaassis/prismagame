@@ -4,6 +4,7 @@
  * O preço de um mercado local depende da distância até a fonte mais próxima, do volume recente e do imposto de importação.
  */
 import { ceilMoney, floorMoney } from './money';
+import type { EconomyRules } from './trade';
 import { type Axial, hexDistance } from './hex';
 
 export type CommodityCategory = 'WEAPONS' | 'ARMOR' | 'TOOLS' | 'POTIONS' | 'FOOD';
@@ -116,4 +117,28 @@ export function commodityErrors(commodities: readonly CommodityDef[], items: Rea
     if (!(c.rarity > 0 && c.rarity <= 1)) errors.push(`commodity ${c.id}: rarity fora de (0, 1]`);
   }
   return errors;
+}
+
+/**
+ * O mercado regional de verdade (spec 023 FR-004; DEC-131): o preço que cada mercador cobra e paga por uma commodity é
+ * a cotação dele (escassez pela distância até a origem e imposto de importação). Antes, a troca usava o preço fixo do
+ * conteúdo e a cotação só aparecia numa consulta que o jogo não mostrava. O volume entra como 0 (sem memória de
+ * vendas), então a cotação é determinística e vale para a troca, o catálogo do cliente e a consulta.
+ */
+export function regionalEconomy(economy: EconomyRules): EconomyRules {
+  const defs = new Map((economy.commodities ?? []).map((d) => [d.id, d]));
+  if (defs.size === 0) return economy;
+  const markets: RegionalMarket[] = economy.merchants.map((m) => ({ id: m.id, name: m.name, at: m.at, localBiomes: m.localBiomes ?? [], importTaxRate: m.importTaxRate ?? 0 }));
+  const quote = (market: RegionalMarket, itemId: string): CommodityQuote | null => {
+    const def = defs.get(itemId);
+    return def ? quoteCommodity(def, market, distanceToOrigin(def, market, markets), 0) : null;
+  };
+  return {
+    ...economy,
+    merchants: economy.merchants.map((m, i) => ({
+      ...m,
+      buys: m.buys.map((b) => ({ ...b, price: quote(markets[i]!, b.itemId)?.sellPrice ?? b.price })),
+      sells: m.sells.map((s) => ({ ...s, price: quote(markets[i]!, s.itemId)?.buyPrice ?? s.price })),
+    })),
+  };
 }
