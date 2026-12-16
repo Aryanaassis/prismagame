@@ -24,6 +24,7 @@ import type { Terraform } from '../domain/terraform';
 import type { ProspectRules } from '../domain/prospect';
 import { scheduleSafely } from './scheduling';
 import { objectsAround } from './start-craft';
+import { capacityFor } from './carry';
 import type { SiteContent } from './start-build';
 import { type WalkRules, closedEdgesOfTile, enterMs, moverKeyOf } from './start-move';
 import type { MoverKey } from '../domain/gate';
@@ -89,7 +90,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
-    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS);
+    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps.transports);
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
   return outcome;
@@ -138,9 +139,12 @@ interface CompletionInput {
   readonly rng: Rng;
 }
 
-async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook): Promise<ResolveOutcome> {
-  const loaded = await loadContext(store, job, character);
-  if (!loaded) return cancelJob(store, job, now, 'TARGET_GONE');
+async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook, transports?: ReadonlyMap<string, TransportSpec>): Promise<ResolveOutcome> {
+  const found = await loadContext(store, job, character);
+  if (!found) return cancelJob(store, job, now, 'TARGET_GONE');
+  // a capacidade efetiva só é lida quando a base não comporta o que há no hexágono (spec 055 FR-002; DEC-80)
+  const need = (found.tile.resources[found.resource.id] ?? 0) * found.resource.itemWeightGrams;
+  const loaded = { ...found, character: { ...found.character, inventoryWeightMax: await capacityFor(store, { ...found.character, id: character.id }, need, transports) } };
   // guardaram itens ou mudou o dono durante o desmonte do baú (spec 053 FR-005): nada some
   const chest = await chestDismantleProblem(store, character.id, loaded.tile, { ...job.target, level: character.level });
   if (chest) return cancelJob(store, job, now, chest);

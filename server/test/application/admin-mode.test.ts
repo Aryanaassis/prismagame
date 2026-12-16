@@ -3,6 +3,8 @@ import { MemoryUnitOfWork } from '../../src/adapters/memory/memory-unit-of-work'
 import { memorySeedFromContent } from '../../src/adapters/memory/seed-from-content';
 import { ADMIN_TARGET_COINS, toggleAdminMode } from '../../src/application/admin-mode';
 import { createCharacter } from '../../src/application/characters';
+import { withCarryCapacity } from '../../src/application/carry';
+import { transportCatalog } from '../../src/domain/transport';
 import { MINI_ALPHA } from '../support/alpha';
 
 describe('admin-mode (DEC-109)', () => {
@@ -28,7 +30,10 @@ describe('admin-mode (DEC-109)', () => {
     expect(view?.coins).toBe(ADMIN_TARGET_COINS);
     expect(view?.skills.every((s) => s.value === 1000)).toBe(true);
     expect(view?.inventory['stone-hammer']).toBe(1);
-    expect(view?.inventory['wood']).toBeGreaterThanOrEqual(50);
+    expect(view?.inventory['wood']).toBeGreaterThan(0);
+    // spec 055 FR-005: o reforço cabe na capacidade (base + transporte), como o PostgreSQL exige da aplicação
+    const capacity = withCarryCapacity(view!, transportCatalog(MINI_ALPHA.transports)).inventoryWeightMax;
+    expect(view!.inventoryWeightCurrent).toBeLessThanOrEqual(capacity);
 
     const off = await toggleAdminMode({ uow, clock, ids, content: MINI_ALPHA, activeIds }, {
       playerId: 'p1',

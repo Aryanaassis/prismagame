@@ -11,6 +11,8 @@ import type { WorkbenchRule } from '../domain/game-content';
 import { hexDistance } from '../domain/hex';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
+import { carryCapacity } from './carry';
+import type { TransportSpec } from '../domain/transport';
 
 export interface StartCraftDeps {
   readonly uow: UnitOfWork;
@@ -19,6 +21,8 @@ export interface StartCraftDeps {
   readonly scheduler: JobScheduler;
   /** Bancada (spec 011 FR-005); sem ela, nenhuma acelera. */
   readonly workbench?: WorkbenchRule;
+  /** Transportes (spec 027): somam capacidade (spec 055). */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
 
 export interface StartCraftInput {
@@ -46,7 +50,8 @@ async function createCraftJob(store: GameStore, deps: StartCraftDeps, input: Sta
 
   const inventory = await store.inventoryOf(character.id);
   const itemWeights = await store.itemWeights([...Object.keys(recipe.inputs), recipe.outputItemId]);
-  const validation = validateCraftStart({ character: { ...character, inventory }, recipe, itemWeights });
+  const inventoryWeightMax = await carryCapacity(store, character, deps.transports, inventory);
+  const validation = validateCraftStart({ character: { ...character, inventory, inventoryWeightMax }, recipe, itemWeights });
   if (!validation.ok) return validation;
 
   // uma leitura da área só, e só quando há bancada ou estação a conferir (spec 054 FR-003)

@@ -18,6 +18,7 @@ import { startEnterDungeon, startLeaveDungeon } from '../../application/dungeon'
 import type { DungeonRules } from '../../domain/dungeon';
 import type { Terraform } from '../../domain/terraform';
 import { startCraft } from '../../application/start-craft';
+import { withCarryCapacity } from '../../application/carry';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
@@ -90,7 +91,9 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const craftRules = { successChance: SUCCESS_CHANCE };
   app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
-  const craftDeps = deps.workbench ? { ...deps.game, workbench: deps.workbench } : deps.game;
+  // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
+  const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;
+  const craftDeps = deps.workbench ? { ...carryGame, workbench: deps.workbench } : carryGame;
 
   app.get('/v1/characters', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
@@ -104,7 +107,8 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     const result = await viewCharacter(deps.queries, session.playerId, request.params.characterId, deps.game.clock.now());
     if (!result.ok) return denied(reply, result.reason);
     const { playerId: _owner, ...character } = result.character;
-    return reply.send(character);
+    // a tela mostra a mesma capacidade que o servidor usa (spec 055 FR-004)
+    return reply.send(withCarryCapacity(character, deps.transports));
   });
 
   app.get<{ Params: CharacterParams; Querystring: { radius?: string } }>(
@@ -159,7 +163,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const result = await startGather(deps.game, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+      const result = await startGather(carryGame, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
@@ -254,7 +258,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const input = { playerId: session.playerId, characterId: request.params.characterId, portalId: request.body.portalId };
-      const result = await startExplore({ ...deps.game, portals: deps.portals ?? NO_PORTALS }, input);
+      const result = await startExplore({ ...carryGame, portals: deps.portals ?? NO_PORTALS }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
@@ -272,7 +276,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
         creatureId: request.body.creatureId,
         ...(request.body.spellId ? { spellId: request.body.spellId } : {}),
       };
-      const result = await startHunt({ ...deps.game, combat: deps.combat }, input);
+      const result = await startHunt({ ...carryGame, combat: deps.combat }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
@@ -282,7 +286,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   app.get<{ Params: CharacterParams }>('/v1/characters/:characterId/hunts', { schema: { params: characterParams } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
-    const result = await huntOptions({ ...deps.game, combat: deps.combat }, { playerId: session.playerId, characterId: request.params.characterId });
+    const result = await huntOptions({ ...carryGame, combat: deps.combat }, { playerId: session.playerId, characterId: request.params.characterId });
     if (!result.ok) return denied(reply, result.reason);
     return reply.send({ biome: result.biome, habitat: result.habitat, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
   });

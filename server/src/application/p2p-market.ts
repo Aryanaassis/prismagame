@@ -8,6 +8,7 @@ import type { Quality } from '../domain/quality';
 import { CHARACTER, TAX_SINK } from '../domain/trade';
 import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
+import { removalOverweight } from './carry';
 
 export interface P2pMarketDeps {
   readonly uow: UnitOfWork;
@@ -26,7 +27,7 @@ async function lockPair(store: GameStore, aId: string, bId: string) {
 export async function postSellOrder(
   deps: P2pMarketDeps,
   input: { playerId: string; characterId: string; cityId: string; itemId: string; quality: Quality; quantity: number; unitPrice: number },
-): Promise<{ ok: true; order: MarketOrder } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NOT_AT_LOCATION' | 'INVALID_QUANTITY' | 'INVALID_AMOUNT' | 'ORDER_LIMIT' | 'MISSING_ITEMS' }> {
+): Promise<{ ok: true; order: MarketOrder } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NOT_AT_LOCATION' | 'INVALID_QUANTITY' | 'INVALID_AMOUNT' | 'ORDER_LIMIT' | 'MISSING_ITEMS' | 'OVERWEIGHT' }> {
   return deps.uow.run(async (store) => {
     const ch = await store.lockCharacter(input.characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
@@ -42,8 +43,14 @@ export async function postSellOrder(
     const inv = await store.inventoryOf(ch.id);
     const stack = inv.find((s) => s.itemId === input.itemId && s.quality === input.quality);
     if (!stack || stack.quantity < input.quantity) return { ok: false, reason: 'MISSING_ITEMS' };
+    const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
+    // pôr à venda o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
+    if (deps.transports?.has(input.itemId)) {
+      const grams = ((await store.itemWeights([input.itemId]))[input.itemId] ?? 0) * input.quantity;
+      if (await removalOverweight(store, ch, [moved], grams, deps.transports)) return { ok: false, reason: 'OVERWEIGHT' };
+    }
 
-    await store.changeInventory(ch.id, { remove: [{ itemId: input.itemId, quality: input.quality, quantity: input.quantity }], add: [] });
+    await store.changeInventory(ch.id, { remove: [moved], add: [] });
     const order: MarketOrder = {
       id: deps.ids.newId(),
       cityId: city.id,

@@ -11,6 +11,7 @@ import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '
 import type { Place } from '../domain/walk';
 import { moverKeyOf, ownerKeysOf } from './keys';
 import type { CharacterRecord, GameStore, UnitOfWork } from './ports';
+import { removalOverweight } from './carry';
 
 export interface ChestDeps {
   readonly uow: UnitOfWork;
@@ -83,6 +84,8 @@ export async function depositToChest(deps: ChestDeps, input: ChestMove): Promise
     const weights = await weightsOf(store, items, input.itemId);
     if (chestWeight(items, weights) + (weights[input.itemId] ?? 0) * input.quantity > opened.capacityGrams) return { ok: false, reason: 'CHEST_FULL' };
     const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
+    // guardar o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
+    if (await removalOverweight(store, opened.character, [moved], (weights[input.itemId] ?? 0) * input.quantity, deps.transports)) return { ok: false, reason: 'OVERWEIGHT' };
     await store.changeInventory(opened.character.id, { remove: [moved], add: [] });
     await store.chests.changeChest(opened.place, { remove: [], add: [moved] });
     return { ok: true };

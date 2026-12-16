@@ -708,3 +708,10 @@
 - Evidência: servidor 1.194 testes e 72/72 no PostgreSQL real; cliente 575; `tsc` 0; Gauntlet PASS; `validate.mjs` PASS. Prova ao vivo com a conta descartável `Ferreiro`: coletou, fez martelo e picareta, recebeu `NEEDS_STATION` sem forja, ergueu a forja e fundiu um lingote de cobre; ergueu a fogueira. A árvore, a pedra e o veio de apoio foram postos pelo editor de mapa (admin) e restaurados no fim; a forja e a fogueira ficaram em (21, 16) e (20, 17), ao lado do nascimento.
 - Achados (fora do escopo): o modo admin (DEC-109) dá 500 no PostgreSQL, porque soma 50 de cada recurso (1.238 kg) e viola a carga máxima; o `DELETE /v1/admin/tiles` apaga o hexágono em vez de devolvê-lo ao gerado (deixa buraco). Com a Artesania de um personagem novo, a fundição tem ~26% de chance e a falha consome o minério (3 falhas seguidas na prova).
 - Próximo (DEC-120): cerco.
+
+## 2026-12-16 — Spec 055: carga coerente (meta do PO: eliminar incoerências; DEC-124)
+
+- Achado: a carga tinha duas regras. Mercador, baú e mercado somavam o transporte (spec 027); coleta, criação, caçada, exploração e o CHECK do PostgreSQL usavam a base; a memória não conferia nada. A compra de 100 kg com a carroça (cenário da spec 027) quebrava a resolução no PostgreSQL, e o modo admin dava 500. A spec 027 não tinha nenhum teste de aplicação com transporte.
+- Correção: `application/carry.ts` (capacidade efetiva, versão preguiçosa para o caminho quente, recusa ao tirar o transporte de quem está carregado); migração 046 sem o CHECK da base; leitura do personagem com a capacidade efetiva; modo admin dentro da capacidade.
+- Evidência: servidor 1.201 testes e 73/73 no PostgreSQL real; Gauntlet PASS. Prova ao vivo: o modo admin ligou (200 kg de 200 kg); vender a carroça com 192 kg deu `OVERWEIGHT`; a compra concluiu com 195 kg (base 30 kg).
+- Achado maior, para a spec 056: memória e PostgreSQL rodam mundos diferentes. O `prismma_live` guarda o mundo antigo inteiro (1,15 milhão de hexágonos, raio 620), que discorda do atlas planetário em 89% dos hexágonos perto do nascimento; o viewport do PostgreSQL não consulta o atlas, e as gravações não materializam hexágonos que só existem no atlas.

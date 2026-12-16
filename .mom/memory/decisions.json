@@ -869,6 +869,13 @@
       "title": "Forja e fogueira: estacao na receita (spec 054)",
       "choice": "A receita ganha o campo opcional station (id de objeto; coluna recipe_definitions.station, migracao 045). Com estacao, a criacao exige o objeto a ate 1 hexagono e no mesmo nivel, no inicio (NEEDS_STATION) e na conclusao (cancela e devolve os insumos). A leitura da area so acontece quando ha bancada ou estacao, uma vez. Forja (FORGE): 8 pedras, 2 de madeira, martelo, 15 s, devolve ate 3 pedras. Fogueira (FIREPIT): 3 pedras, 2 de madeira, sem ferramenta, 6 s, devolve ate 1 pedra. Receitas: lingote de cobre (2 minerios de cobre + 1 madeira, dificuldade 100, 12 s, na forja) e carne assada (1 carne crua + 1 madeira, dificuldade 0, 6 s, na fogueira), ambas em crafting. O Relicario da Orla compra a carne assada por 4; o da Serra, o lingote de cobre por 30. A fundicao de ferro fica para quando a alcancabilidade contar compras no mercador. Uma receita com estacao so e alcancavel se uma obra alcancavel coloca o objeto.",
       "rationale": "Implementa a DEC-120 Q3 (ordem do PO em 2026-12-16: seguir para a forja). Numeros provisorios ate o PO revisar. Efeito colateral aceito: a fogueira, sem ferramenta, deixa a Artesania subir pela cozinha mesmo sem martelo."
+    },
+    {
+      "id": "DEC-124",
+      "date": "2026-12-16",
+      "title": "Carga coerente: uma regra so, base mais transporte (spec 055)",
+      "choice": "A capacidade e a base do personagem mais o bonus do transporte ativo (spec 027) em toda acao que acrescenta itens: coleta (inicio e conclusao), criacao, cacada, exploracao, mercador, bau e mercado. O PostgreSQL deixa de conferir a base (migracao 046 tira o CHECK inventory_weight_current <= inventory_weight_max); memoria e PostgreSQL concordam e a aplicacao confere. A coleta e a cacada so leem o transporte quando a base nao basta. Vender, guardar no bau ou por a venda o transporte de quem esta carregado acima do que sobraria e recusado com OVERWEIGHT. A leitura do personagem devolve a capacidade efetiva. O modo admin da equipamento e transportes primeiro e recursos ate 50 de cada so enquanto couberem.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias). Havia duas regras ao mesmo tempo: a compra de 100 kg com a carroca prometida pela spec 027 quebrava a resolucao no PostgreSQL, quem comprava acima da base nao coletava mais nada e o modo admin dava erro 500. Provisorio ate o PO revisar."
     }
   ]
 }

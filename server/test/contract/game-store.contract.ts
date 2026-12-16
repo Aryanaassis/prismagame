@@ -585,6 +585,14 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
         expect(await tx((s) => s.inventoryOf(C1))).toEqual([{ itemId: 'wood', quality: 'COMMON', quantity: 1 }]);
       });
 
+      it('spec 055 FR-001: o peso pode passar da base (o transporte soma capacidade); quem confere é a aplicação, nos dois adaptadores', async () => {
+        uow = await factory(withStacks({ wood: 1 }));
+        const max = (await tx((s) => s.lockCharacter(C1)))!.inventoryWeightMax;
+        const extra = Math.ceil(max / 1000);
+        await tx((s) => s.changeInventory(C1, { remove: [], add: [{ itemId: 'wood', quality: 'COMMON', quantity: extra }] }));
+        expect((await tx((s) => s.lockCharacter(C1)))?.inventoryWeightCurrent).toBe(1000 * (extra + 1));
+      });
+
       it('saveSkills grava a skill existente e cria a que o personagem não tinha (FR-009)', async () => {
         await tx((s) => s.saveSkills(C1, [{ skillId: 'woodcutting', value: 150, isLocked: false }, { skillId: 'crafting', value: 1, isLocked: false }]));
         expect((await tx((s) => s.lockCharacter(C1)))?.skills).toEqual(

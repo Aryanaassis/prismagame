@@ -10,6 +10,9 @@ import type { Rng } from '../domain/random';
 import { cancelJob } from './cancel-job';
 import type { CharacterRecord, Clock, GameQueries, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
+import { capacityFor } from './carry';
+import type { TransportSpec } from '../domain/transport';
+import { worstLootWeight } from '../domain/combat';
 
 const R = LOD_RADIUS.region;
 
@@ -39,6 +42,8 @@ export interface StartExploreDeps {
   readonly ids: IdGenerator;
   readonly scheduler: JobScheduler;
   readonly portals: PortalWorld;
+  /** Transportes (spec 027): somam capacidade (spec 055). */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
 
 export type StartExploreResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: ExploreRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
@@ -57,6 +62,8 @@ async function createExploreJob(store: GameStore, deps: StartExploreDeps, input:
   // na caverna não há portais (FR-005)
   const portal = character.level === 0 ? await portalNow(store, deps.portals, input.portalId, now) : null;
   const kind = portal ? kindOf(deps.portals.rules, portal.kind) : null;
+  const itemWeights = kind ? await store.itemWeights(kind.loot.map((l) => l.itemId)) : {};
+  const inventoryWeightMax = kind ? await capacityFor(store, character, worstLootWeight(kind.loot, itemWeights), deps.transports) : character.inventoryWeightMax;
   const validation = validateExploreStart({
     busyJobId: character.busyJobId,
     portal,
@@ -65,8 +72,8 @@ async function createExploreJob(store: GameStore, deps: StartExploreDeps, input:
     now,
     rules: deps.portals.rules,
     inventoryWeightCurrent: character.inventoryWeightCurrent,
-    inventoryWeightMax: character.inventoryWeightMax,
-    itemWeights: kind ? await store.itemWeights(kind.loot.map((l) => l.itemId)) : {},
+    inventoryWeightMax,
+    itemWeights,
   });
   if (!validation.ok || !portal || !kind) return validation.ok ? { ok: false, reason: 'NO_PORTAL' } : validation;
   const job: ActionJob = {

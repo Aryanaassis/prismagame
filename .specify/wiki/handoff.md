@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-16, depois da spec 054 (forja e fogueira, DEC-123).
+> **Atualizado em:** 2026-12-16, depois da spec 055 (carga coerente, DEC-124). Meta do PO em curso: eliminar as incoerências do jogo (próxima: spec 056, mundo planetário no PostgreSQL).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: forja e fogueira (spec 054, DEC-123);
+  - o commit deste handoff: carga coerente (spec 055, DEC-124);
+  - `d98e5ea`: forja e fogueira (spec 054, DEC-123);
   - `e5fbfa0`: baú (spec 053, DEC-122);
   - `be88ac4`: portão (spec 052, DEC-121);
   - `103d60a`: regras de portão, baú, forja e cerco (DEC-120); `ef80691`: lacunas de conteúdo das construções (spec 051, DEC-119);
@@ -119,7 +120,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [051 Lacunas de conteúdo das construções](../specs/051-construcao-p2/spec.md) | ✅ concluída (DEC-119: parede e piso de pedra, prévia da obra no mapa, menu da masmorra; regras de portão, baú, forja e cerco decididas na DEC-120) |
 | [052 Portão](../specs/052-portao/spec.md) | ✅ concluída (DEC-121: camada de faces própria, só em hexágono com dono) |
 | [053 Baú](../specs/053-bau/spec.md) | ✅ concluída (DEC-122: mesmas chaves do portão, 100 kg, desmonte só vazio) |
-| [054 Forja e fogueira](../specs/054-forja/spec.md) | ✅ concluída (DEC-123: estação na receita; lingote de cobre e carne assada; próximo: cerco) |
+| [054 Forja e fogueira](../specs/054-forja/spec.md) | ✅ concluída (DEC-123: estação na receita; lingote de cobre e carne assada) |
+| [055 Carga coerente](../specs/055-carga-coerente/spec.md) | ✅ concluída (DEC-124: base mais transporte em toda ação; próximo: 056 mundo planetário no PostgreSQL, depois cerco) |
 
 ---
 
@@ -355,7 +357,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-124**.
+  - A próxima decisão é a **DEC-125**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

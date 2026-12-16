@@ -6,6 +6,7 @@
 import type { InventoryStack } from '../domain/craft';
 import type { GameContent } from '../domain/game-content';
 import { type CharacterSkill, SKILL_TOTAL_CAP } from '../domain/skills';
+import { effectiveCarryCapacity, effectiveTransport, transportCatalog } from '../domain/transport';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
 
 export const ADMIN_TARGET_COINS = 999_999_999;
@@ -35,16 +36,31 @@ function buildAdminSkills(content: GameContent): CharacterSkill[] {
   return content.skills.map((s) => ({ skillId: s.id, value: perSkill, isLocked: false }));
 }
 
-function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[]): InventoryStack[] {
+const isGear = (type: string) => type === 'TOOL' || type === 'WEAPON' || type === 'ARMOR' || type === 'TRANSPORT';
+
+/**
+ * Equipamento e transportes primeiro (1 de cada, Obra-Prima); depois os recursos, até ADMIN_RESOURCE_STOCK de cada,
+ * só enquanto couberem na capacidade com os transportes (spec 055 FR-005). O equipamento entra mesmo acima dela.
+ */
+function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[], character: { inventoryWeightCurrent: number; inventoryWeightMax: number }): InventoryStack[] {
   const owned = new Map<string, number>();
   for (const s of current) owned.set(s.itemId, (owned.get(s.itemId) ?? 0) + s.quantity);
   const add: InventoryStack[] = [];
-  for (const item of content.items) {
-    const have = owned.get(item.id) ?? 0;
-    const isGear = item.type === 'TOOL' || item.type === 'WEAPON' || item.type === 'ARMOR' || item.type === 'TRANSPORT';
-    const want = isGear ? 1 : ADMIN_RESOURCE_STOCK;
-    if (have >= want) continue;
-    add.push({ itemId: item.id, quality: isGear ? 'MASTERWORK' : 'COMMON', quantity: want - have });
+  let weight = character.inventoryWeightCurrent;
+  for (const item of content.items.filter((i) => isGear(i.type))) {
+    if ((owned.get(item.id) ?? 0) >= 1) continue;
+    add.push({ itemId: item.id, quality: 'MASTERWORK', quantity: 1 });
+    owned.set(item.id, 1);
+    weight += item.weightGrams;
+  }
+  const carried = [...owned].map(([itemId, quantity]) => ({ itemId, quantity }));
+  const capacity = effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(carried, transportCatalog(content.transports)));
+  for (const item of content.items.filter((i) => !isGear(i.type))) {
+    const fits = item.weightGrams > 0 ? Math.floor((capacity - weight) / item.weightGrams) : ADMIN_RESOURCE_STOCK;
+    const quantity = Math.min(ADMIN_RESOURCE_STOCK - (owned.get(item.id) ?? 0), fits);
+    if (quantity <= 0) continue;
+    add.push({ itemId: item.id, quality: 'COMMON', quantity });
+    weight += item.weightGrams * quantity;
   }
   return add;
 }
@@ -67,7 +83,7 @@ export async function toggleAdminMode(deps: AdminModeDeps, input: ToggleAdminMod
     }
     await store.saveSkills(character.id, buildAdminSkills(deps.content));
     const inventory = await store.inventoryOf(character.id);
-    const toAdd = buildAdminTopUp(deps.content, inventory);
+    const toAdd = buildAdminTopUp(deps.content, inventory, character);
     if (toAdd.length > 0) await store.changeInventory(character.id, { remove: [], add: toAdd });
     await store.appendAudit({
       actorPlayerId: input.playerId,

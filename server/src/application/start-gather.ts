@@ -8,12 +8,16 @@ import type { Axial } from '../domain/hex';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { chestDismantleProblem } from './chest';
 import { scheduleSafely } from './scheduling';
+import { capacityFor } from './carry';
+import type { TransportSpec } from '../domain/transport';
 
 export interface StartGatherDeps {
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly scheduler: JobScheduler;
+  /** Transportes (spec 027): somam capacidade (spec 055). */
+  readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
 
 export interface StartGatherInput {
@@ -45,7 +49,9 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
   const tile = await store.lockTile(input.target, character.level);
   if (!tile) return { ok: false, reason: 'NOT_AT_LOCATION' };
 
-  const validation = validateGatherStart({ character, tile, resource, target: input.target });
+  // a base quase sempre basta; só sem ela se lê o transporte (spec 055 FR-002)
+  const capacity = await capacityFor(store, character, resource.itemWeightGrams, deps.transports);
+  const validation = validateGatherStart({ character: { ...character, inventoryWeightMax: capacity }, tile, resource, target: input.target });
   if (!validation.ok) return validation;
   // o baú só desmonta vazio e por quem tem a chave (spec 053 FR-005)
   const chest = await chestDismantleProblem(store, character.id, tile, { ...input.target, level: character.level });

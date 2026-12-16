@@ -10,6 +10,7 @@ import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '
 import { type CancelReason, cancelJob } from './cancel-job';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
+import { removalOverweight } from './carry';
 
 export interface StartTradeDeps {
   readonly uow: UnitOfWork;
@@ -67,7 +68,16 @@ async function checkWithStore(
   transports?: ReadonlyMap<string, TransportSpec>,
 ): Promise<TradeCheck> {
   const base = { position: character.position, level: character.level, coins: character.coins };
-  if (request.side === 'sell') return checkTrade(rules, request, { ...base, inventory: await store.inventoryOf(character.id), sold: 0 });
+  if (request.side === 'sell') {
+    const inventory = await store.inventoryOf(character.id);
+    // vender o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
+    if (transports?.has(request.itemId)) {
+      const removed = pickInputs(inventory, { [request.itemId]: request.quantity }) ?? [];
+      const grams = ((await store.itemWeights([request.itemId]))[request.itemId] ?? 0) * request.quantity;
+      if (await removalOverweight(store, character, removed, grams, transports)) return { ok: false, reason: 'OVERWEIGHT' };
+    }
+    return checkTrade(rules, request, { ...base, inventory, sold: 0 });
+  }
   const sold = soldNow(await store.lockWorldCounter(stockCounter(request.merchantId, request.itemId)), now, rules.restockMs);
   const unitGrams = (await store.itemWeights([request.itemId]))[request.itemId] ?? 0;
   const capacity = transports && transports.size > 0
