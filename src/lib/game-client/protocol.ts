@@ -177,6 +177,8 @@ export interface Tile {
   readonly gateDamage?: number;
   /** Dono da terra (spec 030 FR-005; DEC-129): nome do personagem ou `[TAG]` do clã. */
   readonly owner?: { readonly characterId: string | null; readonly clanId: string | null; readonly name: string };
+  /** Torre de Controle (spec 031; DEC-130): o clã e a vida. */
+  readonly tower?: { readonly clanId: string; readonly health: number; readonly maxHealth: number };
 }
 
 export interface Viewport {

@@ -10,6 +10,12 @@ import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, V
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './memory-clans';
 
 /** Total por item (somando as qualidades) e as pilhas por qualidade (spec 005 FR-007). */
+/** A Torre de Controle do hexágono (DEC-130); só na superfície. */
+function towerView(state: MemoryState, coord: Axial, level: Level): { tower?: { clanId: string; health: number; maxHealth: number } } {
+  const t = level === 0 ? state.wars.towers[`${coord.q},${coord.r}`] : undefined;
+  return t ? { tower: { clanId: t.clanId, health: t.health, maxHealth: t.maxHealth } } : {};
+}
+
 /** O dono da terra para a vista (DEC-129): o nome do personagem ou a tag do clã. */
 function ownerView(state: MemoryState, owner: TileOwner | undefined): { owner?: TileOwnerView } {
   if (!owner || (!owner.characterId && !owner.clanId)) return {};
@@ -162,6 +168,7 @@ export class MemoryGameQueries implements GameQueries {
           ...(t.wallDamage ? { wallDamage: t.wallDamage } : {}),
           ...(t.gateDamage ? { gateDamage: t.gateDamage } : {}),
           ...ownerView(state, t.owner),
+          ...towerView(state, t.coord, level),
           ...(t.sanctuary ? { sanctuary: true as const } : {}),
         };
       });

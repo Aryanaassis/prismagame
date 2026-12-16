@@ -390,6 +390,8 @@ export interface TileView {
   readonly gateDamage?: number;
   /** Dono da terra (spec 030 FR-005; DEC-129): o nome é o do personagem ou a tag do clã entre colchetes. */
   readonly owner?: TileOwnerView;
+  /** Torre de Controle no hexágono (spec 031; DEC-130): o clã e a vida. */
+  readonly tower?: { readonly clanId: string; readonly health: number; readonly maxHealth: number };
   /** Só presente (true) no hexágono com Santuário (spec 029; spec 049 FR-006): a fauna não entra. */
   readonly sanctuary?: true;
 }

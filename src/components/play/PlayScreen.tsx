@@ -164,6 +164,7 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       viewTiles={session.viewport?.tiles ?? []}
       viewerClanId={session.viewport?.viewerClanId ?? null}
       onSiege={(option) => run(() => session.siege(option))}
+      onAttackTower={() => run(() => session.attackControlTower(current.coord))}
       chest={chestInReach(current, character) ? {
         load: () => session.loadChest(current.coord),
         deposit: (stack) => session.chestDeposit(current.coord, stack),

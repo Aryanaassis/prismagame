@@ -41,4 +41,13 @@ describe('menu do hexágono: cerco (spec 057 FR-005)', () => {
     menu(here);
     expect(screen.queryByText('Território')).toBeNull();
   });
+
+  it('Torre de Controle inimiga ao lado: o menu mostra a vida e dispara o ataque (spec 031; DEC-130)', () => {
+    const onAttackTower = jest.fn();
+    const tile: Tile = { ...FORT, wallMask: 0, tower: { clanId: 'k2', health: 420, maxHealth: 500 } };
+    render(<TileMenu tile={tile} character={HERO} catalog={CATALOG} onGather={() => undefined} onMove={() => undefined} viewerClanId="k1" onAttackTower={onAttackTower} />);
+    expect(screen.getByText('Terra de [SER] · Torre de Controle 420/500')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Atacar Torre de Controle \(420\/500\)/ }));
+    expect(onAttackTower).toHaveBeenCalledTimes(1);
+  });
 });

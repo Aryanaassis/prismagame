@@ -13,7 +13,7 @@ import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-
 import { terraformOption, type TerraformOption } from '@/lib/game-client/terraform-view';
 import type { DungeonOption } from '@/lib/game-client/dungeon-view';
 import { siegeOptions, type SiegeOption } from '@/lib/game-client/siege-view';
-import { ownerLabel, ownershipOf, type Ownership } from '@/lib/game-client/territory-view';
+import { ownerLabel, ownershipOf, towerAttackLabel, type Ownership } from '@/lib/game-client/territory-view';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
@@ -319,7 +319,7 @@ function TerritoryCommands({ here, level, ownership, onClaim, onAbandon }: { her
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -359,6 +359,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** O clã de quem joga, para saber de quem é a terra (DEC-129). */
   viewerClanId?: string | null;
   onSiege?(option: SiegeOption): void;
+  /** Atacar a Torre de Controle deste hexágono (spec 031; DEC-130). */
+  onAttackTower?(): void;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -367,6 +369,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   const siege = siegeOptions(tile, character, catalog, viewTiles, viewerClanId);
   const viewer = { characterId: character.id, clanId: viewerClanId };
   const owner = ownerLabel(tile, viewer);
+  const towerAttack = towerAttackLabel(tile, viewer, character.position);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
@@ -382,12 +385,13 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
           ({tile.coord.q}, {tile.coord.r}){here ? ' · você está aqui' : ''}
         </span>
       </div>
-      {owner ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{owner}</p> : null}
+      {owner ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{owner}{tile.tower ? ` · Torre de Controle ${tile.tower.health}/${tile.tower.maxHealth}` : ''}</p> : null}
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && siege.length === 0 && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
+      {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: towerAttack, enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
       <SiegeCommands options={siege} onSiege={onSiege} />
       <TradeCommands option={trade} onTrade={onTrade} />
       <DungeonCommand option={dungeon} onDungeon={onDungeon} />

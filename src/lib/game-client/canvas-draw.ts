@@ -51,6 +51,7 @@ export function tilesSignature(tiles: readonly Tile[]): string {
     if (t.gateMask) h = (h + t.gateMask * 97 + Math.imul(idHash(t.gateType), 11)) | 0;
     if (t.wallDamage || t.gateDamage) h = (h + (t.wallDamage ?? 0) * 7919 + (t.gateDamage ?? 0) * 104_729) | 0;
     if (t.owner) h = (h + Math.imul(idHash(t.owner.clanId ?? t.owner.characterId), 13) + 1) | 0;
+    if (t.tower) h = (h + t.tower.health * 31 + 7) | 0;
   }
   const first = tiles[0];
   const last = tiles[tiles.length - 1];
@@ -143,6 +144,23 @@ function drawEdgeGates(ctx: Ctx, c: Point, size: number, mask: number) {
   ctx.restore();
 }
 
+/** Torre de Controle (spec 031; DEC-130): torre de pedra com bandeira, e a barra de vida embaixo. */
+function drawTower(ctx: Ctx, c: Point, size: number, share: number) {
+  const w = size * 0.34;
+  const h = size * 0.62;
+  ctx.fillStyle = '#6e6a63';
+  ctx.strokeStyle = '#26231f';
+  ctx.lineWidth = Math.max(1, size * 0.04);
+  ctx.fillRect(c.x - w / 2, c.y - h * 0.55, w, h);
+  ctx.strokeRect(c.x - w / 2, c.y - h * 0.55, w, h);
+  ctx.fillStyle = '#b8322a';
+  ctx.beginPath(); ctx.moveTo(c.x, c.y - h * 0.55); ctx.lineTo(c.x, c.y - h * 0.95); ctx.lineTo(c.x + w * 0.8, c.y - h * 0.82); ctx.lineTo(c.x, c.y - h * 0.7); ctx.fill();
+  ctx.fillStyle = '#1a0605';
+  ctx.fillRect(c.x - size * 0.4, c.y + h * 0.55, size * 0.8, size * 0.08);
+  ctx.fillStyle = share > 0.5 ? '#5fbf4a' : share > 0.25 ? '#e0a030' : '#d23a2a';
+  ctx.fillRect(c.x - size * 0.4, c.y + h * 0.55, size * 0.8 * Math.max(0, Math.min(1, share)), size * 0.08);
+}
+
 /** Terra com dono (spec 030 FR-005; DEC-129): borda tracejada por dentro do hexágono. */
 function drawOwnedBorder(ctx: Ctx, c: Point, size: number) {
   ctx.save();
@@ -205,6 +223,14 @@ function drawBuildPreview(ctx: Ctx, preview: BuildPreview, size: number, pulse: 
   ctx.restore();
 }
 
+/** Paredes, portões e o dano de cerco nas faces (specs 045, 052 e 057). */
+function drawTileEdges(ctx: Ctx, tile: Tile, c: Point, size: number) {
+  if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
+  if (tile.gateMask) drawEdgeGates(ctx, c, size, tile.gateMask);
+  if (tile.wallMask && tile.wallDamage) drawEdgeDamage(ctx, c, size, tile.wallMask, damageShare(tile.wallType, tile.wallDamage));
+  if (tile.gateMask && tile.gateDamage) drawEdgeDamage(ctx, c, size, tile.gateMask, damageShare(tile.gateType, tile.gateDamage));
+}
+
 function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   hexPath(ctx, c.x, c.y, size + 0.5);
   ctx.fillStyle = terrainFill(ctx, tile.terrain);
@@ -214,11 +240,9 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
     drawPartialFloor(ctx, c, size, tile.floorType, tile.floorMask);
   }
   if (tile.owner) drawOwnedBorder(ctx, c, size);
+  if (tile.tower) drawTower(ctx, c, size, tile.tower.health / tile.tower.maxHealth);
   if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
-  if (tile.wallMask) drawEdgeWalls(ctx, c, size, tile.wallMask, wallPalette(tile.wallType));
-  if (tile.gateMask) drawEdgeGates(ctx, c, size, tile.gateMask);
-  if (tile.wallMask && tile.wallDamage) drawEdgeDamage(ctx, c, size, tile.wallMask, damageShare(tile.wallType, tile.wallDamage));
-  if (tile.gateMask && tile.gateDamage) drawEdgeDamage(ctx, c, size, tile.gateMask, damageShare(tile.gateType, tile.gateDamage));
+  drawTileEdges(ctx, tile, c, size);
 }
 
 function bakeWorld(tiles: readonly Tile[], size: number): BakedWorld | null {

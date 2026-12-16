@@ -112,3 +112,11 @@ describe('terra com dono no Canvas (spec 030 FR-005; DEC-129)', () => {
     expect(tilesSignature([owned])).not.toBe(tilesSignature([tile({ owner: { characterId: null, clanId: 'k9', name: '[X]' } })]));
   });
 });
+
+describe('Torre de Controle no Canvas (spec 031; DEC-130)', () => {
+  it('a torre e a vida dela entram na assinatura da camada assada', () => {
+    const t = tile({ tower: { clanId: 'k1', health: 500, maxHealth: 500 } });
+    expect(tilesSignature([t])).not.toBe(tilesSignature([tile()]));
+    expect(tilesSignature([t])).not.toBe(tilesSignature([tile({ tower: { clanId: 'k1', health: 480, maxHealth: 500 } })]));
+  });
+});

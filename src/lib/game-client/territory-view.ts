@@ -26,3 +26,11 @@ export function ownerLabel(tile: Tile, viewer: Viewer): string | null {
   if (kind === 'OTHER') return `Terra de ${tile.owner!.name}`;
   return null;
 }
+
+/** Atacar a Torre de Controle (spec 031; DEC-130): a de outro clã, a até 1 hexágono; o servidor confere a guerra. */
+export function towerAttackLabel(tile: Tile, viewer: Viewer, at: { q: number; r: number }): string | null {
+  const t = tile.tower;
+  if (!t || t.clanId === viewer.clanId) return null;
+  const d = (Math.abs(tile.coord.q - at.q) + Math.abs(tile.coord.r - at.r) + Math.abs(tile.coord.q + tile.coord.r - at.q - at.r)) / 2;
+  return d <= 1 ? `Atacar Torre de Controle (${t.health}/${t.maxHealth})` : null;
+}

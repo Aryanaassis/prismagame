@@ -479,6 +479,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     cancelOrder: (cityId: string, orderId: string) => command((id) => api.cancelOrder(id, cityId, orderId)),
     declareWar: (targetClanId: string) => command((id) => api.declareWar(id, targetClanId)),
     buildControlTower: () => command((id) => api.buildControlTower(id)),
+    attackControlTower: (target: Axial) => command((id) => api.attackControlTower(id, target)),
     toggleLock: (skillId: string, isLocked: boolean) => command((id) => api.setSkillLock(id, skillId, isLocked)),
   };
 }

@@ -54,6 +54,7 @@ export function session(overrides: Partial<GameSession> = {}): GameSession {
     build: jest.fn(async () => undefined),
     dismantle: jest.fn(async () => undefined),
     siege: jest.fn(async () => undefined),
+    attackControlTower: jest.fn(async () => undefined),
     loadChest: jest.fn(async () => ({ items: [], usedGrams: 0, capacityGrams: 100_000 })),
     chestDeposit: jest.fn(async () => undefined),
     chestWithdraw: jest.fn(async () => undefined),

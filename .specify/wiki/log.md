@@ -764,3 +764,9 @@
 - Incoerência: a spec 030 pedia o dono no menu do hexágono, mas o viewport não trazia dono. O menu oferecia **Reivindicar** e **Abandonar** sempre, o mapa não mostrava posse e o cerco oferecia golpear a própria parede.
 - Correção: o hexágono com dono traz `owner` (ids e nome ou `[TAG]`) nos dois adaptadores, e o viewport traz o clã de quem olha. O menu diz "Sua terra", "Terra do seu clã [TAG]" ou "Terra de X"; reivindicar só na terra livre, abandonar só na sua ou do clã; golpear só a terra de outros, reparar só a sua ou do clã. O mapa desenha uma borda tracejada na terra com dono.
 - Medido: viewport raio 12, de ponta a ponta, 29,4 → 29,0 ms (mediana). Ao vivo, o forte da prova de cerco aparece como do clã para o Defensor e de outro para o Sitiante.
+
+## 2026-12-16 — Torre de Controle visível e atacável (spec 031; DEC-130)
+
+- Incoerência: a torre era erguida pelo painel de guerra, mas não aparecia no mapa e o cliente não tinha como atacá-la. Como a guerra se vence por pontos de torre destruída, nenhuma guerra podia ser vencida jogando.
+- Correção: o viewport traz a torre (clã e vida) nos dois adaptadores; o mapa desenha a torre com barra de vida; o menu do hexágono mostra a vida e oferece **Atacar Torre de Controle** contra a de outro clã, ao alcance.
+- Prova ao vivo: o Defensor ergueu a torre no forte (500/500); em guerra (início adiantado só desta guerra de teste), o Sitiante a atacou e o viewport passou a mostrar 480/500.

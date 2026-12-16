@@ -243,6 +243,21 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect((await queries.viewportSnapshot!(C2, 1))?.viewerClanId).toBeNull();
     });
 
+    it('viewport: a Torre de Controle aparece no hexágono, com o clã e a vida (spec 031 FR-005; DEC-130)', async () => {
+      const { queries, uow } = await factory(SEED);
+      const K1 = '00000000-0000-4000-8000-000000000751';
+      await uow.run(async (s) => {
+        await s.insertClan({ id: K1, name: 'Torreiros', nameKey: 'torreiros', nameSkeleton: 'torreiros', tag: 'TOR', founderId: C1, createdAt: 1_000, ranks: DEFAULT_RANKS });
+        await s.setTileOwner({ q: 1, r: 0 }, { characterId: null, clanId: K1 }, 1000, 1);
+        await s.putControlTower({ coord: { q: 1, r: 0 }, clanId: K1, health: 500, maxHealth: 500, value: 1000, builtAt: 1000 });
+        await s.updateControlTowerHealth({ q: 1, r: 0 }, 420);
+      });
+      const tiles = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      expect(tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)?.tower).toEqual({ clanId: K1, health: 420, maxHealth: 500 });
+      expect(tiles.filter((t) => 'tower' in t)).toHaveLength(1);
+      expect((await queries.viewportSnapshot!(C1, 1))?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)?.tower).toEqual({ clanId: K1, health: 420, maxHealth: 500 });
+    });
+
     it('tela de Clã (spec 021 FR-004): o clã com membros por rank e nome, e convites; sem clã, os convites recebidos', async () => {
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';
