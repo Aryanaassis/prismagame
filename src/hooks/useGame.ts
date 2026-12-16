@@ -4,6 +4,7 @@
  * Regra de ouro: o estado exibido vem SEMPRE do servidor (reconsulta a cada evento/reconexão).
  * Composta por hooks pequenos de responsabilidade única (feedback, mundo, eventos, conta).
  */
+import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
@@ -337,6 +338,7 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
   return {
     loadMap: useLoadMap(api, check, selected),
     loadClan: useLoadClan(api, check, selected),
+    loadChest: useLoadChest(api, check, selected),
     browseClans: useBrowseClans(api, check),
     loadChat: useLoadChat(api, check, selected),
     sendChat: useSendChat(api, check, selected),
@@ -390,6 +392,16 @@ function useBrowseClans(api: GameApi, check: (result: ApiResult<unknown>) => boo
   }, [api, check]);
 }
 
+/** Conteúdo do baú (spec 053 FR-006): leitura sob demanda; sem acesso ou falha vira null (e a mensagem). */
+function useLoadChest(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (at: Axial): Promise<ChestContents | null> => {
+    const id = selected.current;
+    if (!id || !api.chest) return null;
+    const result = await api.chest(id, at);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check, selected]);
+}
+
 /** Tela de Clã (spec 021): leitura sob demanda; falha vira null (e a mensagem). */
 function useLoadClan(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
   return useCallback(async (): Promise<ClanScreenData | null> => {
@@ -408,6 +420,8 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     build: (structureId: string, target: Axial, mask?: number) => command((id) => (mask === undefined ? api.build(id, structureId, target) : api.build(id, structureId, target, mask))),
     dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
+    chestDeposit: (at: Axial, stack: ChestStack) => command((id) => (api.chestDeposit ? api.chestDeposit(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
+    chestWithdraw: (at: Axial, stack: ChestStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
     hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),

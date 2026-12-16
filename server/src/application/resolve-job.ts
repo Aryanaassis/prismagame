@@ -26,6 +26,7 @@ import { scheduleSafely } from './scheduling';
 import type { SiteContent } from './start-build';
 import { type WalkRules, closedEdgesOfTile, enterMs, moverKeyOf } from './start-move';
 import type { MoverKey } from '../domain/gate';
+import { chestDismantleProblem } from './chest';
 
 export interface ResolveJobDeps {
   readonly uow: UnitOfWork;
@@ -139,6 +140,9 @@ interface CompletionInput {
 async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook): Promise<ResolveOutcome> {
   const loaded = await loadContext(store, job, character);
   if (!loaded) return cancelJob(store, job, now, 'TARGET_GONE');
+  // guardaram itens ou mudou o dono durante o desmonte do baú (spec 053 FR-005): nada some
+  const chest = await chestDismantleProblem(store, character.id, loaded.tile, { ...job.target, level: character.level });
+  if (chest) return cancelJob(store, job, now, chest);
   // a capacidade é o estoque cheio do objeto no conteúdo (spec 016 FR-005)
   const capacity = loaded.tile.object ? objects.get(loaded.tile.object)?.stock[loaded.resource.id] : undefined;
   const context = capacity === undefined ? loaded : { ...loaded, capacity };

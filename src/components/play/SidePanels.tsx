@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Coins, Crosshair, Flag, Footprints, Hammer, 
 import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
+import { ChestPanel, type ChestActions } from './ChestPanel';
 import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
@@ -303,7 +304,7 @@ function TerritoryCommands({ here, level, onClaim, onAbandon }: { here: boolean;
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -336,6 +337,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Reivindicar ou abandonar o hexágono atual (spec 030 FR-005). */
   onClaim?(): void;
   onAbandon?(): void;
+  /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
+  chest?: ChestActions | null;
 }) {
   const actions = tileActions(tile, character, catalog);
   const builds = buildOptions(tile, character, catalog);
@@ -359,13 +362,14 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
       <TradeCommands option={trade} onTrade={onTrade} />
       <DungeonCommand option={dungeon} onDungeon={onDungeon} />
       <ExploreCommand option={explore} onExplore={onExplore} />
       <ProspectCommand option={prospect} onProspect={onProspect} />
       <TerraformCommand option={terraform} onTerraform={onTerraform} />
+      {chest ? <ChestPanel key={`chest-${tile.coord.q},${tile.coord.r}`} chest={chest} inventory={character.inventory} catalog={catalog} /> : null}
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />

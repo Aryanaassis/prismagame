@@ -10,7 +10,7 @@ import { type ObjectBook, placed } from '../domain/object-life';
 import type { Rng } from '../domain/random';
 import { cancelJob } from './cancel-job';
 import type { CharacterRecord, GameStore } from './ports';
-import { type SiteContent, readSite, siteRules, territoryProblem } from './start-build';
+import { type SiteContent, needsOwner, readSite, siteRules, territoryProblem } from './start-build';
 
 export interface BuildCompletion {
   readonly job: ActionJob;
@@ -40,14 +40,14 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
   if (data.dismantle) return completeDismantle(store, input, structure, site.here);
   const mask = effectiveMask(structure, data.mask);
   if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE), mask)) return cancelJob(store, job, now, 'TARGET_BLOCKED');
+  // portão e baú que perderam o dono durante a obra não teriam a quem obedecer (spec 052, spec 053)
+  if (needsOwner(structure) && !tiles[0]?.owner) return cancelJob(store, job, now, 'NEEDS_TERRITORY');
 
   if ('floor' in structure.places) {
     // o piso, inteiro ou não, fica na camada de piso: o bioma de baixo não se perde (spec 049 FR-003)
     const prev = site.here?.floorType === structure.places.floor ? (site.here.floorMask ?? 0) : 0;
     await store.writeTileModular(job.target, level, { floorType: structure.places.floor, floorMask: (prev | (mask ?? FULL_MASK)) & FULL_MASK });
   } else if (mask !== undefined && isModularGate(structure)) {
-    // o portão que perdeu o dono durante a obra não teria a quem obedecer (spec 052 FR-002)
-    if (!tiles[0]?.owner) return cancelJob(store, job, now, 'NEEDS_TERRITORY');
     const prev = site.here?.gateType === structure.places.object ? (site.here.gateMask ?? 0) : 0;
     await store.writeTileModular(job.target, level, { gateType: structure.places.object, gateMask: (prev | mask) & FULL_MASK });
   } else if (mask !== undefined && isModularWall(structure)) {

@@ -445,6 +445,18 @@ describe('PlayScreen', () => {
     expect(buildPreview()).toBeNull();
   });
 
+  it('baú (spec 053 FR-006): ao lado, o menu oferece Abrir baú e lê o conteúdo do hexágono certo', async () => {
+    const chestTile = { coord: { q: 1, r: 0 }, terrain: 'PLAINS', object: 'CHEST_WOOD', resources: { wood: 2 } };
+    const tiles = [...VIEW.tiles.filter((t) => !(t.coord.q === 1 && t.coord.r === 0)), chestTile];
+    const s = session({ viewport: { ...VIEW, tiles } });
+    render(<PlayScreen session={s} />);
+    fireEvent.click(screen.getByLabelText(/\(1, 0\)/));
+    const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Abrir baú' }));
+    expect(await within(menu).findByText('Vazio.')).toBeInTheDocument();
+    expect(s.loadChest).toHaveBeenCalledWith({ q: 1, r: 0 });
+  });
+
   it('zoom (spec 012 FR-005): Região desenha as células; tocar numa mostra o resumo; Local volta ao mapa de hexágonos', async () => {
     const REGION: LodMap = {
       scale: 'region', radius: 5, level: 0,

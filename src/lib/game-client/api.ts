@@ -2,6 +2,7 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
+import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -99,6 +100,10 @@ export interface GameApi {
   setAdminMode?(id: string, enabled: boolean): Promise<ApiResult<{ enabled: boolean; coins: number }>>;
   devAutoLogin?(): Promise<ApiResult<{ expiresAt: number }>>;
   magic?(id: string): Promise<ApiResult<MagicScreenData>>;
+  /** Baú (spec 053): conteúdo, guardar e retirar; opcionais para clientes de teste antigos. */
+  chest?(id: string, at: Axial): Promise<ApiResult<ChestContents>>;
+  chestDeposit?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
+  chestWithdraw?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
   assembleGrimoire?(id: string, grimoireId: string): Promise<ApiResult<{ grimoireId: string; spellIds: readonly string[] }>>;
   bindTome?(id: string, tomeId: string): Promise<ApiResult<{ tomeId: string; spellIds: readonly string[] }>>;
   awakenSupreme?(id: string): Promise<ApiResult<{ spellIds: readonly string[] }>>;
@@ -120,6 +125,9 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
     build: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, mask === undefined ? { structureId, target } : { structureId, target, mask }),
     dismantle: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, { structureId, target, mask, dismantle: true }),
+    chest: (id, at) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}`),
+    chestDeposit: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/deposit`, stack),
+    chestWithdraw: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/withdraw`, stack),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
     hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),

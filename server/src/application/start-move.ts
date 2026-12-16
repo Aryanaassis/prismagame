@@ -13,7 +13,10 @@ import type { TileOwner } from '../domain/territory';
 import { type TransportSpec, effectiveTransport, travelStepMs } from '../domain/transport';
 import { type Level, type Place, WALK_RADIUS, type WalkGraph, type WalkStep, findPath, placeKey } from '../domain/walk';
 import type { AreaTile, CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
+import { moverKeyOf, ownerKeysOf } from './keys';
 import { scheduleSafely } from './scheduling';
+
+export { moverKeyOf };
 
 /** As regras de quem anda: tempos do conteúdo e o que cada bioma e objeto permitem. */
 export interface WalkRules {
@@ -158,17 +161,9 @@ export async function shortestPath(store: Pick<GameStore, 'readArea'>, deps: Wal
   return findPath(await graphOf(await store.readArea(from, WALK_RADIUS, levels)), from, to);
 }
 
-/** Quem anda, com o clã: a chave dos portões (spec 052 FR-003). */
-export async function moverKeyOf(store: Pick<GameStore, 'membershipOf'>, characterId: string): Promise<MoverKey> {
-  return { characterId, clanId: (await store.membershipOf(characterId))?.clanId ?? null };
-}
-
-/** As chaves do portão de um hexágono travado: o dono e o clã dono, ou o clã do personagem dono (spec 052 FR-001). */
+/** As chaves do portão de um hexágono travado (spec 052 FR-001); sem portão, nada é lido. */
 export async function gateKeysOfTile(store: Pick<GameStore, 'membershipOf'>, tile: { readonly gateMask?: number; readonly owner?: TileOwner }): Promise<GateKeys | undefined> {
-  const owner = tile.owner;
-  if (!tile.gateMask || !owner || (!owner.characterId && !owner.clanId)) return undefined;
-  const clanId = owner.clanId ?? (owner.characterId ? (await store.membershipOf(owner.characterId))?.clanId ?? null : null);
-  return { characterId: owner.characterId ?? null, clanId };
+  return tile.gateMask ? ownerKeysOf(store, tile.owner) : undefined;
 }
 
 /** As faces fechadas de um hexágono travado para quem anda; sem portão, só a parede, sem ler nada. */

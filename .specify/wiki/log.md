@@ -691,3 +691,11 @@
 - Evidência: testes de domínio, obra, caminhada, fauna e contrato; cliente 567; prova ao vivo (o dono entra pelo portão, o estranho recebe `BLOCKED`). Na prova, 300 moedas de desenvolvimento foram creditadas à conta de teste pelo `grant-coins` (DEC-88) para a posse; a posse foi abandonada no fim.
 - Próximos (DEC-120): baú, forja, cerco.
 
+
+## 2026-12-16 — Spec 053: baú (DEC-120 Q2; DEC-122)
+
+- Baú de madeira (`CHEST_WOOD`, 6 de madeira, 10 s) só em hexágono com dono; usam o baú o dono, o clã dono e o clã do dono (`CHEST_LOCKED` para os outros; sem dono, abre para todos). Capacidade de 100 kg; guardar e retirar instantâneos, a até 1 hexágono, na mesma transação (migração 044, `chest_items`). Desmonte só vazio e com a chave, no início e na conclusão.
+- Cliente: **Abrir baú** no menu do hexágono, com painel de conteúdo, inventário, peso usado e capacidade.
+- Evidência: servidor 1.189 testes verdes (PGlite) e 72/72 no PostgreSQL real com `--testTimeout=60000`; cliente 571; `tsc` 0 nos dois; Gauntlet PASS; `validate.mjs` PASS. Prova ao vivo no `prismma_live`: o Viajante guardou 3 madeiras (peso −3 kg, baú com 3 kg) e retirou 1; uma conta estranha ao lado recebeu `CHEST_LOCKED` ao abrir, guardar, retirar e desmontar; o dono, com itens no baú, recebeu `CHEST_NOT_EMPTY`. Para a posse, 150 moedas de desenvolvimento foram creditadas pelo `grant-coins` (DEC-88); o baú e a posse em (9, 22) ficaram no mundo.
+- Achado: com o personagem em cima do baú, o ícone do baú fica coberto no mapa.
+- Próximos (DEC-120): forja, cerco.

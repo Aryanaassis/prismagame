@@ -311,6 +311,8 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
   PASSAGE: (c, p, s) => drawBox(c, p, s, '#121010', '#9a6b3f'),
   WALL_WOOD: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
   WALL_STONE: (c, p, s) => drawBox(c, p, s, '#8d8f94', '#2f3033'),
+  // baú (spec 053): caixa pequena de madeira com aro escuro
+  CHEST_WOOD: (c, p, s) => drawBox(c, p, s * 0.6, '#a8763e', '#3b2412'),
   WORKBENCH: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
   DUNGEON_EXIT: (c, p, s) => drawBox(c, p, s, '#e9d9a6', '#5a4a2a'),
   DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),

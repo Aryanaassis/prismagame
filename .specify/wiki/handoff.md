@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-14, depois da spec 052 (portão, DEC-121).
+> **Atualizado em:** 2026-12-16, depois da spec 053 (baú, DEC-122).
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: portão (spec 052, DEC-121);
+  - o commit deste handoff: baú (spec 053, DEC-122);
+  - `be88ac4`: portão (spec 052, DEC-121);
   - `103d60a`: regras de portão, baú, forja e cerco (DEC-120); `ef80691`: lacunas de conteúdo das construções (spec 051, DEC-119);
   - `0ab01a7`: valores do desmonte confirmados (DEC-118); `3dc8bf7`: defeitos de alta severidade das construções (spec 050, DEC-117);
   - `4b24645`: correções graves das construções (spec 049, DEC-116);
@@ -73,7 +74,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 - **Portões atuais (2026-12-14):**
   - suíte do servidor (spec 052): 1.242 testes verdes e 1 pulado **com** PostgreSQL real (com o jogo ao vivo no ar, rode `real-postgres.test.ts` à parte: em paralelo ele estoura o tempo e dá impasse); tsc 0 erros. Rode sempre por `npm test` (o `--experimental-vm-modules` é obrigatório para o PGlite; `npx jest` direto derruba as suítes de adaptador);
   - PostgreSQL real (2026-12-14): rodado com `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test` e **`--testTimeout=60000`** (sem ele, o preparo de cada teste passa dos 5 s nesta máquina e os impasses viram cascata);
-  - suíte do cliente: 567/567 testes verdes, tsc 0 erros;
+  - suíte do cliente: 571/571 testes verdes, tsc 0 erros (2026-12-16);
   - Gauntlet: PASS (0 regressões);
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
@@ -115,7 +116,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [049 Correções graves das construções](../specs/049-construcao-p0/spec.md) | ✅ concluída (DEC-116: P0 do Estudo 25 e A-03; desmonte com valores confirmados pelo PO, DEC-118) |
 | [050 Defeitos de alta severidade das construções](../specs/050-construcao-p1/spec.md) | ✅ concluída (DEC-117: A-01, A-02, A-04 e A-05.1 do Estudo 25; Fase 2 concluída) |
 | [051 Lacunas de conteúdo das construções](../specs/051-construcao-p2/spec.md) | ✅ concluída (DEC-119: parede e piso de pedra, prévia da obra no mapa, menu da masmorra; regras de portão, baú, forja e cerco decididas na DEC-120) |
-| [052 Portão](../specs/052-portao/spec.md) | ✅ concluída (DEC-121: camada de faces própria, só em hexágono com dono; próximos: baú, forja, cerco) |
+| [052 Portão](../specs/052-portao/spec.md) | ✅ concluída (DEC-121: camada de faces própria, só em hexágono com dono) |
+| [053 Baú](../specs/053-bau/spec.md) | ✅ concluída (DEC-122: mesmas chaves do portão, 100 kg, desmonte só vazio; próximos: forja, cerco) |
 
 ---
 
@@ -351,7 +353,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-116**.
+  - A próxima decisão é a **DEC-123**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

@@ -24,6 +24,7 @@ import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import type { FaunaWorld } from '../fauna/fauna-world';
+import { registerChestRoutes } from './chest-routes';
 import { registerCityRoutes } from './city-routes';
 import { registerChatRoutes } from './chat-routes';
 import type { CharacterTemplate } from '../../domain/content';
@@ -318,6 +319,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerTerritoryRoutes(app, deps);
   registerWarRoutes(app, deps);
   registerCityRoutes(app, deps);
+  registerChestRoutes(app, deps);
   registerChatRoutes(app, deps);
 }
 

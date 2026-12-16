@@ -3,10 +3,10 @@
  * gravações de um hexágono (chão, camadas modulares, objeto). Fora de `hex_tiles`, o hex planetário vem do atlas
  * (spec 048).
  */
-import type { TileModularPatch } from '../../application/ports';
+import type { AreaTile, TileModularPatch } from '../../application/ports';
 import type { TileState } from '../../domain/gather';
 import type { TileObjectState } from '../../domain/object-life';
-import type { Axial } from '../../domain/hex';
+import { type Axial, hexesInRadius } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
 import type { SqlTx } from './sql';
 
@@ -92,4 +92,42 @@ export async function writeTileObject(tx: SqlTx, coord: Axial, level: Level, sta
     [coord.q, coord.r, level, state.object, JSON.stringify(state.resources), state.regrowsAt],
   );
   if (rows.length === 0) throw missing(coord, level);
+}
+
+type AreaRow = {
+  level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; floor_type: string | null; floor_mask: number;
+  wall_type: string | null; wall_mask: number; gate_type: string | null; gate_mask: number; owner_character_id: string | null; gate_clan_id: string | null;
+};
+
+/**
+ * Os hexágonos do disco, para o caminho (spec 019): caixa (PK) + distância hexagonal exata, sem trava. O portão traz as
+ * chaves do dono, com o clã buscado só onde há portão (spec 052). Sem mundo na tabela (planetário, spec 048), o
+ * terreno vem do atlas, o mesmo que o caminho de memória amostra.
+ */
+export async function readArea(tx: SqlTx, atlas: TileAtlas | undefined, center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
+  const { rows } = await tx.query<AreaRow>(
+    `SELECT level, q_coord, r_coord, terrain_type, object_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, owner_character_id,
+            CASE WHEN gate_mask > 0 THEN COALESCE(owner_clan_id, (SELECT m.clan_id FROM clan_members m WHERE m.character_id = owner_character_id)) END AS gate_clan_id
+       FROM hex_tiles
+      WHERE level = ANY($4::smallint[]) AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
+        AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
+        AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
+    [center.q, center.r, radius, [...levels]],
+  );
+  const stored = rows.map((r): AreaTile => ({
+    q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id,
+    ...(r.floor_mask ? { floorType: r.floor_type, floorMask: r.floor_mask } : {}),
+    ...(r.wall_mask ? { wallType: r.wall_type, wallMask: r.wall_mask } : {}),
+    ...(r.gate_mask ? { gateType: r.gate_type, gateMask: r.gate_mask } : {}),
+    ...(r.gate_mask && (r.owner_character_id || r.gate_clan_id) ? { gateKeys: { characterId: r.owner_character_id, clanId: r.gate_clan_id } } : {}),
+  }));
+  if (stored.length > 0 || !atlas) return stored;
+  const out: AreaTile[] = [];
+  for (const level of levels) {
+    for (const coord of hexesInRadius(center, radius)) {
+      const tile = atlas.sampleTile(coord, level);
+      if (tile) out.push({ q: coord.q, r: coord.r, level, terrain: tile.terrain, object: tile.object ?? null });
+    }
+  }
+  return out;
 }

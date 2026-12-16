@@ -6,6 +6,7 @@ import type { ActionJob } from '../domain/action-job';
 import { type StartRejection, validateGatherStart } from '../domain/gather';
 import type { Axial } from '../domain/hex';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
+import { chestDismantleProblem } from './chest';
 import { scheduleSafely } from './scheduling';
 
 export interface StartGatherDeps {
@@ -22,7 +23,7 @@ export interface StartGatherInput {
   readonly target: Axial;
 }
 
-export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE';
+export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY';
 
 export type StartGatherResult =
   | { ok: true; jobId: string; completesAt: number }
@@ -46,6 +47,9 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
 
   const validation = validateGatherStart({ character, tile, resource, target: input.target });
   if (!validation.ok) return validation;
+  // o baú só desmonta vazio e por quem tem a chave (spec 053 FR-005)
+  const chest = await chestDismantleProblem(store, character.id, tile, { ...input.target, level: character.level });
+  if (chest) return { ok: false, reason: chest };
 
   const now = deps.clock.now();
   const job: ActionJob = {

@@ -813,6 +813,20 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([abRes.statusCode, abRes.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
   });
 
+  it('Baú (spec 053 FR-003, FR-004): exige sessão, valida corpo e recusa onde não há baú', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'bau@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Guardador' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}/chests/0/0` })).statusCode).toBe(401);
+    const none = await request(app, { method: 'GET', url: `/v1/characters/${cid}/chests/0/0`, headers: h });
+    expect([none.statusCode, none.json()]).toEqual([422, { error: 'NO_CHEST' }]);
+    const far = await request(app, { method: 'POST', url: `/v1/characters/${cid}/chests/9/9/deposit`, headers: h, payload: { itemId: 'wood', quality: 'COMMON', quantity: 1 } });
+    expect([far.statusCode, far.json()]).toEqual([422, { error: 'NOT_AT_LOCATION' }]);
+    const bad = await request(app, { method: 'POST', url: `/v1/characters/${cid}/chests/0/0/withdraw`, headers: h, payload: { itemId: 'wood', quality: 'COMMON', quantity: 0 } });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('Guerra de Clãs (spec 031 FR-004): exige sessão, lista guerras e valida pré-requisitos', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app, 'guerra@b.co');

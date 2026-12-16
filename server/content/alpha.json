@@ -1640,6 +1640,15 @@
       "verb": "Desmontar"
     },
     {
+      "id": "CHEST_WOOD",
+      "name": "Baú de madeira",
+      "blocks": false,
+      "stock": {
+        "wood": 2
+      },
+      "verb": "Desmontar"
+    },
+    {
       "id": "WORKBENCH",
       "name": "Bancada",
       "blocks": false,
@@ -1787,6 +1796,21 @@
       "requiredToolTag": "hammer",
       "skillId": "crafting",
       "baseTimeMs": 8000,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "wooden-chest",
+      "name": "Baú de madeira",
+      "places": {
+        "object": "CHEST_WOOD"
+      },
+      "inputs": {
+        "wood": 6
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 10000,
       "gainChance": 0.3,
       "gainAmount": 1
     }

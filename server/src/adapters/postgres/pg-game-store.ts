@@ -17,12 +17,13 @@ import type { CharacterSkill } from '../../domain/skills';
 import type { AuditEntry } from '../../application/admin-ports';
 import { appendAuditRow } from './pg-admin-store';
 import type { TileState } from '../../domain/gather';
-import { hexesInRadius, type Axial } from '../../domain/hex';
+import type { Axial } from '../../domain/hex';
 import type { TileOwner } from '../../domain/territory';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
 import { createPgCityStore } from './pg-city-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
+import { createPgChestStore } from './pg-chest-store';
 import type { TileModularPatch } from '../../application/ports';
 import { createPgChatStore } from './pg-chat-store';
 import * as tiles from './pg-tiles';
@@ -149,38 +150,11 @@ export class PgGameStore implements GameStore {
     return tiles.lockTilePair(this.tx, this.atlas, a, b, level);
   }
 
-  async readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
-    // Caixa (PK) + distância hexagonal exata, sem trava; o portão traz as chaves do dono, com o clã só onde há portão (spec 052).
-    const { rows } = await this.tx.query<{ level: number; q_coord: number; r_coord: number; terrain_type: string; object_id: string | null; floor_type: string | null; floor_mask: number; wall_type: string | null; wall_mask: number; gate_type: string | null; gate_mask: number; owner_character_id: string | null; gate_clan_id: string | null }>(
-      `SELECT level, q_coord, r_coord, terrain_type, object_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask, owner_character_id,
-              CASE WHEN gate_mask > 0 THEN COALESCE(owner_clan_id, (SELECT m.clan_id FROM clan_members m WHERE m.character_id = owner_character_id)) END AS gate_clan_id
-         FROM hex_tiles
-        WHERE level = ANY($4::smallint[]) AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
-          AND r_coord BETWEEN $2::int - $3::int AND $2::int + $3::int
-          AND (abs(q_coord - $1::int) + abs(r_coord - $2::int) + abs(q_coord + r_coord - $1::int - $2::int)) <= 2 * $3::int`,
-      [center.q, center.r, radius, [...levels]],
-    );
-    const stored = rows.map((r) => ({
-      q: r.q_coord, r: r.r_coord, level: r.level as Level, terrain: r.terrain_type, object: r.object_id,
-      ...(r.floor_mask ? { floorType: r.floor_type, floorMask: r.floor_mask } : {}),
-      ...(r.wall_mask ? { wallType: r.wall_type, wallMask: r.wall_mask } : {}),
-      ...(r.gate_mask ? { gateType: r.gate_type, gateMask: r.gate_mask } : {}),
-      ...(r.gate_mask && (r.owner_character_id || r.gate_clan_id) ? { gateKeys: { characterId: r.owner_character_id, clanId: r.gate_clan_id } } : {}),
-    }));
-    // Sem mundo na tabela (planetário, spec 048), o terreno vem do atlas — o mesmo que o caminho de memória amostra.
-    return stored.length > 0 || !this.atlas ? stored : this.sampledArea(center, radius, levels);
+  readArea(center: Axial, radius: number, levels: readonly Level[]): Promise<AreaTile[]> {
+    return tiles.readArea(this.tx, this.atlas, center, radius, levels);
   }
 
-  private sampledArea(center: Axial, radius: number, levels: readonly Level[]): AreaTile[] {
-    const out: AreaTile[] = [];
-    for (const level of levels) {
-      for (const coord of hexesInRadius(center, radius)) {
-        const tile = this.atlas?.sampleTile(coord, level);
-        if (tile) out.push({ q: coord.q, r: coord.r, level, terrain: tile.terrain, object: tile.object ?? null });
-      }
-    }
-    return out;
-  }
+  get chests() { return createPgChestStore(this.tx); }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
     const { rows } = await this.tx.query<ResourceRow>(`${RESOURCE_SELECT} WHERE rd.id = $1`, [resourceId]);

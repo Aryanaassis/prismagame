@@ -97,6 +97,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['WALL_WOOD', true, { wood: 2 }],
       ['WALL_STONE', true, { stone: 4 }],
       ['GATE_WOOD', true, { wood: 2 }],
+      ['CHEST_WOOD', false, { wood: 2 }],
       ['WORKBENCH', false, { wood: 2 }],
       ['PASSAGE', false, {}],
       // spec 018: a masmorra; parede e saída sem estoque (não editável)
@@ -121,6 +122,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       WALL_WOOD: ['Desmontar', undefined, undefined, undefined],
       WALL_STONE: ['Desmontar', undefined, undefined, undefined],
       GATE_WOOD: ['Desmontar', undefined, undefined, undefined],
+      CHEST_WOOD: ['Desmontar', undefined, undefined, undefined],
       WORKBENCH: ['Desmontar', undefined, undefined, undefined],
       PASSAGE: [undefined, undefined, undefined, undefined],
       DUNGEON_WALL: [undefined, undefined, undefined, undefined],
@@ -261,6 +263,8 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
       ['stone-floor', { floor: 'FLOOR_STONE' }, { stone: 4 }, 'hammer', 'crafting', 8000],
       // portão (spec 052; DEC-121, provisório)
       ['wooden-gate', { object: 'GATE_WOOD' }, { wood: 4 }, 'hammer', 'crafting', 8000],
+      // baú (spec 053; DEC-122, provisório)
+      ['wooden-chest', { object: 'CHEST_WOOD' }, { wood: 6 }, 'hammer', 'crafting', 10_000],
     ]);
     expect(ALPHA.objects.find((o) => o.id === 'WALL_STONE')).toMatchObject({ blocks: true, stock: { stone: 4 } });
     const passage = ALPHA.structures.find((x) => x.id === 'passage')!;

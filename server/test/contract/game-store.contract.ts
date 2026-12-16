@@ -192,6 +192,20 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(tile?.gateType ?? null).toBeNull();
     });
 
+    it('baú (spec 053 FR-001): o conteúdo muda por pilhas, na transação; tirar o que não há lança', async () => {
+      const at = { q: 0, r: 0, level: 0 as const };
+      expect(await tx((s) => s.chests.lockChest(at))).toEqual([]);
+      await tx((s) => s.chests.changeChest(at, { remove: [], add: [{ itemId: 'wood', quality: 'COMMON', quantity: 3 }, { itemId: 'stone', quality: 'EXCELLENT', quantity: 1 }] }));
+      await tx((s) => s.chests.changeChest(at, { remove: [{ itemId: 'wood', quality: 'COMMON', quantity: 1 }], add: [] }));
+      expect(await tx((s) => s.chests.lockChest(at))).toEqual([
+        { itemId: 'stone', quality: 'EXCELLENT', quantity: 1 },
+        { itemId: 'wood', quality: 'COMMON', quantity: 2 },
+      ]);
+      await expect(tx((s) => s.chests.changeChest(at, { remove: [{ itemId: 'wood', quality: 'COMMON', quantity: 5 }], add: [] }))).rejects.toThrow();
+      await tx((s) => s.chests.changeChest(at, { remove: [{ itemId: 'wood', quality: 'COMMON', quantity: 2 }, { itemId: 'stone', quality: 'EXCELLENT', quantity: 1 }], add: [] }));
+      expect(await tx((s) => s.chests.lockChest(at))).toEqual([]);
+    });
+
     it('caminhada (spec 009 FR-004, FR-006): o job guarda o resto; rearma de RESOLVING para PENDING; muda de destino só PENDING', async () => {
       const walk = { level: 0 as const, rest: [{ q: 2, r: 0, level: 0 as const, durationMs: 700 }], destination: { q: 2, r: 0, level: 0 as const } };
       await tx((s) => s.insertJob(job({ id: uuid(801), type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, walk })));

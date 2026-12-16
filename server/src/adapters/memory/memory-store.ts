@@ -17,6 +17,7 @@ import type { GateKeys } from '../../domain/gate';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as wars from './memory-wars';
 import { createMemoryCityStore } from './memory-cities';
+import { createMemoryChestStore } from './memory-chests';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import { createMemoryChatStore } from './memory-chat';
 import type { TileModularPatch } from '../../application/ports';
@@ -219,6 +220,7 @@ export class MemoryGameStore implements GameStore {
   updateControlTowerHealth = async (c: Axial, h: number) => { this.beforeCall('updateControlTowerHealth'); wars.updateControlTowerHealth(this.state.wars, c, h); };
   get cities() { this.beforeCall('cities'); return createMemoryCityStore(this.state, () => undefined); }
   get p2pMarket() { this.beforeCall('p2pMarket'); return createMemoryP2pMarketStore(this.state.p2pMarket); }
+  get chests() { this.beforeCall('chests'); return createMemoryChestStore(this.state.chests); }
   get chat() { this.beforeCall('chat'); return createMemoryChatStore(this.state); }
   deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 

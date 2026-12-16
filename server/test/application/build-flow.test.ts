@@ -12,12 +12,14 @@ const WALL: StructureContent = { ...common, id: 'wooden-wall', name: 'Parede de 
 const BENCH: StructureContent = { ...common, id: 'workbench', name: 'Bancada', places: { object: 'WORKBENCH' }, inputs: { wood: 4 }, baseTimeMs: 10_000 };
 const FLOOR: StructureContent = { ...common, id: 'wood-floor', name: 'Piso de madeira', places: { floor: 'FLOOR_WOOD' }, inputs: { wood: 2 }, baseTimeMs: 5000 };
 const GATE: StructureContent = { ...common, id: 'wooden-gate', name: 'Portão de madeira', places: { object: 'GATE_WOOD' }, inputs: { wood: 4 }, baseTimeMs: 8000 };
+const CHEST: StructureContent = { ...common, id: 'wooden-chest', name: 'Baú de madeira', places: { object: 'CHEST_WOOD' }, inputs: { wood: 6 }, baseTimeMs: 10_000 };
 const PASSAGE: StructureContent = {
   ...common, id: 'passage', name: 'Passagem', places: { object: 'PASSAGE' }, bothLevels: true, clears: ['ROCK'], inputs: { wood: 2 }, requiredToolTag: 'pickaxe', skillId: 'mining', baseTimeMs: 20_000,
 };
 const OBJECTS = [
   { id: 'WALL_WOOD', blocks: true, stock: { wood: 2 } },
   { id: 'GATE_WOOD', blocks: true, stock: { wood: 2 } },
+  { id: 'CHEST_WOOD', blocks: false, stock: { wood: 2 } },
   { id: 'WORKBENCH', blocks: false, stock: { wood: 2 } },
   { id: 'PASSAGE', blocks: false, stock: {}, linksLevels: true },
   { id: 'ROCK', blocks: true, stock: { stone: 3 } },
@@ -29,7 +31,7 @@ const BIOMES = [
   { id: 'CAVE_STONE', traversal: 'LAND' as const, moveCost: 1 },
 ];
 const rules = {
-  structures: new Map([WALL, BENCH, FLOOR, PASSAGE, GATE].map((s) => [s.id, s])),
+  structures: new Map([WALL, BENCH, FLOOR, PASSAGE, GATE, CHEST].map((s) => [s.id, s])),
   biomes: movementRules(BIOMES),
   objects: objectRules(OBJECTS),
   book: objectBook(OBJECTS),
@@ -307,6 +309,18 @@ describe('portão (spec 052 FR-002)', () => {
     const w = world();
     await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c2', clanId: null }, 0, 0));
     expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 1 }))).toEqual({ ok: false, reason: 'TERRITORY_PROTECTED' });
+  });
+});
+
+describe('baú (spec 053 FR-002)', () => {
+  it('só em hexágono com dono: sem dono, NEEDS_TERRITORY; no meu, o objeto fica', async () => {
+    expect(await startBuild(world().deps, build('wooden-chest'))).toEqual({ ok: false, reason: 'NEEDS_TERRITORY' });
+    const w = world();
+    await w.uow.run((s) => s.setTileOwner({ q: 1, r: 0 }, { characterId: 'c1', clanId: null }, 0, 0));
+    expect(await startBuild(w.deps, build('wooden-chest'))).toMatchObject({ ok: true });
+    w.clock.advance(60_000);
+    expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
+    expect(w.uow.snapshot().tiles['1,0']).toMatchObject({ object: 'CHEST_WOOD' });
   });
 });
 

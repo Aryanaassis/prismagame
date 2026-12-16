@@ -17,6 +17,7 @@ import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
 import { AuthPanel } from './AuthPanel';
 import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
+import { hexDistance } from '@/lib/game-client/hex-layout';
 import { InventoryScreen } from './InventoryScreen';
 import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
@@ -126,6 +127,9 @@ function SidePanes(props: SidePanesProps) {
   );
 }
 
+/** Baú ao alcance (spec 053): no próprio hexágono ou num vizinho; o servidor confere a chave. */
+const chestInReach = (tile: Tile, character: CharacterState) => (tile.object ?? '').startsWith('CHEST_') && hexDistance(tile.coord, character.position) <= 1;
+
 /** O menu do hexágono selecionado, com as ações ligadas à sessão; fecha o menu flutuante ao disparar uma ação. */
 function TileActions({ session, character, current, now, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; onDone(): void }) {
   const { catalog } = session;
@@ -156,6 +160,11 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
       onClaim={() => run(() => session.claimHex(false))}
       onAbandon={() => run(() => session.abandonHex())}
+      chest={chestInReach(current, character) ? {
+        load: () => session.loadChest(current.coord),
+        deposit: (stack) => session.chestDeposit(current.coord, stack),
+        withdraw: (stack) => session.chestWithdraw(current.coord, stack),
+      } : null}
     />
   );
 }

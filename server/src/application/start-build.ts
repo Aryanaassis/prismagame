@@ -3,6 +3,7 @@
  * Os materiais saem na mesma transação que cria o job (Cap. IV Art. 1 Regra 2), e o job guarda a construção da hora
  * do início, o nível do alvo e o que saiu: a conclusão confere o lugar de novo e, se não serve, devolve aquilo.
  */
+import { isChestObject } from '../domain/chest';
 import { isDungeonLevel } from '../domain/dungeon';
 import { canModifyTile } from '../domain/territory';
 import type { ActionJob } from '../domain/action-job';
@@ -59,6 +60,9 @@ export interface LockedSite {
   readonly tiles: readonly (TileState | null)[];
 }
 
+/** Portão e baú obedecem ao dono do hexágono: sem dono, não haveria a quem (spec 052, spec 053; DEC-121, DEC-122). */
+export const needsOwner = (structure: StructureContent): boolean => isModularGate(structure) || ('object' in structure.places && isChestObject(structure.places.object));
+
 /** O hexágono-alvo, o do outro nível (só passagem) e se há alguém no alvo, travados uma vez para a transação. */
 export async function readSite(store: GameStore, structure: StructureContent, target: Axial, level: Level): Promise<LockedSite> {
   const tile = await store.lockTile(target, level);
@@ -112,7 +116,7 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   const territory = await territoryProblem(store, character.id, tiles);
   if (territory) return { ok: false, reason: territory };
   // o portão obedece ao dono do hexágono: sem dono, não haveria a quem (spec 052 FR-002; DEC-121)
-  if (isModularGate(structure) && !tiles[0]?.owner) return { ok: false, reason: 'NEEDS_TERRITORY' };
+  if (needsOwner(structure) && !tiles[0]?.owner) return { ok: false, reason: 'NEEDS_TERRITORY' };
   const distance = hexDistance(character.position, input.target);
   const validation = validateBuildStart({ character: { ...character, inventory }, structure, distance, site, rules: siteRules(deps), ...(input.mask !== undefined ? { mask: input.mask } : {}) });
   if (!validation.ok) return validation;
