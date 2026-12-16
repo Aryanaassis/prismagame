@@ -730,3 +730,9 @@
 - Cliente: duas releituras do mundo em voo podiam responder fora de ordem, e a antiga prendia a barra de ação numa ação já concluída. Só a releitura mais recente grava (teste em `useGame.test.tsx`).
 - Medido ao vivo (`prismma_live`, 217 células): Região mediana 26 ms; Continente mediana 36 ms, mas a 1ª leitura fria de cada área leva ~700 ms (amostra do atlas). Pendência: pré-calcular ou reduzir a amostra do Continente.
 - Evidência: servidor 1.217 testes verdes (PGlite) e 77/77 no PostgreSQL real; cliente `src/hooks` 24/24; `tsc` 0; Gauntlet PASS.
+
+## 2026-12-16 — Incoerências do cliente: página inicial e objeto sob o personagem
+
+- A página inicial mandava "Entrar no Mundo" para o protótipo single-player `/game` (regras antigas, estado local), não para o jogo `/play`. Agora o botão leva ao `/play`; o `/game` continua acessível como "Protótipo antigo" (DEC-16); o atalho "Admin" do protótipo sem autenticação virou "Editor" (`/editor`, API de admin do servidor); saíram os números de vitrine ("20+ sprites").
+- Mapa: o disco do personagem cobria o objeto do hexágono onde ele está (o baú sumia, achado da spec 053). O objeto reaparece como selo no canto do hexágono, por cima do personagem; índice por lista de hexágonos (WeakMap, sem varredura por quadro).
+- Evidência: cliente 582/582; `tsc` 0; Gauntlet PASS (dívida 73 → 72).

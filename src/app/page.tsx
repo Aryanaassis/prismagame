@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Shield, Palette } from "lucide-react";
+import { Shield, Palette, FlaskConical } from "lucide-react";
 
 export default function Home() {
   return (
@@ -12,26 +12,12 @@ export default function Home() {
         <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
           Um MMORPG sandbox vasto, guiado pelos jogadores. Forje sua lenda em um mundo de consequências.
         </p>
-        
-        {/* Status do Sistema */}
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 max-w-md mx-auto">
-          <div className="flex items-center justify-center">
-            <div className="w-3 h-3 bg-green-500 rounded-full mr-2 animate-pulse"></div>
-            <span className="text-green-700 font-medium text-sm">
-              Sistema de Sprites Iniciado - 32x32px
-            </span>
-          </div>
-        </div>
 
         <div className="flex gap-4 justify-center flex-wrap">
-          <Link href="/game">
+          {/* O jogo é o /play (servidor autoritativo); o /game é o protótipo single-player, mantido só como referência (DEC-16) */}
+          <Link href="/play">
             <Button size="lg">
               Entrar no Mundo
-            </Button>
-          </Link>
-          <Link href="/unified">
-            <Button size="lg" variant="secondary">
-              Interface Unificada
             </Button>
           </Link>
           <Link href="/sprites">
@@ -40,32 +26,20 @@ export default function Home() {
               Sprites
             </Button>
           </Link>
-          <Link href="/admin">
+          <Link href="/editor">
             <Button size="lg" variant="outline">
               <Shield className="mr-2"/>
-              Admin
+              Editor
             </Button>
           </Link>
         </div>
 
-        {/* Informações Rápidas */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto">
-          <div className="bg-card text-card-foreground rounded-lg border p-4">
-            <h3 className="font-semibold text-sm mb-2">Sprites Criados</h3>
-            <p className="text-2xl font-bold text-primary">20+</p>
-            <p className="text-xs text-muted-foreground">Map, Items, Characters</p>
-          </div>
-          <div className="bg-card text-card-foreground rounded-lg border p-4">
-            <h3 className="font-semibold text-sm mb-2">Resolução</h3>
-            <p className="text-2xl font-bold text-primary">32px</p>
-            <p className="text-xs text-muted-foreground">Pixel Art Base</p>
-          </div>
-          <div className="bg-card text-card-foreground rounded-lg border p-4">
-            <h3 className="font-semibold text-sm mb-2">Sistema</h3>
-            <p className="text-2xl font-bold text-primary">TypeScript</p>
-            <p className="text-xs text-muted-foreground">Gerenciamento Automático</p>
-          </div>
-        </div>
+        <p className="mt-8 text-sm text-muted-foreground">
+          <Link href="/game" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
+            <FlaskConical className="h-4 w-4"/>
+            Protótipo antigo (single-player, regras antigas)
+          </Link>
+        </p>
       </div>
     </div>
   );

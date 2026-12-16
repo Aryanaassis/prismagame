@@ -1,6 +1,7 @@
 import { biomeStyle } from '../biomes';
 import { setBuildPreview, subscribeBuildPreview } from '../build-preview';
-import { previewBits, tilesSignature, wallPalette } from '../canvas-draw';
+import { objectUnderPlayer, previewBits, tilesSignature, wallPalette } from '../canvas-draw';
+import { axialToPixel } from '../hex-layout';
 import { MOTIF_OF } from '../terrain-textures';
 import type { Tile } from '../protocol';
 
@@ -59,3 +60,32 @@ describe('portão no Canvas (spec 052 FR-005)', () => {
   });
 });
 
+
+describe('objeto sob o personagem (achado da spec 053)', () => {
+  const size = 30;
+  const at = (q: number, r: number) => axialToPixel({ q, r }, size);
+
+  it('o personagem parado sobre o baú não o esconde: o objeto vira um selo no canto do hexágono', () => {
+    const tiles = [tile({ coord: { q: 2, r: 1 }, object: 'CHEST_WOOD' }), tile({ coord: { q: 3, r: 1 } })];
+    const badge = objectUnderPlayer(tiles, at(2, 1), size);
+    expect(badge).toMatchObject({ object: 'CHEST_WOOD' });
+    // fora do disco do personagem (raio size/3), dentro do hexágono
+    const d = Math.hypot(badge!.at.x - at(2, 1).x, badge!.at.y - at(2, 1).y);
+    expect(d).toBeGreaterThan(size / 3);
+    expect(d).toBeLessThan(size);
+  });
+
+  it('hexágono sem objeto, ou personagem fora dos hexágonos conhecidos: nada a desenhar', () => {
+    const tiles = [tile({ coord: { q: 2, r: 1 }, object: 'CHEST_WOOD' }), tile({ coord: { q: 3, r: 1 } })];
+    expect(objectUnderPlayer(tiles, at(3, 1), size)).toBeNull();
+    expect(objectUnderPlayer(tiles, at(9, 9), size)).toBeNull();
+  });
+
+  it('no meio do passo vale o hexágono mais próximo', () => {
+    const tiles = [tile({ coord: { q: 2, r: 1 }, object: 'FORGE' }), tile({ coord: { q: 3, r: 1 } })];
+    const a = at(2, 1);
+    const b = at(3, 1);
+    expect(objectUnderPlayer(tiles, { x: a.x + (b.x - a.x) * 0.3, y: a.y + (b.y - a.y) * 0.3 }, size)?.object).toBe('FORGE');
+    expect(objectUnderPlayer(tiles, { x: a.x + (b.x - a.x) * 0.7, y: a.y + (b.y - a.y) * 0.7 }, size)).toBeNull();
+  });
+});

@@ -6,7 +6,7 @@ import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
 import { buildPreview, type BuildPreview } from './build-preview';
 import { terrainFill } from './canvas-terrain';
-import { axialToPixel, type Point } from './hex-layout';
+import { axialToPixel, pixelToAxial, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
 import { bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
 import { SELECTION_RING } from './theme';
@@ -433,6 +433,40 @@ function drawPathTrace(ctx: Ctx, state: CanvasMapState, now: number) {
   ctx.restore();
 }
 
+/** Índice dos hexágonos com objeto, por lista de hexágonos (a lista só muda quando o viewport muda: 0 varreduras por quadro). */
+const objectIndex = new WeakMap<readonly Tile[], Map<number, string>>();
+const packAxial = (q: number, r: number) => (q + 0x8000) * 0x10000 + (r + 0x8000);
+
+function objectsOf(tiles: readonly Tile[]): Map<number, string> {
+  let index = objectIndex.get(tiles);
+  if (!index) {
+    index = new Map();
+    for (const t of tiles) if (t.object) index.set(packAxial(t.coord.q, t.coord.r), t.object);
+    objectIndex.set(tiles, index);
+  }
+  return index;
+}
+
+/**
+ * O disco do personagem cobre o objeto do hexágono onde ele está (o baú sumia sob ele). Devolve o objeto e o canto do
+ * hexágono onde ele reaparece como selo, fora do disco; null sem objeto.
+ */
+export function objectUnderPlayer(tiles: readonly Tile[], playerPixel: Point, size: number): { object: string; at: Point } | null {
+  const hex = pixelToAxial(playerPixel, size);
+  const object = objectsOf(tiles).get(packAxial(hex.q, hex.r));
+  if (!object) return null;
+  const c = axialToPixel(hex, size);
+  return { object, at: { x: c.x + size * 0.5, y: c.y - size * 0.45 } };
+}
+
+function drawObjectBadge(ctx: Ctx, state: CanvasMapState) {
+  const badge = objectUnderPlayer(state.tiles, state.playerPixel, state.size);
+  if (!badge) return;
+  const s = state.size * 0.55;
+  dot(ctx, badge.at, s * 0.62, { fill: 'rgba(15, 23, 42, 0.8)', stroke: '#f5d48a', lw: 1 });
+  (OBJECTS[badge.object] ?? ((cx, p, sz) => drawBox(cx, p, sz, '#3a3340', '#1d1a21')))(ctx, badge.at, s);
+}
+
 function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {
   const { size, playerPixel } = state;
   drawPathTrace(ctx, state, frame.now);
@@ -453,6 +487,7 @@ function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, p
   ctx.save(); ctx.globalAlpha = 0.3 + 0.5 * pulse; ctx.strokeStyle = '#ffae42'; ctx.lineWidth = sw * 0.85;
   ctx.beginPath(); ctx.arc(playerPixel.x, playerPixel.y, r * 1.45, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   dot(ctx, playerPixel, r, { fill: '#f8fafc', stroke: SELECTION_RING.dark, lw: sw });
+  drawObjectBadge(ctx, state);
 }
 
 function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize, dpr: number) {
