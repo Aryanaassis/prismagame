@@ -2,7 +2,8 @@
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView, ViewportSnapshot } from '../../application/ports';
 import { type RelationKind, mapRelationOf } from '../../domain/clan';
 import type { CharacterSkill } from '../../domain/skills';
-import type { Axial } from '../../domain/hex';
+import { type Axial, hexesInRadius } from '../../domain/hex';
+import { type TileAtlas, packKey } from './pg-tiles';
 import type { Cell } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt, walkPathOf } from '../../domain/movement';
@@ -58,7 +59,8 @@ interface CharacterViewRow {
 }
 
 export class PgGameQueries implements GameQueries {
-  constructor(private readonly db: SqlDatabase) {}
+  /** Com o atlas, o viewport do mundo planetário completa o que a tabela não tem (spec 056 FR-003). */
+  constructor(private readonly db: SqlDatabase, private readonly atlas?: TileAtlas) {}
 
   clanScreen(characterId: string): Promise<ClanScreen> {
     return readOnly(this.db, (tx) => clanScreen(tx, characterId));
@@ -185,7 +187,7 @@ export class PgGameQueries implements GameQueries {
         [center.q, center.r, radius, level],
         'tiles_in_radius_v3',
       );
-      return rows.map(toTileView);
+      return withAtlas(rows.map(toTileView), this.atlas, center, radius, level);
     });
   }
 
@@ -198,7 +200,7 @@ export class PgGameQueries implements GameQueries {
         playerId: row.player_id,
         position: { q: row.q_coord, r: row.r_coord },
         level: row.level as Level,
-        tiles: row.tiles.map(toTileView),
+        tiles: withAtlas(row.tiles.map(toTileView), this.atlas, { q: row.q_coord, r: row.r_coord }, radius, row.level as Level),
         characters: row.chars.map(toVisibleChar),
       };
     });
@@ -252,6 +254,21 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.gate_mask ? { gateType: r.gate_type, gateMask: Number(r.gate_mask) } : {}),
   ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
+
+/**
+ * Hexágono a hexágono (spec 056 FR-003): o gravado vence; o que falta no raio vem do atlas. Ordem (q, r), como a do
+ * SQL. Sem atlas (mundo pré-gravado), nada muda.
+ */
+function withAtlas(stored: TileView[], atlas: TileAtlas | undefined, center: Axial, radius: number, level: Level): TileView[] {
+  if (!atlas) return stored;
+  const have = new Set(stored.map((t) => packKey(t.coord.q, t.coord.r)));
+  for (const coord of hexesInRadius(center, radius)) {
+    if (have.has(packKey(coord.q, coord.r))) continue;
+    const tile = atlas.sampleTile(coord, level);
+    if (tile) stored.push({ coord, terrain: tile.terrain, object: tile.object ?? null, resources: { ...(tile.resources ?? {}) } });
+  }
+  return stored.sort((a, b) => a.coord.q - b.coord.q || a.coord.r - b.coord.r);
+}
 
 const toVisibleChar = (r: CharSnapRow): VisibleCharacter => ({
   characterId: r.id,

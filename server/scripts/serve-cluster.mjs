@@ -24,6 +24,7 @@ import { PgUnitOfWork } from '../dist/adapters/postgres/pg-unit-of-work.js';
 import { pgDatabase } from '../dist/adapters/postgres/sql.js';
 import { timerScheduler } from '../dist/adapters/queue/timer-scheduler.js';
 import { readContent, startRuntime } from '../dist/main/runtime.js';
+import { buildPlanetaryAtlas, isPlanetary } from '../dist/domain/planetary-world.js';
 
 const workers = process.env.WORKERS === 'auto' ? availableParallelism() : Math.max(1, Number(process.env.WORKERS ?? 4));
 const stopFile = process.env.MEASURE_STOP_FILE;
@@ -65,13 +66,15 @@ if (cluster.isPrimary) {
   const content = readContent();
   const bus = ipcClusterBus(process);
   const identity = new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: Number(process.env.SESSION_CACHE_TTL_MS ?? 5_000) });
-  const queries = new CachedGameQueries(new PgGameQueries(db));
+  // mundo planetário (spec 056): o mesmo atlas no armazém, nas consultas e no editor
+  const atlas = isPlanetary(content) ? buildPlanetaryAtlas(content) : undefined;
+  const queries = new CachedGameQueries(new PgGameQueries(db, atlas));
 
   let scheduler;
   const runtime = await startRuntime({
-    uow: new PgUnitOfWork(db),
+    uow: new PgUnitOfWork(db, atlas),
     queries,
-    admin: new PgAdminUnitOfWork(db),
+    admin: new PgAdminUnitOfWork(db, atlas),
     accounts: { identity, hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
     clock,
     ids,

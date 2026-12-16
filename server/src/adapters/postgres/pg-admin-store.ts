@@ -6,6 +6,7 @@ import type { CreatureContent } from '../../domain/game-content';
 import { chainHash, firstBrokenLink, GENESIS_HASH } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { CREATURE_SELECT, type CreatureRow, RECIPE_SELECT, RESOURCE_SELECT, type RecipeRow, type ResourceRow, toCreature, toRecipe, toResource } from './pg-rows';
+import type { TileAtlas } from './pg-tiles';
 import type { SqlDatabase, SqlTx } from './sql';
 
 const ms = (placeholder: string) => `to_timestamp(${placeholder}::double precision / 1000)`;
@@ -100,7 +101,7 @@ const OVERFLOW_SQL = `WITH nw AS (SELECT item_key, CASE WHEN item_key = $1 THEN 
      AND COALESCE(inv.grams, 0) + COALESCE(p.grams, 0) > c.inventory_weight_max`;
 
 export class PgAdminStore implements AdminStore {
-  constructor(private readonly tx: SqlTx) {}
+  constructor(private readonly tx: SqlTx, private readonly atlas?: TileAtlas) {}
 
   async resourceIds(): Promise<string[]> {
     const { rows } = await this.tx.query<{ id: string }>('SELECT id FROM resource_definitions ORDER BY id');
@@ -114,7 +115,10 @@ export class PgAdminStore implements AdminStore {
       [coord.q, coord.r],
     );
     const row = rows[0];
-    return row ? { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources } : null;
+    if (row) return { coord: { q: coord.q, r: coord.r }, terrain: row.terrain_type, object: row.object_id, resources: row.resources };
+    // o hexágono intocado do mundo planetário vem do atlas; apagar a linha devolve o gerado (spec 056 FR-004)
+    const sample = this.atlas?.sampleTile(coord, 0);
+    return sample ? { coord: { q: coord.q, r: coord.r }, terrain: sample.terrain, object: sample.object ?? null, resources: { ...(sample.resources ?? {}) } } : null;
   }
 
   async upsertTile(tile: AdminTile): Promise<void> {
@@ -254,10 +258,10 @@ function toAuditRecord(r: AuditRow): AuditRecord {
 }
 
 export class PgAdminUnitOfWork implements AdminUnitOfWork {
-  constructor(private readonly db: SqlDatabase) {}
+  constructor(private readonly db: SqlDatabase, private readonly atlas?: TileAtlas) {}
 
   runAdmin<T>(work: (store: AdminStore) => Promise<T>): Promise<T> {
-    return this.db.transaction((tx) => work(new PgAdminStore(tx)));
+    return this.db.transaction((tx) => work(new PgAdminStore(tx, this.atlas)));
   }
 }
 

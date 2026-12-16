@@ -876,6 +876,13 @@
       "title": "Carga coerente: uma regra so, base mais transporte (spec 055)",
       "choice": "A capacidade e a base do personagem mais o bonus do transporte ativo (spec 027) em toda acao que acrescenta itens: coleta (inicio e conclusao), criacao, cacada, exploracao, mercador, bau e mercado. O PostgreSQL deixa de conferir a base (migracao 046 tira o CHECK inventory_weight_current <= inventory_weight_max); memoria e PostgreSQL concordam e a aplicacao confere. A coleta e a cacada so leem o transporte quando a base nao basta. Vender, guardar no bau ou por a venda o transporte de quem esta carregado acima do que sobraria e recusado com OVERWEIGHT. A leitura do personagem devolve a capacidade efetiva. O modo admin da equipamento e transportes primeiro e recursos ate 50 de cada so enquanto couberem.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias). Havia duas regras ao mesmo tempo: a compra de 100 kg com a carroca prometida pela spec 027 quebrava a resolucao no PostgreSQL, quem comprava acima da base nao coletava mais nada e o modo admin dava erro 500. Provisorio ate o PO revisar."
+    },
+    {
+      "id": "DEC-125",
+      "date": "2026-12-16",
+      "title": "Mundo planetario completo no PostgreSQL (spec 056)",
+      "choice": "Hexagono = linha de hex_tiles, se houver; senao, a amostra do atlas (terreno, objeto e recursos), nos dois adaptadores. lockTile materializa a amostra quando a linha falta; as gravacoes (objeto, chao, camadas modulares, posse, santuario, coleta) materializam se faltar; lockTilePair (andar) nao grava. readArea, tilesInRadius e viewportSnapshot completam com o atlas hexagono a hexagono. O editor abre o hexagono do atlas e apagar devolve o gerado. O Santuario da cidade materializa o raio. No mundo planetario a carga e a regeneracao nao gravam o mundo pre-gerado; a regeneracao usa TRUNCATE (o DELETE deixava 277 MB de paginas vazias e a area do A* a 300 ms) e realoca pelo atlas. main/index.ts, serve-cluster e os servidores de medicao passam o atlas a armazem, consultas e editor. world_meta aceita tile_count 0 (migracao 047). O prismma_live foi regenerado pelo fluxo de operacao (2.310.122 -> 0 hexagonos).",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias). Memoria e PostgreSQL rodavam mundos diferentes: o banco guardava o mundo antigo (raio 620), que discordava do atlas em 89% dos hexagonos perto do nascimento; o mapa de regiao e o local mostravam biomas diferentes; fora do raio 620 o mundo sumia da tela; coletar uma arvore do atlas quebrava. Medido: area do A* raio 40 de 41,7 para 6,3 ms, raio 8 de 6,3 para 3,0 ms, viewport raio 12 de 6,7 para 2,1 ms; tabela de 277 MB para 64 kB."
     }
   ]
 }

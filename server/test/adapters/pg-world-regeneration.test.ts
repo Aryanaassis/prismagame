@@ -11,7 +11,7 @@ import { GENERATOR_VERSION } from '../../src/domain/world-gen';
 import { freshDatabase } from '../support/pg-world';
 import { ManualClock, RecordingScheduler } from '../support/world';
 import { hexDistance } from '../../src/domain/hex';
-import { MINI_ALPHA as ALPHA } from '../support/alpha';
+import { CLASSIC_ALPHA as ALPHA } from '../support/alpha';
 
 jest.setTimeout(60_000);
 

@@ -7,7 +7,7 @@ import { startGather } from '../../src/application/start-gather';
 import { seededRng } from '../../src/domain/random';
 import { ManualClock, RecordingScheduler } from '../support/world';
 import { freshDatabase } from '../support/pg-world';
-import { MINI_ALPHA as ALPHA } from '../support/alpha';
+import { CLASSIC_ALPHA as ALPHA } from '../support/alpha';
 
 jest.setTimeout(60_000);
 

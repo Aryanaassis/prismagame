@@ -6,7 +6,7 @@ import type { CreatureContent } from '../../domain/game-content';
 import { firstBrokenLink } from '../../domain/audit-chain';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
-import { type ItemDefinition, type MemoryState, appendAuditRecord, combatFields, inventoryStacks, inventoryWeight, tileKey } from './memory-state';
+import { type ItemDefinition, type MemoryState, appendAuditRecord, combatFields, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
 
 const isActive = (j: ActionJob) => j.status === 'PENDING' || j.status === 'RESOLVING';
 
@@ -24,7 +24,8 @@ export class MemoryAdminStore implements AdminStore {
   }
 
   async getTile(coord: Axial): Promise<AdminTile | null> {
-    const t = this.state.tiles[tileKey(coord)];
+    // o hexágono intocado do mundo planetário vem do atlas (spec 056 FR-004)
+    const t = resolveTile(this.state, coord, 0);
     return t ? { coord: t.coord, terrain: t.terrain ?? 'UNKNOWN', object: t.object ?? null, resources: { ...t.resources } } : null;
   }
 

@@ -1,0 +1,77 @@
+/**
+ * Spec 056 FR-005: no mundo planetário, nem a primeira carga nem a regeneração gravam o mundo pré-gerado; a
+ * regeneração esvazia a tabela e realoca pelo atlas quem ficou na água, sob objeto sólido ou fora do mundo.
+ */
+import { loadContent, regenerateWorld, WorldMismatchError } from '../../src/adapters/postgres/content-loader';
+import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
+import type { SqlDatabase } from '../../src/adapters/postgres/sql';
+import { createCharacter } from '../../src/application/characters';
+import { buildPlanetaryAtlas } from '../../src/domain/planetary-world';
+import { hexesInRadius } from '../../src/domain/hex';
+import { freshDatabase } from '../support/pg-world';
+import { CLASSIC_ALPHA, MINI_ALPHA } from '../support/alpha';
+
+jest.setTimeout(120_000);
+
+const PLAYER = '00000000-0000-4000-8000-0000000000f1';
+let n = 0;
+const ids = { newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
+const scalar = async <T>(db: SqlDatabase, sql: string, params: unknown[] = []): Promise<T> => (await db.transaction((tx) => tx.query<{ v: T }>(sql, params))).rows[0]!.v;
+
+async function character(db: SqlDatabase, name: string, at: { q: number; r: number }, level = 0): Promise<string> {
+  const created = await createCharacter({ uow: new PgUnitOfWork(db), ids, template: MINI_ALPHA.characterTemplate }, { playerId: PLAYER, name });
+  if (!created.ok) throw new Error(created.reason);
+  await db.transaction((tx) => tx.query('UPDATE characters SET q_coord = $2, r_coord = $3, level = $4 WHERE id = $1', [created.characterId, at.q, at.r, level]));
+  return created.characterId;
+}
+
+describe('mundo planetário no PostgreSQL (spec 056 FR-005)', () => {
+  const atlas = buildPlanetaryAtlas(MINI_ALPHA);
+  const water = new Set(MINI_ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
+  const spawn = MINI_ALPHA.characterTemplate.spawn;
+  // na escala ×400 a água fica a quilômetros: procura em passos de 1 km nas seis direções
+  const far = [1, 0, -1].flatMap((dq) => [1, 0, -1].map((dr) => ({ dq, dr }))).filter(({ dq, dr }) => dq !== 0 || dr !== 0);
+  const probes = far.flatMap(({ dq, dr }) => Array.from({ length: 16_000 }, (_, k) => ({ q: spawn.q + dq * (k + 1) * 1000, r: spawn.r + dr * (k + 1) * 1000 })));
+  const wet = probes.find((c) => water.has(atlas.sampleTile(c, 0)?.terrain ?? ''))!;
+  const dry = hexesInRadius(spawn, 3).find((c) => { const t = atlas.sampleTile(c, 0); return t && !water.has(t.terrain) && !t.object; })!;
+
+  it('a primeira carga não grava hexágonos; a segunda também não; o mundo pré-gerado de antes é recusado', async () => {
+    const { db, close } = await freshDatabase();
+    try {
+      await loadContent(db, MINI_ALPHA);
+      await loadContent(db, MINI_ALPHA);
+      expect(await scalar<number>(db, 'SELECT count(*)::int AS v FROM hex_tiles')).toBe(0);
+    } finally {
+      await close();
+    }
+    const old = await freshDatabase();
+    try {
+      await loadContent(old.db, CLASSIC_ALPHA);
+      await expect(loadContent(old.db, MINI_ALPHA)).rejects.toBeInstanceOf(WorldMismatchError);
+    } finally {
+      await old.close();
+    }
+  });
+
+  it('regenerar esvazia a tabela e realoca pelo atlas: na água e na masmorra voltam ao nascimento; em terra fica', async () => {
+    const { db, close } = await freshDatabase();
+    try {
+      await loadContent(db, CLASSIC_ALPHA);
+      await db.transaction((tx) => tx.query(`INSERT INTO players (id, email, hashed_password) VALUES ($1, 'planeta@test', 'x')`, [PLAYER]));
+      const swimmer = await character(db, 'Nadador', wet);
+      const walker = await character(db, 'Andarilho', dry);
+      const delver = await character(db, 'Explorador', dry, -100);
+      const summary = await regenerateWorld(db, MINI_ALPHA, { operator: 'teste', now: Date.UTC(2026, 11, 16) });
+      expect(summary.tilesAfter).toBe(0);
+      expect(await scalar<number>(db, 'SELECT count(*)::int AS v FROM hex_tiles')).toBe(0);
+      const at = async (id: string) => (await db.transaction((tx) => tx.query<{ q: number; r: number; level: number }>('SELECT q_coord AS q, r_coord AS r, level FROM characters WHERE id = $1', [id]))).rows[0];
+      expect(await at(swimmer)).toEqual({ q: spawn.q, r: spawn.r, level: 0 });
+      expect(await at(delver)).toEqual({ q: spawn.q, r: spawn.r, level: 0 });
+      expect(await at(walker)).toEqual({ q: dry.q, r: dry.r, level: 0 });
+      // depois de regenerar, a carga reconhece o mundo planetário
+      await loadContent(db, MINI_ALPHA);
+    } finally {
+      await close();
+    }
+  });
+});

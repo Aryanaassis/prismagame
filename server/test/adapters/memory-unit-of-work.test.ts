@@ -1,4 +1,5 @@
 import { cloneOnTouch, copyOnWrite, MemoryUnitOfWork } from '../../src/adapters/memory/memory-unit-of-work';
+import { describePlanetaryContract, fakeAtlas } from '../contract/planetary.contract';
 import { inventoryWeight } from '../../src/adapters/memory/memory-state';
 import { resolveJob } from '../../src/application/resolve-job';
 import { startGather } from '../../src/application/start-gather';
@@ -153,4 +154,9 @@ describe('outbox em memória (spec 019)', () => {
     expect(w.uow.snapshot().outboxCursor).toBe(5);
     expect(await w.uow.run((store) => store.fetchUnpublishedEvents(10))).toEqual([]);
   });
+});
+
+describePlanetaryContract('memória', async (seed) => {
+  const uow = new MemoryUnitOfWork({ ...seed, tileFallback: fakeAtlas });
+  return { uow, queries: uow.queries(), admin: uow };
 });

@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { describePlanetaryContract, fakeAtlas } from '../contract/planetary.contract';
 import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
 import { migrate, splitStatements } from '../../src/adapters/postgres/migrate';
 import { startGather } from '../../src/application/start-gather';
@@ -133,4 +134,12 @@ describe('fluxo de ação completo sobre PostgreSQL', () => {
     clock.advance(60_000);
     expect(await reconcileJobs(deps, { graceMs: 5_000, batchSize: 10 })).toEqual({ resolved: 1, skipped: 0, cancelled: 0 });
   });
+});
+
+describePlanetaryContract('PostgreSQL (PGlite)', async (seed) => {
+  const { db, close } = await freshDatabase();
+  opened.push(close);
+  await seedDatabase(db, seed);
+  const atlas = { sampleTile: fakeAtlas };
+  return { uow: new PgUnitOfWork(db, atlas), queries: new PgGameQueries(db, atlas), admin: new PgAdminUnitOfWork(db, atlas) };
 });

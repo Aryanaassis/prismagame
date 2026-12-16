@@ -26,6 +26,7 @@ import type { ControlMessage } from '../application/cluster-ports';
 import type { Clock, IdGenerator } from '../application/ports';
 import { loadConfig, type AppConfig } from './config';
 import { onShutdown, readContent, startRuntime } from './runtime';
+import { buildPlanetaryAtlas, isPlanetary } from '../domain/planetary-world';
 
 const QUEUE_NAME = 'action-jobs';
 
@@ -55,12 +56,14 @@ export async function startNode(config: AppConfig, skipMigrate = false): Promise
   const clusterBus = await redisClusterBus(redis, sub);
   const queue = new Queue(QUEUE_NAME, { connection: redis });
   const identity = new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db, readDb), { ttlMs: config.sessionCacheTtlMs });
-  const queries = new CachedGameQueries(new PgGameQueries(readDb));
+  // mundo planetário (spec 048/056): o hexágono intocado vem do atlas no armazém, nas consultas e no editor
+  const atlas = isPlanetary(content) ? buildPlanetaryAtlas(content) : undefined;
+  const queries = new CachedGameQueries(new PgGameQueries(readDb, atlas));
 
   const runtime = await startRuntime({
-    uow: new PgUnitOfWork(db),
+    uow: new PgUnitOfWork(db, atlas),
     queries,
-    admin: new PgAdminUnitOfWork(db),
+    admin: new PgAdminUnitOfWork(db, atlas),
     accounts: { identity, hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
     magic: createPgMagicStore(db),
     clock,

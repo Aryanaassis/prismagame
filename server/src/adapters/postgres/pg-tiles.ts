@@ -11,7 +11,31 @@ import type { Level } from '../../domain/walk';
 import type { SqlTx } from './sql';
 
 export interface TileAtlas {
-  sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null } | null;
+  sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null; resources?: Readonly<Record<string, number>> } | null;
+}
+
+/**
+ * Grava a amostra do atlas quando a linha falta (spec 056): o hexágono passa a existir na tabela, com o terreno, o
+ * objeto e os recursos do atlas. Concorrência: `ON CONFLICT DO NOTHING` (quem chegar depois só encontra a linha).
+ * Devolve se havia o que gravar.
+ */
+export async function materialize(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level): Promise<boolean> {
+  const tile = atlas?.sampleTile(coord, level);
+  if (!tile) return false;
+  await tx.query(
+    `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources) VALUES ($3, $1, $2, $4, $5, $6)
+     ON CONFLICT (level, q_coord, r_coord) DO NOTHING`,
+    [coord.q, coord.r, level, tile.terrain, tile.object ?? null, JSON.stringify(tile.resources ?? {})],
+  );
+  return true;
+}
+
+/** `UPDATE … RETURNING` num hexágono; se a linha falta e o atlas tem o hexágono, materializa e repete (spec 056 FR-002). */
+export async function updateTile(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level, sql: string, params: unknown[]): Promise<boolean> {
+  const first = await tx.query(sql, params);
+  if (first.rows.length > 0) return true;
+  if (!(await materialize(tx, atlas, coord, level))) return false;
+  return (await tx.query(sql, params)).rows.length > 0;
 }
 
 interface LockTileRow {
@@ -33,9 +57,15 @@ interface LockTileRow {
 
 const COLUMNS = 'q_coord, r_coord, terrain_type, object_id, resources, sanctuary, owner_character_id, owner_clan_id, floor_type, floor_mask, wall_type, wall_mask, gate_type, gate_mask';
 
+/**
+ * Trava o hexágono para mudar. Só do atlas: grava a amostra e trava a linha (spec 056 FR-001), para que a mudança
+ * seguinte e uma transação concorrente vejam a mesma linha. O caminho comum (linha existe) é uma ida e volta só.
+ */
 export async function lockTile(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level): Promise<TileState | null> {
-  const { rows } = await tx.query<LockTileRow>(`SELECT ${COLUMNS} FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE`, [coord.q, coord.r, level]);
-  return toTile(atlas, coord, level, rows[0]);
+  const select = () => tx.query<LockTileRow>(`SELECT ${COLUMNS} FROM hex_tiles WHERE level = $3 AND q_coord = $1 AND r_coord = $2 FOR UPDATE`, [coord.q, coord.r, level]);
+  const { rows } = await select();
+  if (rows[0] || !(await materialize(tx, atlas, coord, level))) return toTile(atlas, coord, level, rows[0]);
+  return toTile(atlas, coord, level, (await select()).rows[0]);
 }
 
 /** Uma ida e volta; ORDER BY trava na mesma ordem em toda transação (sem impasse entre dois que se cruzam). */
@@ -54,7 +84,7 @@ function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: L
   if (!row) {
     const tile = atlas?.sampleTile(coord, level);
     if (!tile) return null;
-    return { coord: { q: coord.q, r: coord.r }, terrain: tile.terrain, object: tile.object ?? null, resources: {}, sanctuary: false };
+    return { coord: { q: coord.q, r: coord.r }, terrain: tile.terrain, object: tile.object ?? null, resources: { ...(tile.resources ?? {}) }, sanctuary: false };
   }
   const owner = row.owner_character_id || row.owner_clan_id ? { characterId: row.owner_character_id, clanId: row.owner_clan_id } : undefined;
   return {
@@ -68,14 +98,14 @@ function toTile(atlas: TileAtlas | undefined, coord: Axial, level: Level, row: L
 
 const missing = (coord: Axial, level: Level) => new Error(`hexágono inexistente: ${level}:${coord.q},${coord.r}`);
 
-export async function writeTileFloor(tx: SqlTx, coord: Axial, level: Level, terrain: string): Promise<void> {
-  const { rows } = await tx.query('UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, terrain]);
-  if (rows.length === 0) throw missing(coord, level);
+export async function writeTileFloor(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level, terrain: string): Promise<void> {
+  const sql = 'UPDATE hex_tiles SET terrain_type = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord';
+  if (!(await updateTile(tx, atlas, coord, level, sql, [coord.q, coord.r, level, terrain]))) throw missing(coord, level);
 }
 
 /** Campo ausente no patch fica como está; presente (mesmo null) é gravado — o COALESCE antigo não deixava apagar. */
-export async function writeTileModular(tx: SqlTx, coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
-  const { rows } = await tx.query(
+export async function writeTileModular(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
+  const ok = await updateTile(tx, atlas, coord, level,
     `UPDATE hex_tiles SET floor_type = CASE WHEN $8 THEN $4 ELSE floor_type END, floor_mask = COALESCE($5, floor_mask),
             wall_type = CASE WHEN $9 THEN $6 ELSE wall_type END, wall_mask = COALESCE($7, wall_mask),
             gate_type = CASE WHEN $12 THEN $10 ELSE gate_type END, gate_mask = COALESCE($11, gate_mask)
@@ -83,15 +113,12 @@ export async function writeTileModular(tx: SqlTx, coord: Axial, level: Level, pa
     [coord.q, coord.r, level, patch.floorType ?? null, patch.floorMask ?? null, patch.wallType ?? null, patch.wallMask ?? null, 'floorType' in patch, 'wallType' in patch,
       patch.gateType ?? null, patch.gateMask ?? null, 'gateType' in patch],
   );
-  if (rows.length === 0) throw missing(coord, level);
+  if (!ok) throw missing(coord, level);
 }
 
-export async function writeTileObject(tx: SqlTx, coord: Axial, level: Level, state: TileObjectState): Promise<void> {
-  const { rows } = await tx.query(
-    'UPDATE hex_tiles SET object_id = $4, resources = $5, regrows_at = $6 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
-    [coord.q, coord.r, level, state.object, JSON.stringify(state.resources), state.regrowsAt],
-  );
-  if (rows.length === 0) throw missing(coord, level);
+export async function writeTileObject(tx: SqlTx, atlas: TileAtlas | undefined, coord: Axial, level: Level, state: TileObjectState): Promise<void> {
+  const sql = 'UPDATE hex_tiles SET object_id = $4, resources = $5, regrows_at = $6 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord';
+  if (!(await updateTile(tx, atlas, coord, level, sql, [coord.q, coord.r, level, state.object, JSON.stringify(state.resources), state.regrowsAt]))) throw missing(coord, level);
 }
 
 type AreaRow = {
@@ -121,13 +148,18 @@ export async function readArea(tx: SqlTx, atlas: TileAtlas | undefined, center: 
     ...(r.gate_mask ? { gateType: r.gate_type, gateMask: r.gate_mask } : {}),
     ...(r.gate_mask && (r.owner_character_id || r.gate_clan_id) ? { gateKeys: { characterId: r.owner_character_id, clanId: r.gate_clan_id } } : {}),
   }));
-  if (stored.length > 0 || !atlas) return stored;
-  const out: AreaTile[] = [];
+  if (!atlas) return stored;
+  // hexágono a hexágono (spec 056 FR-003): o gravado vence; o que falta vem do atlas (uma área com uma obra não vira buraco)
   for (const level of levels) {
+    const have = new Set(stored.filter((t) => t.level === level).map((t) => packKey(t.q, t.r)));
     for (const coord of hexesInRadius(center, radius)) {
+      if (have.has(packKey(coord.q, coord.r))) continue;
       const tile = atlas.sampleTile(coord, level);
-      if (tile) out.push({ q: coord.q, r: coord.r, level, terrain: tile.terrain, object: tile.object ?? null });
+      if (tile) stored.push({ q: coord.q, r: coord.r, level, terrain: tile.terrain, object: tile.object ?? null });
     }
   }
-  return out;
+  return stored;
 }
+
+/** Chave numérica de (q, r) (DEC-80): sem strings no laço da área; exata para |q|, |r| < 2^24. */
+export const packKey = (q: number, r: number): number => (q + 0x800000) * 0x1000000 + (r + 0x800000);

@@ -46,7 +46,7 @@ export class PgGameStore implements GameStore {
    */
   constructor(
     private readonly tx: SqlTx,
-    private readonly atlas?: { sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null } | null },
+    private readonly atlas?: tiles.TileAtlas,
   ) {}
 
   async insertCharacter(c: NewCharacter, maxPerPlayer: number): Promise<InsertCharacterOutcome> {
@@ -329,18 +329,18 @@ export class PgGameStore implements GameStore {
   }
 
   async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
-    const { rows } = await this.tx.query('UPDATE hex_tiles SET sanctuary = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord', [coord.q, coord.r, level, sanctuary]);
-    if (rows.length === 0) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
+    const sql = 'UPDATE hex_tiles SET sanctuary = $4 WHERE level = $3 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord';
+    if (!(await tiles.updateTile(this.tx, this.atlas, coord, level, sql, [coord.q, coord.r, level, sanctuary]))) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, ${level})`);
   }
 
   async setTileOwner(coord: Axial, owner: TileOwner | null, claimedAt: number, taxWeek: number): Promise<void> {
     const charId = owner?.characterId ?? null;
     const clanId = owner?.clanId ?? null;
-    const { rows } = await this.tx.query(
+    const ok = await tiles.updateTile(this.tx, this.atlas, coord, 0,
       'UPDATE hex_tiles SET owner_character_id = $3, owner_clan_id = $4, claimed_at = $5, last_tax_week = $6 WHERE level = 0 AND q_coord = $1 AND r_coord = $2 RETURNING q_coord',
       [coord.q, coord.r, charId, clanId, owner ? claimedAt : 0, owner ? taxWeek : 0],
     );
-    if (rows.length === 0) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
+    if (!ok) throw new Error(`hexágono inexistente: (${coord.q}, ${coord.r}, 0)`);
   }
 
   async countOwnedTiles(who: { readonly characterId?: string; readonly clanId?: string }): Promise<number> {
@@ -365,7 +365,7 @@ export class PgGameStore implements GameStore {
   putControlTower = (t: ControlTower) => pgWars.putControlTower(this.tx, t);
   lockControlTower = (c: Axial) => pgWars.lockControlTower(this.tx, c);
   updateControlTowerHealth = (c: Axial, h: number) => pgWars.updateControlTowerHealth(this.tx, c, h);
-  get cities() { return createPgCityStore(this.tx); }
+  get cities() { return createPgCityStore(this.tx, this.atlas); }
   get p2pMarket() { return createPgP2pMarketStore(this.tx); }
   get chat() { return createPgChatStore(this.tx); }
   deleteControlTower = (c: Axial) => pgWars.deleteControlTower(this.tx, c);
@@ -547,13 +547,14 @@ export class PgGameStore implements GameStore {
 
   /** Confere o estoque na linha travada e grava o objeto que o domínio calculou (spec 010 FR-002). */
   private async takeFromTile({ tile, level = 0, resource, quantity, after }: GatherApplication): Promise<void> {
-    const { rows } = await this.tx.query(
+    // a árvore só do atlas se materializa com o estoque do atlas antes de tirar (spec 056 FR-002)
+    const ok = await tiles.updateTile(this.tx, this.atlas, tile, level,
       `UPDATE hex_tiles SET object_id = $5, resources = $6, regrows_at = $7
         WHERE level = $3 AND q_coord = $1 AND r_coord = $2 AND COALESCE((resources->>$4)::int, 0) >= $8
         RETURNING q_coord`,
       [tile.q, tile.r, level, resource.id, after.object, JSON.stringify(after.resources), after.regrowsAt, quantity],
     );
-    if (rows.length === 0) throw new Error(`tile inexistente ou recurso insuficiente em ${tile.q},${tile.r}`);
+    if (!ok) throw new Error(`tile inexistente ou recurso insuficiente em ${tile.q},${tile.r}`);
   }
 
   async lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]> {
@@ -623,15 +624,15 @@ export class PgGameStore implements GameStore {
   }
 
   writeTileFloor(coord: Axial, level: Level, terrain: string): Promise<void> {
-    return tiles.writeTileFloor(this.tx, coord, level, terrain);
+    return tiles.writeTileFloor(this.tx, this.atlas, coord, level, terrain);
   }
 
   writeTileModular(coord: Axial, level: Level, patch: TileModularPatch): Promise<void> {
-    return tiles.writeTileModular(this.tx, coord, level, patch);
+    return tiles.writeTileModular(this.tx, this.atlas, coord, level, patch);
   }
 
   writeTileObject(coord: Axial, level: Level, state: TileObjectState): Promise<void> {
-    return tiles.writeTileObject(this.tx, coord, level, state);
+    return tiles.writeTileObject(this.tx, this.atlas, coord, level, state);
   }
 
   private async addToInventory({ characterId, resource, quantity }: GatherApplication): Promise<void> {

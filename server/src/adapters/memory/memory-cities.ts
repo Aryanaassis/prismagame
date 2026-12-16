@@ -1,8 +1,8 @@
 /** Adaptador em memória das cidades, eleições e políticas do Prefeito (spec 032). */
 import type { CityStore } from '../../application/city-ports';
 import type { CityRecord } from '../../domain/city';
-import { hexDistance } from '../../domain/hex';
-import type { MemoryState } from './memory-state';
+import { hexDistance, hexesInRadius } from '../../domain/hex';
+import { type MemoryState, tileKey } from './memory-state';
 
 export interface CityState {
   cities: Record<string, CityRecord>;
@@ -26,6 +26,14 @@ function ownerCharIds(state: MemoryState, who: { readonly characterId?: string; 
 function applySanctuary(state: MemoryState, center: { readonly q: number; readonly r: number }, radius: number, sanctuary: boolean): void {
   for (const [k, tile] of Object.entries(state.tiles)) {
     if ((tile.level ?? 0) === 0 && hexDistance(tile.coord, center) <= radius) state.tiles[k] = { ...tile, sanctuary };
+  }
+  // mundo planetário (spec 056): o chão intocado do raio também vira Santuário, materializado do atlas
+  if (!sanctuary || !state.tileFallback) return;
+  for (const coord of hexesInRadius(center, radius)) {
+    const key = tileKey(coord, 0);
+    if (state.tiles[key]) continue;
+    const sample = state.tileFallback(coord, 0);
+    if (sample) state.tiles[key] = { ...sample, sanctuary: true };
   }
 }
 

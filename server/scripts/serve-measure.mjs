@@ -97,15 +97,15 @@ let scheduler;
  * O mundo planetário (spec 048) não cabe em `hex_tiles`: o store de produção recebe o atlas e amostra o terreno
  * que não está na tabela — o mesmo `tileFallback` do caminho de memória.
  */
-const atlas = buildPlanetaryAtlas(content);
+const atlas = (content.worldMacroScale ?? 1) > 1 ? buildPlanetaryAtlas(content) : undefined;
 const uow = {
   run: (work) => db.transaction((tx) => work(new PgGameStore(tx, atlas))),
 };
 
 const runtime = await startRuntime({
   uow,
-  queries: new PgGameQueries(db),
-  admin: new PgAdminUnitOfWork(db),
+  queries: new PgGameQueries(db, atlas),
+  admin: new PgAdminUnitOfWork(db, atlas),
   accounts: { identity: new CachedIdentityUnitOfWork(new PgIdentityUnitOfWork(db), { ttlMs: sessionCacheTtlMs }), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
   clock,
   ids,

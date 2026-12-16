@@ -8,6 +8,7 @@
  */
 import { type GameContent, generateContentLevels, objectStocks, validateContent, validateWorld } from '../../domain/game-content';
 import { GENERATOR_VERSION, worldIdentity } from '../../domain/world-gen';
+import { buildPlanetaryAtlas, isPlanetary, validatePlanetarySpawn } from '../../domain/planetary-world';
 import type { LayeredHex } from '../../domain/world-objects';
 import type { CraftJobData } from '../../domain/action-job';
 import { itemEffects, upsertCreatureRow, upsertRecipeRow } from './pg-admin-store';
@@ -53,7 +54,10 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
   if (opts.operator.trim() === '') throw new Error('regeneração exige o operador responsável');
   const violations = validateContent(content);
   if (violations.length > 0) throw new InvalidContentError(violations);
-  const world = generateLevels(content);
+  // mundo planetário (spec 056 FR-005): nada do mundo pré-gerado vai para a tabela; o nascimento é conferido no atlas
+  const planetary = isPlanetary(content);
+  if (planetary) validatePlanetarySpawn(content);
+  const world = planetary ? null : generateLevels(content);
   const occurredAt = new Date(opts.now).toISOString();
 
   return db.transaction(async (tx) => {
@@ -75,15 +79,17 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
       );
     }
 
-    await tx.query('DELETE FROM hex_tiles');
-    const tilesAfter = await insertTiles(tx, content, world);
+    // TRUNCATE (transacional no PostgreSQL) devolve o espaço na hora: o DELETE de milhões de linhas deixava a tabela com
+    // centenas de MB de páginas vazias, e a varredura da área do A* passava de 30 ms para 300 ms (spec 056; DEC-80)
+    await tx.query('TRUNCATE hex_tiles');
+    const tilesAfter = world ? await insertTiles(tx, content, world) : 0;
 
     // Fora do mundo, na água ou sob objeto sólido, no nível onde está: volta ao nascimento, na superfície
     // (spec 002 FR-009; spec 008 FR-007; spec 009 FR-011).
     const water = content.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id);
     const solid = content.objects.filter((o) => o.blocks).map((o) => o.id);
     const { q, r } = content.characterTemplate.spawn;
-    const { rows: relocated } = await tx.query(
+    const { rows: relocated } = planetary ? await relocateByAtlas(tx, content, new Set(water), new Set(solid)) : await tx.query(
       `UPDATE characters c SET q_coord = $1, r_coord = $2, level = 0
         WHERE NOT EXISTS (SELECT 1 FROM hex_tiles t
                            WHERE t.level = c.level AND t.q_coord = c.q_coord AND t.r_coord = c.r_coord
@@ -160,7 +166,27 @@ const worldParams = (content: GameContent) => ({
   objects: Object.fromEntries(content.biomes.flatMap((b) => (b.objects ? [[b.id, b.objects]] : []))),
   cave: content.cave,
   spawn: content.characterTemplate.spawn,
+  // só no planetário: o mundo pré-gerado de antes não é o mesmo mundo (spec 056)
+  ...(isPlanetary(content) ? { macroScale: content.worldMacroScale } : {}),
 });
+
+/**
+ * Realocação no mundo planetário (spec 056 FR-005): a tabela acabou de ser esvaziada, então o hexágono de cada
+ * personagem é o do atlas. Fora dele (masmorra, fora do mundo), na água ou sob objeto sólido: volta ao nascimento.
+ */
+async function relocateByAtlas(tx: SqlTx, content: GameContent, water: ReadonlySet<string>, solid: ReadonlySet<string>): Promise<{ rows: { id: string }[] }> {
+  const atlas = buildPlanetaryAtlas(content);
+  const { rows } = await tx.query<{ id: string; q_coord: number; r_coord: number; level: number }>('SELECT id, q_coord, r_coord, level FROM characters');
+  const lost = rows
+    .filter((c) => {
+      const tile = c.level === 0 || c.level === -1 ? atlas.sampleTile({ q: c.q_coord, r: c.r_coord }, c.level) : null;
+      return !tile || water.has(tile.terrain) || (tile.object !== null && tile.object !== undefined && solid.has(tile.object));
+    })
+    .map((c) => c.id);
+  if (lost.length === 0) return { rows: [] };
+  const { q, r } = content.characterTemplate.spawn;
+  return tx.query<{ id: string }>('UPDATE characters SET q_coord = $2, r_coord = $3, level = 0 WHERE id = ANY($1::uuid[]) RETURNING id', [lost, q, r]);
+}
 
 /** Os dois níveis do mundo (spec 008 FR-005), com as invariantes do nascimento conferidas na superfície. */
 interface Levels {
@@ -185,7 +211,13 @@ async function ensureWorld(tx: SqlTx, content: GameContent): Promise<number> {
     if (present > 0) throw new WorldMismatchError('há hexes sem metadados (mundo anterior ao gerador procedural)');
   } else if (stored.generator_version !== GENERATOR_VERSION || worldIdentity(stored.params) !== worldIdentity(params)) {
     throw new WorldMismatchError(`gerador ${stored.generator_version} com outros parâmetros`);
-  } else if (present >= stored.tile_count) {
+  } else if (present >= stored.tile_count || isPlanetary(content)) {
+    // planetário: a tabela só guarda o que mudou; não há o que completar (spec 056 FR-005)
+    return 0;
+  }
+  if (isPlanetary(content)) {
+    validatePlanetarySpawn(content);
+    await tx.query('INSERT INTO world_meta (generator_version, params, tile_count) VALUES ($1, $2, 0)', [GENERATOR_VERSION, JSON.stringify(params)]);
     return 0;
   }
   const inserted = await insertTiles(tx, content, generateLevels(content));

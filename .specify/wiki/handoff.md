@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-16, depois da spec 055 (carga coerente, DEC-124). Meta do PO em curso: eliminar as incoerências do jogo (próxima: spec 056, mundo planetário no PostgreSQL).
+> **Atualizado em:** 2026-12-16, depois da spec 056 (mundo planetário no PostgreSQL, DEC-125). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: carga coerente (spec 055, DEC-124);
+  - o commit deste handoff: mundo planetário no PostgreSQL (spec 056, DEC-125);
+  - `8dbb5d9`: carga coerente (spec 055, DEC-124);
   - `d98e5ea`: forja e fogueira (spec 054, DEC-123);
   - `e5fbfa0`: baú (spec 053, DEC-122);
   - `be88ac4`: portão (spec 052, DEC-121);
@@ -81,7 +82,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
   - ratchet de tipos (`ferramentas/tsc-baseline.json`): **0 erros** (zerado de 64);
   - `firebase` removido e código morto de `genkit` substituído por stubs locais.
 - **Mundo ao vivo** (banco `prismma_live`):
-  - gerador `geo-v6-lakes` ativo (2.310.122 hexes, 31 biomas de superfície incluindo `LAKE`);
+  - mundo planetário (spec 048/056): `hex_tiles` guarda só o que mudou; o resto vem do atlas (regenerado em 2026-12-16, de 2.310.122 para 0 hexágonos gravados);
   - nascimento em (20, 16); Mercador da Orla em (20, 18); Mercador da Serra em (70, 18);
   - conta de teste fixa para a janela visível: `viajante@prismma.local` / `SenhaTeste123!` (personagem `Viajante`); em 2026-12-14 o banco `prismma_live` tinha sumido e foi recriado vazio, com a conta criada de novo;
   - o PostgreSQL portátil certo é o do projeto: `.pgportable/bin/pg_ctl.exe -D .pgportable/data -o "-p 55432" -l .pgportable/pg.log start` (a cópia em `%TEMP%\pgportable` é outra pasta de dados, sem o `prismma_live`).
@@ -121,7 +122,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [052 Portão](../specs/052-portao/spec.md) | ✅ concluída (DEC-121: camada de faces própria, só em hexágono com dono) |
 | [053 Baú](../specs/053-bau/spec.md) | ✅ concluída (DEC-122: mesmas chaves do portão, 100 kg, desmonte só vazio) |
 | [054 Forja e fogueira](../specs/054-forja/spec.md) | ✅ concluída (DEC-123: estação na receita; lingote de cobre e carne assada) |
-| [055 Carga coerente](../specs/055-carga-coerente/spec.md) | ✅ concluída (DEC-124: base mais transporte em toda ação; próximo: 056 mundo planetário no PostgreSQL, depois cerco) |
+| [055 Carga coerente](../specs/055-carga-coerente/spec.md) | ✅ concluída (DEC-124: base mais transporte em toda ação) |
+| [056 Mundo planetário no PostgreSQL](../specs/056-mundo-planetario-pg/spec.md) | ✅ concluída (DEC-125: atlas mais delta esparso nos dois adaptadores; `prismma_live` regenerado; próximo: cerco) |
 
 ---
 
@@ -357,7 +359,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-125**.
+  - A próxima decisão é a **DEC-126**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

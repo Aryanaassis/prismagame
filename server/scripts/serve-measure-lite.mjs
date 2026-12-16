@@ -100,7 +100,7 @@ const atlas = buildPlanetaryAtlas(content);
 const runtime = await startRuntime({
   uow: new PlanetaryUow(db, atlas),
   queries: new PlanetaryQueries(db, buildPlanetaryAtlas(content)),
-  admin: new PgAdminUnitOfWork(db),
+  admin: new PgAdminUnitOfWork(db, atlas),
   accounts: { identity: new PgIdentityUnitOfWork(db), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids },
   clock,
   ids,

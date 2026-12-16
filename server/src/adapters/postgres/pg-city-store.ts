@@ -2,6 +2,8 @@
 import type { CityStore } from '../../application/city-ports';
 import type { CityRecord } from '../../domain/city';
 import type { SqlTx } from './sql';
+import { type TileAtlas } from './pg-tiles';
+import { hexesInRadius } from '../../domain/hex';
 
 interface CityRow {
   id: string;
@@ -32,7 +34,22 @@ const toCity = (r: CityRow): CityRecord => ({
   foundedAt: Number(r.founded_at),
 });
 
-export function createPgCityStore(tx: SqlTx): CityStore {
+/** O chão intocado do raio, gravado do atlas (spec 056): sem isto, o Santuário só cobriria o que já estava na tabela. */
+async function materializeRadius(tx: SqlTx, atlas: TileAtlas, center: { q: number; r: number }, radius: number): Promise<void> {
+  const hexes = hexesInRadius(center, radius).flatMap((coord) => {
+    const t = atlas.sampleTile(coord, 0);
+    return t ? [{ coord, terrain: t.terrain, object: t.object ?? null, resources: JSON.stringify(t.resources ?? {}) }] : [];
+  });
+  if (hexes.length === 0) return;
+  await tx.query(
+    `INSERT INTO hex_tiles (level, q_coord, r_coord, terrain_type, object_id, resources)
+     SELECT 0, * FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::jsonb[])
+     ON CONFLICT (level, q_coord, r_coord) DO NOTHING`,
+    [hexes.map((h) => h.coord.q), hexes.map((h) => h.coord.r), hexes.map((h) => h.terrain), hexes.map((h) => h.object), hexes.map((h) => h.resources)],
+  );
+}
+
+export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
   return {
     async insertCity(c) {
       const { rows } = await tx.query<{ id: string }>(
@@ -104,6 +121,7 @@ export function createPgCityStore(tx: SqlTx): CityStore {
         [cityId, policy.landTaxPct, policy.marketTaxPct, policy.sanctuary],
       );
       if (rows.length === 0) throw new Error(`cidade inexistente: ${cityId}`);
+      if (policy.sanctuary && atlas) await materializeRadius(tx, atlas, center, radius);
       await tx.query(
         `UPDATE hex_tiles SET sanctuary = $4
           WHERE level = 0 AND q_coord BETWEEN $1::int - $3::int AND $1::int + $3::int
