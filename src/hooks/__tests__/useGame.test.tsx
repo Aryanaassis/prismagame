@@ -148,6 +148,27 @@ describe('useGame', () => {
     expect(result.current.connected).toBe(false);
   });
 
+  it('releituras fora de ordem: a resposta antiga que chega por último não sobrescreve a nova (barra de ação presa)', async () => {
+    const busy = { ...HERO, activeJob: { jobId: 'j1', type: 'GATHER', completesAt: 5 } } as unknown as CharacterState;
+    let release: ((v: unknown) => void) | null = null;
+    const character = jest
+      .fn()
+      .mockImplementationOnce(() => ok(HERO))
+      // 1ª releitura (antiga, ainda com a ação ativa): só responde depois
+      .mockImplementationOnce(() => new Promise((res) => { release = () => res({ ok: true, data: busy }); }))
+      // 2ª releitura (nova, a ação já acabou): responde na hora
+      .mockImplementation(() => ok(HERO));
+    const api = fakeApi({ character });
+    const { result, handlers } = setup(api);
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    await act(async () => handlers().onEvent({ eventId: 1, type: 'ACTION_STARTED', characterId: 'c1', jobId: 'j1', occurredAt: 1, payload: {} }));
+    await act(async () => handlers().onEvent({ eventId: 2, type: 'ACTION_COMPLETED', characterId: 'c1', jobId: 'j1', occurredAt: 2, payload: {} }));
+    await waitFor(() => expect(release).not.toBeNull());
+    await act(async () => { release!(undefined); await Promise.resolve(); });
+    expect(result.current.character?.activeJob).toBeNull();
+  });
+
   it('comandos: coletar no hexágono atual, mover, travar skill; erro do servidor vira mensagem', async () => {
     const api = fakeApi({ move: jest.fn(() => fail(422, 'NOT_ADJACENT')) });
     const { result } = setup(api);

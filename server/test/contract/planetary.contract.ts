@@ -5,7 +5,8 @@
 import type { AdminUnitOfWork } from '../../src/application/admin-ports';
 import type { GameQueries, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed, TileSeed } from '../../src/adapters/memory/memory-state';
-import type { Axial } from '../../src/domain/hex';
+import { type Axial, hexesInRadius } from '../../src/domain/hex';
+import { cellCenter, cellOf } from '../../src/domain/lod';
 import type { Level } from '../../src/domain/walk';
 import { characterSeed, WOOD } from '../support/world';
 
@@ -88,6 +89,19 @@ export function describePlanetaryContract(name: string, factory: (seed: MemoryWo
       expect((await w.queries.tilesInRadius(city.center, 2, 0)).every((t) => t.sanctuary === true)).toBe(true);
       await w.uow.run((s) => s.cities.setPolicy(city.id, { landTaxPct: 0, marketTaxPct: 0, sanctuary: false }, city.center, city.radius));
       expect((await w.uow.run((s) => s.lockTile({ q: 11, r: 11 }, 0)))?.sanctuary ?? false).toBe(false);
+    });
+
+    it('FR-003: o zoom de Região conta o atlas mais o que mudou (a obra gravada troca a árvore do atlas, não soma)', async () => {
+      const cell = cellOf({ q: 2, r: 1 }, 5);
+      const expected = new Map<string, number>();
+      const add = (k: string) => expected.set(k, (expected.get(k) ?? 0) + 1);
+      for (const coord of hexesInRadius(cellCenter(cell, 5), 5)) {
+        const stored = coord.q === 2 && coord.r === 1 ? { terrain: 'PLAINS', object: 'WORKBENCH' } : fakeAtlas(coord, 0)!;
+        add(`T:${stored.terrain}`);
+        if (stored.object) add(`O:${stored.object}`);
+      }
+      const rows = await w.queries.lodCounts(0, 5, [cell]);
+      expect(new Map(rows.map((x) => [`${x.kind}:${x.key}`, x.n]))).toEqual(expected);
     });
 
     it('FR-004: o editor abre o hexágono do atlas; apagar devolve o gerado', async () => {

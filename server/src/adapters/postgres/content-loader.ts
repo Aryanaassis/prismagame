@@ -81,7 +81,8 @@ export async function regenerateWorld(db: SqlDatabase, content: GameContent, opt
 
     // TRUNCATE (transacional no PostgreSQL) devolve o espaço na hora: o DELETE de milhões de linhas deixava a tabela com
     // centenas de MB de páginas vazias, e a varredura da área do A* passava de 30 ms para 300 ms (spec 056; DEC-80)
-    await tx.query('TRUNCATE hex_tiles');
+    // o TRUNCATE não dispara os gatilhos de linha: os contadores do zoom (spec 012) recomeçam junto, senão dobrariam
+    await tx.query('TRUNCATE hex_tiles, lod_counts');
     const tilesAfter = world ? await insertTiles(tx, content, world) : 0;
 
     // Fora do mundo, na água ou sob objeto sólido, no nível onde está: volta ao nascimento, na superfície

@@ -4,7 +4,7 @@ import { type RelationKind, mapRelationOf } from '../../domain/clan';
 import type { CharacterSkill } from '../../domain/skills';
 import { type Axial, hexesInRadius } from '../../domain/hex';
 import { type TileAtlas, packKey } from './pg-tiles';
-import type { Cell } from '../../domain/lod';
+import { type Cell, cellCenter, cellOf } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
 import { arrivalAt, walkPathOf } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
@@ -159,6 +159,7 @@ export class PgGameQueries implements GameQueries {
 
   lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
     if (cells.length === 0) return Promise.resolve([]);
+    if (this.atlas) return this.planetaryLodCounts(this.atlas, level, radius, cells);
     const is = cells.map((c) => c.i);
     const js = cells.map((c) => c.j);
     return readOnly(this.db, async (tx) => {
@@ -172,6 +173,60 @@ export class PgGameQueries implements GameQueries {
         [level, radius, is, js, Math.min(...is), Math.max(...is), Math.min(...js), Math.max(...js)],
       );
       return rows.map((r) => ({ i: r.ci, j: r.cj, kind: r.kind, key: r.key, n: r.n }));
+    });
+  }
+
+  /** Contagem do atlas por célula: o atlas não muda, então cada célula é contada uma vez (LRU limitada, DEC-80). */
+  private readonly atlasCells = new Map<string, Map<string, number>>();
+
+  private atlasCell(atlas: TileAtlas, level: Level, radius: number, cell: Cell): Map<string, number> {
+    const key = `${level}:${radius}:${cell.i},${cell.j}`;
+    const hit = this.atlasCells.get(key);
+    if (hit) {
+      this.atlasCells.delete(key);
+      this.atlasCells.set(key, hit);
+      return hit;
+    }
+    const counts = new Map<string, number>();
+    for (const coord of hexesInRadius(cellCenter(cell, radius), radius)) {
+      const t = atlas.sampleTile(coord, level);
+      if (t) countTile(counts, t.terrain, t.object ?? null, 1);
+    }
+    if (this.atlasCells.size >= ATLAS_CELL_CACHE) this.atlasCells.delete(this.atlasCells.keys().next().value!);
+    this.atlasCells.set(key, counts);
+    return counts;
+  }
+
+  /**
+   * Zoom no mundo planetário (spec 056 FR-003): a base é o atlas; cada linha gravada na célula troca a amostra do atlas
+   * pelo que está gravado. Os contadores por gatilho (lod_counts) só servem ao mundo pré-gravado.
+   */
+  private planetaryLodCounts(atlas: TileAtlas, level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
+    return readOnly(this.db, async (tx) => {
+      const sorted = [...cells].sort((a, b) => a.i - b.i || a.j - b.j);
+      const counts = new Map(sorted.map((c) => [`${c.i},${c.j}`, new Map(this.atlasCell(atlas, level, radius, c))]));
+      const centers = sorted.map((c) => cellCenter(c, radius));
+      const qs = centers.map((c) => c.q);
+      const rs = centers.map((c) => c.r);
+      const { rows } = await tx.query<{ q_coord: number; r_coord: number; terrain_type: string; object_id: string | null }>(
+        `SELECT q_coord, r_coord, terrain_type, object_id FROM hex_tiles
+          WHERE level = $1 AND q_coord BETWEEN $2::int AND $3::int AND r_coord BETWEEN $4::int AND $5::int`,
+        [level, Math.min(...qs) - radius, Math.max(...qs) + radius, Math.min(...rs) - radius, Math.max(...rs) + radius],
+      );
+      for (const row of rows) {
+        const cell = cellOf({ q: row.q_coord, r: row.r_coord }, radius);
+        const cellCounts = counts.get(`${cell.i},${cell.j}`);
+        if (!cellCounts) continue;
+        const base = atlas.sampleTile({ q: row.q_coord, r: row.r_coord }, level);
+        if (base) countTile(cellCounts, base.terrain, base.object ?? null, -1);
+        countTile(cellCounts, row.terrain_type, row.object_id, 1);
+      }
+      return sorted.flatMap((c) =>
+        [...counts.get(`${c.i},${c.j}`)!]
+          .filter(([, n]) => n > 0)
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([k, n]) => ({ i: c.i, j: c.j, kind: k[0] as 'T' | 'O', key: k.slice(2), n })),
+      );
     });
   }
 
@@ -254,6 +309,14 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.gate_mask ? { gateType: r.gate_type, gateMask: Number(r.gate_mask) } : {}),
   ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
+
+/** Células do atlas guardadas: ~19 do Continente por tela, com folga para várias regiões abertas. */
+const ATLAS_CELL_CACHE = 2048;
+
+function countTile(counts: Map<string, number>, terrain: string, object: string | null, d: number): void {
+  counts.set(`T:${terrain}`, (counts.get(`T:${terrain}`) ?? 0) + d);
+  if (object) counts.set(`O:${object}`, (counts.get(`O:${object}`) ?? 0) + d);
+}
 
 /**
  * Hexágono a hexágono (spec 056 FR-003): o gravado vence; o que falta no raio vem do atlas. Ordem (q, r), como a do

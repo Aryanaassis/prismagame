@@ -84,6 +84,9 @@ describe('regenerate-world (spec 002 FR-009, cenário "Regeneração explícita"
       const summary = await regenerateWorld(db, SMALLER, { operator: 'ops@teste', now: NOW });
 
       expect(summary).toEqual({ tilesBefore: 10_838, tilesAfter: 5582, jobsCancelled: 2, charactersRelocated: 4 });
+      // os contadores do zoom (spec 012) contam o mundo novo, uma vez só: o TRUNCATE não dispara os gatilhos de linha (spec 056)
+      const counted = await scalar<number>(db, "SELECT COALESCE(sum(n), 0)::int AS v FROM lod_counts WHERE kind = 'T' AND scale = 5 AND level = 0");
+      expect(counted).toBe(await scalar<number>(db, 'SELECT count(*)::int AS v FROM hex_tiles WHERE level = 0'));
       expect(await inventoryOf(crafter)).toEqual({ 'primitive-axe': 1, stone: 2, wood: 1 });
       expect(await scalar(db, `SELECT payload AS v FROM event_outbox WHERE job_id = $1 AND event_type = 'ACTION_CANCELLED'`, [crafting.jobId])).toEqual({
         reason: 'WORLD_REGENERATED',

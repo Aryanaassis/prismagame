@@ -117,6 +117,37 @@ function movedFarFromCenter(at: Axial | undefined, vc: Axial | null): at is Axia
   return Boolean(at && vc && Math.abs(at.q - vc.q) + Math.abs(at.r - vc.r) >= 8);
 }
 
+interface WorldWriters {
+  readonly setCharacter: (c: CharacterState) => void;
+  readonly setViewport: (v: Viewport) => void;
+  readonly setHunts: (h: HuntOptions | null) => void;
+  readonly viewportCenter: MutableRefObject<Axial | null>;
+  /** Número da última leitura de viewport pedida (também pelo passo da caminhada). */
+  readonly latestView: MutableRefObject<number>;
+}
+
+/**
+ * Releitura do mundo. Várias podem estar em voo e responder fora de ordem: só a mais recente grava. A antiga que
+ * chegava por último prendia a barra de ação com uma ação que já tinha acabado.
+ */
+function useOrderedRefresh(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check, w: WorldWriters) {
+  const latest = useRef(0);
+  // os setters do useState e as refs são estáveis: `w` é recriado a cada renderização, os membros não
+  const { setCharacter, setViewport, setHunts, viewportCenter, latestView } = w;
+  return useCallback(async () => {
+    const id = selected.current;
+    if (!id) return;
+    const mine = ++latest.current;
+    const view = ++latestView.current;
+    const [c, v, h] = await Promise.all([api.character(id), api.viewport(id, radius), api.hunts(id)]);
+    if (mine !== latest.current) return;
+    if (check(c)) setCharacter(c.data);
+    if (check(v) && view === latestView.current) { viewportCenter.current = v.data.center; setViewport(v.data); }
+    // servidor anterior à Lei da Espada não tem a rota: sem caça, sem mensagem de erro (o personagem já trata o 401)
+    setHunts(h.ok ? h.data : null);
+  }, [api, check, radius, selected, setCharacter, setViewport, setHunts, viewportCenter, latestView]);
+}
+
 /** Estado autoritativo do personagem escolhido: catálogo, personagem e viewport. */
 function useWorld(api: GameApi, radius: number, selected: MutableRefObject<string | null>, check: Check) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -125,15 +156,8 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const [hunts, setHunts] = useState<HuntOptions | null>(null);
 
   const viewportCenter = useRef<Axial | null>(null);
-  const refreshWorld = useCallback(async () => {
-    const id = selected.current;
-    if (!id) return;
-    const [c, v, h] = await Promise.all([api.character(id), api.viewport(id, radius), api.hunts(id)]);
-    if (check(c)) setCharacter(c.data);
-    if (check(v)) { viewportCenter.current = v.data.center; setViewport(v.data); }
-    // servidor anterior à Lei da Espada não tem a rota: sem caça, sem mensagem de erro (o personagem já trata o 401)
-    setHunts(h.ok ? h.data : null);
-  }, [api, check, radius, selected]);
+  const latestView = useRef(0);
+  const refreshWorld = useOrderedRefresh(api, radius, selected, check, { setCharacter, setViewport, setHunts, viewportCenter, latestView });
 
   const applyProgress = useCallback((event: GameEvent) => {
     setCharacter((prev) => applyWalkProgress(prev, event));
@@ -141,7 +165,8 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
     const id = selected.current;
     if (id && movedFarFromCenter(at, viewportCenter.current)) {
       viewportCenter.current = at;
-      void api.viewport(id, radius).then((v) => { if (v.ok) setViewport(v.data); });
+      const view = ++latestView.current;
+      void api.viewport(id, radius).then((v) => { if (v.ok && view === latestView.current) setViewport(v.data); });
     }
   }, [api, radius, selected]);
 

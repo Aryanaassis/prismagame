@@ -723,3 +723,10 @@
 - Medido (mesmo código e máquina): área do A* raio 40 de 41,7 para 6,3 ms; raio 8 de 6,3 para 3,0 ms; viewport raio 12 de 6,7 para 2,1 ms; tabela de 277 MB para 64 kB. Achado no caminho: o `DELETE` de milhões de linhas deixava a tabela inchada e a área do A* a 300 ms; virou `TRUNCATE`.
 - Ao vivo: `prismma_live` regenerado (2.310.122 → 0 hexágonos, ninguém realocado); viewport 127/127 igual ao atlas; coleta numa árvore do atlas (5 → 4 de madeira); a tabela guarda 5 linhas. As obras de teste (baú, forja, fogueira) sumiram com a regeneração.
 - Evidência: servidor 1.215 testes e 73/73 no PostgreSQL real; Gauntlet PASS.
+
+## 2026-12-16 — Incoerências restantes do mundo planetário: zoom e barra de ação (spec 056, DEC-125)
+
+- Zoom de Região e Continente no PostgreSQL: os contadores por gatilho (`lod_counts`) não viam o atlas, e o `TRUNCATE` da regeneração não os zerava, então o zoom mostrava o mundo antigo. Agora a contagem é o atlas por célula (cache LRU de 2.048 células) mais a troca pelo que está gravado; a regeneração zera `lod_counts` junto. Teste de contrato planetário (memória e PGlite) e teste da regeneração.
+- Cliente: duas releituras do mundo em voo podiam responder fora de ordem, e a antiga prendia a barra de ação numa ação já concluída. Só a releitura mais recente grava (teste em `useGame.test.tsx`).
+- Medido ao vivo (`prismma_live`, 217 células): Região mediana 26 ms; Continente mediana 36 ms, mas a 1ª leitura fria de cada área leva ~700 ms (amostra do atlas). Pendência: pré-calcular ou reduzir a amostra do Continente.
+- Evidência: servidor 1.217 testes verdes (PGlite) e 77/77 no PostgreSQL real; cliente `src/hooks` 24/24; `tsc` 0; Gauntlet PASS.
