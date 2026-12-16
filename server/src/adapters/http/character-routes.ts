@@ -25,7 +25,7 @@ import { attackCharacter } from '../../application/pvp';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import { repairStructure, strikeStructure } from '../../application/siege';
-import type { SiegeLayer } from '../../domain/siege';
+import { SIEGE, type SiegeLayer } from '../../domain/siege';
 import type { FaunaWorld } from '../fauna/fauna-world';
 import { registerChestRoutes } from './chest-routes';
 import { registerCityRoutes } from './city-routes';
@@ -91,7 +91,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
   const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;

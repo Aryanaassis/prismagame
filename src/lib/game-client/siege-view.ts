@@ -7,9 +7,10 @@ import { ownershipOf } from './territory-view';
 
 export type SiegeLayer = 'wall' | 'gate';
 
-/** Vida de uma face por material (espelho da DEC-126 no servidor). */
+/** Vida de uma face por material, se o catálogo não trouxer (servidor anterior); o catálogo manda (DEC-126). */
 const FACE_HEALTH: Readonly<Record<string, number>> = { WALL_WOOD: 100, WALL_STONE: 300, GATE_WOOD: 150 };
 const SIEGE_TOOLS = new Set(['pickaxe', 'hammer']);
+const siegeTools = (catalog: Catalog) => (catalog.siege ? new Set(Object.keys(catalog.siege.toolDamage)) : SIEGE_TOOLS);
 
 /** As 6 faces na ordem do servidor (`EDGE_DIRECTIONS`, spec 045): SE, S, SW, NW, N, NE. */
 const EDGES: readonly Axial[] = [
@@ -25,10 +26,11 @@ export function edgeToward(from: Axial, to: Axial): number {
   return EDGES.findIndex((d) => d.q === to.q - from.q && d.r === to.r - from.r);
 }
 
-export const faceHealthOf = (material: string | null | undefined) => (material ? FACE_HEALTH[material] : undefined) ?? FACE_HEALTH.WALL_WOOD!;
+export const faceHealthOf = (material: string | null | undefined, table: Readonly<Record<string, number>> = FACE_HEALTH) =>
+  (material ? table[material] : undefined) ?? table.WALL_WOOD ?? FACE_HEALTH.WALL_WOOD!;
 
-export function layerHealthText(material: string | null | undefined, damage: number | undefined): string {
-  const max = faceHealthOf(material);
+export function layerHealthText(material: string | null | undefined, damage: number | undefined, table?: Readonly<Record<string, number>>): string {
+  const max = faceHealthOf(material, table);
   return `${Math.max(0, max - (damage ?? 0))}/${max}`;
 }
 
@@ -55,14 +57,14 @@ function toolTags(character: CharacterState, catalog: Catalog): Set<string> {
 const same = (a: Axial, b: Axial) => a.q === b.q && a.r === b.r;
 
 /** As faces que separam o hexágono `from` do vizinho `to` e que existem nele; só em terra de outros (a guerra é contra o dono). */
-function strikesOn(from: Tile, to: Axial, own: boolean, viewer: { characterId: string; clanId: string | null }): SiegeOption[] {
+function strikesOn(from: Tile, to: Axial, own: boolean, viewer: { characterId: string; clanId: string | null }, table?: Readonly<Record<string, number>>): SiegeOption[] {
   const edge = edgeToward(from.coord, to);
   if (edge < 0 || ownershipOf(from, viewer) !== 'OTHER') return [];
   return (['wall', 'gate'] as const).flatMap((layer) => {
     const l = layerOf(from, layer);
     if ((l.mask & (1 << edge)) === 0) return [];
     const name = own ? `${NAMES[layer]} daqui` : NAMES[layer];
-    return [{ kind: 'strike' as const, label: `Golpear ${name} (${layerHealthText(l.type, l.damage)})`, target: from.coord, layer, edge }];
+    return [{ kind: 'strike' as const, label: `Golpear ${name} (${layerHealthText(l.type, l.damage, table)})`, target: from.coord, layer, edge }];
   });
 }
 
@@ -70,20 +72,21 @@ function strikesOn(from: Tile, to: Axial, own: boolean, viewer: { characterId: s
 export function siegeOptions(tile: Tile, character: CharacterState, catalog: Catalog, tiles: readonly Tile[], viewerClanId: string | null = null): SiegeOption[] {
   const tags = toolTags(character, catalog);
   const viewer = { characterId: character.id, clanId: viewerClanId };
+  const table = catalog.siege?.faceHealth;
   const at = character.position;
   const near = Math.abs(tile.coord.q - at.q) + Math.abs(tile.coord.r - at.r) + Math.abs(tile.coord.q + tile.coord.r - at.q - at.r) <= 2;
   if (!near) return [];
   const strikes: SiegeOption[] = [];
-  if (!same(tile.coord, at) && [...tags].some((t) => SIEGE_TOOLS.has(t))) {
-    strikes.push(...strikesOn(tile, at, false, viewer));
+  if (!same(tile.coord, at) && [...tags].some((t) => siegeTools(catalog).has(t))) {
+    strikes.push(...strikesOn(tile, at, false, viewer, table));
     const mine = tiles.find((t) => same(t.coord, at));
-    if (mine) strikes.push(...strikesOn(mine, tile.coord, true, viewer));
+    if (mine) strikes.push(...strikesOn(mine, tile.coord, true, viewer, table));
   }
   const ours = ['MINE', 'CLAN'].includes(ownershipOf(tile, viewer) ?? '');
   const repairs: SiegeOption[] = !tags.has('hammer') || !ours ? [] : (['wall', 'gate'] as const).flatMap((layer) => {
     const l = layerOf(tile, layer);
     if (l.mask === 0 || !l.damage) return [];
-    return [{ kind: 'repair' as const, label: `Reparar ${NAMES[layer]} (${layerHealthText(l.type, l.damage)})`, target: tile.coord, layer }];
+    return [{ kind: 'repair' as const, label: `Reparar ${NAMES[layer]} (${layerHealthText(l.type, l.damage, table)})`, target: tile.coord, layer }];
   });
   return [...strikes, ...repairs];
 }

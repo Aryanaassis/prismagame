@@ -60,4 +60,12 @@ describe('cerco no cliente (spec 057 FR-005)', () => {
     expect(layerHealthText('WALL_STONE', 120)).toBe('180/300');
     expect(layerHealthText('GATE_WOOD', undefined)).toBe('150/150');
   });
+
+  it('a vida da face vem do catálogo do servidor, quando ele manda', () => {
+    const withTable = { ...catalog, siege: { faceHealth: { WALL_WOOD: 250 }, toolDamage: { pickaxe: 20 } } } as unknown as Catalog;
+    const t = fort({ wallType: 'WALL_WOOD', wallMask: 0b001000, wallDamage: 50 });
+    expect(siegeOptions(t, me({ 'stone-pickaxe': 1 }), withTable, [t], 'k1').map((o) => o.label)).toEqual(['Golpear parede (200/250)']);
+    // ferramenta fora da tabela do servidor não golpeia
+    expect(siegeOptions(t, me({ 'stone-hammer': 1 }), withTable, [t], 'k1')).toEqual([]);
+  });
 });

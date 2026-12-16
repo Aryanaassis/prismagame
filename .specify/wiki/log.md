@@ -777,3 +777,7 @@
 - Correção: `regionalEconomy` aplica a cotação aos preços das commodities de cada mercador ao subir o servidor; a troca, o catálogo do cliente e a consulta usam o mesmo número. O cliente marca a commodity importada na compra e calcula a taxa com a mesma tolerância de arredondamento do servidor.
 - Efeito no conteúdo atual: a Serra paga 28 (era 24) pela madeira nobre e 20 (era 18) pelo sal marinho; os outros preços já coincidiam. Conferido ao vivo no catálogo.
 - Nota: a máquina ficou suspensa ~1 h 45 min durante a suíte (atraso do laço de eventos de 6.313.601 ms no log do servidor); a suíte foi rodada de novo: 1.266 verdes.
+
+## 2026-12-16 — Números do cerco vindos do servidor (spec 057; DEC-126)
+
+- O cliente repetia a vida das faces numa constante própria; se a DEC-126 mudasse, o menu mostraria um número e o servidor usaria outro. O catálogo agora traz `siege.faceHealth` e `siege.toolDamage`, e o menu usa esses números (a constante do cliente fica só para servidor anterior).

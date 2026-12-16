@@ -363,6 +363,8 @@ export interface Catalog {
   readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
   /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
   readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
+  /** Cerco (spec 057; DEC-126): vida de uma face por material e dano por ferramenta, como o servidor usa. */
+  readonly siege?: { readonly faceHealth: Readonly<Record<string, number>>; readonly toolDamage: Readonly<Record<string, number>> };
   /** Moeda e mercadores (spec 020): a taxa sobre toda transação, a duração, o período do estoque e os mercadores. */
   readonly economy?: {
     readonly feeRate: number;
