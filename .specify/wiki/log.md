@@ -800,3 +800,4 @@
 
 - Testes novos sobre regras sem teste (runtime pela HTTP, rotas de ação, cidade e mercado, guerra, cerco, território, baú, chat, PvP, magia, obra, caminhada com transporte e piso parcial, conteúdo quebrado, fauna, masmorra com nível reaproveitado, contratos de ordem e de chaves do portão). Cobertura subiu de 93,5/84,4 para ~96,8/90 (linhas/ramos).
 - Pendência menor (ferramenta de desenvolvimento): o modo admin enche a carga com recursos pesados antes de chegar aos fragmentos de grimório, então não serve para testar magia.
+- Modo sandbox (DEC-109): enchia 50 de cada recurso em ordem até a carga acabar, deixando os últimos de fora (os fragmentos de grimório; reordenar só trocava quem ficava de fora, a madeira). Agora dá a mesma quantidade de cada recurso, a maior que caiba, e todos entram.

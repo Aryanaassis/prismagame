@@ -31,6 +31,8 @@ describe('admin-mode (DEC-109)', () => {
     expect(view?.skills.every((s) => s.value === 1000)).toBe(true);
     expect(view?.inventory['stone-hammer']).toBe(1);
     expect(view?.inventory['wood']).toBeGreaterThan(0);
+    // os leves entram primeiro: os fragmentos de grimório cabem, e a magia se testa no sandbox
+    expect(view?.inventory['grimoire-frag-forest']).toBeGreaterThanOrEqual(3);
     // spec 055 FR-005: o reforço cabe na capacidade (base + transporte), como o PostgreSQL exige da aplicação
     const capacity = withCarryCapacity(view!, transportCatalog(MINI_ALPHA.transports)).inventoryWeightMax;
     expect(view!.inventoryWeightCurrent).toBeLessThanOrEqual(capacity);

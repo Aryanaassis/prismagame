@@ -55,12 +55,17 @@ function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[
   }
   const carried = [...owned].map(([itemId, quantity]) => ({ itemId, quantity }));
   const capacity = effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(carried, transportCatalog(content.transports)));
-  for (const item of content.items.filter((i) => !isGear(i.type))) {
-    const fits = item.weightGrams > 0 ? Math.floor((capacity - weight) / item.weightGrams) : ADMIN_RESOURCE_STOCK;
-    const quantity = Math.min(ADMIN_RESOURCE_STOCK - (owned.get(item.id) ?? 0), fits);
-    if (quantity <= 0) continue;
-    add.push({ itemId: item.id, quality: 'COMMON', quantity });
-    weight += item.weightGrams * quantity;
+  // a mesma quantidade de cada recurso, a maior que caiba (até ADMIN_RESOURCE_STOCK): encher 50 de cada em ordem deixava
+  // os últimos de fora (os fragmentos de grimório ou a madeira, conforme a ordem) e o sandbox não testava tudo
+  const resources = content.items.filter((i) => !isGear(i.type));
+  const missing = (id: string) => Math.max(0, ADMIN_RESOURCE_STOCK - (owned.get(id) ?? 0));
+  const free = Math.max(0, capacity - weight);
+  let each = ADMIN_RESOURCE_STOCK;
+  const weightFor = (n: number) => resources.reduce((sum, i) => sum + i.weightGrams * Math.min(n, missing(i.id)), 0);
+  while (each > 0 && weightFor(each) > free) each--;
+  for (const item of resources) {
+    const quantity = Math.min(each, missing(item.id));
+    if (quantity > 0) add.push({ itemId: item.id, quality: 'COMMON', quantity });
   }
   return add;
 }
