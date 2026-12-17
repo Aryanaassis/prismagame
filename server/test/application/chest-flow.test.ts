@@ -122,3 +122,21 @@ describe('baú (spec 053)', () => {
     });
   });
 });
+
+describe('baú: recusas de acesso e de quantidade (spec 053 FR-004)', () => {
+  it('personagem, dono, longe, sem baú, ocupado, quantidade inválida, faltando no baú', async () => {
+    const w = world();
+    await w.ready;
+    const move = { itemId: 'wood', quality: 'COMMON' as const, quantity: 1 };
+    expect(await openChest(w.deps, { playerId: 'x', characterId: 'ninguem', at: CHEST })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await openChest(w.deps, { playerId: 'player-of-c2', characterId: 'c1', at: CHEST })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await openChest(w.deps, { ...who('c1'), at: { q: 3, r: 0 } })).toEqual({ ok: false, reason: 'NOT_AT_LOCATION' });
+    expect(await openChest(w.deps, { ...who('c1'), at: { q: 0, r: 0 } })).toEqual({ ok: false, reason: 'NO_CHEST' });
+    expect(await withdrawFromChest(w.deps, { ...who('c1'), ...move, quantity: 0 })).toEqual({ ok: false, reason: 'INVALID_QUANTITY' });
+    expect(await withdrawFromChest(w.deps, { ...who('c1'), ...move })).toEqual({ ok: false, reason: 'MISSING_ITEMS' });
+    expect(await withdrawFromChest(w.deps, { ...who('c2'), ...move })).toEqual({ ok: false, reason: 'CHEST_LOCKED' });
+    await w.uow.run((s) => s.setCharacterBusy('c1', 'job-x'));
+    expect(await withdrawFromChest(w.deps, { ...who('c1'), ...move })).toEqual({ ok: false, reason: 'BUSY' });
+    expect(await depositToChest(w.deps, { ...who('c1'), ...move })).toEqual({ ok: false, reason: 'BUSY' });
+  });
+});

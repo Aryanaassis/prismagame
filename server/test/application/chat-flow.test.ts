@@ -51,3 +51,15 @@ describe('social chat (spec 034; DEC-97)', () => {
     expect(clanMsgs.ok && clanMsgs.messages.map((m) => m.body)).toEqual(['Reunião às 20h']);
   });
 });
+
+describe('chat: recusas (spec 034)', () => {
+  it('mensagem vazia, personagem, dono e canal do clã sem clã, ao enviar e ao ler', async () => {
+    const w = world();
+    expect(await sendChatMessage(w.chatDeps, { ...as('c1'), channel: 'local', body: '   ' })).toEqual({ ok: false, reason: 'INVALID_MESSAGE' });
+    expect(await sendChatMessage(w.chatDeps, { playerId: 'x', characterId: 'ninguem', channel: 'local', body: 'oi' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await sendChatMessage(w.chatDeps, { playerId: 'player-of-c2', characterId: 'c1', channel: 'local', body: 'oi' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await listChatMessages(w.chatDeps, { playerId: 'x', characterId: 'ninguem', channel: 'local' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await listChatMessages(w.chatDeps, { playerId: 'player-of-c2', characterId: 'c1', channel: 'local' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await listChatMessages(w.chatDeps, { ...as('c1'), channel: 'clan' })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+  });
+});

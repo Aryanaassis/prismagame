@@ -125,3 +125,23 @@ describe('territory (spec 030; Manifesto IV 3.2 e 4.1)', () => {
     expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, week + 2, [{ ...city, center: { q: 40, r: 0 } }])).toEqual({ status: 'PAID', tax: 50 });
   });
 });
+
+describe('território: recusas (spec 030)', () => {
+  it('reivindicar e abandonar: personagem, dono, hexágono inexistente, caverna; terra com objeto paga mais imposto', async () => {
+    const w = world(5000);
+    expect(await claimHex(w.tDeps, { playerId: 'x', characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await claimHex(w.tDeps, { playerId: 'player-of-c2', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await abandonHex(w.tDeps, { playerId: 'x', characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await abandonHex(w.tDeps, { playerId: 'player-of-c2', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    await w.uow.run((s) => s.moveCharacter('c1', { q: 77, r: 0 }, 0));
+    expect(await claimHex(w.tDeps, as('c1'))).toEqual({ ok: false, reason: 'TILE_NOT_FOUND' });
+    expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: false, reason: 'TILE_NOT_FOUND' });
+    await w.uow.run((s) => s.moveCharacter('c1', { q: 10, r: 0 }, -1));
+    expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: false, reason: 'NOT_OWNER' });
+    // imposto com objeto e estoque: (50 + 30 × 10 / 1000 + 100 × 0,1) → ceil(60,3) = 61
+    await w.uow.run((s) => s.moveCharacter('c1', { q: 10, r: 0 }, 0));
+    await claimHex(w.tDeps, as('c1'));
+    await w.uow.run((s) => s.writeTileObject({ q: 10, r: 0 }, 0, { object: 'TREE', resources: { wood: 30 }, regrowsAt: null }));
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, upkeepWeekOf(1_700_000_000_000) + 1)).toEqual({ status: 'PAID', tax: 61 });
+  });
+});

@@ -324,3 +324,42 @@ describe('baú (spec 053 FR-002)', () => {
   });
 });
 
+
+describe('conclusão: faces somadas à camada existente e desmonte de piso e portão (spec 045, 049, 052)', () => {
+  const finish = async (w: ReturnType<typeof world>, jobId: string) => { w.clock.advance(60_000); return resolveJob(w.rdeps, jobId); };
+
+  it('parede, piso e portão em duas obras somam as faces na mesma camada', async () => {
+    const w = world([plain(0, 0), plain(1, 0, { owner: { characterId: 'c1', clanId: null } })]);
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000001 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-1')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000010 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-2')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 0b000100 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-3')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 0b001000 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-4')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 0b000011 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-5')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 0b001100 }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-6')).toBe('RESOLVED');
+    expect(w.uow.snapshot().tiles['1,0']).toMatchObject({ wallMask: 0b000011, gateMask: 0b001100, floorType: 'FLOOR_WOOD', floorMask: 0b001111 });
+
+    // desmontar parte do piso e do portão tira só os bits pedidos; o último bit apaga o tipo
+    expect(await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 0b000011, dismantle: true }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-7')).toBe('RESOLVED');
+    expect(await startBuild(w.deps, build('wooden-gate', { q: 1, r: 0 }, { mask: 0b001100, dismantle: true }))).toMatchObject({ ok: true });
+    expect(await finish(w, 'job-8')).toBe('RESOLVED');
+    const t = w.uow.snapshot().tiles['1,0'];
+    expect(t).toMatchObject({ floorMask: 0b001100, gateMask: 0 });
+    expect(t?.gateType ?? null).toBeNull();
+  });
+
+  it('desmonte do que outro já tirou durante a obra: cancela sem devolver', async () => {
+    const w = world([plain(0, 0), plain(1, 0, { wallType: 'WALL_WOOD', wallMask: 0b000001 })]);
+    expect(await startBuild(w.deps, build('wooden-wall', { q: 1, r: 0 }, { mask: 0b000001, dismantle: true }))).toMatchObject({ ok: true });
+    await w.uow.run((s) => s.writeTileModular({ q: 1, r: 0 }, 0, { wallType: null, wallMask: 0 }));
+    const woodBefore = w.uow.snapshot().inventories.c1?.wood;
+    expect(await finish(w, 'job-1')).toBe('CANCELLED');
+    expect(w.uow.snapshot().inventories.c1?.wood).toBe(woodBefore);
+  });
+});
