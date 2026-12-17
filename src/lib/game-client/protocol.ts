@@ -434,7 +434,7 @@ export interface Catalog {
 }
 
 /** CLAN_CHANGED (spec 021): algo mudou no clã; PVP_HIT (spec 029): golpe PvP direto. */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT';
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT' | 'SOCIAL_CHANGED';
 
 /** Resultado de um golpe PvP direto (spec 029 FR-006). */
 export interface PvpAttackResult {
@@ -448,6 +448,9 @@ export interface PvpAttackResult {
 
 /** Canais e mensagem do chat Social (spec 034 FR-005). */
 export type ChatChannel = 'local' | 'clan';
+/** Correio e amigos (spec 076). */
+export type { FriendData, FriendsData, LetterData, MailboxData } from './protocol-social';
+
 export interface ChatMessageData {
   readonly id: number;
   readonly channelKey: string;

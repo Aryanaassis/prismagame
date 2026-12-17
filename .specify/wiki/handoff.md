@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois das specs 074 e 075 (mouse que age e itens visuais), DEC-159 e DEC-160. Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 076 (correio e amigos), DEC-161. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -157,6 +157,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [073 Vigor e mana](../specs/073-vigor-e-mana/spec.md) | ✅ concluída (DEC-158: vigor para correr, mana paga até metade do preço em vida; migração 056) |
 | [074 Mouse que age](../specs/074-mouse-que-age/spec.md) | ✅ concluída (DEC-159: cursor da ação, clique esquerdo age, direito abre menu de ícones) |
 | [075 Itens visuais](../specs/075-itens-visuais/spec.md) | ✅ concluída (DEC-160: grade com desenhos, equipamento no servidor, janelas de baú, porão e mercador; migração 057) |
+| [076 Correio e amigos](../specs/076-correio-e-amigos/spec.md) | ✅ concluída (DEC-161: carta só de texto, amigos, bloqueio silencioso; migração 058) |
 
 ---
 

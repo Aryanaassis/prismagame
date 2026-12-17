@@ -18,6 +18,27 @@ describe('createGameApi', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ structureId: 'wooden-wall', target: { q: 1, r: 0 }, mask: 7, dismantle: true });
   });
 
+  it('correio e amigos (spec 076): rotas e corpos', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const api = createGameApi(fakeFetch(200, {}, calls));
+    await api.mail!('c1');
+    await api.sendLetter!('c1', { to: 'Bia', subject: 'Oi', body: 'x' });
+    await api.letter!('c1', 7, 'read');
+    await api.letter!('c1', 7, 'delete');
+    await api.friends!('c1');
+    await api.requestFriend!('c1', 'Bia');
+    await api.acceptFriend!('c1', 'c2');
+    await api.dropFriend!('c1', 'c2');
+    await api.block!('c1', 'Bia');
+    await api.unblock!('c1', 'c2');
+    expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
+      'GET /v1/characters/c1/mail', 'POST /v1/characters/c1/mail', 'POST /v1/characters/c1/mail/7/read', 'DELETE /v1/characters/c1/mail/7',
+      'GET /v1/characters/c1/friends', 'POST /v1/characters/c1/friends', 'POST /v1/characters/c1/friends/c2/accept', 'DELETE /v1/characters/c1/friends/c2',
+      'POST /v1/characters/c1/blocks', 'DELETE /v1/characters/c1/blocks/c2',
+    ]);
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ to: 'Bia', subject: 'Oi', body: 'x' });
+  });
+
   it('cerco (spec 057): golpear e reparar', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const api = createGameApi(fakeFetch(200, { damage: 20, layerDamage: 20, faceHealth: 100, fell: false }, calls));

@@ -882,6 +882,43 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: h })).json().loadout).toEqual({ weapon: null });
   });
 
+  it('Correio e amigos (spec 076): carta, caixa, ler, apagar, amizade, bloqueio e recusas', async () => {
+    const { app } = server();
+    const ana = await signedIn(app, 'ana@b.co');
+    const bia = await signedIn(app, 'bia@b.co');
+    const ha = { authorization: ana.bearer };
+    const hb = { authorization: bia.bearer };
+    const a = (await request(app, { method: 'POST', url: '/v1/characters', headers: ha, payload: { name: 'Anastasia' } })).json().characterId;
+    const b = (await request(app, { method: 'POST', url: '/v1/characters', headers: hb, payload: { name: 'Bianca' } })).json().characterId;
+    const mail = (id: string) => `/v1/characters/${id}/mail`;
+    expect((await request(app, { method: 'GET', url: mail(a) })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: mail(a), headers: ha, payload: { to: 'Bianca' } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: mail(a), headers: ha, payload: { to: 'bianca', subject: 'Oi', body: 'Venha ao porto.' } })).statusCode).toBe(201);
+    const nobody = await request(app, { method: 'POST', url: mail(a), headers: ha, payload: { to: 'Ninguém', subject: 'Oi', body: 'x' } });
+    expect([nobody.statusCode, nobody.json()]).toEqual([404, { error: 'RECIPIENT_NOT_FOUND' }]);
+    const box = (await request(app, { method: 'GET', url: mail(b), headers: hb })).json();
+    expect(box).toMatchObject({ unread: 1, letters: [{ fromName: 'Anastasia', subject: 'Oi', body: 'Venha ao porto.' }] });
+    const id = box.letters[0].id;
+    expect((await request(app, { method: 'POST', url: `${mail(b)}/${id}/read`, headers: hb })).statusCode).toBe(200);
+    expect((await request(app, { method: 'DELETE', url: `${mail(a)}/${id}`, headers: ha })).json()).toEqual({ error: 'LETTER_NOT_FOUND' });
+    expect((await request(app, { method: 'GET', url: mail(b), headers: ha })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
+    expect((await request(app, { method: 'DELETE', url: `${mail(b)}/${id}`, headers: hb })).statusCode).toBe(200);
+
+    const friends = (id: string) => `/v1/characters/${id}/friends`;
+    expect((await request(app, { method: 'POST', url: friends(a), headers: ha, payload: { name: 'Bianca' } })).json()).toEqual({ status: 'REQUESTED' });
+    expect((await request(app, { method: 'GET', url: friends(b), headers: hb })).json()).toMatchObject({ friends: [{ characterId: a, name: 'Anastasia', status: 'INCOMING' }], blocked: [] });
+    expect((await request(app, { method: 'POST', url: `${friends(b)}/${a}/accept`, headers: hb })).statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: friends(a), headers: ha })).json().friends[0]).toMatchObject({ characterId: b, status: 'FRIEND' });
+    expect((await request(app, { method: 'DELETE', url: `${friends(a)}/${b}`, headers: ha })).statusCode).toBe(200);
+    expect((await request(app, { method: 'DELETE', url: `${friends(a)}/${b}`, headers: ha })).json()).toEqual({ error: 'NO_REQUEST' });
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${b}/blocks`, headers: hb, payload: { name: 'Anastasia' } })).statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: friends(b), headers: hb })).json().blocked).toEqual([{ characterId: a, name: 'Anastasia' }]);
+    expect((await request(app, { method: 'DELETE', url: `/v1/characters/${b}/blocks/${a}`, headers: hb })).statusCode).toBe(200);
+    expect((await request(app, { method: 'DELETE', url: `/v1/characters/${b}/blocks/${a}`, headers: hb })).json()).toEqual({ error: 'NOT_BLOCKED' });
+    const hasty = await request(app, { method: 'POST', url: mail(a), headers: ha, payload: { to: 'Bianca', subject: 'De novo', body: 'x' } });
+    expect([hasty.statusCode, hasty.json()]).toEqual([429, { error: 'MAIL_COOLDOWN' }]);
+  });
+
   it('Cerco (spec 057 FR-003, FR-004): exige sessão, valida corpo e recusa pelas regras', async () => {
     const { app } = server();
     // o catálogo traz a vida das faces e o dano das ferramentas, para o cliente mostrar o que o servidor usa

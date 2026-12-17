@@ -207,11 +207,20 @@ function pvpText(payload: GameEvent['payload'], characterId: string): Pick<Journ
     : { tone: 'warning', text: `PvP: você sofreu ${dmg} de dano` };
 }
 
+/** Carta nova, pedido e aceite de amizade (spec 076). */
+function socialText(payload: Record<string, unknown>): string {
+  const from = String(payload.from ?? 'Alguém');
+  if (payload.change === 'FRIEND_REQUEST') return `${from} quer ser seu amigo`;
+  if (payload.change === 'FRIEND_ACCEPTED') return `${from} aceitou sua amizade`;
+  return `Carta de ${from}`;
+}
+
 export function journalEntry(event: GameEvent, catalog: Catalog | null): JournalEntry | null {
   // cada passo da caminhada (spec 009 FR-007) só atualiza o mapa; o diário conta a partida e a chegada
   if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
   if (event.type === 'PVP_HIT') return { ...base, ...pvpText(event.payload, event.characterId), notify: true };
+  if (event.type === 'SOCIAL_CHANGED') return { ...base, tone: 'info', text: socialText(event.payload), notify: true };
   if (event.type === 'CLAN_CHANGED') return { ...base, tone: 'info', text: CLAN_CHANGE_TEXT[String(event.payload.change)] ?? 'Clã: mudança', notify: event.payload.change === 'INVITED' };
   if (event.type === 'ACTION_CANCELLED') {
     const reason = typeof event.payload.reason === 'string' ? CANCEL_REASONS[event.payload.reason] : undefined;

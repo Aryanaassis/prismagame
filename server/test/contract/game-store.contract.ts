@@ -1162,6 +1162,56 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.chat.lastMessageAt(C1))).toBe(3000);
     });
 
+    it('Correio (spec 076): caixa pelo destinatário, poda, ler e apagar só na própria caixa, último envio', async () => {
+      const name = (await tx((s) => s.social.nameOf(C1)))!;
+      expect(await tx((s) => s.social.characterByNameKey(characterNameKey(name)))).toEqual({ id: C1, name });
+      expect(await tx((s) => s.social.characterByNameKey('ninguem-aqui'))).toBeNull();
+      expect(await tx((s) => s.social.nameOf(uuid(999)))).toBeNull();
+      expect(await tx((s) => s.social.lastLetterAt(C1))).toBeNull();
+      const sent = await tx(async (s) => {
+        const out = [];
+        for (const [i, at] of [[1, 1000], [2, 2000], [3, 3000]] as const) out.push(await s.social.putLetter({ fromId: C1, fromName: 'A', toId: C2, subject: `s${i}`, body: `b${i}`, sentAt: at }, 2));
+        return out;
+      });
+      expect(sent[2]).toMatchObject({ fromId: C1, toId: C2, subject: 's3', readAt: null });
+      const box = await tx((s) => s.social.inbox(C2, 10));
+      expect(box.map((l) => l.subject)).toEqual(['s3', 's2']);
+      expect(await tx((s) => s.social.lastLetterAt(C1))).toBeNull();
+      await tx((s) => s.social.stampLetter(C1, 3000));
+      expect(await tx((s) => s.social.lastLetterAt(C1))).toBe(3000);
+      expect(await tx((s) => s.social.markRead(box[0]!.id, C3, 5000))).toBe(false);
+      expect(await tx((s) => s.social.markRead(box[0]!.id, C2, 5000))).toBe(true);
+      expect(await tx((s) => s.social.markRead(box[0]!.id, C2, 6000))).toBe(true);
+      expect((await tx((s) => s.social.inbox(C2, 10)))[0]!.readAt).toBe(5000);
+      expect(await tx((s) => s.social.deleteLetter(box[1]!.id, C3))).toBe(false);
+      expect(await tx((s) => s.social.deleteLetter(box[1]!.id, C2))).toBe(true);
+      expect(await tx((s) => s.social.inbox(C2, 10))).toHaveLength(1);
+    });
+
+    it('Amigos e bloqueio (spec 076): par único nas duas direções, aceite, contagem, lista e bloqueios', async () => {
+      expect(await tx((s) => s.social.friendLink(C1, C2))).toBeNull();
+      await tx((s) => s.social.putRequest(C1, C2, 1000));
+      expect(await tx((s) => s.social.friendLink(C2, C1))).toEqual({ fromId: C1, accepted: false });
+      expect((await tx((s) => s.social.friends(C2))).map((f) => [f.characterId, f.status])).toEqual([[C1, 'INCOMING']]);
+      expect((await tx((s) => s.social.friends(C1))).map((f) => [f.characterId, f.status])).toEqual([[C2, 'OUTGOING']]);
+      expect(await tx((s) => s.social.friendCount(C1))).toBe(0);
+      await tx((s) => s.social.accept(C1, C2, 2000));
+      expect(await tx((s) => s.social.friendLink(C1, C2))).toEqual({ fromId: C1, accepted: true });
+      expect(await tx((s) => s.social.friendCount(C2))).toBe(1);
+      const [friend] = await tx((s) => s.social.friends(C2));
+      expect(friend).toMatchObject({ characterId: C1, status: 'FRIEND', online: expect.any(Boolean) });
+      expect(await tx((s) => s.social.dropLink(C2, C1))).toBe(true);
+      expect(await tx((s) => s.social.dropLink(C2, C1))).toBe(false);
+      expect(await tx((s) => s.social.isBlocked(C2, C3))).toBe(false);
+      await tx((s) => s.social.block(C2, C3, 3000));
+      await tx((s) => s.social.block(C2, C3, 4000));
+      expect(await tx((s) => s.social.isBlocked(C2, C3))).toBe(true);
+      expect(await tx((s) => s.social.isBlocked(C3, C2))).toBe(false);
+      expect((await tx((s) => s.social.blocked(C2))).map((b) => b.characterId)).toEqual([C3]);
+      expect(await tx((s) => s.social.unblock(C2, C3))).toBe(true);
+      expect(await tx((s) => s.social.unblock(C2, C3))).toBe(false);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

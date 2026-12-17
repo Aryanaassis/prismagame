@@ -3,7 +3,7 @@
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
 import type { BoxContents } from './box';
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -102,6 +102,16 @@ export interface GameApi {
   cancelOrder(id: string, cityId: string, orderId: string): Promise<ApiResult<{ refunded: number }>>;
   listChat(id: string, channel: ChatChannel): Promise<ApiResult<{ channelKey: string; messages: readonly ChatMessageData[] }>>;
   sendChat(id: string, channel: ChatChannel, body: string): Promise<ApiResult<ChatMessageData>>;
+  /** Correio e amigos (spec 076). Opcionais: servidores anteriores não têm. */
+  mail?(id: string): Promise<ApiResult<MailboxData>>;
+  sendLetter?(id: string, letter: { to: string; subject: string; body: string }): Promise<ApiResult<unknown>>;
+  letter?(id: string, letterId: number, action: 'read' | 'delete'): Promise<ApiResult<unknown>>;
+  friends?(id: string): Promise<ApiResult<FriendsData>>;
+  requestFriend?(id: string, name: string): Promise<ApiResult<{ status: 'REQUESTED' | 'FRIENDS' }>>;
+  acceptFriend?(id: string, otherId: string): Promise<ApiResult<unknown>>;
+  dropFriend?(id: string, otherId: string): Promise<ApiResult<unknown>>;
+  block?(id: string, name: string): Promise<ApiResult<unknown>>;
+  unblock?(id: string, otherId: string): Promise<ApiResult<unknown>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
   getAdminMode?(id: string): Promise<ApiResult<{ available: boolean; enabled: boolean }>>;
   setAdminMode?(id: string, enabled: boolean): Promise<ApiResult<{ enabled: boolean; coins: number }>>;
@@ -185,6 +195,15 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     cancelOrder: (id, cityId, orderId) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/cities/${c(cityId)}/orders/${c(orderId)}`),
     listChat: (id, channel) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/chat?channel=${channel}`),
     sendChat: (id, channel, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chat`, { channel, body }),
+    mail: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/mail`),
+    sendLetter: (id, letter) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/mail`, letter),
+    letter: (id, letterId, action) => call(fetchImpl, action === 'read' ? 'POST' : 'DELETE', `/v1/characters/${c(id)}/mail/${letterId}${action === 'read' ? '/read' : ''}`),
+    friends: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/friends`),
+    requestFriend: (id, name) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/friends`, { name }),
+    acceptFriend: (id, other) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/friends/${c(other)}/accept`),
+    dropFriend: (id, other) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/friends/${c(other)}`),
+    block: (id, name) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/blocks`, { name }),
+    unblock: (id, other) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/blocks/${c(other)}`),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
     getAdminMode: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/admin-mode`),
     setAdminMode: (id, enabled) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/admin-mode`, { enabled }),

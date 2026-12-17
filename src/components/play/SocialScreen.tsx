@@ -9,6 +9,8 @@ import type { ChatChannel, ChatMessageData } from '@/lib/game-client/protocol';
 import { CitiesPanel, type CitiesPanelProps } from './CitiesPanel';
 import { P2pMarketPanel, type P2pMarketPanelProps } from './P2pMarketPanel';
 import { RankingPanel, type RankingPanelProps } from './RankingPanel';
+import { FriendsPanel, MailPanel, type Compose } from './MailFriends';
+import type { SocialActions } from '@/hooks/useSocial';
 
 interface ChatProps {
   load(channel: ChatChannel): Promise<readonly ChatMessageData[] | null>;
@@ -21,30 +23,44 @@ interface SocialScreenProps extends ChatProps {
   market?: P2pMarketPanelProps;
   /** Spec 022 FR-007: ranking e página pública do clã. */
   ranking?: RankingPanelProps;
+  /** Spec 076: correio e amigos; `compose` abre uma carta (vinda do mapa), `reloadKey` relê ao chegar aviso. */
+  social?: { readonly actions: SocialActions; readonly compose: Compose | null; readonly reloadKey: number; write(to: string): void };
 }
 
-type SocialTab = 'chat' | 'cities' | 'market' | 'ranking';
-const TABS: readonly [SocialTab, string][] = [['chat', 'Chat'], ['cities', 'Cidades'], ['market', 'Mercado'], ['ranking', 'Ranking']];
+type SocialTab = 'chat' | 'mail' | 'friends' | 'cities' | 'market' | 'ranking';
+const TABS: readonly [SocialTab, string][] = [['chat', 'Chat'], ['mail', 'Correio'], ['friends', 'Amigos'], ['cities', 'Cidades'], ['market', 'Mercado'], ['ranking', 'Ranking']];
 
-/** Tela Social (spec 036): Chat | Cidades | Mercado | Ranking, uma por vez (DEC-55). */
-export function SocialScreen({ load, send, cities, market, ranking }: SocialScreenProps) {
+const shown = (id: SocialTab, { cities, market, ranking, social }: SocialScreenProps): boolean => id === 'chat' || Boolean({ cities, market, ranking, mail: social, friends: social }[id]);
+
+/** Tela Social (Manifesto III 2.1): Chat | Correio | Amigos | Cidades | Mercado | Ranking, uma por vez (DEC-55). */
+export function SocialScreen(props: SocialScreenProps) {
+  const { load, send, cities, market, ranking, social } = props;
   const [tab, setTab] = useState<SocialTab>('chat');
-  if (!cities && !market && !ranking) return <ChatScreen load={load} send={send} />;
+  useEffect(() => { if (social?.compose) setTab('mail'); }, [social?.compose]);
+  if (!cities && !market && !ranking && !social) return <ChatScreen load={load} send={send} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div role="tablist" aria-label="Seções sociais" className="flex gap-1">
-        {TABS.filter(([id]) => id === 'chat' || { cities, market, ranking }[id]).map(([id, label]) => (
+      <div role="tablist" aria-label="Seções sociais" className="flex flex-wrap gap-1">
+        {TABS.filter(([id]) => shown(id, props)).map(([id, label]) => (
           <Button key={id} type="button" size="sm" role="tab" aria-selected={tab === id} variant={tab === id ? 'secondary' : 'ghost'} onClick={() => setTab(id)}>
             {label}
           </Button>
         ))}
       </div>
-      {tab === 'chat' ? <ChatScreen load={load} send={send} /> : null}
-      {tab === 'cities' && cities ? <CitiesPanel {...cities} /> : null}
-      {tab === 'market' && market ? <P2pMarketPanel {...market} /> : null}
-      {tab === 'ranking' && ranking ? <RankingPanel {...ranking} /> : null}
+      <TabBody tab={tab} {...props} />
     </div>
   );
+}
+
+/** O conteúdo da seção escolhida. */
+function TabBody(props: SocialScreenProps & { tab: SocialTab }) {
+  const { tab, cities, market, ranking, social } = props;
+  if (tab === 'mail' && social) return <MailPanel actions={social.actions} compose={social.compose} reloadKey={social.reloadKey} />;
+  if (tab === 'friends' && social) return <FriendsPanel actions={social.actions} reloadKey={social.reloadKey} onWrite={social.write} />;
+  if (tab === 'cities' && cities) return <CitiesPanel {...cities} />;
+  if (tab === 'market' && market) return <P2pMarketPanel {...market} />;
+  if (tab === 'ranking' && ranking) return <RankingPanel {...ranking} />;
+  return <ChatScreen load={props.load} send={props.send} />;
 }
 
 function ChatFeed({ messages, loading }: { messages: readonly ChatMessageData[]; loading: boolean }) {

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, UserPlus, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
@@ -235,6 +235,19 @@ function pvpAction(t: VisibleCharacterData, dist: number): CommandAction {
   return { label: `Atacar ${target}`, target, enabled: !blocked, hint: blocked };
 }
 
+/** Quem está no hexágono (Manifesto III 2.1; spec 076): escrever carta e pedir amizade. */
+function PeopleCommands({ targets, onLetter, onFriend }: { targets: readonly VisibleCharacterData[]; onLetter?: ((name: string) => void) | undefined; onFriend?: ((name: string) => void) | undefined }) {
+  if (targets.length === 0 || (!onLetter && !onFriend)) return null;
+  return (
+    <Group title="Pessoas">
+      {targets.flatMap((t) => [
+        onLetter ? <Command key={`l-${t.characterId}`} action={{ label: `Escrever carta a ${t.name}`, target: `Carta a ${t.name}`, enabled: true }} icon={MailIcon} onRun={() => onLetter(t.name)} /> : null,
+        onFriend ? <Command key={`f-${t.characterId}`} action={{ label: `Pedir amizade a ${t.name}`, target: `Amizade`, enabled: true }} icon={UserPlus} onRun={() => onFriend(t.name)} /> : null,
+      ])}
+    </Group>
+  );
+}
+
 function PvpCommands({ targets, tile, character, onAttack }: { targets: readonly VisibleCharacterData[]; tile: Tile; character: CharacterState; onAttack(targetId: string): void }) {
   if (targets.length === 0) return null;
   const dq = tile.coord.q - character.position.q;
@@ -275,7 +288,7 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -318,6 +331,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onChest?(): void;
   /** Abre o porão do barco ao alcance (spec 070 FR-005). */
   onHold?(vesselId: string): void;
+  /** Escrever carta e pedir amizade a quem está aqui (spec 076). */
+  onLetter?(name: string): void;
+  onFriend?(name: string): void;
   /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
   viewTiles?: readonly Tile[];
   /** O clã de quem joga, para saber de quem é a terra (DEC-129). */
@@ -356,6 +372,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !merchant && !chest && !vesselInReach(tile, character) && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <MenuInfo idle="Passe o mouse ou toque num ícone para ver os detalhes.">
         <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
+        <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} />
         {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
         <SiegeCommands options={siege} onSiege={onSiege} />
         <WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} />

@@ -1128,6 +1128,13 @@
       "title": "Itens visuais e equipamento (spec 075)",
       "choice": "Itens desenhados numa grade de tamanhos (arma longa 1x3, armadura 2x3, recurso 1x1); a grade organiza e o peso continua sendo o limite; a arrumacao fica no aparelho. Equipamento no servidor por lugar (arma, armadura, montaria, veiculo) em loadout JSONB (migracao 057): ausente e automatico (o melhor carregado), null e vazio, escolhido vale enquanto estiver no inventario; o item continua no inventario e pesa igual. Ferramentas nao se equipam (a mais rapida trabalha). Desmontar carregado e recusado. Bau, porao e mercador em janelas de duas grades. Provisoria: revisavel pelo PO.",
       "rationale": "Pedido do PO em 2026-12-17. Estudo 33."
+    },
+    {
+      "id": "DEC-161",
+      "date": "2026-12-17",
+      "title": "Correio e amigos (spec 076)",
+      "choice": "Carta so de texto, entregue na hora, a qualquer personagem pelo nome; nao leva item nem moeda (DEC-84). A caixa guarda as 100 mais novas; uma carta a cada 10 s por remetente, contando as descartadas. Amigos ate 100: pedido, aceite (pedir a quem ja pediu aceita), recusa e desfazer; do amigo so o nome e se esta conectado, nunca onde esta. Bloquear por nome: cartas e pedidos do bloqueado somem em silencio e a amizade se desfaz. Aviso de carta e pedido pelo evento do personagem. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17; Manifesto III 2.1 (Social: Chat, Correio, Amigos). Estudo 34."
     }
   ]
 }

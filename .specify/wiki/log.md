@@ -916,3 +916,11 @@
 - Corrigido: o modo admin enchia a mochila contando a mula de quem estava a pé; agora montaria e carroça voltam ao automático ao ligá-lo, e o reforço cabe na carga.
 - Itens ainda em texto viraram desenho: receitas do Criar (produto e insumos), ordens e escolha do item no mercado entre jogadores (com a qualidade da pilha), contrapesos da magia e contramedida da caçada. Botão Criar bloqueado fica cinza.
 - Evidência: cliente 665 testes, servidor (admin, equipamento, carga) verdes, `tsc` 0, Gauntlet PASS; aba Criar conferida por foto.
+
+## 2026-12-17 — Correio e amigos (spec 076)
+
+- [Estudo 34](../../docs/study/34-correio-e-amigos.md): o Manifesto III 2.1 põe Chat, Correio e Amigos na aba Social; só o chat existia. A carta é só texto, porque item não viaja sozinho (DEC-84); do amigo se vê só o nome e se está conectado, nunca onde está.
+- Bloquear faz cartas e pedidos sumirem em silêncio; o intervalo de 10 s conta também a carta descartada, para o bloqueio não se revelar (achado nos testes: medir pelo que ficou guardado deixava apagar a carta zerar o intervalo).
+- Migração 058 (cartas, amizades, bloqueios, hora da última carta). Aviso pelo evento do personagem. No menu do mapa, quem está ali ganha "Escrever carta" e "Pedir amizade".
+- Evidência: servidor 1.556 testes com PostgreSQL real (1 pulado), 98,65% linhas e 90,84% ramos; cliente 672; `tsc` 0; Gauntlet PASS.
+- Ao vivo: backup antes da 058; uma conta de teste escreveu e pediu amizade à Viajante (a segunda carta logo depois foi recusada, a si mesma também); aviso e diário chegaram na hora, carta lida, pedido aceito, telas conferidas por foto. Um aviso "Sem conexão" apareceu uma vez logo após reiniciar o servidor e não se repetiu. Carta e conta de teste apagadas; tabelas novas vazias.

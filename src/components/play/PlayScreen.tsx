@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DesktopDock, DesktopMiniJournal, DesktopTopBar, JourneyGuide, ShortcutHelpModal } from './DesktopHud';
 import { FloatingEffects } from './FloatingEffects';
 import { SocialScreen } from './SocialScreen';
+import type { Compose } from './MailFriends';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
@@ -77,7 +78,11 @@ interface SidePanesProps {
   actions: MapActions;
   /** Pedido de abrir a aba Criar (clique na bancada, na forja ou na fogueira). */
   openTab: OpenTab;
+  /** Correio e amigos (spec 076): a carta a abrir e o aviso que relê. */
+  social: SocialPane;
 }
+
+type SocialPane = { readonly compose: Compose | null; readonly reloadKey: number; write(to: string): void };
 
 type OpenTab = { readonly tab: InventoryTab; readonly seq: number } | null;
 
@@ -95,10 +100,10 @@ function sideAsideClass(desktop: boolean, onMap: boolean, showCellDrawer: boolea
   return 'fixed bottom-20 right-3 top-28 z-20 flex w-[404px] flex-col overflow-y-auto rounded-xl border border-amber-500/35 bg-[#1b1612]/95 p-3 shadow-2xl backdrop-blur-sm';
 }
 
-function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop' | 'actions'> & { onMap: boolean }) {
-  const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, actions, onMap } = props;
+function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop' | 'actions' | 'social'> & { onMap: boolean }) {
+  const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, actions, social, onMap } = props;
   if (overview.scale !== 'local') return overview.cell || !desktop ? <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} /> : null;
-  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} actions={actions} onDone={onCloseMenu} /> : null;
+  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} actions={actions} write={social.write} onDone={onCloseMenu} /> : null;
   if (tileMenu && menuAt && onMap) {
     return (
       <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-max min-w-[260px] max-w-[354px] overflow-y-auto">
@@ -111,7 +116,7 @@ function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'curr
 }
 
 function SidePanes(props: SidePanesProps) {
-  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer, actions, openTab } = props;
+  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer, actions, openTab, social } = props;
   const onMap = screen === 'map';
   const showCellDrawer = overview.scale !== 'local' && overview.cell !== null;
   const mapPaneClass = desktop && onMap && !showCellDrawer ? 'contents' : paneClass(screen, 'map');
@@ -128,18 +133,18 @@ function SidePanes(props: SidePanesProps) {
         <div className={desktop ? 'fixed right-3 top-28 z-20 w-72' : ''}>
           <ActiveActions character={character} catalog={session.catalog} now={now} />
         </div>
-        <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} actions={actions} onMap={onMap} />
+        <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} actions={actions} social={social} onMap={onMap} />
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
         <InventoryScreen character={character} catalog={session.catalog} now={now} nearby={objectsNear(session.viewport?.tiles ?? [], character.position)} openTab={openTab} onEquip={(slot, item) => void session.equip(slot, item)} onCraft={(id) => void session.craft(id)} onEat={(id, quality) => void session.eat(id, quality)} />
       </div>
-      <OtherPanes screen={screen} session={session} character={character} journal={journal} />
+      <OtherPanes screen={screen} session={session} character={character} journal={journal} social={social} />
     </aside>
   );
 }
 
 /** O menu do hexágono selecionado, com as ações ligadas à sessão; fecha o menu flutuante ao disparar uma ação. */
-function TileActions({ session, character, current, now, actions, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; actions: MapActions; onDone(): void }) {
+function TileActions({ session, character, current, now, actions, write, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; actions: MapActions; write(to: string): void; onDone(): void }) {
   const { catalog } = session;
   if (!catalog) return null;
   const targets = (session.viewport?.characters ?? []).filter((c) => c.position.q === current.coord.q && c.position.r === current.coord.r);
@@ -178,6 +183,8 @@ function TileActions({ session, character, current, now, actions, onDone }: { se
       onSiege={(option) => run(() => session.siege(option))}
       onAttackTower={() => run(() => session.attackControlTower(current.coord))}
       onHold={(vesselId) => open({ kind: 'hold', vesselId })}
+      onLetter={(name) => { onDone(); write(name); }}
+      onFriend={(name) => run(async () => { await session.requestFriend(name); })}
       chest={near && (current.object ?? '').startsWith('CHEST_')}
       onChest={() => open({ kind: 'chest', at: current.coord })}
     />
@@ -217,7 +224,8 @@ function useTileMenu(setSelected: (tile: Tile | null) => void) {
 }
 
 /** As telas que não dependem do hexágono: Skills, Clã (spec 021), Diário e Conta. */
-function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps, 'screen' | 'session' | 'character' | 'journal'>) {
+function OtherPanes(props: Pick<SidePanesProps, 'screen' | 'session' | 'character' | 'journal' | 'social'>) {
+  const { screen, session, character, journal, social } = props;
   // a tela de Clã relê a cada evento de clã
   const clanKey = session.events.filter((e) => e.type === 'CLAN_CHANGED').length;
   return (
@@ -240,7 +248,7 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
         {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower, browseClans: session.browseClans, loadClan: session.loadPublicClan }} /> : null}
       </div>
       <div data-testid="pane-social" className={paneClass(screen, 'social')}>
-        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character)} /> : null}
+        {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character)} social={{ actions: session, ...social }} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
         <JournalPanel entries={journal} />
@@ -423,6 +431,14 @@ function useFarPoint() {
   return { point, open, close };
 }
 
+/** Escrever a alguém leva à tela Social, no Correio; o aviso de carta ou amizade relê as listas. */
+function useSocialPane(events: GameSession['events'], setScreen: (s: Screen) => void): SocialPane {
+  const [compose, setCompose] = useState<Compose | null>(null);
+  const reloadKey = events.filter((e) => e.type === 'SOCIAL_CHANGED').length;
+  const write = useCallback((to: string) => { setScreen('social'); setCompose((prev) => ({ to, seq: (prev?.seq ?? 0) + 1 })); }, [setScreen]);
+  return useMemo(() => ({ compose, reloadKey, write }), [compose, reloadKey, write]);
+}
+
 /** Clicar numa bancada, forja ou fogueira abre o Inventário na aba Criar. */
 function useCraftTab(setScreen: (s: Screen) => void) {
   const [openTab, setOpenTab] = useState<OpenTab>(null);
@@ -449,6 +465,7 @@ function GameView({ session }: { session: GameSession }) {
   useDesktopShortcuts(desktop, toggleScreen, closeAll, useCallback(() => setHelpOpen((v) => !v), []));
   const far = useFarPoint();
   const { openTab, showCraft } = useCraftTab(setScreen);
+  const social = useSocialPane(events, setScreen);
   const actions = useMapActions(session, showCraft);
   const quickMove = (to: Axial) => { actions.forget(); void session.move(to, char.level); };
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
@@ -459,7 +476,7 @@ function GameView({ session }: { session: GameSession }) {
       <CockpitBars catalog={catalog} desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
       <div className={css.body}>
         <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} actions={actions} onQuickMove={quickMove} onSelectFar={far.open} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
-        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} actions={actions} openTab={openTab} />
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} actions={actions} openTab={openTab} social={social} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />
       {far.point ? (

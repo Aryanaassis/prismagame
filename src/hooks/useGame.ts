@@ -15,6 +15,7 @@ import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
 import { setFedUntil, setNourishment } from '@/lib/game-client/nourishment';
 import { wantsRun } from '@/lib/game-client/vitals-view';
+import { useSocial } from './useSocial';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -223,7 +224,7 @@ function useEventFeed(
           return;
         }
         // o clã não muda o mundo: a tela de Clã relê sozinha (spec 021)
-        if (event.type !== 'CLAN_CHANGED') void refreshWorld();
+        if (event.type !== 'CLAN_CHANGED' && event.type !== 'SOCIAL_CHANGED') void refreshWorld();
       },
       onConnected: () => {
         setConnected(true);
@@ -406,6 +407,7 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     loadAuction: useLoadAuction(api, selected),
     loadChat: useLoadChat(api, check, selected),
     sendChat: useSendChat(api, check, selected),
+    ...useSocial(api, check, selected),
     ...useWorldLoaders(api, check, selected),
   };
 }

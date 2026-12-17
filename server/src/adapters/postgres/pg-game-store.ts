@@ -27,6 +27,7 @@ import { createPgVesselStore } from './pg-vessel-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
 import { createPgChestStore } from './pg-chest-store';
 import { createPgChatStore } from './pg-chat-store';
+import { createPgSocialStore } from './pg-social-store';
 import * as tiles from './pg-tiles';
 import type { Loadout } from '../../domain/equipment';
 import type { VitalSnapshot, Vitals } from '../../domain/vitals'; import type { Level } from '../../domain/walk';
@@ -393,6 +394,7 @@ export class PgGameStore implements GameStore {
   get cities() { return createPgCityStore(this.tx, this.atlas); }
   get p2pMarket() { return createPgP2pMarketStore(this.tx); }
   get chat() { return createPgChatStore(this.tx); }
+  get social() { return createPgSocialStore(this.tx); }
   deleteControlTower = (c: Axial) => pgWars.deleteControlTower(this.tx, c);
 
 

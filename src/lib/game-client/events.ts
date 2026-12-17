@@ -28,7 +28,7 @@ export function createDeduper(capacity = 1000): (eventId: number) => boolean {
   };
 }
 
-const VALID_TYPES = new Set(['ACTION_STARTED', 'ACTION_PROGRESS', 'ACTION_COMPLETED', 'ACTION_CANCELLED', 'CLAN_CHANGED', 'PVP_HIT']);
+const VALID_TYPES = new Set(['ACTION_STARTED', 'ACTION_PROGRESS', 'ACTION_COMPLETED', 'ACTION_CANCELLED', 'CLAN_CHANGED', 'PVP_HIT', 'SOCIAL_CHANGED']);
 
 export function parseEvent(raw: unknown): GameEvent | null {
   if (typeof raw !== 'string') return null;

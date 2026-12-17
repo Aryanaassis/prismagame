@@ -65,7 +65,7 @@ Sem nenhuma cidade no mundo, a guerra continua declarável de qualquer lugar.
 
 ## 5. Previsto pela Lei e ainda por fazer
 
-A agricultura e as embarcações saíram desta lista no mesmo dia (specs 068 a 073), com vigor e mana. O resto não é contradição; é o roteiro: contratos governamentais (IV 3.1), construtor de missões (V 2.3), painel do Guardião e moderação (V 1.1 e 1.3), correio e amigos (III 2.1), captura e criação de animais (`DEC-33`), sucessão de bioma por uso (`DEC-34`), itens em camadas (`DEC-19`).
+A agricultura e as embarcações saíram desta lista no mesmo dia (specs 068 a 073), com vigor e mana; correio e amigos, na spec 076. O resto não é contradição; é o roteiro: contratos governamentais (IV 3.1), construtor de missões (V 2.3), painel do Guardião e moderação (V 1.1 e 1.3), captura e criação de animais (`DEC-33`), sucessão de bioma por uso (`DEC-34`), itens em camadas (`DEC-19`).
 
 Dois desvios foram **aprovados** e não são incoerência: capacidade de carga fixa em 30 kg, sem depender da força (`DEC-43`), e mundo sem cidades iniciais (`DEC-38`).
 

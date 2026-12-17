@@ -24,6 +24,7 @@ import type { Loadout } from '../domain/equipment';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChestStore } from './chest-ports';
 import type { ChatStore } from './chat-ports';
+import type { SocialStore } from './social-ports';
 import type { CreatureContent, Traversal } from '../domain/game-content';
 import type { GatherCharacterState, TileState } from '../domain/gather';
 import type { Axial } from '../domain/hex';
@@ -150,7 +151,7 @@ export interface NewCharacter {
 
 /** ACTION_PROGRESS: um passo da caminhada (spec 009 FR-007). */
 /** CLAN_CHANGED (spec 021): algo mudou no clã; o `jobId` é o id do comando, e o cliente relê a tela de Clã. */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT';
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT' | 'SOCIAL_CHANGED';
 
 export interface GameEvent {
   readonly type: GameEventType;
@@ -255,6 +256,8 @@ export interface GameStore extends ClanStore {
   readonly magic: MagicStore;
   /** Social: chat regional e de clã (spec 034; DEC-97). */
   readonly chat: ChatStore;
+  /** Correio e amigos (spec 076; DEC-161). */
+  readonly social: SocialStore;
   /** Transição condicional PENDING→RESOLVING; devolve null se outro processo já reivindicou ou se não venceu. */
   claimDueJob(jobId: string, now: number): Promise<ActionJob | null>;
   /** O job, sem trava; ler depois de `lockCharacter` do dono (a trava do personagem serializa). */

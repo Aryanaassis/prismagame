@@ -229,6 +229,28 @@ export const chatQuery = {
 } as const;
 
 /** Envio de mensagem no chat Social (spec 034 FR-004). */
+/** Correio e amigos (spec 076): a carta, o nome do outro e os ids nas rotas. */
+export const letterBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['to', 'subject', 'body'],
+  properties: { to: { type: 'string', minLength: 1, maxLength: 50 }, subject: { type: 'string', minLength: 1, maxLength: 120 }, body: { type: 'string', minLength: 1, maxLength: 2000 } },
+} as const;
+
+export const nameBody = { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 50 } } } as const;
+
+export const letterParams = {
+  type: 'object',
+  required: ['characterId', 'letterId'],
+  properties: { characterId: ID, letterId: { type: 'string', pattern: '^[0-9]{1,15}$' } },
+} as const;
+
+export const otherParams = {
+  type: 'object',
+  required: ['characterId', 'otherId'],
+  properties: { characterId: ID, otherId: ID },
+} as const;
+
 export const sendChatBody = {
   type: 'object',
   additionalProperties: false,
