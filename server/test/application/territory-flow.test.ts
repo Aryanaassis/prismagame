@@ -1,4 +1,5 @@
 import { foundClan } from '../../src/application/clans';
+import { depositToTreasury } from '../../src/application/clan-treasury';
 import { abandonHex, claimHex, collectLandTax, type TerritoryDeps } from '../../src/application/territory';
 import { upkeepWeekOf } from '../../src/domain/clan';
 import { movementRules } from '../../src/domain/game-content';
@@ -67,8 +68,14 @@ describe('territory (spec 030; Manifesto IV 3.2 e 4.1)', () => {
     expect(await claimHex(w.tDeps, { ...as('c1'), forClan: true })).toEqual({ ok: false, reason: 'NOT_ALLOWED' });
     const founded = await foundClan(w.deps, { ...as('c1'), name: 'Orla', tag: 'ORL' });
     if (!founded.ok || !founded.clanId) throw new Error('expected clan');
+    // a terra do clã sai da tesouraria, como a Torre de Controle e o imposto do clã (DEC-134)
+    const coinsBefore = w.uow.snapshot().characters.c1!.coins;
+    expect(await claimHex(w.tDeps, { ...as('c1'), forClan: true })).toEqual({ ok: false, reason: 'NOT_ENOUGH_COINS' });
+    await depositToTreasury(w.deps, { ...as('c1'), amount: 250 });
     const claimed = await claimHex(w.tDeps, { ...as('c1'), forClan: true });
     expect(claimed).toEqual({ ok: true, owner: { characterId: null, clanId: founded.clanId }, cost: 200 });
+    expect((await w.uow.run((s) => s.lockClan(founded.clanId!)))?.treasury).toBe(50);
+    expect(w.uow.snapshot().characters.c1!.coins).toBe(coinsBefore - 250);
     expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: true });
   });
 
@@ -93,7 +100,8 @@ describe('territory (spec 030; Manifesto IV 3.2 e 4.1)', () => {
     const w = world(5000);
     const founded = await foundClan(w.deps, { ...as('c1'), name: 'Orla', tag: 'ORL' });
     if (!founded.ok || !founded.clanId) throw new Error('clã');
-    await claimHex(w.tDeps, { ...as('c1'), forClan: true });
+    await depositToTreasury(w.deps, { ...as('c1'), amount: 200 });
+    expect(await claimHex(w.tDeps, { ...as('c1'), forClan: true })).toMatchObject({ ok: true });
     const clanId = founded.clanId;
     const week = upkeepWeekOf(1_700_000_000_000);
     await w.uow.run(async (s) => {

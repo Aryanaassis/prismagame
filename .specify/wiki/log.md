@@ -789,3 +789,8 @@
 - Correção: o cache de imagens recebe o atlas que o servidor já constrói (produção, cluster e medição) e monta a pirâmide na subida.
 - Medido ao vivo: primeira imagem do planeta de 28,7 s para 16 ms; subida do servidor em 25 s.
 - Pendências menores registradas: o indicador "Admin ON" vive na memória do processo (some ao reiniciar; ferramenta de desenvolvimento); o zoom de Continente leva ~0,7 s na primeira leitura de cada área.
+
+## 2026-12-16 — Terra do clã pela tesouraria (DEC-134) e teste do runtime
+
+- Incoerência: reivindicar terra para o clã exigia a permissão de tesouraria, mas cobrava os 200 das moedas do personagem; a torre e o imposto do clã já saem da tesouraria. Agora a terra do clã também sai dela (extrato `LAND_CLAIM`, migração 050).
+- Teste novo: o runtime inteiro em memória, pela HTTP, cobre as rotas que só ele registra (magia, modo admin, mapa rasterizado), que estavam com 8% a 19% de cobertura.

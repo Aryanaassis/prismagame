@@ -939,6 +939,13 @@
       "title": "Piramide do mapa reaproveita o atlas e sobe junto com o servidor",
       "choice": "O cache de imagens do mapa recebe o atlas planetario que o servidor ja constroi (index, cluster e medicao) e monta a piramide na subida. Antes ele construia um segundo atlas (24 s) e rasterizava o mundo (5 s) de forma sincrona na primeira imagem pedida, parando o laco de eventos de todos os jogadores. Medido ao vivo: primeira imagem do planeta de 28,7 s para 16 ms; a subida leva 25 s.",
       "rationale": "DEC-80 (cada ciclo conta) e meta do PO em 2026-12-16 (eliminar incoerencias): a primeira pessoa a afastar o mapa congelava o jogo de todo mundo por meio minuto, e o mesmo atlas ficava duas vezes na memoria."
+    },
+    {
+      "id": "DEC-134",
+      "date": "2026-12-16",
+      "title": "Terra do cla paga pela tesouraria",
+      "choice": "Reivindicar um hexagono para o cla (que ja exige a permissao TREASURY) debita os 200 da tesouraria do cla, com extrato LAND_CLAIM (migracao 050), e nao das moedas do personagem. Sem saldo na tesouraria, NOT_ENOUGH_COINS.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a permissao era de tesouraria, mas o dinheiro saia do bolso de quem clicava; a Torre de Controle (DEC-94) e o imposto semanal do cla (DEC-127) ja saem da tesouraria. Reversivel."
     }
   ]
 }

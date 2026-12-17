@@ -41,12 +41,12 @@ export type TaxOutcome =
 
 const TREASURY_BIT = bitsOf('TREASURY');
 
-async function hasClanTreasuryPerm(store: GameStore, characterId: string): Promise<{ clanId: string; allowed: boolean } | null> {
+async function hasClanTreasuryPerm(store: GameStore, characterId: string): Promise<{ clanId: string; allowed: boolean; treasury: number; arrears: number } | null> {
   const m = await store.membershipOf(characterId);
   if (!m) return null;
   const clan = await store.lockClan(m.clanId);
   if (!clan) return null;
-  return { clanId: m.clanId, allowed: (permsOf(clan.ranks, m.rankId) & TREASURY_BIT) !== 0 };
+  return { clanId: m.clanId, allowed: (permsOf(clan.ranks, m.rankId) & TREASURY_BIT) !== 0, treasury: clan.treasury, arrears: clan.arrears };
 }
 
 export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promise<ClaimHexResult> {
@@ -73,7 +73,8 @@ export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promi
       forClan,
       hasClanPermission: Boolean(clanCheck?.allowed),
       ownedCount,
-      coins: character.coins,
+      // a terra do clã sai da tesouraria, como a torre e o imposto do clã (DEC-134)
+      coins: forClan ? clanCheck?.treasury ?? 0 : character.coins,
     });
     if (!check.ok) return check;
 
@@ -81,7 +82,11 @@ export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promi
     const owner: TileOwner = forClan && clanCheck
       ? { characterId: null, clanId: clanCheck.clanId }
       : { characterId: character.id, clanId: null };
-    await store.postLedger(character.id, [{ delta: -check.cost, source: CHARACTER, sink: TAX_SINK, reason: 'LAND_CLAIM' }], deps.ids.newId(), now);
+    if (forClan && clanCheck) {
+      await store.updateTreasury(clanCheck.clanId, { treasury: clanCheck.treasury - check.cost, arrears: clanCheck.arrears }, [{ kind: 'LAND_CLAIM', delta: -check.cost, characterId: character.id, at: now }]);
+    } else {
+      await store.postLedger(character.id, [{ delta: -check.cost, source: CHARACTER, sink: TAX_SINK, reason: 'LAND_CLAIM' }], deps.ids.newId(), now);
+    }
     await store.setTileOwner(character.position, owner, now, upkeepWeekOf(now));
     return { ok: true, owner, cost: check.cost };
   });
