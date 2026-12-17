@@ -873,6 +873,31 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([found.statusCode, found.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
   });
 
+  it('Cidades e mercado (spec 032/033): toda rota exige sessão e recusa cidade inexistente', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'rotas-cidade@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Vereador' } })).json().characterId;
+    const base = `/v1/characters/${cid}/cities/c99`;
+    const calls: Array<[string, string, object | undefined]> = [
+      ['POST', `${base}/run`, {}],
+      ['POST', `${base}/vote`, { candidateId: cid }],
+      ['PUT', `${base}/policy`, { landTaxPct: 5, marketTaxPct: 5, sanctuary: false }],
+      ['POST', `${base}/orders`, { itemId: 'wood', quality: 'COMMON', quantity: 1, unitPrice: 5 }],
+      ['POST', `${base}/orders/o1/buy`, { quantity: 1 }],
+      ['DELETE', `${base}/orders/o1`, undefined],
+    ];
+    for (const [method, url, payload] of calls) {
+      const anon = await request(app, { method: method as 'POST', url, ...(payload ? { payload } : {}) });
+      expect([url, anon.statusCode]).toEqual([url, 401]);
+      const res = await request(app, { method: method as 'POST', url, headers: h, ...(payload ? { payload } : {}) });
+      expect([url, res.statusCode]).toEqual([url, 404]);
+    }
+    // corpo inválido é 400 antes de qualquer regra
+    expect((await request(app, { method: 'PUT', url: `${base}/policy`, headers: h, payload: { landTaxPct: 'x' } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: `${base}/orders`, headers: h, payload: { itemId: 'wood' } })).statusCode).toBe(400);
+  });
+
   it('Mercado P2P (spec 033 FR-004): exige sessão e retorna 404 para cidade inexistente', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app, 'p2p@b.co');

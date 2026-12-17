@@ -26,3 +26,20 @@ describe('pirâmide do mapa (spec 044/048; DEC-133)', () => {
     expect(cache.meta()).toMatchObject({ tileSize: 256, minZoom: 0, macroScale: 400 });
   }, 60_000);
 });
+
+describe('ladrilhos de detalhe (zoom 4 em diante; spec 044 FR-002)', () => {
+  const atlas = planetary.buildPlanetaryAtlas(MINI);
+
+  it('o centro do mundo tem cor de bioma; fora do mundo, o fundo; o mesmo pedido dá a mesma imagem', () => {
+    const cache = createWorldTileCache(MINI, atlas);
+    const z = cache.meta().maxZoom;
+    const mid = (1 << z) / 2;
+    const centre = cache.getTile(z, mid, mid);
+    expect(centre?.subarray(0, 4)).toEqual(PNG);
+    expect(cache.getTile(z, mid, mid)).toBe(centre); // do cache
+    const corner = cache.getTile(z, 0, 0);
+    expect(corner?.subarray(0, 4)).toEqual(PNG);
+    expect(corner!.equals(centre!)).toBe(false); // bioma no centro, fundo no canto
+    for (const zz of [z - 1, z - 2, z - 3]) expect(cache.getTile(zz, (1 << zz) / 2, (1 << zz) / 2)?.subarray(0, 4)).toEqual(PNG);
+  }, 60_000);
+});
