@@ -805,3 +805,4 @@
 ## 2026-12-17 — Auditoria das tabelas dos estudos (pedido do PO)
 
 - Estudo 24 (lore): as 6 tabelas ganharam a coluna "Hoje (2026-12-17)", conferida contra `alpha.json` e `magic.ts`. Corrigida a contagem de biomas de superfície (31, não 30). Achado: o couro grosso e a pele de puma não tinham uso; o Relicário da Orla passa a comprá-los e uma regra testada garante que todo loot serve para algo (`DEC-136`).
+- Estudos 22 (fauna), 23 (biomas) e 25 (construções): coluna "Hoje (2026-12-17)" conferida contra o conteúdo e o código. No 22, os números reais das 15 espécies (a proposta tinha vida e dano maiores) e os campos propostos que não existem (`resistances`, `ability`, `attackSpeedMs`, `ecology`). No 23, cores, siglas, custos e faixas dos 10 biomas novos batem. No 25, os 10 defeitos estão corrigidos no código.

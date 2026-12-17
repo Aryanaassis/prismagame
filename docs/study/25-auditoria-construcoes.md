@@ -9,19 +9,21 @@
 
 ## 1. Resumo Executivo
 
+> **Estado em 2026-12-17:** todos os defeitos P0 e P1 foram corrigidos nas specs 049 e 050 (conferido no código); as lacunas P2 viraram as specs 051 a 054 e o cerco, a 057 (`DEC-126`). A coluna **Hoje** foi conferida no código na data.
+
 A base geométrica e a persistência compacta em bitmasks de 6 bits (`DEC-80`, `DEC-108`) estão **bem projetadas**, e a conservação de materiais no cancelamento está íntegra. Porém, a auditoria ponta a ponta revelou **5 defeitos críticos (P0)** — incluindo **paredes modulares atravessáveis em movimento**, **construções modulares indestrutíveis/irreversíveis**, **bypass de colisão/ocupação** e **fauna atravessando paredes** — além de **5 defeitos de alta severidade (P1)** de UX, modelo de dados e cache de renderização.
 
-| Camada | Saúde | Principal achado |
-|---|---|---|
-| Geometria & Bitmasks (`modular-build.ts`) | 🟢 Sólida | Mapeamento axial das 6 arestas bate 100% entre servidor, SVG e Canvas 2D. |
-| Conservação de Itens (`cancel-job.ts`) | 🟢 Sólida | Reembolsa exatamente `job.build.consumed` (com perda de 50% em `PVP_INTERRUPTED`). |
-| Regras de Posicionamento (`build.ts`) | 🔴 Crítica | `mask !== undefined` pula checagem de `here.object` e `site.occupied` (`C-03`). |
-| Movimento & Colisão (`resolve-job.ts`, `start-move.ts`) | 🔴 Crítica | `completeStep` não passa `fromTile` → jogador atravessa parede modular erguida em trânsito (`C-01`). |
-| Desmontagem & Persistência (`complete-build.ts`, `pg-game-store.ts`) | 🔴 Crítica | Paredes modulares e pisos parciais não podem ser desmontados; `COALESCE` impede gravar `NULL` (`C-02`). |
-| Território & Concorrência (`start-build.ts`, `complete-build.ts`) | 🔴 Crítica | Lock duplicado, `passage` não checa dono no nível oposto e `completeBuild` não revalida dono (`C-04`). |
-| Fauna Viva (`fauna-world.ts`) | 🔴 Crítica | `isWalkableTile` ignora `wallMask` → animais e monstros atravessam paredes modulares (`C-05`). |
-| Cliente & UX (`build-view.ts`, `HexShapePicker.tsx`, `SidePanels.tsx`) | 🟠 Alta | Custo/tempo errados no menu, conflito `TILE_OCCUPIED` no próprio hexágono e 2 modelos incompatíveis de parede (`A-01`, `A-02`). |
-| Renderização Canvas (`canvas-draw.ts`) | 🟠 Alta | Ignora `wallType`, omite `floorType`/`wallType` do hash de cache e piso cheio apaga o bioma original (`A-03`, `A-04`). |
+| Camada | Saúde | Principal achado | Hoje (2026-12-17) |
+|---|---|---|---|
+| Geometria & Bitmasks (`modular-build.ts`) | 🟢 Sólida | Mapeamento axial das 6 arestas bate 100% entre servidor, SVG e Canvas 2D. | 🟢 Igual; o cerco usa as mesmas 6 faces (spec 057). |
+| Conservação de Itens (`cancel-job.ts`) | 🟢 Sólida | Reembolsa exatamente `job.build.consumed` (com perda de 50% em `PVP_INTERRUPTED`). | 🟢 Igual. |
+| Regras de Posicionamento (`build.ts`) | 🔴 Crítica | `mask !== undefined` pula checagem de `here.object` e `site.occupied` (`C-03`). | 🟢 Corrigido (spec 049, `DEC-116`): `placementProblem` confere objeto, ocupação e máscara. |
+| Movimento & Colisão (`resolve-job.ts`, `start-move.ts`) | 🔴 Crítica | `completeStep` não passa `fromTile` → jogador atravessa parede modular erguida em trânsito (`C-01`). | 🟢 Corrigido (spec 049): o passo confere as faces da saída e da entrada; o portão entra pela chave do dono (spec 052). |
+| Desmontagem & Persistência (`complete-build.ts`, `pg-game-store.ts`) | 🔴 Crítica | Paredes modulares e pisos parciais não podem ser desmontados; `COALESCE` impede gravar `NULL` (`C-02`). | 🟢 Corrigido (spec 049; valores na `DEC-118`): desmonte modular, gravação de `NULL` sem `COALESCE`. |
+| Território & Concorrência (`start-build.ts`, `complete-build.ts`) | 🔴 Crítica | Lock duplicado, `passage` não checa dono no nível oposto e `completeBuild` não revalida dono (`C-04`). | 🟢 Corrigido (spec 049): uma trava, posse nos dois níveis e reconferida na conclusão. |
+| Fauna Viva (`fauna-world.ts`) | 🔴 Crítica | `isWalkableTile` ignora `wallMask` → animais e monstros atravessam paredes modulares (`C-05`). | 🟢 Corrigido (spec 049): a fauna respeita parede, portão e Santuário (`crossable` em `fauna-world.ts`). |
+| Cliente & UX (`build-view.ts`, `HexShapePicker.tsx`, `SidePanels.tsx`) | 🟠 Alta | Custo/tempo errados no menu, conflito `TILE_OCCUPIED` no próprio hexágono e 2 modelos incompatíveis de parede (`A-01`, `A-02`). | 🟢 Corrigido (spec 050, `DEC-117`): custo e tempo por face no menu, um modelo só de parede. |
+| Renderização Canvas (`canvas-draw.ts`) | 🟠 Alta | Ignora `wallType`, omite `floorType`/`wallType` do hash de cache e piso cheio apaga o bioma original (`A-03`, `A-04`). | 🟢 Corrigido (specs 049 e 050): paleta por material, tipos no hash e piso sem apagar o bioma. |
 
 ---
 
