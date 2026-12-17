@@ -63,9 +63,9 @@
 | Tema | Manifesto (vence) | Divergente | Status |
 |---|---|---|---|
 | Backend | PostgreSQL + Redis + Node (Cap. II Art. 4) | Firebase/Firestore (`docs/blueprint.md`); `firebase` em `package.json` | Manifesto adotado (DEC-05) |
-| Taxa de mercado | 5% ajustável pelo prefeito (Cap. IV 3.2) | 1% (`src/lib/economy.ts`) | Protótipo é dívida; corrigir na Fase II |
-| Atributos/vida base | 4 atributos, vida/vigor/mana 100 (Cap. II 1.2) | 5 atributos (inclui `speed`), vida 50, mana 20 (`src/lib/data.ts`) | Servidor segue o manifesto |
-| Combate | Fórmulas de acerto/dano/mitigação (Cap. IV 1.1) | variação aleatória e crítico próprios (`BattleView.tsx`) | Fase II implementa o manifesto |
+| Taxa de mercado | 5% ajustável pelo prefeito (Cap. IV 3.2) | 1% (`src/lib/economy.ts`) | Servidor segue o manifesto: taxa de 5% (`economy.feeRate`) e taxa do mercado da cidade 0–25% pelo Prefeito, padrão 5% (spec 032). O 1% ficou só no protótipo `/game` (2026-12-17) |
+| Atributos/vida base | 4 atributos, vida/vigor/mana 100 (Cap. II 1.2) | 5 atributos (inclui `speed`), vida 50, mana 20 (`src/lib/data.ts`) | Servidor segue o manifesto: 4 atributos (`combat.ts`) e vida 100 (`characterTemplate.healthMax`); vigor e mana ainda não existem no servidor (2026-12-17) |
+| Combate | Fórmulas de acerto/dano/mitigação (Cap. IV 1.1) | variação aleatória e crítico próprios (`BattleView.tsx`) | Implementado no servidor (spec 006 e PvP da spec 029); o `BattleView.tsx` ficou só no protótipo `/game` (2026-12-17) |
 | Fluxo git | "GitHub Flow" (Cap. II Art. 4) **×** Git Flow master/develop/feature (Cap. VI Art. 3) | — | **Conflito interno do manifesto**; adotado Cap. VI (mais específico e posterior), pendente PO (DEC-06) |
 | Santuário | Ativo por padrão em cidades iniciais (Cap. IV 1.4 Regra 3) | Mundo nasce sem cidades e sem lei; Santuário só por Prefeito eleito em cidade de jogadores | **Emenda do PO** (DEC-38, DEC-42): prevalece sobre o Manifesto |
 
