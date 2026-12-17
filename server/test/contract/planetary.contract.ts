@@ -104,6 +104,14 @@ export function describePlanetaryContract(name: string, factory: (seed: MemoryWo
       expect(new Map(rows.map((x) => [`${x.kind}:${x.key}`, x.n]))).toEqual(expected);
     });
 
+    it('FR-003: várias células de uma vez e a segunda leitura (cache) dão o mesmo', async () => {
+      const cells = [cellOf({ q: 20, r: 0 }, 5), cellOf({ q: 0, r: 0 }, 5)];
+      const first = await w.queries.lodCounts(0, 5, cells);
+      const second = await w.queries.lodCounts(0, 5, [...cells].reverse());
+      expect(second).toEqual(first);
+      expect(new Set(first.map((x) => `${x.i},${x.j}`)).size).toBe(2);
+    });
+
     it('FR-004: o editor abre o hexágono do atlas; apagar devolve o gerado', async () => {
       expect(await w.admin.runAdmin((s) => s.getTile({ q: 3, r: 0 }))).toMatchObject({ terrain: 'PLAINS', object: 'TREE', resources: { wood: 5 } });
       await w.admin.runAdmin((s) => s.upsertTile({ coord: { q: 3, r: 0 }, terrain: 'DESERT', object: null, resources: {} }));

@@ -221,6 +221,10 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(tiles.filter((t) => 'wallDamage' in t)).toHaveLength(1);
       const view = await queries.viewportSnapshot!(C1, 1);
       expect(view?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)).toMatchObject({ wallDamage: 120 });
+      // piso parcial e portão danificado também aparecem
+      await uow.run((s) => s.writeTileModular({ q: 0, r: -1 }, 0, { floorType: 'FLOOR_WOOD', floorMask: 7, gateType: 'GATE_WOOD', gateMask: 8, gateDamage: 30 }));
+      const again = await queries.tilesInRadius({ q: 0, r: 0 }, 1);
+      expect(again.find((t) => t.coord.q === 0 && t.coord.r === -1)).toMatchObject({ floorType: 'FLOOR_WOOD', floorMask: 7, gateType: 'GATE_WOOD', gateMask: 8, gateDamage: 30 });
     });
 
     it('viewport: o dono da terra aparece com o nome (personagem) ou a tag (clã), e o clã de quem olha (spec 030 FR-005; DEC-129)', async () => {

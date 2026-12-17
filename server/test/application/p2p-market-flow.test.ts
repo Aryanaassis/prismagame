@@ -131,3 +131,37 @@ describe('mercado P2P: recusas (spec 033)', () => {
     expect(await listCityOrders(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId })).toEqual({ ok: true, orders: [] });
   });
 });
+
+describe('mercado P2P com transporte (spec 055)', () => {
+  const MULE = { id: 'pack-mule', name: 'Mula', kind: 'MOUNT' as const, speedFactor: 1, carryBonusGrams: 50_000 };
+  function muled() {
+    const w = buildWorld({
+      tiles: [
+        { coord: SPAWN, level: 0, terrain: 'PLAINS', object: null, resources: {} },
+        { coord: { q: 30, r: 0 }, level: 0, terrain: 'PLAINS', object: null, resources: {} },
+      ],
+      items: { wood: { name: 'Madeira', weightGrams: 1000 }, 'pack-mule': { name: 'Mula', weightGrams: 0 } },
+      characters: [
+        characterSeed('a1', { playerId: 'pa', position: { q: 30, r: 0 }, coins: 20_000, inventory: { 'pack-mule': 1, wood: 40 } }),
+        characterSeed('b1', { playerId: 'pb', position: { q: 30, r: 0 }, coins: 20_000, inventory: { 'pack-mule': 1, wood: 25 } }),
+      ],
+    });
+    let seq = 0;
+    const deps: P2pMarketDeps = { uow: w.uow, clock: { now: () => 1_700_000_000_000 }, ids: { newId: () => `m-${++seq}` }, transports: new Map([[MULE.id, MULE]]) };
+    return { ...w, mDeps: deps };
+  }
+
+  it('vender a mula carregado acima do que sobra é recusado; comprar conta a capacidade da mula', async () => {
+    const w = muled();
+    await claimHex({ ...w.mDeps, biomes: BIOMES, spawn: SPAWN }, { playerId: 'pa', characterId: 'a1' });
+    const city = await foundCity(w.mDeps, { playerId: 'pa', characterId: 'a1', name: 'Vila Mula' });
+    if (!city.ok) throw new Error('cidade');
+    const cityId = city.city.id;
+    // 40 kg de madeira; sem a mula, só 30 kg: vender a mula deixaria a1 acima da carga
+    expect(await postSellOrder(w.mDeps, { playerId: 'pa', characterId: 'a1', cityId, itemId: 'pack-mule', quality: 'COMMON', quantity: 1, unitPrice: 50 })).toEqual({ ok: false, reason: 'OVERWEIGHT' });
+    const wood = await postSellOrder(w.mDeps, { playerId: 'pa', characterId: 'a1', cityId, itemId: 'wood', quality: 'COMMON', quantity: 20, unitPrice: 2 });
+    if (!wood.ok) throw new Error('ordem');
+    // b1 tem 25 kg e a mula (+50 kg): comprar 20 kg cabe (45 de 80)
+    expect(await buyOrder(w.mDeps, { playerId: 'pb', characterId: 'b1', cityId, orderId: wood.order.id, quantity: 20 })).toMatchObject({ ok: true });
+  });
+});
