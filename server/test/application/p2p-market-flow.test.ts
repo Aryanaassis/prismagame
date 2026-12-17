@@ -165,3 +165,16 @@ describe('mercado P2P com transporte (spec 055)', () => {
     expect(await buyOrder(w.mDeps, { playerId: 'pb', characterId: 'b1', cityId, orderId: wood.order.id, quantity: 20 })).toMatchObject({ ok: true });
   });
 });
+
+describe('mercado P2P: a trava segue a ordem dos ids', () => {
+  it('o comprador com id menor que o vendedor também compra', async () => {
+    const w = world();
+    await claimHex({ ...w.mDeps, biomes: BIOMES, spawn: SPAWN }, { playerId: 'p1', characterId: 'c1' });
+    const city = await foundCity(w.mDeps, { playerId: 'p1', characterId: 'c1', name: 'Vila Ordem' });
+    if (!city.ok) throw new Error('cidade');
+    await w.uow.run((s) => s.changeInventory('c2', { remove: [], add: [{ itemId: 'wood', quality: 'COMMON', quantity: 3 }] }));
+    const order = await postSellOrder(w.mDeps, { playerId: 'p2', characterId: 'c2', cityId: city.city.id, itemId: 'wood', quality: 'COMMON', quantity: 3, unitPrice: 5 });
+    if (!order.ok) throw new Error('ordem');
+    expect(await buyOrder(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId: city.city.id, orderId: order.order.id, quantity: 3 })).toMatchObject({ ok: true, remaining: 0 });
+  });
+});

@@ -21,6 +21,7 @@ describe('runtime em memória: rotas de magia, modo admin e mapa (DEC-128, DEC-1
   let runtime: Runtime;
   let cookie: string;
   let characterId: string;
+  let store: MemoryUnitOfWork;
 
   beforeAll(async () => {
     // o relógio anda a cada leitura: o limite de requisições por IP do runtime se renova como no jogo de verdade
@@ -28,6 +29,7 @@ describe('runtime em memória: rotas de magia, modo admin e mapa (DEC-128, DEC-1
     const clock = { now: () => (t += 250) };
     const ids = { newId: () => randomUUID() };
     const uow = new MemoryUnitOfWork(memorySeedFromContent(CLASSIC_ALPHA));
+    store = uow;
     runtime = await startRuntime({
       uow,
       queries: uow.queries(),
@@ -88,6 +90,13 @@ describe('runtime em memória: rotas de magia, modo admin e mapa (DEC-128, DEC-1
     expect(on.statusCode).toBe(200);
     expect(on.json()).toMatchObject({ enabled: true });
     expect((await get(base)).json()).toEqual({ available: true, enabled: true });
+    // com os fragmentos, o grimório monta pela rota e o feitiço conjura
+    await store.run((s) => s.changeInventory(characterId, { remove: [], add: [{ itemId: 'grimoire-frag-forest', quality: 'COMMON', quantity: 3 }] }));
+    const magic = `/v1/characters/${characterId}/magic`;
+    expect((await post(`${magic}/grimoires/grimoire-forest`)).json()).toEqual({ grimoireId: 'grimoire-forest', spellIds: ['thorn-bind', 'sap-mend'] });
+    const cast = await post(`${magic}/cast`, { spellId: 'thorn-bind' });
+    expect(cast.statusCode).toBe(200);
+    expect(cast.json()).toMatchObject({ spellId: 'thorn-bind' });
     expect((await post(base, { enabled: false })).json()).toMatchObject({ enabled: false });
     expect((await post(`/v1/characters/${randomUUID()}/admin-mode`, { enabled: true })).statusCode).toBe(404);
   });
