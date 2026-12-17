@@ -118,7 +118,7 @@ export function currentJourneyStep(state: JourneyState): JourneyStep | null {
   if (!state.introDone) return { step: 1, total: 5, label: 'Coletar recurso', hint: 'Toque no hexágono destacado ao lado e colete um recurso.' };
   if (state.inventory !== 'done' || state.skills !== 'done') return { step: 2, total: 5, label: 'Conferir progresso', hint: 'Abra Inventário (I) e depois Skills (K).' };
   if (!state.crafted) return { step: 3, total: 5, label: 'Forjar um item', hint: 'Abra Inventário → Criar e forje sua primeira ferramenta.' };
-  if (!state.tradedOrHunted) return { step: 4, total: 5, label: 'Caçar ou negociar', hint: 'Caçe uma criatura ou negocie com o Mercador da Orla.' };
+  if (!state.tradedOrHunted) return { step: 4, total: 5, label: 'Caçar ou negociar', hint: 'Cace uma criatura ou negocie com o Relicário da Orla.' };
   if (!state.socialized) return { step: 5, total: 5, label: 'Conhecer Social', hint: 'Abra Social ou Clã para falar com a região.' };
   return null;
 }

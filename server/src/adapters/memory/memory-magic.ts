@@ -18,7 +18,11 @@ const addAll = (list: string[], ids: readonly string[]) => { for (const id of id
 export function createMemoryMagicStore(state: MagicState): MagicStore {
   const entry = (id: string): CharMagic => (state[id] ??= { grimoires: [], tomes: [], spells: {}, drains: [] });
   const learn = (e: CharMagic, spellIds: readonly string[]) => { for (const s of spellIds) if (!(s in e.spells)) e.spells[s] = 0; };
+  const active = (e: CharMagic | undefined, now: number) => (e?.drains ?? []).filter((d) => d.expiresAt === null || d.expiresAt > now).map((d) => ({ ...d }));
   return {
+    async activeDrains(characterId, now) {
+      return active(state[characterId], now);
+    },
     async getProfile(characterId, now): Promise<MagicProfile> {
       const e = state[characterId];
       if (!e) return { grimoires: [], tomes: [], spells: [], spellSkills: {}, drains: [] };
@@ -28,7 +32,7 @@ export function createMemoryMagicStore(state: MagicState): MagicStore {
         tomes: [...e.tomes].sort(),
         spells,
         spellSkills: Object.fromEntries(spells.map((s) => [s, e.spells[s]!])),
-        drains: e.drains.filter((d) => d.expiresAt === null || d.expiresAt > now).map((d) => ({ ...d })),
+        drains: active(e, now),
       };
     },
     async unlockGrimoire(characterId, grimoireId, spellIds) {

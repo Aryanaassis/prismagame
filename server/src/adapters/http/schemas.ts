@@ -64,7 +64,7 @@ export const huntBody = {
   type: 'object',
   additionalProperties: false,
   required: ['creatureId'],
-  properties: { creatureId: ID, spellId: ID },
+  properties: { creatureId: ID, spellId: ID, mitigationItemId: ID },
 } as const;
 
 export const moveBody = {
@@ -177,6 +177,7 @@ export const cityPolicyBody = {
   properties: {
     landTaxPct: { type: 'integer', minimum: 0, maximum: 25 },
     marketTaxPct: { type: 'integer', minimum: 0, maximum: 25 },
+    importTaxPct: { type: 'integer', minimum: 0, maximum: 25 },
     sanctuary: { type: 'boolean' },
   },
 } as const;

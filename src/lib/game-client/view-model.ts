@@ -86,7 +86,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PVP_COOLDOWN: 'Aguarde 2 segundos entre golpes.',
   IN_SANCTUARY: 'Combate PvP proibido em Santuário.',
   NOVICE_PROTECTED: 'Proteção de novato ativa (skill < 50 ou perto do nascimento).',
-  SAME_CLAN: 'Você não pode atacar membros do próprio clã.',
+  // o mesmo código vale para o golpe (PvP) e para a diplomacia
+  SAME_CLAN: 'Isso não vale contra o seu próprio clã.',
   ALLY_PROTECTED: 'Você não pode atacar membros de clãs Aliados.',
   NOT_CLAIMABLE: 'Só é possível reivindicar terra firme na superfície.',
   TOO_CLOSE_TO_SPAWN: 'Perto demais do nascimento (mínimo 6 hexágonos).',
@@ -133,10 +134,61 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   RATE_LIMITED: 'Muitas tentativas. Aguarde um minuto.',
   UNAUTHENTICATED: 'Sua sessão expirou. Entre novamente.',
   NETWORK_ERROR: 'Sem conexão com o servidor.',
+  // personagem e pedido
+  CHARACTER_NOT_FOUND: 'Personagem não encontrado.',
+  OFFLINE: 'Seu personagem está desconectado. Aguarde a reconexão e tente de novo.',
+  WRONG_LEVEL: 'Vocês estão em níveis diferentes: um na superfície, outro no subsolo.',
+  UNKNOWN_RESOURCE: 'Este recurso não existe mais.',
+  UNKNOWN_SKILL: 'Esta habilidade não existe mais.',
+  INVALID_REQUEST: 'O servidor não entendeu o pedido. Recarregue a página.',
+  INVALID_AMOUNT: 'Valor inválido: use um número inteiro de moedas, maior que zero.',
+  INVALID_TEXT: 'O texto está vazio ou longo demais.',
+  NOT_FOUND: 'Isto não existe mais.',
+  INTERNAL_ERROR: 'O servidor falhou neste pedido. Tente de novo em instantes.',
+  // clãs
+  INVALID_TAG: 'Tag inválida: use de 2 a 5 letras (A–Z) ou números.',
+  TAG_TAKEN: 'Esta tag já está em uso.',
+  ALREADY_IN_CLAN: 'Você já está num clã.',
+  TARGET_IN_CLAN: 'Este personagem já está num clã.',
+  ALREADY_INVITED: 'Este personagem já foi convidado.',
+  TOO_MANY_INVITES: 'O clã atingiu o limite de convites pendentes.',
+  NO_INVITE: 'Este convite não existe mais.',
+  CLAN_NOT_FOUND: 'Este clã não existe mais.',
+  RECRUITMENT_CLOSED: 'Este clã não está recrutando.',
+  ALREADY_APPLIED: 'Você já tem uma candidatura: retire-a antes de mandar outra.',
+  NO_APPLICATION: 'Esta candidatura não existe mais.',
+  LEADER_MUST_TRANSFER: 'Passe a liderança a outro membro antes de sair.',
+  INVALID_RANKS: 'Ranks inválidos: cada um precisa de um nome próprio, de até 30 letras.',
+  TOO_MANY_RANKS: 'O clã atingiu o limite de ranks.',
+  CLAN_IN_ARREARS: 'O clã está com a manutenção atrasada: deposite na tesouraria.',
+  TOO_MANY_ALLIES: 'Um dos clãs já atingiu o limite de alianças.',
+  RELATION_EXISTS: 'Já existe uma relação ou proposta com este clã.',
+  NO_RELATION: 'Não há relação ou proposta com este clã.',
+  WAR_NOT_FOUND: 'Esta guerra não existe mais.',
+  // baú
+  NO_CHEST: 'Não há baú aqui.',
+  CHEST_LOCKED: 'O baú está trancado: só o dono e o clã dele abrem.',
+  CHEST_FULL: 'O baú não aguenta mais peso.',
+  CHEST_NOT_EMPTY: 'Esvazie o baú antes de desmontá-lo.',
+  // magia
+  ALREADY_UNLOCKED: 'Você já tem este conhecimento.',
+  UNKNOWN_GRIMOIRE: 'Este grimório não existe.',
+  UNKNOWN_TOME: 'Este tomo não existe.',
+  UNKNOWN_SPELL: 'Esta magia não existe.',
+  UNKNOWN_MITIGATION: 'Esta contramedida não existe.',
+  SPELL_NOT_LEARNED: 'Você ainda não aprendeu esta magia.',
+  MISSING_FRAGMENT: 'Falta o fragmento de grimório que esta magia consome.',
+  MISSING_GRIMOIRES: 'Faltam grimórios para compor este tomo.',
+  MISSING_TOMES: 'Reúna todos os tomos para despertar as magias supremas.',
+  MISSING_MITIGATION: 'Você não tem a contramedida escolhida.',
+  INSUFFICIENT_HEALTH: 'Sua vida não aguenta o preço desta magia.',
 };
 
 export function errorMessage(code: string): string {
-  return ERROR_MESSAGES[code] ?? 'Algo deu errado. Tente novamente.';
+  const text = ERROR_MESSAGES[code];
+  if (text) return text;
+  // 5xx sem corpo do jogo: o servidor caiu ou o intermediário não o alcançou
+  return /^HTTP_5\d\d$/.test(code) ? 'O servidor não respondeu. Tente de novo em instantes.' : 'Algo deu errado. Tente novamente.';
 }
 
 /**

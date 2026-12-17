@@ -476,6 +476,8 @@ export interface GameQueries extends ClanQueries {
   viewportSnapshot?(characterId: string, radius: number): Promise<ViewportSnapshot | null>;
   /** Contagens (n > 0) das células pedidas de raio `radius`, no nível, ordenadas por (i, j, kind, key) (spec 012 FR-002). */
   lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]>;
+  /** Contadores do mundo, sem trava, numa leitura só; os nunca gravados ficam de fora (spec 061). */
+  worldCounters(names: readonly string[]): Promise<Readonly<Record<string, number>>>;
 }
 
 export interface LodCountRow extends Cell, CellCount {}

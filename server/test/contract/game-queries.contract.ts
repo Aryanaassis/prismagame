@@ -148,6 +148,13 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect(await queries.lodCounts(0, 5, [])).toEqual([]);
     });
 
+    it('contadores do mundo (spec 061): numa leitura só, os nunca gravados de fora', async () => {
+      const { queries, uow } = await factory(SEED);
+      await uow.run((s) => s.setWorldCounter('vol:a:b', 120_000_000_000));
+      expect(await queries.worldCounters(['vol:a:b', 'vol:a:c'])).toEqual({ 'vol:a:b': 120_000_000_000 });
+      expect(await queries.worldCounters([])).toEqual({});
+    });
+
     it('lista só os personagens do jogador, com nome e posição', async () => {
       const { queries } = await factory(SEED);
       const mine = await queries.listCharacters(P1);

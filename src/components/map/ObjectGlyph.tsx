@@ -3,6 +3,7 @@
  * de terceiros. Fica no centro do hexágono e não recebe clique (o clique é do hexágono).
  */
 import type { ReactNode } from 'react';
+import { COMMODITY_ART, commodityDots } from '@/lib/game-client/commodity-art';
 import type { Point } from '@/lib/game-client/hex-layout';
 
 const TRUNK = '#5b3a24';
@@ -114,10 +115,16 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
 /** Objeto fora da tabela: um losango neutro, para o hexágono não parecer vazio. */
 const fallback = (s: number) => <polygon points={`0,${-0.3 * s} ${0.3 * s},0 0,${0.3 * s} ${-0.3 * s},0`} fill="#a0a0a0" stroke="#5f5b57" />;
 
+/** Fonte de commodity (spec 059): o mesmo desenho do mapa em Canvas. */
+function commodityGlyph(id: string): ((s: number) => ReactNode) | undefined {
+  const art = COMMODITY_ART[id];
+  return art && ((s) => commodityDots(art).map((d, i) => <circle key={i} cx={d.x * s} cy={d.y * s} r={d.r * s} fill={d.fill} stroke="#1d1a21" strokeWidth={0.8} />));
+}
+
 export function ObjectGlyph({ id, center, size }: { id: string; center: Point; size: number }) {
   return (
     <g data-object={id} transform={`translate(${center.x} ${center.y})`} pointerEvents="none" aria-hidden="true">
-      {(DRAW[id] ?? fallback)(size)}
+      {(DRAW[id] ?? commodityGlyph(id) ?? fallback)(size)}
     </g>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "version": "alpha-16",
+  "version": "alpha-17",
   "skills": [
     {
       "id": "woodcutting",
@@ -8,12 +8,12 @@
     },
     {
       "id": "mining",
-      "description": "Extrair pedra do solo rochoso.",
+      "description": "Extrair pedra, minério, sílex e obsidiana.",
       "primaryAttribute": "strength"
     },
     {
       "id": "foraging",
-      "description": "Colher frutas silvestres.",
+      "description": "Colher frutas, ervas, seda, resina e sal.",
       "primaryAttribute": "dexterity"
     },
     {
@@ -384,6 +384,57 @@
       "name": "Selo de Preservação",
       "type": "CONSUMABLE",
       "weightGrams": 120
+    },
+    {
+      "id": "iron-ingot",
+      "name": "Lingote de Ferro",
+      "type": "RESOURCE",
+      "weightGrams": 1000
+    },
+    {
+      "id": "iron-axe",
+      "name": "Machado de Ferro",
+      "type": "TOOL",
+      "weightGrams": 2600,
+      "toolTag": "axe",
+      "toolSpeed": 1.35
+    },
+    {
+      "id": "iron-pickaxe",
+      "name": "Picareta de Ferro",
+      "type": "TOOL",
+      "weightGrams": 2700,
+      "toolTag": "pickaxe",
+      "toolSpeed": 1.35
+    },
+    {
+      "id": "flint-spear",
+      "name": "Lança de Sílex",
+      "type": "WEAPON",
+      "weightGrams": 2000,
+      "weaponDamage": 11,
+      "weaponAttribute": "dexterity"
+    },
+    {
+      "id": "obsidian-dagger",
+      "name": "Adaga de Obsidiana",
+      "type": "WEAPON",
+      "weightGrams": 900,
+      "weaponDamage": 14,
+      "weaponAttribute": "dexterity"
+    },
+    {
+      "id": "padded-coat",
+      "name": "Casaco Forrado",
+      "type": "ARMOR",
+      "weightGrams": 3400,
+      "armorValue": 100
+    },
+    {
+      "id": "spiced-meat",
+      "name": "Carne Temperada",
+      "type": "RESOURCE",
+      "weightGrams": 400
     }
   ],
   "resources": [
@@ -453,6 +504,117 @@
       "yieldPerSkillPoint": 0,
       "gainChance": 0,
       "gainAmount": 0
+    },
+    {
+      "id": "iron-ore",
+      "itemId": "iron-ore",
+      "requiredSkillId": "mining",
+      "requiredToolTag": "pickaxe",
+      "baseTimeMs": 12000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "hardwood",
+      "itemId": "hardwood",
+      "requiredSkillId": "woodcutting",
+      "requiredToolTag": "axe",
+      "baseTimeMs": 9000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "obsidian-shard",
+      "itemId": "obsidian-shard",
+      "requiredSkillId": "mining",
+      "requiredToolTag": "pickaxe",
+      "baseTimeMs": 12000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "fine-flint",
+      "itemId": "fine-flint",
+      "requiredSkillId": "mining",
+      "requiredToolTag": null,
+      "speedToolTag": "pickaxe",
+      "baseTimeMs": 9000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "fine-silk",
+      "itemId": "fine-silk",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 6000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "swamp-amber",
+      "itemId": "swamp-amber",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 8000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "frost-herb",
+      "itemId": "frost-herb",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 6000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "desert-resin",
+      "itemId": "desert-resin",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 6000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "sea-salt",
+      "itemId": "sea-salt",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 5000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "spices",
+      "itemId": "spices",
+      "requiredSkillId": "foraging",
+      "requiredToolTag": null,
+      "baseTimeMs": 6000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.01,
+      "gainChance": 0.35,
+      "gainAmount": 1
     }
   ],
   "recipes": [
@@ -711,6 +873,184 @@
       "gainChance": 0.3,
       "gainAmount": 1,
       "station": "FIREPIT"
+    },
+    {
+      "id": "iron-ingot",
+      "name": "Lingote de Ferro",
+      "skillId": "crafting",
+      "difficulty": 180,
+      "minSkill": 0,
+      "inputs": {
+        "iron-ore": 2,
+        "wood": 1
+      },
+      "outputItemId": "iron-ingot",
+      "outputQuantity": 1,
+      "baseTimeMs": 14000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1,
+      "station": "FORGE"
+    },
+    {
+      "id": "iron-axe",
+      "name": "Machado de Ferro",
+      "skillId": "crafting",
+      "difficulty": 260,
+      "minSkill": 0,
+      "inputs": {
+        "iron-ingot": 2,
+        "hardwood": 1
+      },
+      "outputItemId": "iron-axe",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.4,
+      "gainAmount": 1,
+      "station": "FORGE"
+    },
+    {
+      "id": "iron-pickaxe",
+      "name": "Picareta de Ferro",
+      "skillId": "crafting",
+      "difficulty": 260,
+      "minSkill": 0,
+      "inputs": {
+        "iron-ingot": 2,
+        "hardwood": 1
+      },
+      "outputItemId": "iron-pickaxe",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.4,
+      "gainAmount": 1,
+      "station": "FORGE"
+    },
+    {
+      "id": "flint-spear",
+      "name": "Lança de Sílex",
+      "skillId": "crafting",
+      "difficulty": 140,
+      "minSkill": 0,
+      "inputs": {
+        "fine-flint": 2,
+        "hardwood": 1
+      },
+      "outputItemId": "flint-spear",
+      "outputQuantity": 1,
+      "baseTimeMs": 12000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "obsidian-dagger",
+      "name": "Adaga de Obsidiana",
+      "skillId": "crafting",
+      "difficulty": 240,
+      "minSkill": 0,
+      "inputs": {
+        "obsidian-shard": 2,
+        "hardwood": 1,
+        "desert-resin": 1
+      },
+      "outputItemId": "obsidian-dagger",
+      "outputQuantity": 1,
+      "baseTimeMs": 14000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "padded-coat",
+      "name": "Casaco Forrado",
+      "skillId": "crafting",
+      "difficulty": 230,
+      "minSkill": 0,
+      "inputs": {
+        "thick-hide": 2,
+        "highland-wool": 2,
+        "fine-silk": 1
+      },
+      "outputItemId": "padded-coat",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "spiced-meat",
+      "name": "Carne Temperada",
+      "skillId": "crafting",
+      "difficulty": 80,
+      "minSkill": 0,
+      "inputs": {
+        "raw-meat": 2,
+        "sea-salt": 1,
+        "spices": 1
+      },
+      "outputItemId": "spiced-meat",
+      "outputQuantity": 2,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1,
+      "station": "FIREPIT"
+    },
+    {
+      "id": "siphon-elixir-frost",
+      "name": "Elixir de Sifão de Erva Glacial",
+      "skillId": "crafting",
+      "difficulty": 120,
+      "minSkill": 0,
+      "inputs": {
+        "frost-herb": 2,
+        "fruit": 2
+      },
+      "outputItemId": "siphon-elixir",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "amber-chalice-swamp",
+      "name": "Cálice de Âmbar do Pântano",
+      "skillId": "crafting",
+      "difficulty": 240,
+      "minSkill": 0,
+      "inputs": {
+        "swamp-amber": 2,
+        "copper-ingot": 1
+      },
+      "outputItemId": "amber-chalice",
+      "outputQuantity": 1,
+      "baseTimeMs": 14000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "preservation-seal-resin",
+      "name": "Selo de Preservação de Resina",
+      "skillId": "crafting",
+      "difficulty": 280,
+      "minSkill": 0,
+      "inputs": {
+        "desert-resin": 2,
+        "sea-salt": 1,
+        "bone-shards": 1
+      },
+      "outputItemId": "preservation-seal",
+      "outputQuantity": 1,
+      "baseTimeMs": 16000,
+      "requiredToolTag": null,
+      "gainChance": 0.4,
+      "gainAmount": 1
     }
   ],
   "creatures": [
@@ -1231,6 +1571,74 @@
       ],
       "gainChance": 0.8,
       "gainAmount": 2
+    },
+    {
+      "id": "tundra-reindeer",
+      "name": "Rena da Tundra",
+      "biomes": [
+        "TUNDRA",
+        "TAIGA"
+      ],
+      "tier": 1,
+      "behavior": "NEUTRAL",
+      "role": "PREY",
+      "moveTimeMs": 680,
+      "leashRadius": 6,
+      "aggroRadius": 2,
+      "skill": 65,
+      "health": 45,
+      "damage": 6,
+      "attribute": 10,
+      "armor": 0,
+      "huntTimeMs": 12000,
+      "loot": [
+        {
+          "itemId": "thick-hide",
+          "chance": 0.9,
+          "quantity": 1
+        },
+        {
+          "itemId": "raw-meat",
+          "chance": 0.6,
+          "quantity": 2
+        }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "highland-ram",
+      "name": "Carneiro das Colinas",
+      "biomes": [
+        "HILLS",
+        "SAVANNA"
+      ],
+      "tier": 1,
+      "behavior": "NEUTRAL",
+      "role": "PREY",
+      "moveTimeMs": 680,
+      "leashRadius": 6,
+      "aggroRadius": 2,
+      "skill": 55,
+      "health": 40,
+      "damage": 6,
+      "attribute": 10,
+      "armor": 0,
+      "huntTimeMs": 12000,
+      "loot": [
+        {
+          "itemId": "highland-wool",
+          "chance": 1,
+          "quantity": 2
+        },
+        {
+          "itemId": "raw-meat",
+          "chance": 0.5,
+          "quantity": 1
+        }
+      ],
+      "gainChance": 0.5,
+      "gainAmount": 1
     }
   ],
   "combat": {
@@ -1257,7 +1665,9 @@
       "moveCost": 1.5,
       "objects": {
         "TREE": 0.1,
-        "BUSH": 0.08
+        "BUSH": 0.08,
+        "SILK_COCOON": 0.01,
+        "AMBER_DEPOSIT": 0.008
       }
     },
     {
@@ -1267,14 +1677,20 @@
       "moveCost": 1.6,
       "objects": {
         "TREE": 0.15,
-        "BUSH": 0.08
+        "BUSH": 0.08,
+        "SILK_COCOON": 0.01,
+        "AMBER_DEPOSIT": 0.008,
+        "SALT_CRUST": 0.012
       }
     },
     {
       "id": "RIVER",
       "name": "Rio",
       "traversal": "LAND",
-      "moveCost": 2
+      "moveCost": 2,
+      "objects": {
+        "SALT_CRUST": 0.006
+      }
     },
     {
       "id": "LAKE",
@@ -1286,7 +1702,10 @@
       "id": "GLACIER",
       "name": "Geleira",
       "traversal": "LAND",
-      "moveCost": 1.8
+      "moveCost": 1.8,
+      "objects": {
+        "FROST_HERB": 0.006
+      }
     },
     {
       "id": "VOLCANIC",
@@ -1294,7 +1713,8 @@
       "traversal": "LAND",
       "moveCost": 1.7,
       "objects": {
-        "STONE": 0.2
+        "STONE": 0.2,
+        "OBSIDIAN_OUTCROP": 0.02
       }
     },
     {
@@ -1304,7 +1724,8 @@
       "moveCost": 1.6,
       "objects": {
         "STONE": 0.3,
-        "TREE": 0.03
+        "TREE": 0.03,
+        "IRON_OUTCROP": 0.015
       }
     },
     {
@@ -1333,7 +1754,8 @@
       "moveCost": 1.4,
       "objects": {
         "BUSH": 0.14,
-        "TREE": 0.22
+        "TREE": 0.22,
+        "AMBER_DEPOSIT": 0.006
       }
     },
     {
@@ -1368,7 +1790,8 @@
       "traversal": "LAND",
       "moveCost": 1.5,
       "objects": {
-        "STONE": 0.2
+        "STONE": 0.2,
+        "IRON_OUTCROP": 0.012
       }
     },
     {
@@ -1377,7 +1800,8 @@
       "traversal": "LAND",
       "moveCost": 1.3,
       "objects": {
-        "STONE": 0.22
+        "STONE": 0.22,
+        "OBSIDIAN_OUTCROP": 0.01
       }
     },
     {
@@ -1387,7 +1811,8 @@
       "moveCost": 1.3,
       "objects": {
         "BUSH": 0.08,
-        "STONE": 0.06
+        "STONE": 0.06,
+        "OBSIDIAN_OUTCROP": 0.005
       }
     },
     {
@@ -1396,7 +1821,8 @@
       "traversal": "LAND",
       "moveCost": 1.3,
       "objects": {
-        "STONE": 0.12
+        "STONE": 0.12,
+        "RESIN_SHRUB": 0.006
       }
     },
     {
@@ -1416,7 +1842,8 @@
       "moveCost": 1.4,
       "objects": {
         "TREE": 0.3,
-        "BUSH": 0.03
+        "BUSH": 0.03,
+        "HARDWOOD_TREE": 0.012
       }
     },
     {
@@ -1426,7 +1853,8 @@
       "moveCost": 1.4,
       "objects": {
         "BUSH": 0.02,
-        "STONE": 0.03
+        "STONE": 0.03,
+        "FROST_HERB": 0.01
       }
     },
     {
@@ -1435,7 +1863,9 @@
       "traversal": "LAND",
       "moveCost": 1.4,
       "objects": {
-        "STONE": 0.03
+        "STONE": 0.03,
+        "RESIN_SHRUB": 0.006,
+        "SPICE_BUSH": 0.004
       }
     },
     {
@@ -1444,7 +1874,8 @@
       "traversal": "LAND",
       "moveCost": 1.4,
       "objects": {
-        "STONE": 0.18
+        "STONE": 0.18,
+        "FLINT_NODULE": 0.015
       }
     },
     {
@@ -1454,7 +1885,8 @@
       "moveCost": 1.1,
       "objects": {
         "BUSH": 0.1,
-        "TREE": 0.05
+        "TREE": 0.05,
+        "SPICE_BUSH": 0.01
       }
     },
     {
@@ -1464,7 +1896,8 @@
       "moveCost": 1.3,
       "objects": {
         "STONE": 0.15,
-        "BUSH": 0.06
+        "BUSH": 0.06,
+        "IRON_OUTCROP": 0.008
       }
     },
     {
@@ -1474,7 +1907,8 @@
       "moveCost": 1.1,
       "objects": {
         "BUSH": 0.04,
-        "STONE": 0.04
+        "STONE": 0.04,
+        "RESIN_SHRUB": 0.01
       }
     },
     {
@@ -1484,7 +1918,8 @@
       "moveCost": 1,
       "objects": {
         "BUSH": 0.06,
-        "STONE": 0.03
+        "STONE": 0.03,
+        "FLINT_NODULE": 0.01
       }
     },
     {
@@ -1494,7 +1929,9 @@
       "moveCost": 1.6,
       "objects": {
         "TREE": 0.5,
-        "BUSH": 0.15
+        "BUSH": 0.15,
+        "HARDWOOD_TREE": 0.02,
+        "SPICE_BUSH": 0.01
       }
     },
     {
@@ -1504,7 +1941,9 @@
       "moveCost": 1.3,
       "objects": {
         "TREE": 0.35,
-        "BUSH": 0.1
+        "BUSH": 0.1,
+        "HARDWOOD_TREE": 0.012,
+        "SILK_COCOON": 0.006
       }
     },
     {
@@ -1514,7 +1953,8 @@
       "moveCost": 1,
       "objects": {
         "BUSH": 0.05,
-        "STONE": 0.02
+        "STONE": 0.02,
+        "FLINT_NODULE": 0.008
       }
     },
     {
@@ -1751,6 +2191,227 @@
         "chest-silk": 2
       },
       "verb": "Abrir"
+    },
+    {
+      "id": "IRON_OUTCROP",
+      "name": "Afloramento de ferro",
+      "blocks": true,
+      "stock": {
+        "iron-ore": 3
+      },
+      "verb": "Minerar",
+      "depletedInto": "IRON_SPENT"
+    },
+    {
+      "id": "IRON_SPENT",
+      "name": "Afloramento esgotado",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "IRON_OUTCROP",
+        "afterMs": 15552000000
+      }
+    },
+    {
+      "id": "HARDWOOD_TREE",
+      "name": "Árvore de lei",
+      "blocks": true,
+      "stock": {
+        "hardwood": 4
+      },
+      "verb": "Cortar",
+      "depletedInto": "HARDWOOD_STUMP",
+      "renewal": {
+        "t90Ms": 259200000
+      }
+    },
+    {
+      "id": "HARDWOOD_STUMP",
+      "name": "Toco de lei",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "HARDWOOD_TREE",
+        "afterMs": 259200000
+      }
+    },
+    {
+      "id": "OBSIDIAN_OUTCROP",
+      "name": "Veio de obsidiana",
+      "blocks": true,
+      "stock": {
+        "obsidian-shard": 3
+      },
+      "verb": "Minerar",
+      "depletedInto": "OBSIDIAN_SPENT"
+    },
+    {
+      "id": "OBSIDIAN_SPENT",
+      "name": "Veio de obsidiana esgotado",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "OBSIDIAN_OUTCROP",
+        "afterMs": 15552000000
+      }
+    },
+    {
+      "id": "FLINT_NODULE",
+      "name": "Nódulo de sílex",
+      "blocks": true,
+      "stock": {
+        "fine-flint": 4
+      },
+      "verb": "Quebrar",
+      "depletedInto": "FLINT_SPENT"
+    },
+    {
+      "id": "FLINT_SPENT",
+      "name": "Cascalho de sílex",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "FLINT_NODULE",
+        "afterMs": 15552000000
+      }
+    },
+    {
+      "id": "SILK_COCOON",
+      "name": "Casulos de seda",
+      "blocks": false,
+      "stock": {
+        "fine-silk": 2
+      },
+      "verb": "Colher",
+      "depletedInto": "SILK_COCOON_BARE",
+      "renewal": {
+        "t90Ms": 259200000
+      }
+    },
+    {
+      "id": "SILK_COCOON_BARE",
+      "name": "Casulos vazios",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "SILK_COCOON",
+        "afterMs": 259200000
+      }
+    },
+    {
+      "id": "AMBER_DEPOSIT",
+      "name": "Âmbar exposto",
+      "blocks": false,
+      "stock": {
+        "swamp-amber": 2
+      },
+      "verb": "Colher",
+      "depletedInto": "AMBER_SPENT",
+      "renewal": {
+        "t90Ms": 604800000
+      }
+    },
+    {
+      "id": "AMBER_SPENT",
+      "name": "Âmbar colhido",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "AMBER_DEPOSIT",
+        "afterMs": 604800000
+      }
+    },
+    {
+      "id": "FROST_HERB",
+      "name": "Erva glacial",
+      "blocks": false,
+      "stock": {
+        "frost-herb": 2
+      },
+      "verb": "Colher",
+      "depletedInto": "FROST_HERB_BARE",
+      "renewal": {
+        "t90Ms": 604800000
+      }
+    },
+    {
+      "id": "FROST_HERB_BARE",
+      "name": "Erva glacial colhida",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "FROST_HERB",
+        "afterMs": 604800000
+      }
+    },
+    {
+      "id": "RESIN_SHRUB",
+      "name": "Arbusto resinoso",
+      "blocks": false,
+      "stock": {
+        "desert-resin": 3
+      },
+      "verb": "Colher",
+      "depletedInto": "RESIN_SHRUB_BARE",
+      "renewal": {
+        "t90Ms": 259200000
+      }
+    },
+    {
+      "id": "RESIN_SHRUB_BARE",
+      "name": "Arbusto resinoso colhido",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "RESIN_SHRUB",
+        "afterMs": 259200000
+      }
+    },
+    {
+      "id": "SALT_CRUST",
+      "name": "Crosta de sal",
+      "blocks": false,
+      "stock": {
+        "sea-salt": 4
+      },
+      "verb": "Raspar",
+      "depletedInto": "SALT_SPENT",
+      "renewal": {
+        "t90Ms": 259200000
+      }
+    },
+    {
+      "id": "SALT_SPENT",
+      "name": "Crosta de sal raspada",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "SALT_CRUST",
+        "afterMs": 259200000
+      }
+    },
+    {
+      "id": "SPICE_BUSH",
+      "name": "Especiaria silvestre",
+      "blocks": false,
+      "stock": {
+        "spices": 2
+      },
+      "verb": "Colher",
+      "depletedInto": "SPICE_BUSH_BARE",
+      "renewal": {
+        "t90Ms": 259200000
+      }
+    },
+    {
+      "id": "SPICE_BUSH_BARE",
+      "name": "Especiaria colhida",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "SPICE_BUSH",
+        "afterMs": 259200000
+      }
     }
   ],
   "structures": [
@@ -1977,7 +2638,14 @@
         "BUSH_BARE",
         "WALL_WOOD",
         "WORKBENCH",
-        "PASSAGE"
+        "PASSAGE",
+        "HARDWOOD_STUMP",
+        "SILK_COCOON_BARE",
+        "AMBER_SPENT",
+        "FROST_HERB_BARE",
+        "RESIN_SHRUB_BARE",
+        "SALT_SPENT",
+        "SPICE_BUSH_BARE"
       ],
       "biomes": [
         "FLOOR_WOOD"
@@ -2520,6 +3188,58 @@
           {
             "itemId": "cooked-meat",
             "price": 4
+          },
+          {
+            "itemId": "iron-ore",
+            "price": 22
+          },
+          {
+            "itemId": "hardwood",
+            "price": 14
+          },
+          {
+            "itemId": "obsidian-shard",
+            "price": 30
+          },
+          {
+            "itemId": "fine-flint",
+            "price": 12
+          },
+          {
+            "itemId": "thick-hide",
+            "price": 18
+          },
+          {
+            "itemId": "fine-silk",
+            "price": 25
+          },
+          {
+            "itemId": "highland-wool",
+            "price": 15
+          },
+          {
+            "itemId": "swamp-amber",
+            "price": 24
+          },
+          {
+            "itemId": "frost-herb",
+            "price": 20
+          },
+          {
+            "itemId": "desert-resin",
+            "price": 22
+          },
+          {
+            "itemId": "sea-salt",
+            "price": 10
+          },
+          {
+            "itemId": "spices",
+            "price": 26
+          },
+          {
+            "itemId": "spiced-meat",
+            "price": 45
           }
         ],
         "sells": [
@@ -2618,6 +3338,46 @@
           {
             "itemId": "copper-ingot",
             "price": 30
+          },
+          {
+            "itemId": "iron-ore",
+            "price": 22
+          },
+          {
+            "itemId": "obsidian-shard",
+            "price": 30
+          },
+          {
+            "itemId": "fine-flint",
+            "price": 12
+          },
+          {
+            "itemId": "thick-hide",
+            "price": 18
+          },
+          {
+            "itemId": "fine-silk",
+            "price": 25
+          },
+          {
+            "itemId": "highland-wool",
+            "price": 15
+          },
+          {
+            "itemId": "swamp-amber",
+            "price": 24
+          },
+          {
+            "itemId": "frost-herb",
+            "price": 20
+          },
+          {
+            "itemId": "desert-resin",
+            "price": 22
+          },
+          {
+            "itemId": "spices",
+            "price": 26
           }
         ],
         "sells": [

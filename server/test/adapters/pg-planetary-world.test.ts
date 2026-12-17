@@ -3,6 +3,7 @@
  * regeneração esvazia a tabela e realoca pelo atlas quem ficou na água, sob objeto sólido ou fora do mundo.
  */
 import { loadContent, regenerateWorld, WorldMismatchError } from '../../src/adapters/postgres/content-loader';
+import { PgGameQueries } from '../../src/adapters/postgres/pg-game-queries';
 import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
 import type { SqlDatabase } from '../../src/adapters/postgres/sql';
 import { createCharacter } from '../../src/application/characters';
@@ -73,5 +74,20 @@ describe('mundo planetário no PostgreSQL (spec 056 FR-005)', () => {
     } finally {
       await close();
     }
+  });
+});
+
+describe('zoom planetário em fatias (DEC-137)', () => {
+  it('contar muitas células devolve a vez ao laço de eventos e só abre a transação depois', async () => {
+    const busy = (ms: number) => { const end = performance.now() + ms; while (performance.now() < end); };
+    const events: string[] = [];
+    const countDisc = () => { busy(6); events.push('célula'); return new Map([['T:PLAINS', 1]]); };
+    const db = { transaction: <T,>(work: (tx: never) => Promise<T>) => { events.push('transação'); return work({ query: async () => ({ rows: [] }) } as never); } };
+    const queries = new PgGameQueries(db as unknown as SqlDatabase, { sampleTile: () => null, countDisc });
+    const pending = queries.lodCounts(0, 50, [{ i: 0, j: 0 }, { i: 1, j: 0 }, { i: 2, j: 0 }]);
+    setImmediate(() => events.push('outro jogador'));
+    expect(await pending).toEqual([0, 1, 2].map((i) => ({ i, j: 0, kind: 'T', key: 'PLAINS', n: 1 })));
+    expect(events.indexOf('outro jogador')).toBeLessThan(events.lastIndexOf('célula'));
+    expect(events.at(-1)).toBe('transação');
   });
 });

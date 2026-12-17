@@ -10,7 +10,8 @@ import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
 import type { Axial, CharacterState, FaunaEntityData, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
-import { merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
+import { useMarketQuotes } from '@/hooks/useMarketQuotes';
+import { merchantAt, merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
 import { ClanScreen } from './ClanScreen';
 import { FloatingPanel, type MenuPoint } from './FloatingMenu';
 import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
@@ -134,6 +135,9 @@ const chestInReach = (tile: Tile, character: CharacterState) => (tile.object ?? 
 /** O menu do hexágono selecionado, com as ações ligadas à sessão; fecha o menu flutuante ao disparar uma ação. */
 function TileActions({ session, character, current, now, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; onDone(): void }) {
   const { catalog } = session;
+  const merchant = merchantAt(current.coord, catalog);
+  const near = merchant !== null && (character.level ?? 0) === 0 && hexDistance(merchant.at, character.position) <= 1;
+  const quotes = useMarketQuotes(session.loadQuotes, near ? merchant.id : null, character.coins);
   if (!catalog) return null;
   const targets = (session.viewport?.characters ?? []).filter((c) => c.position.q === current.coord.q && c.position.r === current.coord.r);
   const run = (fn: () => Promise<void>) => { onDone(); void fn(); };
@@ -146,7 +150,8 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       now={now}
       onGather={(id) => run(() => session.gather(id, current.coord))}
       onMove={(t, level) => run(() => session.move(t.coord, level))}
-      onHunt={(id) => run(() => session.hunt(id))}
+      onHunt={(id, cast) => run(() => (cast ? session.hunt(id, cast) : session.hunt(id)))}
+      loadMagic={session.loadMagic}
       onBuild={(id, mask) => run(() => (mask === undefined ? session.build(id, current.coord) : session.build(id, current.coord, mask)))}
       onDismantle={(id, mask) => run(() => session.dismantle(id, current.coord, mask))}
       explore={exploreOption(current.coord, character, session.viewport?.portals, catalog)}
@@ -154,12 +159,12 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onProspect={() => run(() => session.prospect(current.coord))}
       onTerraform={() => run(() => session.terraform())}
       dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
-      trade={merchantOption(current.coord, character, catalog)}
+      trade={merchantOption(current.coord, character, catalog, quotes)}
       onTrade={(request) => run(() => session.trade(request))}
       onDungeon={(option) => run(() => (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? '')))}
       pvpTargets={targets}
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
-      onClaim={() => run(() => session.claimHex(false))}
+      onClaim={(forClan) => run(() => session.claimHex(forClan))}
       onAbandon={() => run(() => session.abandonHex())}
       viewTiles={session.viewport?.tiles ?? []}
       viewerClanId={session.viewport?.viewerClanId ?? null}
@@ -227,7 +232,7 @@ function OtherPanes({ screen, session, character, journal }: Pick<SidePanesProps
         ) : null}
       </div>
       <div data-testid="pane-clan" className={paneClass(screen, 'clan')}>
-        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower, browseClans: session.browseClans }} /> : null}
+        {screen === 'clan' ? <ClanScreen me={character.id} load={session.loadClan} browse={session.browseClans} act={session.clanAction} reloadKey={clanKey} war={{ load: session.loadWars, declare: session.declareWar, buildTower: session.buildControlTower, browseClans: session.browseClans, loadClan: session.loadPublicClan }} /> : null}
       </div>
       <div data-testid="pane-social" className={paneClass(screen, 'social')}>
         {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character)} /> : null}
@@ -250,7 +255,8 @@ function worldPanels(session: GameSession, character: CharacterState) {
   const me = character.id;
   return {
     cities: { me, load: session.loadCities, found: session.foundCity, run: session.runForMayor, vote: session.voteMayor, setPolicy: session.setCityPolicy },
-    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory },
+    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory, at: { position: character.position, level: character.level ?? 0 } },
+    ranking: { loadClans: session.loadClanRankings, loadCharacters: session.loadCharacterRankings, loadClan: session.loadPublicClan },
   };
 }
 

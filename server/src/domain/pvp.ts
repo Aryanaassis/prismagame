@@ -3,7 +3,7 @@
  * Fórmulas de acerto, dano e mitigação vêm de `combat.ts` (canônicas). Constantes fora das fórmulas são PROVISÓRIAS (DEC-92).
  */
 import type { MapRelation } from './clan';
-import { COMBAT, type HunterFighter, finalDamage, hitChance } from './combat';
+import { COMBAT, type HunterFighter, damageTaken, hitChance } from './combat';
 import type { InventoryStack } from './craft';
 import { type Axial, hexDistance } from './hex';
 import type { Rng } from './random';
@@ -84,7 +84,7 @@ export function resolvePvpStrike(attacker: HunterFighter, defender: HunterFighte
   if (rng.next() >= chance) {
     return { hit: false, damage: 0, defenderHealthAfter: defender.health, defeated: false, coinLoot: 0 };
   }
-  const damage = finalDamage(attacker.rawDamage, defender.armor);
+  const damage = damageTaken(attacker.rawDamage, defender);
   const remaining = defender.health - damage;
   if (remaining <= 0) {
     const coinLoot = Math.floor(Math.max(0, defenderCoins) * PVP.defeatCoinLootRate);

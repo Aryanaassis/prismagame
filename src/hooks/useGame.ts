@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanScreenData, ClanWarData, GameEvent, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, Quality, TradeRequest, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, GameEvent, HuntCast, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
@@ -230,6 +230,9 @@ function useEventFeed(
   return { connected, lastEvent, events };
 }
 
+/** Espera entre tentativas enquanto o servidor não responde na abertura. */
+const OPENING_RETRY_MS = 3_000;
+
 /** Raio de visão do jogador, em hexes (spec 040: preenche telas largas edge-to-edge; servidor aceita até 20). */
 export const VIEW_RADIUS = 18;
 
@@ -240,6 +243,30 @@ async function fetchCharactersOrAutoLogin(api: GameApi) {
     if (auto.ok) return api.listCharacters();
   }
   return first;
+}
+
+/** Abre a sessão; com o servidor fora do ar, tenta de novo sozinho (a tela de espera não tem botão). */
+function useOpening(open: () => Promise<boolean>, setError: (message: string | null) => void) {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    let failed = false;
+    const attempt = async () => {
+      const opened = await open();
+      if (!live) return;
+      if (opened) {
+        if (failed) setError(null);
+        return;
+      }
+      failed = true;
+      timer = setTimeout(() => void attempt(), OPENING_RETRY_MS);
+    };
+    void attempt();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [open, setError]);
 }
 
 export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameDeps) {
@@ -253,15 +280,14 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
 
   const refreshCharacters = useCallback(async () => {
     const result = await fetchCharactersOrAutoLogin(api);
-    if (!result.ok && result.status === 401) return setPhase('signedOut');
-    if (!check(result)) return;
+    if (!result.ok && result.status === 401) { setPhase('signedOut'); return true; }
+    if (!check(result)) return false;
     setCharacters(result.data.characters);
     setPhase('choosing');
+    return true;
   }, [api, check, setPhase]);
 
-  useEffect(() => {
-    void refreshCharacters();
-  }, [refreshCharacters]);
+  useOpening(refreshCharacters, setError);
 
   const account = useAccount({ api, check, setError, setPhase, selected, refreshCharacters, world });
 
@@ -367,6 +393,8 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     loadClan: useLoadClan(api, check, selected),
     loadChest: useLoadChest(api, check, selected),
     browseClans: useBrowseClans(api, check),
+    ...useRankings(api, check),
+    loadQuotes: useLoadQuotes(api, selected),
     loadChat: useLoadChat(api, check, selected),
     sendChat: useSendChat(api, check, selected),
     ...useWorldLoaders(api, check, selected),
@@ -409,6 +437,33 @@ function useSendChat(api: GameApi, check: (result: ApiResult<unknown>) => boolea
     if (!id) return false;
     return check(await api.sendChat(id, channel, body));
   }, [api, check, selected]);
+}
+
+/** Rankings e página pública do clã (spec 022 FR-005/FR-007); falha vira null. */
+function useRankings(api: GameApi, check: (result: ApiResult<unknown>) => boolean) {
+  const loadClanRankings = useCallback(async (page: number): Promise<RankingPage<ClanRankingData> | null> => {
+    const result = await api.clanRankings(page);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check]);
+  const loadCharacterRankings = useCallback(async (page: number): Promise<RankingPage<CharacterRankingData> | null> => {
+    const result = await api.characterRankings(page);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check]);
+  const loadPublicClan = useCallback(async (clanId: string): Promise<ClanPublicData | null> => {
+    const result = await api.publicClan(clanId);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check]);
+  return { loadClanRankings, loadCharacterRankings, loadPublicClan };
+}
+
+/** Cotação viva de um Relicário ao lado (spec 061). Falha vira null, sem mensagem: o menu cai no preço do catálogo. */
+function useLoadQuotes(api: GameApi, selected: { readonly current: string | null }) {
+  return useCallback(async (merchantId: string): Promise<MarketQuotesData | null> => {
+    const id = selected.current;
+    if (!id) return null;
+    const result = await api.marketQuotes(id, merchantId);
+    return result.ok ? result.data : null;
+  }, [api, selected]);
 }
 
 /** Lista pública de clãs (spec 022 I2); falha vira null. */
@@ -459,7 +514,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     siege: (option: SiegeOption) => command((id) => sendSiege(api, id, option)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
-    hunt: (creatureId: string) => command((id) => api.hunt(id, creatureId)),
+    hunt: (creatureId: string, cast?: HuntCast) => command((id) => (cast ? api.hunt(id, creatureId, cast) : api.hunt(id, creatureId))),
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),
     terraform: () => command((id) => api.terraform(id)),
@@ -491,7 +546,7 @@ interface AccountDeps {
   readonly setError: (message: string | null) => void;
   readonly setPhase: (phase: Phase) => void;
   readonly selected: MutableRefObject<string | null>;
-  readonly refreshCharacters: () => Promise<void>;
+  readonly refreshCharacters: () => Promise<unknown>;
   readonly world: ReturnType<typeof useWorld>;
 }
 

@@ -5,7 +5,8 @@ import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/bui
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
 import { ChestPanel, type ChestActions } from './ChestPanel';
-import type { Catalog, CharacterState, HuntOptions, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
+import type { Catalog, CharacterState, HuntCast, HuntOptions, MagicScreenData, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
+import { SpellChoice } from './SpellChoice';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
@@ -215,7 +216,7 @@ function TradeCommands({ option, onTrade }: { option: MerchantOption | null; onT
         <TradeCommand key={line.key} line={line} time={option.time} onTrade={onTrade} />
       ))}
       {option.wants ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.wants}</p> : null}
-      <p className="px-1.5 pb-1 text-xs text-muted-foreground">Preços com a taxa de 5% já descontada.</p>
+      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{`Preços com a taxa de ${option.fee} já descontada.`}</p>
     </Group>
   );
 }
@@ -252,13 +253,15 @@ function ExploreCommand({ option, onExplore }: { option: ExploreOption | null; o
 }
 
 /** Caça só no hexágono onde o personagem está: as opções do servidor são desse hexágono (spec 006 FR-013). */
-function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; character: CharacterState; hunts: HuntOptions | null; onHunt(creatureId: string): void }) {
+function HuntCommands({ tile, character, hunts, onHunt, loadMagic }: { tile: Tile; character: CharacterState; hunts: HuntOptions | null; onHunt(creatureId: string, cast?: HuntCast): void; loadMagic?: (() => Promise<MagicScreenData | null>) | undefined }) {
+  const [cast, setCast] = useState<HuntCast | null>(null);
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const actions = here ? huntActions(hunts, character) : [];
   if (actions.length === 0) return null;
   return (
     <Group title="Caçar">
       {huntAreaText(hunts) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{huntAreaText(hunts)}</p> : null}
+      {loadMagic ? <SpellChoice load={loadMagic} cast={cast} onCast={setCast} /> : null}
       {actions.map((a) => (
         <Command
           key={a.creatureId}
@@ -270,7 +273,7 @@ function HuntCommands({ tile, character, hunts, onHunt }: { tile: Tile; characte
               <Time value={a.time} />
             </>
           }
-          onRun={() => onHunt(a.creatureId)}
+          onRun={() => (cast ? onHunt(a.creatureId, cast) : onHunt(a.creatureId))}
         />
       ))}
     </Group>
@@ -310,17 +313,18 @@ function SiegeCommands({ options, onSiege }: { options: readonly SiegeOption[]; 
 }
 
 /** Reivindicar a terra livre; abandonar a sua ou a do clã (spec 030 FR-005; o servidor confere a permissão). */
-function TerritoryCommands({ here, level, ownership, onClaim, onAbandon }: { here: boolean; level: Level; ownership: Ownership | null; onClaim(): void; onAbandon(): void }) {
+function TerritoryCommands({ here, level, ownership, hasClan, onClaim, onAbandon }: { here: boolean; level: Level; ownership: Ownership | null; hasClan: boolean; onClaim(forClan: boolean): void; onAbandon(): void }) {
   if (!here || level !== 0 || ownership === 'OTHER') return null;
   return (
     <Group title="Território">
-      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas)`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={onClaim} /> : null}
+      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas)`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={() => onClaim(false)} /> : null}
+      {ownership === null && hasClan ? <Command action={{ label: `Reivindicar para o clã (${formatCoins(gameCost('landClaim'))} da tesouraria)`, target: 'Reivindicar para o clã (tesouraria)', enabled: true }} icon={Flag} onRun={() => onClaim(true)} /> : null}
       {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
     </Group>
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -330,7 +334,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onGather(resourceId: string): void;
   /** Sem nível, o do personagem; com nível, desce ou sobe pela entrada (spec 009). */
   onMove(tile: Tile, level?: Level): void;
-  onHunt?(creatureId: string): void;
+  onHunt?(creatureId: string, cast?: HuntCast): void;
+  /** Magias conhecidas, para caçar com magia (spec 060); sem ela, a caçada é comum. */
+  loadMagic?(): Promise<MagicScreenData | null>;
   onBuild?(structureId: string, mask?: number): void;
   /** Desmontar faces ou setores (spec 049 FR-002). */
   onDismantle?(structureId: string, mask: number): void;
@@ -351,7 +357,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   pvpTargets?: readonly VisibleCharacterData[];
   onAttack?(targetId: string): void;
   /** Reivindicar ou abandonar o hexágono atual (spec 030 FR-005). */
-  onClaim?(): void;
+  onClaim?(forClan: boolean): void;
   onAbandon?(): void;
   /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
   chest?: ChestActions | null;
@@ -401,9 +407,9 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TerraformCommand option={terraform} onTerraform={onTerraform} />
       {chest ? <ChestPanel key={`chest-${tile.coord.q},${tile.coord.r}`} chest={chest} inventory={character.inventory} catalog={catalog} /> : null}
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
-      <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} />
+      <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
-      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} onClaim={onClaim} onAbandon={onAbandon} /> : null}
+      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );
 }

@@ -6,14 +6,19 @@ import type { ActiveStatDrain, MagicProfile, MagicStore } from '../../applicatio
 import type { DrainStat } from '../../domain/magic';
 import type { SqlTx } from './sql';
 
+async function readDrains(tx: SqlTx, characterId: string, now: number): Promise<ActiveStatDrain[]> {
+  const { rows } = await tx.query<{ id: string; stat: DrainStat; amount: number; expires_at: string | null }>(
+    'SELECT id, stat, amount, expires_at FROM character_stat_drains WHERE character_id = $1 AND (expires_at IS NULL OR expires_at > $2) ORDER BY created_at, id',
+    [characterId, now],
+  );
+  return rows.map((r) => ({ id: r.id, stat: r.stat, amount: Number(r.amount), expiresAt: r.expires_at === null ? null : Number(r.expires_at) }));
+}
+
 async function readProfile(tx: SqlTx, characterId: string, now: number): Promise<MagicProfile> {
   const g = await tx.query<{ grimoire_id: string }>('SELECT grimoire_id FROM character_grimoires WHERE character_id = $1 ORDER BY grimoire_id', [characterId]);
   const t = await tx.query<{ tome_id: string }>('SELECT tome_id FROM character_tomes WHERE character_id = $1 ORDER BY tome_id', [characterId]);
   const s = await tx.query<{ spell_id: string; skill_value: number }>('SELECT spell_id, skill_value FROM character_spells WHERE character_id = $1 ORDER BY spell_id', [characterId]);
-  const d = await tx.query<{ id: string; stat: DrainStat; amount: number; expires_at: string | null }>(
-    'SELECT id, stat, amount, expires_at FROM character_stat_drains WHERE character_id = $1 AND (expires_at IS NULL OR expires_at > $2) ORDER BY created_at, id',
-    [characterId, now],
-  );
+  const drains = await readDrains(tx, characterId, now);
   const spellSkills: Record<string, number> = {};
   for (const r of s.rows) spellSkills[r.spell_id] = Number(r.skill_value);
   return {
@@ -21,7 +26,7 @@ async function readProfile(tx: SqlTx, characterId: string, now: number): Promise
     tomes: t.rows.map((r) => r.tome_id),
     spells: s.rows.map((r) => r.spell_id),
     spellSkills,
-    drains: d.rows.map((r) => ({ id: r.id, stat: r.stat, amount: Number(r.amount), expiresAt: r.expires_at === null ? null : Number(r.expires_at) })),
+    drains,
   };
 }
 
@@ -36,6 +41,7 @@ async function insertSpells(tx: SqlTx, characterId: string, spellIds: readonly s
 
 export function createPgMagicStore(tx: SqlTx): MagicStore {
   return {
+    activeDrains: (characterId, now) => readDrains(tx, characterId, now),
     getProfile: (characterId, now) => readProfile(tx, characterId, now),
     async unlockGrimoire(characterId, grimoireId, spellIds, now) {
       await tx.query('INSERT INTO character_grimoires (character_id, grimoire_id, unlocked_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [characterId, grimoireId, now]);

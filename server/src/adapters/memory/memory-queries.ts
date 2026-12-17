@@ -40,6 +40,11 @@ export class MemoryGameQueries implements GameQueries {
     private readonly tilesVersion?: () => number,
   ) {}
 
+  async worldCounters(names: readonly string[]): Promise<Readonly<Record<string, number>>> {
+    const { worldCounters } = this.read();
+    return Object.fromEntries(names.filter((n) => n in worldCounters).map((n) => [n, worldCounters[n]!]));
+  }
+
   async clanScreen(characterId: string): Promise<ClanScreen> {
     return clanScreen(this.read(), characterId);
   }

@@ -995,6 +995,28 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.lockTile({ q: 0, r: 0 }))).not.toHaveProperty('taxWeek');
     });
 
+    it('quadro da cidade (DEC-139): nome do Prefeito e candidatos só da eleição em curso, por nome', async () => {
+      const id = uuid(738);
+      const boards = () => uow.run((s) => s.cities.listCityBoards());
+      await uow.run(async (s) => {
+        await s.cities.insertCity({ id, name: 'Quadro', center: { q: 0, r: 0 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 9, foundedAt: 1 });
+        await s.cities.addCandidate(id, 1, C2, 2);
+        await s.cities.addCandidate(id, 1, C1, 3);
+      });
+      const [board] = await boards();
+      expect(board!.candidates.map((c) => c.characterId).sort()).toEqual([C1, C2]);
+      const names = board!.candidates.map((c) => c.name);
+      expect(names).toEqual([...names].sort());
+      expect(board).toMatchObject({ id, name: 'Quadro', mayorId: C1, mayorName: board!.candidates.find((c) => c.characterId === C1)!.name });
+      // imposto de importação (spec 062): começa em 0, muda com a política e fica quando ela não o cita
+      expect(board!.importTaxPct ?? 0).toBe(0);
+      await uow.run((s) => s.cities.setPolicy(id, { landTaxPct: 1, marketTaxPct: 5, importTaxPct: 15, sanctuary: false }, { q: 0, r: 0 }, 2));
+      await uow.run((s) => s.cities.setPolicy(id, { landTaxPct: 2, marketTaxPct: 5, sanctuary: false }, { q: 0, r: 0 }, 2));
+      expect((await boards())[0]).toMatchObject({ landTaxPct: 2, importTaxPct: 15 });
+      await uow.run((s) => s.cities.advanceElection(id, null, 2, 99));
+      expect((await boards())[0]).toMatchObject({ mayorName: null, candidates: [] });
+    });
+
     it('Cidades e Eleições (spec 032): persiste cidade, 1 voto por conta Player e Santuário por raio', async () => {
       const CT = uuid(720);
       await tx(async (s) => {

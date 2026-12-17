@@ -1,4 +1,5 @@
 import { generateContentCave, generateContentWorld, movementRules, objectRules, objectStocks, SPAWN_CLEARING, unreachableCreatures, unreachableRecipes, validateContent, validateWorld, type GameContent } from '../../src/domain/game-content';
+import { regionalEconomy } from '../../src/domain/commodities';
 import { hexDistance } from '../../src/domain/hex';
 import { ALPHA, MINI_ALPHA } from '../support/alpha';
 
@@ -7,8 +8,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(validateContent(ALPHA)).toEqual([]);
     expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(31);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
-    // 4 coletáveis e os 2 dos baús da masmorra (spec 018)
-    expect(ALPHA.resources).toHaveLength(6);
+    // 4 coletáveis, os 2 dos baús da masmorra (spec 018) e as 10 commodities de objeto (spec 059)
+    expect(ALPHA.resources).toHaveLength(16);
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
 
@@ -20,6 +21,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-hammer', 'hammer', 1],
       ['stone-axe', 'axe', 1.15],
       ['stone-pickaxe', 'pickaxe', 1.15],
+      // spec 059: ferro da serra com madeira de lei
+      ['iron-axe', 'axe', 1.35],
+      ['iron-pickaxe', 'pickaxe', 1.35],
     ]);
     // as três da Forja; a spec 006 acrescenta Lança e Gibão (teste da Lei da Espada)
     const summary = ALPHA.recipes.slice(0, 3).map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
@@ -28,7 +32,11 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-axe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
       ['stone-pickaxe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
     ]);
-    expect(ALPHA.recipes.every((r) => r.skillId === 'crafting' && r.outputItemId === r.id && r.outputQuantity === 1)).toBe(true);
+    expect(ALPHA.recipes.every((r) => r.skillId === 'crafting')).toBe(true);
+    // só as segundas receitas das contramedidas (spec 059) têm id diferente do item, e só a Carne Temperada rende 2
+    expect(ALPHA.recipes.filter((r) => r.outputItemId !== r.id || r.outputQuantity !== 1).map((r) => [r.id, r.outputItemId, r.outputQuantity])).toEqual([
+      ['spiced-meat', 'spiced-meat', 2], ['siphon-elixir-frost', 'siphon-elixir', 1], ['amber-chalice-swamp', 'amber-chalice', 1], ['preservation-seal-resin', 'preservation-seal', 1],
+    ]);
     // Q10: a pedra segue sem exigir ferramenta; a picareta só acelera (FR-008)
     expect(ALPHA.resources.find((r) => r.id === 'stone')).toMatchObject({ requiredToolTag: null, speedToolTag: 'pickaxe' });
   });
@@ -53,9 +61,13 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['wolf-leather-armor', undefined, undefined, 85],
       ['chitin-armor', undefined, undefined, 115],
       ['frost-hide-armor', undefined, undefined, 140],
+      // spec 059
+      ['flint-spear', 11, 'dexterity', undefined],
+      ['obsidian-dagger', 14, 'dexterity', undefined],
+      ['padded-coat', undefined, undefined, 100],
     ]);
-    // spec 042/047: bestiário de 15 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna
-    expect(ALPHA.creatures).toHaveLength(15);
+    // spec 042/047: bestiário de 15 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna; a 059 acrescenta duas
+    expect(ALPHA.creatures).toHaveLength(17);
     expect(ALPHA.creatures.map((c) => [c.id, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual(expect.arrayContaining([
       ['wild-boar', 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
       ['wolf-pup', 150, 60, 9, 20, ['wolf-pelt']],
@@ -69,7 +81,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('portais vagantes (spec 014 FR-001, DEC-73): 6% das células, trecho de 5 min, até 4 marcas, Esconderijo e Ruína', () => {
     expect(ALPHA.portals).toMatchObject({ density: 0.06, legMs: 300_000, exploreMs: 5000, revisitMs: 86_400_000, wildMax: 4, landMin: 0.6 });
-    expect(ALPHA.portals?.traces).toEqual({ objects: ['STUMP', 'BUSH_BARE', 'WALL_WOOD', 'WORKBENCH', 'PASSAGE'], biomes: ['FLOOR_WOOD'] });
+    expect(ALPHA.portals?.traces).toEqual({ objects: ['STUMP', 'BUSH_BARE', 'WALL_WOOD', 'WORKBENCH', 'PASSAGE', 'HARDWOOD_STUMP', 'SILK_COCOON_BARE', 'AMBER_SPENT', 'FROST_HERB_BARE', 'RESIN_SHRUB_BARE', 'SALT_SPENT', 'SPICE_BUSH_BARE'], biomes: ['FLOOR_WOOD'] });
     expect(ALPHA.portals?.kinds.map((k) => [k.id, k.weight])).toEqual([['HIDEOUT', 3], ['RUIN', 2]]);
     expect(validateContent({ ...ALPHA, portals: { ...ALPHA.portals!, kinds: [] } })).toContain('portais: nenhum tipo');
   });
@@ -84,7 +96,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
   });
 
   it('objetos da Alfa (spec 008 FR-003; DEC-63 Q5–Q6, DEC-64 Q2)', () => {
-    expect(ALPHA.objects.map((o) => [o.id, o.blocks, o.stock])).toEqual([
+    // as fontes de commodities (spec 059) vêm depois destes e têm teste próprio
+    expect(ALPHA.objects.slice(0, 20).map((o) => [o.id, o.blocks, o.stock])).toEqual([
       ['TREE', true, { wood: 5 }],
       ['BUSH', false, { fruit: 3 }],
       ['STONE', true, { stone: 5 }],
@@ -108,7 +121,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['DUNGEON_CHEST', false, { 'chest-ore': 2, 'chest-silk': 2 }],
     ]);
     // spec 010 FR-006 (DEC-68): verbo, esgotamento e renascimento
-    const life = Object.fromEntries(ALPHA.objects.map((o) => [o.id, [o.verb, o.depletedInto, o.regrowth?.into, o.regrowth?.afterMs]]));
+    const life = Object.fromEntries(ALPHA.objects.slice(0, 20).map((o) => [o.id, [o.verb, o.depletedInto, o.regrowth?.into, o.regrowth?.afterMs]]));
     const h = 3_600_000;
     expect(life).toEqual({
       TREE: ['Cortar', 'STUMP', undefined, undefined],
@@ -135,12 +148,14 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
-      { TREE: 0.35, BUSH: 0.1 },
-      { TREE: 0.5, BUSH: 0.15 },
-      { STONE: 0.3, TREE: 0.03 },
+      // as fontes de commodities (spec 059) ficam no fim: o sorteio do objeto de antes não muda de lugar
+      { TREE: 0.35, BUSH: 0.1, HARDWOOD_TREE: 0.012, SILK_COCOON: 0.006 },
+      { TREE: 0.5, BUSH: 0.15, HARDWOOD_TREE: 0.02, SPICE_BUSH: 0.01 },
+      { STONE: 0.3, TREE: 0.03, IRON_OUTCROP: 0.015 },
       undefined,
-      undefined,
+      { SALT_CRUST: 0.006 },
     ]);
+    expect(Object.keys(density.FOREST!)).toEqual(['TREE', 'BUSH', 'HARDWOOD_TREE', 'SILK_COCOON']);
   });
 
   // A Alfa em miniatura (raio 42, frequências reescaladas): o mesmo mapa com hexágonos maiores.
@@ -207,14 +222,17 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 
   it('renovação parcial da Alfa (spec 016 FR-001, DEC-75): Árvore 24 h, Arbusto 8 h; inválida é recusada', () => {
     const renewing = ALPHA.objects.filter((o) => o.renewal).map((o) => [o.id, o.renewal?.t90Ms]);
-    expect(renewing).toEqual([['TREE', 24 * 3_600_000], ['BUSH', 8 * 3_600_000]]);
+    expect(renewing.slice(0, 2)).toEqual([['TREE', 24 * 3_600_000], ['BUSH', 8 * 3_600_000]]);
+    // spec 059: fibras, resina, sal, especiarias e madeira de lei em 72 h; âmbar e erva rara em 7 dias (DEC-35)
+    const DAY = 24 * 3_600_000;
+    expect(renewing.slice(2)).toEqual([['HARDWOOD_TREE', 3 * DAY], ['SILK_COCOON', 3 * DAY], ['AMBER_DEPOSIT', 7 * DAY], ['FROST_HERB', 7 * DAY], ['RESIN_SHRUB', 3 * DAY], ['SALT_CRUST', 3 * DAY], ['SPICE_BUSH', 3 * DAY]]);
     const broken = ALPHA.objects.map((o) => (o.id === 'TREE' ? { ...o, renewal: { t90Ms: -1 } } : o));
     expect(validateContent({ ...ALPHA, objects: broken })).toEqual(['objeto TREE: renewal.t90Ms deve ser inteiro > 0']);
   });
 
   it('objectRules: árvore, pedra, rocha, veio e parede bloqueiam; arbusto não', () => {
     const rules = objectRules(ALPHA.objects);
-    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'WALL_STONE', 'GATE_WOOD', 'DUNGEON_WALL']);
+    expect(ALPHA.objects.filter((o) => rules.get(o.id)?.blocks).map((o) => o.id)).toEqual(['TREE', 'STONE', 'ROCK', 'VEIN', 'WALL_WOOD', 'WALL_STONE', 'GATE_WOOD', 'DUNGEON_WALL', 'IRON_OUTCROP', 'HARDWOOD_TREE', 'OBSIDIAN_OUTCROP', 'FLINT_NODULE']);
   });
 
   it('SC-001: o mundo padrão tem os 31 biomas (incluindo LAKE) e 30–50% de água (DEC-86; spec 026)', () => {
@@ -381,38 +399,44 @@ describe('validateContent detecta violações', () => {
   });
 });
 
+/**
+ * O conteúdo de antes da spec 059: as commodities abriram caminhos novos (a Lança de Sílex também abre a caçada), e estes
+ * testes exercitam o grafo com um caminho só. O conteúdo inteiro é conferido por `validateContent(ALPHA)`.
+ */
+const CORE: GameContent = { ...ALPHA, resources: ALPHA.resources.slice(0, 6), recipes: ALPHA.recipes.slice(0, 15), creatures: ALPHA.creatures.slice(0, 15) };
+
 describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003)', () => {
-  const recipe = ALPHA.recipes[0]!;
-  const unreachable = (patch: Partial<GameContent>) => unreachableRecipes({ ...ALPHA, ...patch });
+  const recipe = CORE.recipes[0]!;
+  const unreachable = (patch: Partial<GameContent>) => unreachableRecipes({ ...CORE, ...patch });
 
   it('receita com skill mínima que nada sobe é inalcançável (o caso do projeto antigo, estudo 20 §4.4)', () => {
     const iron = { ...recipe, id: 'iron-head', skillId: 'smithing', minSkill: 100, gainAmount: 0 };
-    const skills = [...ALPHA.skills, { id: 'smithing', description: 'Forjar metal.', primaryAttribute: 'strength' }];
-    expect(unreachable({ skills, recipes: [...ALPHA.recipes, iron] })).toEqual(['iron-head']);
+    const skills = [...CORE.skills, { id: 'smithing', description: 'Forjar metal.', primaryAttribute: 'strength' }];
+    expect(unreachable({ skills, recipes: [...CORE.recipes, iron] })).toEqual(['iron-head']);
     // a mesma receita vira alcançável se outra receita da mesma skill, possível do zero, a faz subir
     const starter = { ...recipe, id: 'nail', skillId: 'smithing', minSkill: 0 };
-    expect(unreachable({ skills, recipes: [...ALPHA.recipes, iron, starter] })).toEqual([]);
+    expect(unreachable({ skills, recipes: [...CORE.recipes, iron, starter] })).toEqual([]);
   });
 
   it('estação (spec 054 FR-005): só alcançável se alguma obra alcançável coloca o objeto; estação sem obra é erro', () => {
     const forged = { ...recipe, id: 'forged', station: 'FORGE' };
     const forge = { id: 'forge', name: 'Forja', places: { object: 'FORGE' }, inputs: { stone: 8 }, requiredToolTag: 'hammer', skillId: 'crafting', baseTimeMs: 1000, gainChance: 0, gainAmount: 0 };
-    const objects = [...ALPHA.objects, { id: 'FORGE', name: 'Forja', blocks: false, stock: {} }];
-    const noForge = (ALPHA.structures ?? []).filter((s) => !('object' in s.places) || s.places.object !== 'FORGE');
-    expect(unreachable({ objects, structures: noForge, recipes: [...ALPHA.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
-    expect(validateContent({ ...ALPHA, objects, structures: noForge, recipes: [...ALPHA.recipes, forged] })).toContain('receita forged: nenhuma obra coloca a estação FORGE');
+    const objects = [...CORE.objects, { id: 'FORGE', name: 'Forja', blocks: false, stock: {} }];
+    const noForge = (CORE.structures ?? []).filter((s) => !('object' in s.places) || s.places.object !== 'FORGE');
+    expect(unreachable({ objects, structures: noForge, recipes: [...CORE.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
+    expect(validateContent({ ...CORE, objects, structures: noForge, recipes: [...CORE.recipes, forged] })).toContain('receita forged: nenhuma obra coloca a estação FORGE');
     const costly = { ...forge, inputs: { 'nada-disso': 1 } };
-    expect(unreachable({ objects, structures: [...noForge, costly], recipes: [...ALPHA.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
-    expect(unreachable({ objects, structures: [...noForge, forge], recipes: [...ALPHA.recipes, forged] })).toEqual([]);
+    expect(unreachable({ objects, structures: [...noForge, costly], recipes: [...CORE.recipes, forged] })).toEqual(['copper-ingot', 'forged']);
+    expect(unreachable({ objects, structures: [...noForge, forge], recipes: [...CORE.recipes, forged] })).toEqual([]);
   });
 
   it('cadeias: insumo que só sai de outra receita conta quando aquela é alcançável; ciclo sem entrada falha', () => {
     const handle = { ...recipe, id: 'handle', inputs: { 'stone-axe': 1 } };
-    expect(unreachable({ recipes: [...ALPHA.recipes, handle] })).toEqual([]);
+    expect(unreachable({ recipes: [...CORE.recipes, handle] })).toEqual([]);
     const a = { ...recipe, id: 'a', inputs: { b: 1 }, outputItemId: 'a' };
     const b = { ...recipe, id: 'b', inputs: { a: 1 }, outputItemId: 'b' };
-    const items = [...ALPHA.items, { id: 'a', name: 'A', type: 'RESOURCE', weightGrams: 1 }, { id: 'b', name: 'B', type: 'RESOURCE', weightGrams: 1 }];
-    expect(unreachable({ items, recipes: [...ALPHA.recipes, a, b] })).toEqual(['a', 'b']);
+    const items = [...CORE.items, { id: 'a', name: 'A', type: 'RESOURCE', weightGrams: 1 }, { id: 'b', name: 'B', type: 'RESOURCE', weightGrams: 1 }];
+    expect(unreachable({ items, recipes: [...CORE.recipes, a, b] })).toEqual(['a', 'b']);
   });
 
   it('ferramenta exigida que só sai de receita inalcançável derruba a receita; recurso cuja skill o personagem não tem não dá insumo', () => {
@@ -421,51 +445,51 @@ describe('alcançabilidade das receitas (DEC-48 regra 1; spec 005 FR-016, SC-003
       'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
       'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal', 'copper-ingot', 'cooked-meat',
     ];
-    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
+    const noHammer = CORE.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
     // a fogueira não pede ferramenta: sem martelo, a carne assada segue possível (spec 054)
     expect(unreachable({ recipes: noHammer })).toEqual(blocked.filter((id) => id !== 'cooked-meat'));
-    const noMiners = { ...ALPHA.characterTemplate, skills: ALPHA.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
+    const noMiners = { ...CORE.characterTemplate, skills: CORE.characterTemplate.skills.filter((s) => s.skillId !== 'mining') };
     expect(unreachable({ characterTemplate: noMiners })).toEqual(blocked);
   });
 
   it('o validador de conteúdo recusa receita inalcançável (o conteúdo ruim nunca chega ao banco)', () => {
-    const noHammer = ALPHA.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
-    expect(validateContent({ ...ALPHA, recipes: noHammer })).toContain('receita stone-hammer: inalcançável a partir do personagem novo');
+    const noHammer = CORE.recipes.map((r) => (r.id === 'stone-hammer' ? { ...r, inputs: { 'stone-hammer': 1 } } : r));
+    expect(validateContent({ ...CORE, recipes: noHammer })).toContain('receita stone-hammer: inalcançável a partir do personagem novo');
   });
 });
 
 describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)', () => {
-  const boar = ALPHA.creatures[0]!;
-  const creaturesOut = (patch: Partial<GameContent>) => unreachableCreatures({ ...ALPHA, ...patch });
+  const boar = CORE.creatures[0]!;
+  const creaturesOut = (patch: Partial<GameContent>) => unreachableCreatures({ ...CORE, ...patch });
 
   it('sem arma, os punhos não derrubam nem o Javali (40 de vida, 2 de dano, 15 golpes); a Lança abre a caçada', () => {
-    const noSpear = ALPHA.recipes.filter((r) => r.id !== 'stone-spear');
+    const noSpear = CORE.recipes.filter((r) => r.id !== 'stone-spear');
     // apenas criaturas leves (Morcego da Caverna e Enxame Silvestre) caem a socos; o restante exige arma
     expect(creaturesOut({ recipes: noSpear })).toEqual([
       'wild-boar', 'wild-hyena', 'wolf-pup', 'forest-wolf', 'forest-wisp',
       'cave-spider', 'grizzly-bear', 'abyssal-stalker', 'rock-golem', 'mountain-cougar', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf',
     ]);
-    expect(unreachableRecipes({ ...ALPHA, recipes: noSpear })).toEqual([
+    expect(unreachableRecipes({ ...CORE, recipes: noSpear })).toEqual([
       'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
       'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal',
     ]);
   });
 
   it('material que só sai da caçada sustenta receita; sem o Javali, o Gibão fica inalcançável', () => {
-    expect(unreachableRecipes({ ...ALPHA, creatures: ALPHA.creatures.filter((c) => c.id !== 'wild-boar') })).toEqual(['leather-jerkin']);
+    expect(unreachableRecipes({ ...CORE, creatures: CORE.creatures.filter((c) => c.id !== 'wild-boar') })).toEqual(['leather-jerkin']);
   });
 
   it('criatura que só cai com Combate alto exige outra que faça a skill subir (ciclo sem entrada falha)', () => {
     const troll = { ...boar, id: 'troll', skill: 1000, health: 100, damage: 1, loot: [] };
-    const still = ALPHA.creatures.map((c) => ({ ...c, gainAmount: 0 }));
-    expect(creaturesOut({ creatures: [...ALPHA.creatures, troll] })).toEqual([]);
+    const still = CORE.creatures.map((c) => ({ ...c, gainAmount: 0 }));
+    expect(creaturesOut({ creatures: [...CORE.creatures, troll] })).toEqual([]);
     expect(creaturesOut({ creatures: [...still, { ...troll, gainAmount: 0 }] })).toEqual([
       'rock-golem', 'mountain-cougar', 'swamp-basilisk', 'dune-scorpion', 'frost-wolf', 'troll',
     ]);
   });
 
   it('grafo sem caçada (o que o Editor de Receitas monta hoje): material de caça não tem fonte', () => {
-    const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(ALPHA).filter(([k]) => k !== key)) as Omit<GameContent, K>;
+    const without = <K extends keyof GameContent>(key: K) => Object.fromEntries(Object.entries(CORE).filter(([k]) => k !== key)) as Omit<GameContent, K>;
     expect(unreachableRecipes(without('combat'))).toEqual([
       'leather-jerkin', 'wolf-fang-dagger', 'wolf-leather-armor', 'chitin-armor', 'frost-hide-armor',
       'bear-claw-spear', 'siphon-elixir', 'amber-chalice', 'preservation-seal', 'cooked-meat',
@@ -475,7 +499,7 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
 
   it('o validador recusa criatura invencível', () => {
     const titan = { ...boar, id: 'titan', health: 7000 };
-    expect(validateContent({ ...ALPHA, creatures: [...ALPHA.creatures, titan] })).toContain('criatura titan: invencível a partir do personagem novo');
+    expect(validateContent({ ...CORE, creatures: [...CORE.creatures, titan] })).toContain('criatura titan: invencível a partir do personagem novo');
   });
 });
 
@@ -509,5 +533,48 @@ describe('todo loot serve para algo (Estudo 24 §9; DEC-136)', () => {
     const bought = new Set((ALPHA.economy?.merchants ?? []).flatMap((m) => m.buys.map((b) => b.itemId)));
     const useless = ALPHA.creatures.flatMap((c) => c.loot.map((l) => l.itemId)).filter((id) => !inRecipes.has(id) && !bought.has(id));
     expect([...new Set(useless)]).toEqual([]);
+  });
+});
+
+describe('commodities com fonte e uso (spec 059; DEC-89, DEC-140)', () => {
+  const commodities = ALPHA.economy?.commodities ?? [];
+  const giving = (itemId: string) => new Set(ALPHA.resources.filter((r) => r.itemId === itemId).map((r) => r.id));
+  /** Biomas com um objeto que dá o item. */
+  const nodeBiomes = (itemId: string) => {
+    const ids = giving(itemId);
+    const nodes = new Set(ALPHA.objects.filter((o) => Object.keys(o.stock ?? {}).some((r) => ids.has(r))).map((o) => o.id));
+    return ALPHA.biomes.filter((b) => Object.keys(b.objects ?? {}).some((o) => nodes.has(o))).map((b) => b.id);
+  };
+  const huntBiomes = (itemId: string) => ALPHA.creatures.filter((c) => c.loot.some((l) => l.itemId === itemId)).flatMap((c) => c.biomes);
+
+  it('todo bioma de origem em terra dá a commodity, e ela não nasce fora deles', () => {
+    const land = new Set(ALPHA.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id));
+    expect(commodities).toHaveLength(12);
+    for (const c of commodities) {
+      const found = [...new Set([...nodeBiomes(c.id), ...huntBiomes(c.id)])].sort();
+      expect([c.id, found]).toEqual([c.id, c.originBiomes.filter((b) => land.has(b)).sort()]);
+    }
+  });
+
+  it('cada uma entra em alguma receita e os dois Relicários a compram', () => {
+    const inputs = new Set(ALPHA.recipes.flatMap((r) => Object.keys(r.inputs)));
+    expect(commodities.map((c) => c.id).filter((id) => !inputs.has(id))).toEqual([]);
+    for (const m of ALPHA.economy!.merchants) expect(commodities.map((c) => c.id).filter((id) => !m.buys.some((b) => b.itemId === id))).toEqual([]);
+  });
+
+  it('o que sobra da fonte se pisa e volta a ser ela', () => {
+    const byId = new Map(ALPHA.objects.map((o) => [o.id, o]));
+    const nodes = ALPHA.objects.filter((o) => Object.keys(o.stock ?? {}).some((r) => commodities.some((c) => giving(c.id).has(r))));
+    expect(nodes).toHaveLength(10);
+    for (const node of nodes) expect(byId.get(node.depletedInto!)).toMatchObject({ blocks: false, regrowth: { into: node.id } });
+  });
+
+  it('ninguém lucra comprando e vendendo no mesmo Relicário', () => {
+    for (const m of regionalEconomy(ALPHA.economy!).merchants) {
+      for (const s of m.sells) {
+        const buy = m.buys.find((b) => b.itemId === s.itemId);
+        if (buy) expect(buy.price).toBeLessThan(s.price);
+      }
+    }
   });
 });

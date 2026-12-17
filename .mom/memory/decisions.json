@@ -960,6 +960,55 @@
       "title": "Todo loot serve para algo; Relicario da Orla compra couro grosso e pele de puma",
       "choice": "Regra de conteudo testada: todo item que uma criatura deixa entra numa receita ou e comprado por um Relicario. O Relicario da Orla passa a comprar couro grosso (coarse-hide, 10 moedas) e pele de puma (cougar-pelt, 28), provisorios.",
       "rationale": "Auditoria das tabelas do Estudo 24 pedida pelo PO em 2026-12-17: a Hiena e o Puma (spec 047) deixavam itens sem uso nenhum. Precos entre os existentes (pele de javali 12, pele de lobo 20), pelo tier da criatura."
+    },
+    {
+      "id": "DEC-137",
+      "date": "2026-12-17",
+      "title": "Zoom planetario sem parar o servidor",
+      "choice": "O atlas conta um disco de uma vez (countDisc: ruido por coluna, sem alocar por hexagono, mesmo resultado que sampleTile) e a leitura do zoom trabalha em fatias de 5 ms, antes de abrir a transacao. Medido (217 celulas frias): Continente de 863 para 187 ms na superficie e de 1.136 para 256 ms na caverna; a maior parada do laco de eventos caiu de ~1.000 para ~7 ms.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo) e DEC-80: quem escolhia Continente numa area nova parava o jogo de todos por cerca de 1 s."
+    },
+    {
+      "id": "DEC-138",
+      "date": "2026-12-17",
+      "title": "Toda recusa do servidor tem texto; a abertura tenta de novo sozinha",
+      "choice": "Um teste le o codigo do servidor e reprova recusa sem texto no cliente (antes caiam em 'Algo deu errado'). Com o servidor fora do ar na abertura, o cliente tenta de novo a cada 3 s, em vez de prender a tela em 'Conectando ao servidor'.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo)."
+    },
+    {
+      "id": "DEC-139",
+      "date": "2026-12-17",
+      "title": "Eleicao com nomes; ranking e pagina publica do cla na tela Social",
+      "choice": "GET /v1/cities traz o nome do Prefeito e os candidatos da eleicao em curso, e a tela vota por uma lista de nomes. A tela Social ganhou a aba Ranking (clas e personagens, 20 por pagina) com a pagina publica do cla.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): a votacao pedia o id interno do candidato, que nenhum jogador tem como saber, e o ranking da spec 022 (FR-007) existia so no servidor."
+    },
+    {
+      "id": "DEC-140",
+      "date": "2026-12-17",
+      "title": "Commodities com fonte no mundo e uso no jogo (spec 059)",
+      "choice": "Dez fontes novas nos biomas de origem da DEC-89 e duas criaturas (Rena da Tundra, Carneiro das Colinas); minerais voltam em 180 dias, ambar e erva glacial em 7 dias, o resto em 72 h; dez receitas novas (ferramentas de ferro, Lanca de Silex, Adaga de Obsidiana, Casaco Forrado, Carne Temperada, segundas receitas das contramedidas); os dois Relicarios compram as 12. Densidades, tempos, receitas e atributos sao provisorios. O mundo ao vivo foi regenerado.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): 10 das 12 commodities nao existiam em lugar nenhum e nenhuma entrava em receita; o comercio regional (DEC-84) nao podia acontecer."
+    },
+    {
+      "id": "DEC-141",
+      "date": "2026-12-17",
+      "title": "Magia e terra do cla jogaveis (spec 060)",
+      "choice": "Uma lei so para toda conjuracao, na cacada ou no treino: vida, um fragmento e o dreno da magia, com maestria e contramedida. Os drenos valem no combate (cacada, PvP e torre): atributo = 10 menos os drenos ativos, minimo 1; Forca e Destreza no dano da arma, Inteligencia multiplica o poder da magia (dividida por 10), cada ponto de Constituicao a menos aumenta em 1/200 o golpe recebido. O dreno da propria conjuracao so pesa na luta seguinte. O cliente escolhe magia e contramedida no grupo Cacar e reivindica terra para o cla. O mercado de jogadores diz para onde ir quando se esta fora da cidade; a guerra mostra o prazo e os nomes.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): o servidor aceitava magia na cacada mas a tela nao a oferecia; o dreno de atributo nao mudava nada; o treino nao gastava o fragmento da DEC-115; e sem terra do cla ninguem erguia Torre de Controle. O efeito da Constituicao e provisorio: o Manifesto nao o define."
+    },
+    {
+      "id": "DEC-142",
+      "date": "2026-12-17",
+      "title": "Mercado de commodities reage ao volume (spec 061)",
+      "choice": "Cada unidade de commodity e cobrada pelo preco do momento: vender baixa 1,5% do preco medio por unidade, comprar sobe, com o volume caindo a metade por hora, entre -100 e 100, num contador por mercador e item. Vale o preco da conclusao da troca. O menu do Relicario mostra a cotacao viva e o total de vender tudo. Os outros itens seguem com preco fixo.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): a spec 023 pede que o mercado reaja ao volume, mas a troca usava sempre volume zero, e com as commodities coletaveis (spec 059) o Relicario virava moeda sem fim. Substitui o trecho da DEC-131 que fixava o volume em 0."
+    },
+    {
+      "id": "DEC-143",
+      "date": "2026-12-17",
+      "title": "Imposto de importacao ajustavel pelo Prefeito (spec 062)",
+      "choice": "A politica da cidade ganha importTaxPct, de 0 a 25%, comecando em 0. No mercado da cidade, a commodity que nao nasce em nenhum bioma do raio paga esse imposto somado a taxa de mercado, descontado do vendedor e destruido no sumidouro tax. Os Relicarios seguem com a taxa do conteudo.",
+      "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): a resposta do PO a Q4 da spec 023 (DEC-89) pedia o imposto ajustavel pelo prefeito, e a politica da cidade nunca o teve."
     }
   ]
 }

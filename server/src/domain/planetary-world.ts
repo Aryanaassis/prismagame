@@ -34,6 +34,8 @@ export interface PlanetaryAtlas {
   toMacroCoord(q: number, r: number): readonly [number, number];
   sampleBiome(q: number, r: number): string | null;
   sampleTile(coord: Axial, level: Level): SampledTile | null;
+  /** Quantos hexágonos do disco têm cada chão (`T:id`) e objeto (`O:id`): o mesmo que somar `sampleTile`, sem alocar por hexágono. */
+  countDisc(center: Axial, radius: number, level: Level): Map<string, number>;
 }
 
 export function effectiveWorldRadius(content: Pick<GameContent, 'worldRadius' | 'worldMacroScale'>): number {
@@ -68,6 +70,32 @@ function valueNoise2D(seed: number, x: number, y: number, salt: number): number 
   return (nx0 + (nx1 - nx0) * v) * 2 - 1;
 }
 
+/**
+ * `valueNoise2D` numa coluna (x fixo, y variando): as duas pontas do ponto só mudam quando y troca de linha da grade do
+ * ruído (a cada ~28 hexágonos), então o passo comum é uma interpolação em vez de 4 hashes. Mesmo resultado, bit a bit.
+ */
+function noiseColumn(seed: number, x: number, salt: number): (y: number) => number {
+  const xi = Math.floor(x);
+  const xf = x - xi;
+  const u = xf * xf * (3 - 2 * xf);
+  let row = NaN;
+  let nx0 = 0;
+  let nx1 = 0;
+  return (y) => {
+    const yi = Math.floor(y);
+    if (yi !== row) {
+      row = yi;
+      const n00 = hashUnit(seed, xi, yi, salt);
+      const n01 = hashUnit(seed, xi, yi + 1, salt);
+      nx0 = n00 + (hashUnit(seed, xi + 1, yi, salt) - n00) * u;
+      nx1 = n01 + (hashUnit(seed, xi + 1, yi + 1, salt) - n01) * u;
+    }
+    const yf = y - yi;
+    const v = yf * yf * (3 - 2 * yf);
+    return (nx0 + (nx1 - nx0) * v) * 2 - 1;
+  };
+}
+
 function roundAxial(fq: number, fr: number): [number, number] {
   const fs = -fq - fr;
   let q = Math.round(fq);
@@ -95,18 +123,16 @@ function macroCellOf(q: number, r: number, spawn: Axial, scale: number, seed: nu
 function pickSurfaceObject(
   q: number,
   r: number,
-  biomeId: string,
+  rules: readonly (readonly [string, number])[],
   spawn: Axial,
   seed: number,
-  densities: ReadonlyMap<string, readonly [string, number][]>,
   entranceObj: string,
 ): string | null {
   if (q === spawn.q && r === spawn.r) return null;
   if (q === spawn.q + 1 && r === spawn.r) return 'TREE';
   if (q === spawn.q && r === spawn.r + 1) return 'BUSH';
   if (q === spawn.q - 1 && r === spawn.r) return 'STONE';
-  const rules = densities.get(biomeId);
-  if (!rules || rules.length === 0) return null;
+  if (rules.length === 0) return null;
   if (hashUnit(seed, q, r, 97) < 0.0003) return entranceObj;
   let roll = hashUnit(seed, q, r, 41);
   for (const [obj, chance] of rules) {
@@ -116,33 +142,102 @@ function pickSurfaceObject(
   return null;
 }
 
-function pickCaveObject(q: number, r: number, seed: number, content: GameContent, isEntrance: boolean): string | null {
+/** `open`: o ruído das galerias (sal 71) neste hexágono. */
+function pickCaveObject(q: number, r: number, seed: number, content: GameContent, isEntrance: boolean, open: number): string | null {
   if (isEntrance) return content.cave.entranceObject;
-  const open = valueNoise2D(seed, q * CAVE_OPEN_FREQ, r * CAVE_OPEN_FREQ, 71);
   if (open > 0.35) return null;
   return hashUnit(seed, q, r, 83) < content.cave.veinFraction ? content.cave.veinObject : content.cave.rockObject;
 }
+
+/** Chance de cada objeto por bioma de terra; bioma de água não está aqui (não tem objeto). */
+type LandRules = ReadonlyMap<string, readonly (readonly [string, number])[]>;
 
 function makeSampledTile(
   coord: Axial,
   level: Level,
   biome: string,
   content: GameContent,
-  densities: ReadonlyMap<string, readonly [string, number][]>,
-  landSet: ReadonlySet<string>,
+  landRules: LandRules,
   stock: (obj: string | null) => Record<string, number>,
 ): SampledTile {
   const spawn = content.characterTemplate.spawn;
   const seed = content.world.seed;
-  const surfObj = landSet.has(biome)
-    ? pickSurfaceObject(coord.q, coord.r, biome, spawn, seed, densities, content.cave.entranceObject)
-    : null;
+  const rules = landRules.get(biome);
+  const surfObj = rules ? pickSurfaceObject(coord.q, coord.r, rules, spawn, seed, content.cave.entranceObject) : null;
   if (level === 0) {
     return { coord: { q: coord.q, r: coord.r }, level: 0, terrain: biome, object: surfObj, resources: stock(surfObj) };
   }
   const caveFloor = content.cave.floorFrom[biome] ?? content.cave.defaultFloor;
-  const caveObj = pickCaveObject(coord.q, coord.r, seed, content, surfObj === content.cave.entranceObject);
+  const caveObj = pickCaveObject(coord.q, coord.r, seed, content, surfObj === content.cave.entranceObject, valueNoise2D(seed, coord.q * CAVE_OPEN_FREQ, coord.r * CAVE_OPEN_FREQ, 71));
   return { coord: { q: coord.q, r: coord.r }, level: -1, terrain: caveFloor, object: caveObj, resources: stock(caveObj) };
+}
+
+/** Índice da célula do atlas numa coluna de hexágonos (q fixo): a conta de `macroCellOf`, com o ruído por coluna. */
+function macroColumn(index: WorldRasterIndex, q: number, spawn: Axial, scale: number, seed: number): (r: number) => number {
+  if (scale <= 1) return (r) => index.at(q, r);
+  const warpQ = noiseColumn(seed, q * WARP_FREQ, 11);
+  const warpR = noiseColumn(seed, q * WARP_FREQ, 23);
+  const dx = q - spawn.q;
+  return (r) => {
+    const dy = r - spawn.r;
+    // a clareira do nascimento não é distorcida
+    if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dx + dy)) <= 3) return index.at(...macroCellOf(q, r, spawn, scale, seed));
+    const y = r * WARP_FREQ;
+    const fq = spawn.q + dx / scale + WARP_AMP * warpQ(y);
+    const fr = spawn.r + dy / scale + WARP_AMP * warpR(y);
+    // arredondamento axial (o de `roundAxial`), sem criar o par
+    let mq = Math.round(fq);
+    let mr = Math.round(fr);
+    const fs = -fq - fr;
+    const ms = Math.round(fs);
+    const ds = Math.abs(ms - fs);
+    const eq = Math.abs(mq - fq);
+    const er = Math.abs(mr - fr);
+    if (eq > er && eq > ds) mq = -mr - ms;
+    else if (er > ds) mr = -mq - ms;
+    return index.at(mq, mr);
+  };
+}
+
+interface DiscSource {
+  readonly content: GameContent;
+  readonly index: WorldRasterIndex;
+  readonly macroScale: number;
+  readonly playableRadius: number;
+  readonly landRules: LandRules;
+}
+
+function countDisc(source: DiscSource, center: Axial, radius: number, level: Level): Map<string, number> {
+  const { content, index, macroScale, playableRadius: R, landRules } = source;
+  const { cave, characterTemplate: { spawn }, world: { seed } } = content;
+  const rulesOf = BIOME_KEYS.map((biome) => landRules.get(biome));
+  const terrains = new Uint32Array(BIOME_KEYS.length);
+  const counts = new Map<string, number>();
+  const add = (key: string, n: number) => counts.set(key, (counts.get(key) ?? 0) + n);
+  const objects = new Map<string, number>();
+  for (let q = Math.max(center.q - radius, -R); q <= Math.min(center.q + radius, R); q++) {
+    const dq = q - center.q;
+    const macroAt = macroColumn(index, q, spawn, macroScale, seed);
+    const openAt = noiseColumn(seed, q * CAVE_OPEN_FREQ, 71);
+    // o disco cortado pela borda do mundo
+    const last = Math.min(center.r + Math.min(radius, radius - dq), R, R - q);
+    for (let r = Math.max(center.r + Math.max(-radius, -radius - dq), -R, -R - q); r <= last; r++) {
+      const cell = macroAt(r);
+      if (cell < 0) continue;
+      const biome = index.biomeIdx[cell]!;
+      terrains[biome] = terrains[biome]! + 1;
+      const rules = rulesOf[biome];
+      const surface = rules ? pickSurfaceObject(q, r, rules, spawn, seed, cave.entranceObject) : null;
+      const object = level === 0 ? surface : pickCaveObject(q, r, seed, content, surface === cave.entranceObject, openAt(r * CAVE_OPEN_FREQ));
+      if (object) objects.set(object, (objects.get(object) ?? 0) + 1);
+    }
+  }
+  terrains.forEach((n, i) => {
+    const biome = BIOME_KEYS[i]!;
+    if (n > 0) add(`T:${level === 0 ? biome : (cave.floorFrom[biome] ?? cave.defaultFloor)}`, n);
+  });
+  for (const [object, n] of objects) add(`O:${object}`, n);
+  return counts;
 }
 
 export function buildPlanetaryAtlas(content: GameContent, existingFields?: WorldFields): PlanetaryAtlas {
@@ -155,10 +250,7 @@ export function buildPlanetaryAtlas(content: GameContent, existingFields?: World
   const spawn = content.characterTemplate.spawn;
   const seed = content.world.seed;
   const stock = objectStocks(content);
-  const densities = new Map<string, readonly [string, number][]>(
-    content.biomes.filter((b) => b.objects).map((b) => [b.id, Object.entries(b.objects!)]),
-  );
-  const landSet = new Set(content.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id));
+  const landRules: LandRules = new Map(content.biomes.filter((b) => b.traversal === 'LAND').map((b) => [b.id, Object.entries(b.objects ?? {})]));
   const toMacroCoord = (q: number, r: number): readonly [number, number] => macroCellOf(q, r, spawn, macroScale, seed);
   const lookupIndex = (q: number, r: number): number => (hexDistance({ q, r }, ORIGIN) > playableRadius ? -1 : index.at(...toMacroCoord(q, r)));
   const sampleBiome = (q: number, r: number): string | null => {
@@ -168,9 +260,10 @@ export function buildPlanetaryAtlas(content: GameContent, existingFields?: World
   const sampleTile = (coord: Axial, level: Level): SampledTile | null => {
     if (level !== 0 && level !== -1) return null;
     const biome = sampleBiome(coord.q, coord.r);
-    return biome ? makeSampledTile(coord, level, biome, content, densities, landSet, stock) : null;
+    return biome ? makeSampledTile(coord, level, biome, content, landRules, stock) : null;
   };
-  return { macroRadius, macroScale, playableRadius, hexMeters, fields, index, toMacroCoord, sampleBiome, sampleTile };
+  const source: DiscSource = { content, index, macroScale, playableRadius, landRules };
+  return { macroRadius, macroScale, playableRadius, hexMeters, fields, index, toMacroCoord, sampleBiome, sampleTile, countDisc: (center, radius, level) => countDisc(source, center, radius, level) };
 }
 
 /** O mundo é planetário (spec 048): atlas mais delta esparso, nada pré-gravado. */

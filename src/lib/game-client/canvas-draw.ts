@@ -6,6 +6,7 @@ import { isVisible, lodFor, type Camera, type ViewSize } from './camera';
 import { biomeStyle, inkFor } from './biomes';
 import { buildPreview, type BuildPreview } from './build-preview';
 import { terrainFill } from './canvas-terrain';
+import { COMMODITY_ART, commodityDots } from './commodity-art';
 import { axialToPixel, pixelToAxial, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
 import { bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
@@ -241,7 +242,7 @@ function drawTileContent(ctx: Ctx, tile: Tile, c: Point, size: number) {
   }
   if (tile.owner) drawOwnedBorder(ctx, c, size);
   if (tile.tower) drawTower(ctx, c, size, tile.tower.health / tile.tower.maxHealth);
-  if (tile.object) (OBJECTS[tile.object] ?? ((cx, p, s) => drawBox(cx, p, s, '#3a3340', '#1d1a21')))(ctx, c, size);
+  if (tile.object) drawerOf(tile.object)(ctx, c, size);
   drawTileEdges(ctx, tile, c, size);
 }
 
@@ -402,6 +403,15 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
   DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),
 };
 
+/** O desenho de um objeto: o próprio, o da fonte de commodity (spec 059) ou a caixa genérica. */
+function drawerOf(id: string): ObjectDrawer {
+  const own = OBJECTS[id];
+  if (own) return own;
+  const art = COMMODITY_ART[id];
+  if (!art) return (c, p, s) => drawBox(c, p, s, '#3a3340', '#1d1a21');
+  return (c, p, s) => { for (const d of commodityDots(art)) dot(c, { x: p.x + d.x * s, y: p.y + d.y * s }, d.r * s, { fill: d.fill, stroke: '#1d1a21', lw: 0.8 }); };
+}
+
 function drawMerchant(ctx: Ctx, p: Point, s: number) {
   const x = p.x - s * 0.3;
   const y = p.y - s * 0.22;
@@ -538,7 +548,7 @@ function drawObjectBadge(ctx: Ctx, state: CanvasMapState) {
   if (!badge) return;
   const s = state.size * 0.55;
   dot(ctx, badge.at, s * 0.62, { fill: 'rgba(15, 23, 42, 0.8)', stroke: '#f5d48a', lw: 1 });
-  (OBJECTS[badge.object] ?? ((cx, p, sz) => drawBox(cx, p, sz, '#3a3340', '#1d1a21')))(ctx, badge.at, s);
+  drawerOf(badge.object)(ctx, badge.at, s);
 }
 
 function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: number) {

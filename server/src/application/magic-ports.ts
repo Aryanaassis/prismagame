@@ -18,6 +18,8 @@ export interface MagicProfile {
 }
 
 export interface MagicStore {
+  /** Só os drenos ativos, numa consulta (DEC-80): o combate os lê em toda luta. */
+  activeDrains(characterId: string, now: number): Promise<readonly ActiveStatDrain[]>;
   getProfile(characterId: string, now: number): Promise<MagicProfile>;
   unlockGrimoire(characterId: string, grimoireId: string, spellIds: readonly string[], now: number): Promise<void>;
   unlockTome(characterId: string, tomeId: string, spellIds: readonly string[], now: number): Promise<void>;

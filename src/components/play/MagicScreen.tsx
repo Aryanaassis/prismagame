@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Crown, Flame, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { STAT_LABEL } from '@/lib/game-client/magic-view';
 import type { MagicCastResult, MagicScreenData } from '@/lib/game-client/protocol';
 
 type MagicTab = 'cast' | 'grimoires' | 'tomes';
@@ -17,13 +18,6 @@ export interface MagicScreenProps {
   awakenSupreme(): Promise<boolean>;
   castSpell(spellId: string, mitigationItemId?: string): Promise<MagicCastResult | null>;
 }
-
-const STAT_LABEL: Record<string, string> = {
-  strength: 'Força',
-  dexterity: 'Destreza',
-  intelligence: 'Inteligência',
-  constitution: 'Constituição',
-};
 
 const TIER_BADGE: Record<string, string> = {
   grimoire: 'bg-emerald-950/60 text-emerald-300 border-emerald-500/30',
@@ -111,6 +105,7 @@ function CastPane({
   }
   return (
     <div className="space-y-2.5">
+      <p className="text-[11px] text-muted-foreground">O dano da magia sai na caçada: escolha-a em Caçar, no menu do seu hexágono. Aqui se treina a maestria, pelo mesmo preço: vida e 1 fragmento.</p>
       <MitigationBar mitigations={data.mitigations} selected={mitigationId} onSelect={onMitigation} />
       <ul className="space-y-2">
         {learned.map((sp) => (
@@ -119,13 +114,14 @@ function CastPane({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-amber-100">{sp.name}</span>
-                  <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${TIER_BADGE[sp.tier] ?? ''}`}>
+                  <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${TIER_BADGE[sp.tier.toLowerCase()] ?? ''}`}>
                     {`Skill ${(sp.skillValue / 10).toFixed(1)}`}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{sp.description}</p>
                 <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-red-300/90">
                   <span>{`Dreno: -${sp.effectiveHealthCost} Vida`}</span>
+                  {sp.fragmentsHave === undefined ? null : <span>{`Fragmentos: ${sp.fragmentsHave}`}</span>}
                   {sp.statDrain ? (
                     <span>
                       {`-${sp.statDrain.amount} ${STAT_LABEL[sp.statDrain.stat] ?? sp.statDrain.stat} (${sp.statDrain.permanent ? 'Permanente' : 'Temp.'})`}
@@ -133,8 +129,8 @@ function CastPane({
                   ) : null}
                 </div>
               </div>
-              <Button type="button" size="sm" disabled={busy || data.health.current <= sp.effectiveHealthCost} onClick={() => onCast(sp.id)}>
-                Conjurar
+              <Button type="button" size="sm" disabled={busy || data.health.current <= sp.effectiveHealthCost || sp.fragmentsHave === 0} onClick={() => onCast(sp.id)}>
+                Treinar
               </Button>
             </div>
           </li>
@@ -310,7 +306,7 @@ export function MagicScreen({ load, assembleGrimoire, bindTome, awakenSupreme, c
       <MagicTabs tab={tab} onTab={setTab} />
       {lastCast ? (
         <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-1.5 text-xs text-amber-100">
-          {`Conjuração: poder ${lastCast.power}, -${lastCast.healthDrained} Vida${lastCast.skillGain > 0 ? `, +${(lastCast.skillGain / 10).toFixed(1)} Skill` : ''}.`}
+          {`Treino: poder ${lastCast.power}, -${lastCast.healthDrained} Vida${lastCast.skillGain > 0 ? `, +${(lastCast.skillGain / 10).toFixed(1)} Skill` : ''}.`}
         </div>
       ) : null}
       {data ? <DrainBanner drains={data.drains} /> : null}

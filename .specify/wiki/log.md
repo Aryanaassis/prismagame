@@ -808,3 +808,20 @@
 - Estudos 22 (fauna), 23 (biomas) e 25 (construções): coluna "Hoje (2026-12-17)" conferida contra o conteúdo e o código. No 22, os números reais das 15 espécies (a proposta tinha vida e dano maiores) e os campos propostos que não existem (`resistances`, `ability`, `attackSpeedMs`, `ecology`). No 23, cores, siglas, custos e faixas dos 10 biomas novos batem. No 25, os 10 defeitos estão corrigidos no código.
 - Estudos 20 e 21: no 20 (arqueologia do protótipo), coluna "No `/play` hoje" em 6 tabelas: 9 de 10 achados J resolvidos; seguem sem existir quests, moderação e o "adicionar hex na direção". No 21, as contas conferem (0,866 m², raio 620, 1.261 hexágonos, 714 ms) e o tamanho do mundo foi superado pelo planetário (raio efetivo 248.000).
 - Estudos 15, 17, 18, 19 e arqueologia 01: colunas "Hoje" conferidas. No 15, as somas dos tempos batem (a agricultura não existe). No 17, a ecologia foi implementada de outro jeito (renascimento por objeto e passo logístico); sucessão por uso, populações e painel não existem; a tabela citava `WASTELAND`, removido. No 18, a equação foi recalculada e confere; **a calibração automática da capacidade (`DEC-37`/`40`/`41`) e a válvula (`DEC-39`) não estão implementadas**. Na arqueologia 01, hash e inventário reconferidos na cópia local; os itens em camadas (`DEC-19`) e as embarcações (`DEC-22`) não existem.
+
+## 2026-12-17 — Incoerências do jogo: zoom, recusas, eleição, ranking e commodities (DEC-137 a DEC-140, spec 059)
+
+- Zoom de Continente: a primeira leitura de uma área parava o servidor para todos. Medido em 217 células frias (`server/scripts/measure-lod-planetary.mjs`): leitura de 863 para 187 ms; maior parada do laço de ~1.000 para ~7 ms.
+- Dezenas de recusas do servidor caíam em "Algo deu errado"; agora todas têm texto, e um teste reprova recusa nova sem texto. Servidor fora do ar na abertura: o cliente tenta de novo sozinho.
+- Eleição: a tela pedia o id interno do candidato; agora mostra o Prefeito, o prazo e a lista de candidatos por nome. Ranking e página pública do clã (spec 022) ganharam tela.
+- Commodities: 10 das 12 não tinham fonte e nenhuma entrava em receita. Cada uma nasce nos biomas de origem, entra em receita e é comprada nos dois Relicários. `prismma_live` regenerado (só havia personagens de teste; 28 hexágonos).
+- Evidência: servidor 1.306 verdes na suíte inteira, com os 11 retratos do conteúdo antigo atualizados e verdes em seguida; PostgreSQL real 81; cliente 611; `tsc` 0; Gauntlet e `validate.mjs` PASS. `next build` não foi rodado (o `next dev` estava no ar) nem a cobertura do servidor.
+- **Aberto, com o PO:** a calibração da capacidade (`DEC-37`/`DEC-40`) e a válvula (`DEC-39`) foram estudadas num mundo pequeno. No mundo planetário a demanda total é quase zero perto da produção, e a regra ao pé da letra levaria a terra ao piso (×0,25). Precisa valer por região, ou ser substituída.
+
+## 2026-12-17 — Incoerências do jogo, segunda leva: magia, terra do clã, mercado vivo e importação (specs 060 a 062, DEC-141 a DEC-143)
+
+- Magia: o servidor aceitava magia na caçada e a tela não a oferecia; o dreno de atributo não valia no combate; caçar não dava maestria e treinar não gastava fragmento. Uma lei só agora (`application/spellcraft.ts`), com a escolha no grupo Caçar.
+- Terra do clã: o botão só reivindicava para o personagem, então ninguém erguia Torre de Controle. Agora há os dois. O extrato do clã nomeia guerra, compra e imposto de terra (mostrava `undefined`).
+- Mercado: a troca de commodity ignorava o volume (o Relicário era moeda sem fim depois da spec 059). Preço unidade a unidade, com meia-vida de 1 h, e a cotação viva no menu.
+- Cidade: imposto de importação do Prefeito (migração 051). Mercado entre jogadores: de fora da cidade, a tela diz para onde ir. Guerra: prazo, nomes e só clãs alheios como alvo.
+- Evidência: servidor 1.407 verdes com PostgreSQL real e cobertura 98,4/90,5 antes da spec 062; depois dela, os testes afetados. Cliente 616. Provas ao vivo nas specs 060 e 061.

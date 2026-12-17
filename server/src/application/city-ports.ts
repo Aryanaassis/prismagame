@@ -2,10 +2,17 @@
 import type { CityPolicy, CityRecord } from '../domain/city';
 import type { Axial } from '../domain/hex';
 
+export interface CityBoard extends CityRecord {
+  readonly mayorName: string | null;
+  readonly candidates: readonly { readonly characterId: string; readonly name: string }[];
+}
+
 export interface CityStore {
   insertCity(city: CityRecord): Promise<'OK' | 'NAME_TAKEN'>;
   lockCity(cityId: string): Promise<CityRecord | null>;
   listCities(): Promise<CityRecord[]>;
+  /** As cidades com o nome do Prefeito e os candidatos da eleição em curso, por nome (o que o jogador precisa para votar). */
+  listCityBoards(): Promise<CityBoard[]>;
   /** Verifica se o personagem (ou seu clã, ou qualquer personagem da conta) possui ao menos 1 hex no raio da cidade. */
   hasPropertyInCity(who: { readonly characterId?: string; readonly playerId?: string }, center: Axial, radius: number): Promise<boolean>;
   addCandidate(cityId: string, cycle: number, characterId: string, at: number): Promise<'OK' | 'ALREADY_CANDIDATE'>;

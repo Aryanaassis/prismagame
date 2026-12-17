@@ -282,7 +282,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     },
   );
 
-  app.post<{ Params: CharacterParams; Body: { creatureId: string; spellId?: string } }>(
+  app.post<{ Params: CharacterParams; Body: { creatureId: string; spellId?: string; mitigationItemId?: string } }>(
     '/v1/characters/:characterId/actions/hunt',
     { schema: { params: characterParams, body: huntBody } },
     async (request, reply) => {
@@ -293,6 +293,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
         characterId: request.params.characterId,
         creatureId: request.body.creatureId,
         ...(request.body.spellId ? { spellId: request.body.spellId } : {}),
+        ...(request.body.mitigationItemId ? { mitigationItemId: request.body.mitigationItemId } : {}),
       };
       const result = await startHunt({ ...carryGame, combat: deps.combat }, input);
       if (!result.ok) return denied(reply, result.reason);
@@ -452,7 +453,7 @@ function registerMarketRoutes(app: FastifyInstance, deps: CharacterRouteDeps): v
   app.get<{ Params: { characterId: string; merchantId: string } }>('/v1/characters/:characterId/markets/:merchantId', { schema: { params: marketParams } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);
     if (!session) return reply;
-    const result = await viewMarketQuotes(deps.queries, deps.economy, { playerId: session.playerId, characterId: request.params.characterId, merchantId: request.params.merchantId });
+    const result = await viewMarketQuotes(deps.queries, deps.economy, { playerId: session.playerId, characterId: request.params.characterId, merchantId: request.params.merchantId }, deps.game.clock.now());
     if (!result.ok) return denied(reply, result.reason);
     return reply.send(result.market);
   });

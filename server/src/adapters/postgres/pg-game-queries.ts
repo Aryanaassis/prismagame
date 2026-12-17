@@ -157,6 +157,14 @@ export class PgGameQueries implements GameQueries {
     });
   }
 
+  worldCounters(names: readonly string[]): Promise<Readonly<Record<string, number>>> {
+    if (names.length === 0) return Promise.resolve({});
+    return readOnly(this.db, async (tx) => {
+      const { rows } = await tx.query<{ name: string; value: string | number }>('SELECT name, value FROM world_counters WHERE name = ANY($1::text[])', [[...names]]);
+      return Object.fromEntries(rows.map((r) => [r.name, Number(r.value)]));
+    });
+  }
+
   lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
     if (cells.length === 0) return Promise.resolve([]);
     if (this.atlas) return this.planetaryLodCounts(this.atlas, level, radius, cells);
@@ -187,13 +195,26 @@ export class PgGameQueries implements GameQueries {
       this.atlasCells.set(key, hit);
       return hit;
     }
-    const counts = new Map<string, number>();
-    for (const coord of hexesInRadius(cellCenter(cell, radius), radius)) {
-      const t = atlas.sampleTile(coord, level);
-      if (t) countTile(counts, t.terrain, t.object ?? null, 1);
-    }
+    const center = cellCenter(cell, radius);
+    const counts = atlas.countDisc?.(center, radius, level) ?? sumSamples(atlas, center, radius, level);
     if (this.atlasCells.size >= ATLAS_CELL_CACHE) this.atlasCells.delete(this.atlasCells.keys().next().value!);
     this.atlasCells.set(key, counts);
+    return counts;
+  }
+
+  /**
+   * As células do atlas em fatias de `LOD_SLICE_MS` (DEC-137): 217 células de Continente são 1,7 milhão de hexágonos, e
+   * contá-las de uma vez parava o jogo de todos. Roda antes da transação, para não segurar uma conexão do pool.
+   */
+  private async atlasCounts(atlas: TileAtlas, level: Level, radius: number, cells: readonly Cell[]): Promise<Map<string, Map<string, number>>> {
+    const counts = new Map<string, Map<string, number>>();
+    let sliceStart = performance.now();
+    for (const c of cells) {
+      counts.set(`${c.i},${c.j}`, new Map(this.atlasCell(atlas, level, radius, c)));
+      if (performance.now() - sliceStart < LOD_SLICE_MS) continue;
+      await new Promise((resolve) => setImmediate(resolve));
+      sliceStart = performance.now();
+    }
     return counts;
   }
 
@@ -201,10 +222,10 @@ export class PgGameQueries implements GameQueries {
    * Zoom no mundo planetário (spec 056 FR-003): a base é o atlas; cada linha gravada na célula troca a amostra do atlas
    * pelo que está gravado. Os contadores por gatilho (lod_counts) só servem ao mundo pré-gravado.
    */
-  private planetaryLodCounts(atlas: TileAtlas, level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
+  private async planetaryLodCounts(atlas: TileAtlas, level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> {
+    const sorted = [...cells].sort((a, b) => a.i - b.i || a.j - b.j);
+    const counts = await this.atlasCounts(atlas, level, radius, sorted);
     return readOnly(this.db, async (tx) => {
-      const sorted = [...cells].sort((a, b) => a.i - b.i || a.j - b.j);
-      const counts = new Map(sorted.map((c) => [`${c.i},${c.j}`, new Map(this.atlasCell(atlas, level, radius, c))]));
       const centers = sorted.map((c) => cellCenter(c, radius));
       const qs = centers.map((c) => c.q);
       const rs = centers.map((c) => c.r);
@@ -329,8 +350,20 @@ const toTileView = (r: TileRow): TileView => ({
   ...(r.sanctuary ? { sanctuary: true as const } : {}),
 });
 
-/** Células do atlas guardadas: ~19 do Continente por tela, com folga para várias regiões abertas. */
+/** Células do atlas guardadas: 217 por leitura do zoom, com folga para ~9 áreas abertas. */
 const ATLAS_CELL_CACHE = 2048;
+
+/** Quanto a contagem do zoom trabalha antes de devolver a vez aos outros jogadores. */
+const LOD_SLICE_MS = 5;
+
+function sumSamples(atlas: TileAtlas, center: Axial, radius: number, level: Level): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const coord of hexesInRadius(center, radius)) {
+    const t = atlas.sampleTile(coord, level);
+    if (t) countTile(counts, t.terrain, t.object ?? null, 1);
+  }
+  return counts;
+}
 
 function countTile(counts: Map<string, number>, terrain: string, object: string | null, d: number): void {
   counts.set(`T:${terrain}`, (counts.get(`T:${terrain}`) ?? 0) + d);

@@ -29,10 +29,14 @@ describe('menu do hexágono: cerco (spec 057 FR-005)', () => {
 
   it('território: reivindicar só a terra livre; abandonar só a sua ou a do clã; nada na terra de outros', () => {
     const here = { ...FORT, coord: { q: 0, r: 0 } };
-    const menu = (tile: Tile) => render(<TileMenu tile={tile} character={HERO} catalog={CATALOG} onGather={() => undefined} onMove={() => undefined} viewerClanId="k1" onClaim={() => undefined} onAbandon={() => undefined} />);
+    const onClaim = jest.fn();
+    const menu = (tile: Tile) => render(<TileMenu tile={tile} character={HERO} catalog={CATALOG} onGather={() => undefined} onMove={() => undefined} viewerClanId="k1" onClaim={onClaim} onAbandon={() => undefined} />);
     const { unmount } = menu({ ...here, owner: undefined });
     expect(screen.getByRole('button', { name: /Reivindicar terra/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Abandonar terra/ })).toBeNull();
+    // a Torre de Controle exige terra do clã (spec 060)
+    fireEvent.click(screen.getByRole('button', { name: /Reivindicar para o clã/ }));
+    expect(onClaim).toHaveBeenCalledWith(true);
     unmount();
     const second = menu({ ...here, owner: { characterId: null, clanId: 'k1', name: '[ORL]' } });
     expect(screen.queryByRole('button', { name: /Reivindicar terra/ })).toBeNull();

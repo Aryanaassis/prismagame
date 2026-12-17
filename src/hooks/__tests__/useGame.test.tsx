@@ -104,6 +104,24 @@ describe('useGame', () => {
     expect(result.current.phase).toBe('choosing');
   });
 
+  it('servidor fora do ar na abertura: tenta de novo sozinho até responder, sem prender a tela (DEC-138)', async () => {
+    jest.useFakeTimers();
+    try {
+      let up = false;
+      const api = fakeApi({ listCharacters: jest.fn(() => (up ? ok({ characters: [] }) : fail(500, 'HTTP_500'))) as GameApi['listCharacters'] });
+      const { result } = setup(api);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(result.current.phase).toBe('loading');
+      expect(result.current.error).toBe('O servidor não respondeu. Tente de novo em instantes.');
+      up = true;
+      await act(() => jest.advanceTimersByTimeAsync(3_000));
+      expect(result.current.phase).toBe('choosing');
+      expect(result.current.error).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('erro de login vira mensagem amigável e não avança', async () => {
     const api = fakeApi({ listCharacters: jest.fn(() => fail(401, 'UNAUTHENTICATED')), login: jest.fn(() => fail(401, 'INVALID_CREDENTIALS')) });
     const { result } = setup(api);

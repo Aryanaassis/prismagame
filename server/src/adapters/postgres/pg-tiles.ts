@@ -12,6 +12,8 @@ import type { SqlTx } from './sql';
 
 export interface TileAtlas {
   sampleTile(coord: Axial, level: Level): { terrain: string; object?: string | null; resources?: Readonly<Record<string, number>> } | null;
+  /** Contagem de um disco (`T:chão`, `O:objeto`) de uma vez; sem ela, o zoom soma `sampleTile`. */
+  countDisc?(center: Axial, radius: number, level: Level): Map<string, number>;
 }
 
 /**

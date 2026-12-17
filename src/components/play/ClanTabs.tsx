@@ -9,10 +9,13 @@ type Act = (action: ClanCommand, body?: object) => Promise<void>;
 type Browse = () => Promise<{ readonly clans: readonly ClanPublicData[]; readonly total: number } | null>;
 type Clan = NonNullable<ClanScreenData['clan']>;
 
-const KIND_LABEL: Readonly<Record<'DEPOSIT' | 'WITHDRAW' | 'UPKEEP', string>> = {
+const KIND_LABEL: Readonly<Record<Clan['treasuryLog'][number]['kind'], string>> = {
   DEPOSIT: 'Depósito',
   WITHDRAW: 'Saque',
   UPKEEP: 'Manutenção',
+  WAR: 'Guerra',
+  LAND_TAX: 'Imposto da terra',
+  LAND_CLAIM: 'Compra de terra',
 };
 
 const positiveInt = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;

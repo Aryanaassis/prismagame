@@ -16,6 +16,7 @@ const ITEMS = {
   'boar-hide': { weightGrams: 800 },
   'raw-meat': { weightGrams: 500 },
   'grimoire-frag-forest': { weightGrams: 50 },
+  'preservation-seal': { weightGrams: 120 },
 };
 const COMBAT = { attackSkillId: 'combat', defenseSkillId: 'defense' };
 const START = { playerId: 'player-of-c1', characterId: 'c1', creatureId: 'wild-boar' };
@@ -317,5 +318,53 @@ describe('Caçada com magia (DEC-115, opções B+D)', () => {
     await w.uow.run((s) => s.magic.unlockSpells('c1', ['thorn-bind'], w.clock.now()));
     expect(await startHunt(w.deps, { ...START, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });
     expect(w.uow.snapshot().characters.c1?.health.current).toBe(100);
+  });
+
+  /** Conhece Bastião Vivo (tomo: 22 de vida, −1 Constituição por 5 min) e carrega o fragmento e o Selo de Preservação. */
+  async function withTome(extra: Record<string, number> = {}) {
+    const w = hunt({ inventory: { 'stone-spear': 1, 'grimoire-frag-forest': 1, ...extra } }, [0.1], { ...BOAR, damage: 0 });
+    await w.uow.run((s) => s.magic.unlockSpells('c1', ['living-fortress'], w.clock.now()));
+    return w;
+  }
+  const profile = (w: Awaited<ReturnType<typeof withTome>>) => w.uow.run((s) => s.magic.getProfile('c1', w.clock.now()));
+
+  it('spec 060: a caçada paga o dreno de atributo e pode dar maestria, como o treino', async () => {
+    const w = await withTome();
+    expect(await startHunt(w.deps, { ...START, spellId: 'living-fortress' })).toMatchObject({ ok: true });
+    const after = await profile(w);
+    expect(after.drains).toMatchObject([{ stat: 'constitution', amount: 1, expiresAt: w.clock.now() + 300_000 }]);
+    // o dreno desta conjuração só pesa na próxima luta
+    expect(w.uow.snapshot().jobs['job-1']?.hunt?.hunter.frailty).toBeUndefined();
+    expect([0, 3]).toContain(after.spellSkills['living-fortress']);
+  });
+
+  it('spec 060: a contramedida é gasta e segura o dreno; sem ela no inventário, recusa sem cobrar nada', async () => {
+    const w = await withTome({ 'preservation-seal': 1 });
+    expect(await startHunt(w.deps, { ...START, spellId: 'living-fortress', mitigationItemId: 'preservation-seal' })).toMatchObject({ ok: true });
+    expect(held(w, 'preservation-seal')).toBe(0);
+    expect(held(w, 'grimoire-frag-forest')).toBe(0);
+    expect((await profile(w)).drains).toEqual([]);
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(100 - Math.round(22 * 0.75));
+
+    const poor = await withTome();
+    expect(await startHunt(poor.deps, { ...START, spellId: 'living-fortress', mitigationItemId: 'preservation-seal' })).toEqual({ ok: false, reason: 'MISSING_MITIGATION' });
+    expect(held(poor, 'grimoire-frag-forest')).toBe(1);
+  });
+
+  it('spec 060: os drenos ativos entram no retrato do caçador, e passam quando vencem', async () => {
+    const w = await withTome();
+    const now = w.clock.now();
+    await w.uow.run(async (s) => {
+      await s.magic.addStatDrain('c1', { id: 'd1', stat: 'dexterity', amount: 4, expiresAt: now + 1000 }, now);
+      await s.magic.addStatDrain('c1', { id: 'd2', stat: 'constitution', amount: 2, expiresAt: null }, now);
+      await s.magic.addStatDrain('c1', { id: 'd3', stat: 'intelligence', amount: 5, expiresAt: now + 1000 }, now);
+    });
+    expect(await startHunt(w.deps, { ...START, spellId: 'living-fortress' })).toMatchObject({ ok: true });
+    const hunter = w.uow.snapshot().jobs['job-1']?.hunt?.hunter;
+    expect(hunter?.rawDamage).toBeCloseTo(8 * 1.03);
+    expect(hunter?.frailty).toBe(2);
+    expect(hunter?.spell?.power).toBe(26);
+    expect((await w.uow.run((s) => s.magic.activeDrains('c1', now + 1000))).map((d) => d.id)).toEqual(expect.arrayContaining(['d2']));
+    expect((await w.uow.run((s) => s.magic.activeDrains('c1', now + 1000))).map((d) => d.id)).not.toContain('d1');
   });
 });

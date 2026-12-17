@@ -2,6 +2,8 @@
  * Casos de uso do Mercado entre Jogadores local por cidade (spec 033; Manifesto IV 3.2; DEC-84, DEC-89, DEC-96).
  * Presença obrigatória na cidade, custódia de itens na ordem e conservação exata de moedas no livro-razão.
  */
+import type { CityRecord } from '../domain/city';
+import type { CommodityDef } from '../domain/commodities';
 import { hexDistance } from '../domain/hex';
 import { type MarketOrder, computeFill, validateSellOrder } from '../domain/p2p-market';
 import type { Quality } from '../domain/quality';
@@ -15,6 +17,17 @@ export interface P2pMarketDeps {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly transports?: ReadonlyMap<string, TransportSpec>;
+  /** As commodities, para o imposto de importação (spec 062). */
+  readonly commodities?: readonly CommodityDef[];
+}
+
+/** Imposto de importação deste item nesta cidade: só a commodity que não nasce em nenhum bioma do raio. */
+async function importTaxOf(store: GameStore, city: CityRecord, itemId: string, commodities: readonly CommodityDef[] | undefined): Promise<number> {
+  const pct = city.importTaxPct ?? 0;
+  const def = pct > 0 ? commodities?.find((c) => c.id === itemId) : undefined;
+  if (!def) return 0;
+  const land = await store.readArea(city.center, city.radius, [0]);
+  return land.some((t) => def.originBiomes.includes(t.terrain)) ? 0 : pct;
 }
 
 async function lockPair(store: GameStore, aId: string, bId: string) {
@@ -87,7 +100,7 @@ export async function buyOrder(
     if (!city) return { ok: false, reason: 'CITY_NOT_FOUND' };
     if (buyer.level !== 0 || hexDistance(buyer.position, city.center) > city.radius) return { ok: false, reason: 'NOT_AT_LOCATION' };
 
-    const fill = computeFill({ remaining: order.remaining, quantity: input.quantity, unitPrice: order.unitPrice, marketTaxPct: city.marketTaxPct, buyerCoins: buyer.coins });
+    const fill = computeFill({ remaining: order.remaining, quantity: input.quantity, unitPrice: order.unitPrice, marketTaxPct: city.marketTaxPct, importTaxPct: await importTaxOf(store, city, order.itemId, deps.commodities), buyerCoins: buyer.coins });
     if (!fill.ok) return fill;
 
     const weights = await store.itemWeights([order.itemId]);

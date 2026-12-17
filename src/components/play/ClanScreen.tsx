@@ -230,7 +230,7 @@ function ClanView(props: ClanViewProps) {
         </TabsContent>
         {war ? (
           <TabsContent value="war" className="flex min-h-0 flex-1 flex-col">
-            <WarPanel {...war} />
+            <WarPanel {...war} myClanId={clan.id} />
           </TabsContent>
         ) : null}
       </Tabs>

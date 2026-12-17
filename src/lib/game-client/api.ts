@@ -3,7 +3,7 @@
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
 import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntCast, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -57,7 +57,7 @@ export interface GameApi {
   /** Andar até o destino (spec 009); sem nível, o do personagem. */
   move(id: string, target: Axial, level?: Level): Promise<ApiResult<{ jobId: string; completesAt: number; arrivesAt?: number }>>;
   /** Caçada (spec 006): o servidor valida bioma, vida, peso e ocupação. */
-  hunt(id: string, creatureId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  hunt(id: string, creatureId: string, cast?: HuntCast): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Explorar um portal vagante (spec 014 FR-006). */
   explore(id: string, portalId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Prospectar uma Rocha da caverna (spec 015 FR-003). */
@@ -135,7 +135,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     siegeRepair: (id, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/siege/repair`, body),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
     move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
-    hunt: (id, creatureId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId }),
+    hunt: (id, creatureId, cast) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId, ...cast }),
     prospect: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/prospect`, { target }),
     terraform: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/terraform`),
     trade: (id, request) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/trade`, request),

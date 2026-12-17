@@ -6,8 +6,7 @@
  */
 import type { ActionJob } from '../domain/action-job';
 import {
-  BASE_ATTRIBUTES,
-  COMBAT,
+  type Attributes,
   type Habitat,
   type HunterFighter,
   type HuntRejection,
@@ -16,6 +15,7 @@ import {
   bestArmor,
   bestWeapon,
   creatureFighter,
+  frailtyOf,
   healthAt,
   healthReadyAt,
   habitatOf,
@@ -29,10 +29,10 @@ import type { CombatContent, CreatureContent } from '../domain/game-content';
 import { worstLootWeight } from '../domain/combat';
 import { computeActionDuration } from '../domain/gather';
 import { findSkill } from '../domain/skills';
-import type { Quality } from '../domain/quality';
+import { seedFrom, seededRng } from '../domain/random';
 import { LOD_RADIUS, cellCenter, cellOf } from '../domain/lod';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
-import { effectiveSpellCost, spellById, spellFragmentId } from '../domain/magic';
+import { type CastRefusal, applyCast, attributesOf, planCast, spellPower } from './spellcraft';
 import { scheduleSafely } from './scheduling';
 import { capacityFor } from './carry';
 import type { TransportSpec } from '../domain/transport';
@@ -44,7 +44,6 @@ export interface StartHuntDeps {
   readonly scheduler: JobScheduler;
   /** Skills de ataque e defesa do conteúdo (spec 006 Q3). */
   readonly combat: CombatContent;
-  /** Magia: o efeito da magia conjurada entra na caçada (DEC-115, opção B). */
   /** Transportes (spec 027): somam capacidade (spec 055). */
   readonly transports?: ReadonlyMap<string, TransportSpec>;
 }
@@ -55,6 +54,8 @@ export interface StartHuntInput {
   readonly creatureId: string;
   /** Magia conjurada para esta caçada (opção B+D). O custo em vida e fragmentos é cobrado agora. */
   readonly spellId?: string;
+  /** Contramedida gasta para amenizar o preço da magia (spec 060). */
+  readonly mitigationItemId?: string;
 }
 
 export type StartHuntRejection =
@@ -62,10 +63,7 @@ export type StartHuntRejection =
   | 'FORBIDDEN'
   | 'CHARACTER_NOT_FOUND'
   | 'UNKNOWN_CREATURE'
-  | 'UNKNOWN_SPELL'
-  | 'SPELL_NOT_LEARNED'
-  | 'INSUFFICIENT_HEALTH'
-  | 'MISSING_FRAGMENT';
+  | CastRefusal;
 
 export type StartHuntResult = { ok: true; jobId: string; completesAt: number } | { ok: false; reason: StartHuntRejection };
 
@@ -88,6 +86,7 @@ async function sceneOf(
   deps: Pick<StartHuntDeps, 'combat'>,
   character: CharacterRecord,
   now: number,
+  attributes: Attributes,
   spell?: SpellEffect,
 ): Promise<HuntScene> {
   // a área de caça é a célula de Região onde está, no nível dele (spec 013 FR-001)
@@ -98,12 +97,14 @@ async function sceneOf(
   // e a resolução grava a vida que sai dela — sem isso, o custo seria devolvido no fim da caçada
   const health = healthAt(character.health, now) - (spell?.healthCost ?? 0);
   const skill = (id: string) => findSkill(character.skills, id)?.value ?? 0;
+  const frailty = frailtyOf(attributes);
   const hunter: HunterFighter = {
     attackSkill: skill(deps.combat.attackSkillId),
     defenseSkill: skill(deps.combat.defenseSkillId),
     health,
-    rawDamage: bestWeapon(gear.weapons, BASE_ATTRIBUTES),
+    rawDamage: bestWeapon(gear.weapons, attributes),
     armor: bestArmor(gear.armors),
+    ...(frailty > 0 ? { frailty } : {}),
     ...(spell ? { spell } : {}),
   };
   return { character, habitat: habitatOf(area.map((t) => t.terrain)), health, hunter };
@@ -126,38 +127,6 @@ async function validate(store: GameStore, scene: HuntScene, creature: CreatureCo
   });
 }
 
-/**
- * Prepara o efeito de magia da caçada (DEC-115, opção B+D).
- * Cobra vida (Lei do Preço Vital, amenizada pela maestria) e consome fragmentos de grimório.
- * Sem `spellId`, a caçada é comum.
- */
-async function prepareSpell(
-  store: GameStore,
-  character: CharacterRecord,
-  spellId: string | undefined,
-  now: number,
-): Promise<{ effect: SpellEffect; fragment: { itemId: string; quality: Quality } | null } | { reason: StartHuntRejection } | null> {
-  if (!spellId) return null;
-  const spell = spellById(spellId);
-  if (!spell) return { reason: 'UNKNOWN_SPELL' };
-  const profile = await store.magic.getProfile(character.id, now);
-  if (!profile.spells.includes(spellId)) return { reason: 'SPELL_NOT_LEARNED' };
-  const skillValue = profile.spellSkills[spellId] ?? 0;
-  const cost = effectiveSpellCost(spell, skillValue, null);
-  if (healthAt(character.health, now) - cost.healthCost < 1) return { reason: 'INSUFFICIENT_HEALTH' };
-  // Opção D: a conjuração consome um fragmento de grimório. Sem fragmento, não há magia.
-  // Consome o fragmento na qualidade que o caçador tem (qualquer uma serve), não só a Comum.
-  const fragmentId = spellFragmentId(spellId);
-  let fragment: { itemId: string; quality: Quality } | null = null;
-  if (fragmentId) {
-    const inv = await store.inventoryOf(character.id);
-    const stack = inv.find((s) => s.itemId === fragmentId && s.quantity >= COMBAT.spellFragmentsPerCast);
-    if (!stack) return { reason: 'MISSING_FRAGMENT' };
-    fragment = { itemId: fragmentId, quality: stack.quality };
-  }
-  return { effect: { spellId, power: spell.basePower * (1 + skillValue * 0.001), healthCost: cost.healthCost }, fragment };
-}
-
 async function createHuntJob(store: GameStore, deps: StartHuntDeps, input: StartHuntInput): Promise<StartHuntResult> {
   const character = await store.lockCharacter(input.characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
@@ -166,9 +135,13 @@ async function createHuntJob(store: GameStore, deps: StartHuntDeps, input: Start
   if (!creature) return { ok: false, reason: 'UNKNOWN_CREATURE' };
 
   const now = deps.clock.now();
-  const spell = await prepareSpell(store, character, input.spellId, now);
-  if (spell && 'reason' in spell) return { ok: false, reason: spell.reason };
-  const scene = await sceneOf(store, deps, character, now, spell?.effect);
+  const request = input.spellId ? { spellId: input.spellId, ...(input.mitigationItemId ? { mitigationItemId: input.mitigationItemId } : {}) } : null;
+  const plan = request ? await planCast(store, character, request, healthAt(character.health, now), now) : null;
+  if (plan && 'refused' in plan) return { ok: false, reason: plan.refused };
+  // o dreno desta conjuração só pesa na próxima luta: os atributos são os de antes dela
+  const attributes = await attributesOf(store, character.id, now);
+  const effect = plan ? { spellId: plan.spell.id, power: spellPower(plan.spell.basePower, plan.skillValue, attributes), healthCost: plan.cost.healthCost } : undefined;
+  const scene = await sceneOf(store, deps, character, now, attributes, effect);
   const validation = await validate(store, scene, creature, deps.transports);
   if (!validation.ok) return validation;
 
@@ -187,12 +160,7 @@ async function createHuntJob(store: GameStore, deps: StartHuntDeps, input: Start
   // fixa a vida de agora (já com o custo vital da magia, se houver): a regeneração para durante a caçada e volta a
   // contar a partir do fim
   await store.setHealth(character.id, scene.health, now);
-  if (spell?.fragment) {
-    await store.changeInventory(character.id, {
-      remove: [{ itemId: spell.fragment.itemId, quantity: COMBAT.spellFragmentsPerCast, quality: spell.fragment.quality }],
-      add: [],
-    });
-  }
+  if (plan) await applyCast(store, character.id, plan, { rng: seededRng(seedFrom(`${job.id}:magia`)), drainId: deps.ids.newId(), now });
   await store.setCharacterBusy(character.id, job.id);
   await store.appendEvent({ type: 'ACTION_STARTED', characterId: character.id, jobId: job.id, occurredAt: now, payload: { creatureId: creature.id, completesAt: job.completesAt } });
   return { ok: true, jobId: job.id, completesAt: job.completesAt };
@@ -223,7 +191,7 @@ export function huntOptions(deps: Pick<StartHuntDeps, 'uow' | 'clock' | 'combat'
     if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
     const now = deps.clock.now();
-    const scene = await sceneOf(store, deps, character, now);
+    const scene = await sceneOf(store, deps, character, now, await attributesOf(store, character.id, now));
     const here = (await store.listCreatures()).filter((c) => inHabitat(c.biomes, scene.habitat));
     const creatures: HuntOption[] = [];
     for (const creature of here) {

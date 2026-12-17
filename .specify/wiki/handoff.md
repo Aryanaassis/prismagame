@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-16, depois da spec 058 (relógio do mundo, DEC-127). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 062 (imposto de importação, DEC-143). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: portão de cobertura do servidor fechado (90,04% de ramos);
+  - 2026-12-17: zoom sem parar o servidor (DEC-137), recusas com texto (DEC-138), eleição e ranking (DEC-139), commodities (spec 059, DEC-140), magia e terra do clã (spec 060), mercado vivo (spec 061), importação (spec 062);
+  - `ee50b32`: portão de cobertura do servidor fechado (90,04% de ramos);
   - `6d7fbbc`: clã desfeito igual nos adaptadores (DEC-135);
   - `7f9a445`: terra do clã pela tesouraria (DEC-134) e teste do runtime;
   - `d35e36b`: pirâmide do mapa sem congelar o servidor (DEC-133);
@@ -139,6 +140,10 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [056 Mundo planetário no PostgreSQL](../specs/056-mundo-planetario-pg/spec.md) | ✅ concluída (DEC-125: atlas mais delta esparso nos dois adaptadores; `prismma_live` regenerado) |
 | [057 Cerco](../specs/057-cerco/spec.md) | ✅ concluída (DEC-126: paredes e portões com vida, golpe só em guerra ativa, reparo pelo dono; Q1 e Q2 com o PO) |
 | [058 Relógio do mundo](../specs/058-relogio-do-mundo/spec.md) | ✅ concluída (DEC-127: guerras, eleições e imposto da terra rodam sozinhos) |
+| [059 Commodities](../specs/059-fontes-das-commodities/spec.md) | ✅ concluída (DEC-140: fonte no bioma de origem, receitas e compra nos dois Relicários) |
+| [060 Magia e terra do clã](../specs/060-magia-e-terra-jogaveis/spec.md) | ✅ concluída (DEC-141: magia na caçada pela tela, drenos que valem, terra para o clã) |
+| [061 Mercado vivo](../specs/061-mercado-vivo/spec.md) | ✅ concluída (DEC-142: o preço da commodity reage ao volume) |
+| [062 Imposto de importação](../specs/062-imposto-de-importacao/spec.md) | ✅ concluída (DEC-143: taxa do Prefeito sobre commodity de fora) |
 
 ---
 
@@ -374,7 +379,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-137**.
+  - A próxima decisão é a **DEC-144**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
@@ -463,6 +468,7 @@ O push direto na `main` está autorizado pelo PO.
 ### 6.6 Pendências conhecidas do mundo (spec 025)
 
 Nenhuma é urgente:
+- **Calibração da capacidade (DEC-37/39/40):** 🟥 não implementada; a regra global não serve ao mundo planetário (diário de 2026-12-17). Espera o PO.
 - **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
 - **Lagos:** não existem como bioma próprio.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.

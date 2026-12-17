@@ -12,6 +12,7 @@ import {
   validatePolicyUpdate,
 } from '../domain/city';
 import { CHARACTER, TAX_SINK } from '../domain/trade';
+import type { CityBoard } from './city-ports';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
 
 export interface CityDeps {
@@ -142,6 +143,6 @@ export async function setCityPolicy(
   });
 }
 
-export async function listCities(deps: Pick<CityDeps, 'uow'>): Promise<CityRecord[]> {
-  return deps.uow.run((store) => store.cities.listCities());
+export async function listCities(deps: Pick<CityDeps, 'uow'>): Promise<CityBoard[]> {
+  return deps.uow.run((store) => store.cities.listCityBoards());
 }

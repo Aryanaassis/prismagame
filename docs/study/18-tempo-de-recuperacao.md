@@ -133,8 +133,8 @@ O tempo deve ser previsível, para o jogador planejar ("recupera em ~22 h") e pa
 |---------|--------------|---------|---|
 | Frutas e coleta básica | ≈ 8 h | o que se colheu numa sessão volta na mesma data de jogo; recurso de quem está começando | ✅ Arbusto colhido volta em 8 h (`BUSH_BARE.regrowth.afterMs` = 28.800.000). |
 | Madeira comum | ≈ 24 h | o ciclo diário: a floresta que você explorou hoje volta amanhã | ✅ Toco volta a árvore em 24 h (`STUMP` = 86.400.000). |
-| Madeiras nobres, fibras | 48–72 h | escassez visível e motivo para ir longe ou comprar | ❌ Não há nó coletável: as commodities só circulam pelos Relicários. |
-| Ervas raras | ≈ 7 dias | raridade real; valor de mercado alto | ❌ Idem. |
+| Madeiras nobres, fibras | 48–72 h | escassez visível e motivo para ir longe ou comprar | ✅ Madeira de lei, seda e resina em 72 h (spec 059). |
+| Ervas raras | ≈ 7 dias | raridade real; valor de mercado alto | ✅ Erva glacial e âmbar em 7 dias (spec 059). |
 | Pedra e minério | renovação geológica (meses) + prospecção decrescente | DEC-31; nas simulações, a pedra some em dias com 200 jogadores | ✅ Veio esgotado volta em 180 dias, com prospecção cada vez mais rara (spec 015, `DEC-74`). |
 
 São valores iniciais para o PO aprovar e para a telemetria corrigir (§4.5).

@@ -14,6 +14,7 @@ interface CityRow {
   mayor_id: string | null;
   land_tax_pct: number;
   market_tax_pct: number;
+  import_tax_pct: number;
   sanctuary: boolean;
   election_cycle: number;
   election_ends_at: string | number;
@@ -28,6 +29,7 @@ const toCity = (r: CityRow): CityRecord => ({
   mayorId: r.mayor_id,
   landTaxPct: r.land_tax_pct,
   marketTaxPct: r.market_tax_pct,
+  importTaxPct: r.import_tax_pct,
   sanctuary: r.sanctuary,
   electionCycle: r.election_cycle,
   electionEndsAt: Number(r.election_ends_at),
@@ -53,10 +55,10 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
   return {
     async insertCity(c) {
       const { rows } = await tx.query<{ id: string }>(
-        `INSERT INTO cities (id, name, center_q, center_r, radius, mayor_id, land_tax_pct, market_tax_pct, sanctuary, election_cycle, election_ends_at, founded_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        `INSERT INTO cities (id, name, center_q, center_r, radius, mayor_id, land_tax_pct, market_tax_pct, sanctuary, election_cycle, election_ends_at, founded_at, import_tax_pct)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (name) DO NOTHING RETURNING id`,
-        [c.id, c.name, c.center.q, c.center.r, c.radius, c.mayorId, c.landTaxPct, c.marketTaxPct, c.sanctuary, c.electionCycle, c.electionEndsAt, c.foundedAt],
+        [c.id, c.name, c.center.q, c.center.r, c.radius, c.mayorId, c.landTaxPct, c.marketTaxPct, c.sanctuary, c.electionCycle, c.electionEndsAt, c.foundedAt, c.importTaxPct ?? 0],
       );
       return rows.length > 0 ? 'OK' : 'NAME_TAKEN';
     },
@@ -71,6 +73,16 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
     async listCities() {
       const { rows } = await tx.query<CityRow>('SELECT * FROM cities ORDER BY founded_at ASC');
       return rows.map(toCity);
+    },
+    async listCityBoards() {
+      const { rows } = await tx.query<CityRow & { mayor_name: string | null; candidates: [string, string][] }>(
+        `SELECT c.*, m.char_name AS mayor_name,
+                (SELECT COALESCE(json_agg(json_build_array(ch.id, ch.char_name) ORDER BY ch.char_name COLLATE "C"), '[]')
+                   FROM city_candidates cc JOIN characters ch ON ch.id = cc.character_id
+                  WHERE cc.city_id = c.id AND cc.election_cycle = c.election_cycle) AS candidates
+           FROM cities c LEFT JOIN characters m ON m.id = c.mayor_id ORDER BY c.founded_at ASC`,
+      );
+      return rows.map((r) => ({ ...toCity(r), mayorName: r.mayor_name, candidates: r.candidates.map(([characterId, name]) => ({ characterId, name })) }));
     },
     async hasPropertyInCity(who, center, radius) {
       const distCond = '(abs(h.q_coord - $2::int) + abs(h.r_coord - $3::int) + abs(h.q_coord + h.r_coord - $2::int - $3::int)) <= 2 * $4::int';
@@ -121,8 +133,8 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
     },
     async setPolicy(cityId, policy, center, radius) {
       const { rows } = await tx.query(
-        'UPDATE cities SET land_tax_pct = $2, market_tax_pct = $3, sanctuary = $4 WHERE id = $1 RETURNING id',
-        [cityId, policy.landTaxPct, policy.marketTaxPct, policy.sanctuary],
+        'UPDATE cities SET land_tax_pct = $2, market_tax_pct = $3, sanctuary = $4, import_tax_pct = COALESCE($5::int, import_tax_pct) WHERE id = $1 RETURNING id',
+        [cityId, policy.landTaxPct, policy.marketTaxPct, policy.sanctuary, policy.importTaxPct ?? null],
       );
       if (rows.length === 0) throw new Error(`cidade inexistente: ${cityId}`);
       if (policy.sanctuary && atlas) await materializeRadius(tx, atlas, center, radius);

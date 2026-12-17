@@ -1,9 +1,10 @@
 /**
  * Caso de uso: negociar com um mercador (spec 020 FR-003). O início confere tudo e marca o job; a conclusão confere
  * de novo com trava (inventário, saldo, estoque do período) e faz tudo numa transação: itens, lançamentos, estoque e
- * evento. O conteúdo só muda num deploy, então os preços de agora são os do início.
+ * evento. O preço fixo só muda num deploy; o da commodity anda com o volume (spec 061), e vale o da conclusão.
  */
 import type { ActionJob } from '../domain/action-job';
+import { lotPrice, packVolume, quoter, volumeAt, volumeCounter } from '../domain/commodities';
 import { pickInputs } from '../domain/craft';
 import { type EconomyRules, type TradeCheck, type TradeRejection, type TradeRequest, checkTrade, ledgerOf, packSold, soldNow, stockCounter } from '../domain/trade';
 import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
@@ -58,6 +59,14 @@ async function createTradeJob(store: GameStore, deps: StartTradeDeps, input: Tra
   return { ok: true, jobId: job.id, completesAt: job.completesAt };
 }
 
+/** Commodity: o preço do lote com o volume de agora, e o volume que ele deixa (spec 061). Nos outros itens, null. */
+async function marketLot(store: GameStore, rules: EconomyRules, request: TradeRequest, now: number) {
+  const quote = quoter(rules, request.merchantId, request.itemId);
+  if (!quote || !Number.isInteger(request.quantity) || request.quantity < 1) return null;
+  const volume = volumeAt(await store.lockWorldCounter(volumeCounter(request.merchantId, request.itemId)), now);
+  return lotPrice(quote, request.side, request.quantity, volume);
+}
+
 /** O estado da negociação lido do banco: inventário e, só na compra, o que já se vendeu no período (com trava). */
 async function checkWithStore(
   store: GameStore,
@@ -67,7 +76,8 @@ async function checkWithStore(
   now: number,
   transports?: ReadonlyMap<string, TransportSpec>,
 ): Promise<TradeCheck> {
-  const base = { position: character.position, level: character.level, coins: character.coins };
+  const lot = await marketLot(store, rules, request, now);
+  const base = { position: character.position, level: character.level, coins: character.coins, ...(lot ? { gross: lot.gross } : {}) };
   if (request.side === 'sell') {
     const inventory = await store.inventoryOf(character.id);
     // vender o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
@@ -111,6 +121,8 @@ export async function completeTrade(store: GameStore, input: TradeCompletion): P
   if (data.side === 'sell') await store.changeInventory(character.id, { remove: pickInputs(await store.inventoryOf(character.id), { [data.itemId]: data.quantity }) ?? [], add: [] });
   else await store.changeInventory(character.id, { remove: [], add: [stack] });
   await store.postLedger(character.id, ledgerOf(data), job.id, now);
+  const lot = await marketLot(store, rules, request, now);
+  if (lot) await store.setWorldCounter(volumeCounter(data.merchantId, data.itemId), packVolume(lot.volume, now));
   if (data.side === 'buy') {
     const counter = stockCounter(data.merchantId, data.itemId);
     const sold = soldNow(await store.lockWorldCounter(counter), now, rules.restockMs);

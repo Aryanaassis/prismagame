@@ -25,6 +25,27 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   DUNGEON_WALL: 'Parede da masmorra',
   DUNGEON_EXIT: 'Saída da masmorra',
   DUNGEON_CHEST: 'Baú',
+  // spec 059: as fontes das commodities e o que sobra delas
+  IRON_OUTCROP: 'Afloramento de ferro',
+  IRON_SPENT: 'Afloramento esgotado',
+  HARDWOOD_TREE: 'Árvore de lei',
+  HARDWOOD_STUMP: 'Toco de lei',
+  OBSIDIAN_OUTCROP: 'Veio de obsidiana',
+  OBSIDIAN_SPENT: 'Veio de obsidiana esgotado',
+  FLINT_NODULE: 'Nódulo de sílex',
+  FLINT_SPENT: 'Cascalho de sílex',
+  SILK_COCOON: 'Casulos de seda',
+  SILK_COCOON_BARE: 'Casulos vazios',
+  AMBER_DEPOSIT: 'Âmbar exposto',
+  AMBER_SPENT: 'Âmbar colhido',
+  FROST_HERB: 'Erva glacial',
+  FROST_HERB_BARE: 'Erva glacial colhida',
+  RESIN_SHRUB: 'Arbusto resinoso',
+  RESIN_SHRUB_BARE: 'Arbusto resinoso colhido',
+  SALT_CRUST: 'Crosta de sal',
+  SALT_SPENT: 'Crosta de sal raspada',
+  SPICE_BUSH: 'Especiaria silvestre',
+  SPICE_BUSH_BARE: 'Especiaria colhida',
 };
 
 /** Nome do objeto; um objeto desconhecido (conteúdo mais novo que o cliente) mostra o próprio id. */

@@ -3,7 +3,7 @@
  * Trava atacante e defensor em ordem determinística de ID (sem deadlock) dentro de uma única transação ACID.
  */
 import type { MapRelation } from '../domain/clan';
-import { BASE_ATTRIBUTES, type HunterFighter, bestArmor, bestWeapon, healthAt } from '../domain/combat';
+import { type HunterFighter, bestArmor, bestWeapon, frailtyOf, healthAt } from '../domain/combat';
 import type { CombatContent } from '../domain/game-content';
 import { type Axial, sameHex } from '../domain/hex';
 import { type PvpRejection, type PvpStrikeResult, resolvePvpStrike, validatePvpAttack } from '../domain/pvp';
@@ -11,6 +11,7 @@ import type { Rng } from '../domain/random';
 import { findSkill, totalSkillValue } from '../domain/skills';
 import { CHARACTER } from '../domain/trade';
 import { cancelJob } from './cancel-job';
+import { attributesOf } from './spellcraft';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
 
 export interface AttackCharacterDeps {
@@ -80,12 +81,14 @@ async function clanRelation(store: GameStore, attackerId: string, defenderId: st
 async function fighterOf(store: GameStore, combat: CombatContent, character: CharacterRecord, now: number): Promise<HunterFighter> {
   const gear = await store.gearOf(character.id);
   const skill = (id: string) => findSkill(character.skills, id)?.value ?? 0;
+  const attributes = await attributesOf(store, character.id, now);
   return {
     attackSkill: skill(combat.attackSkillId),
     defenseSkill: skill(combat.defenseSkillId),
     health: healthAt(character.health, now),
-    rawDamage: bestWeapon(gear.weapons, BASE_ATTRIBUTES),
+    rawDamage: bestWeapon(gear.weapons, attributes),
     armor: bestArmor(gear.armors),
+    frailty: frailtyOf(attributes),
   };
 }
 

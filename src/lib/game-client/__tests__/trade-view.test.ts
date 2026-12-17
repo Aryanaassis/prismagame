@@ -87,3 +87,14 @@ describe('mercado regional no cliente (spec 023 FR-004; DEC-131)', () => {
     for (let g = 1; g <= 2000; g++) expect(tradeFee(g, 0.05)).toBe(Math.max(1, Math.ceil((g * 5) / 100)));
   });
 });
+
+describe('cotação viva (spec 061)', () => {
+  const catalog = { ...CATALOG, economy: { ...CATALOG.economy!, merchants: [{ ...CATALOG.economy!.merchants[0]!, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] }] } } as Catalog;
+  const quote = { name: '', category: 'TOOLS' as const, isLocal: true, distance: 0, importTax: 0 };
+  const quotes = { merchantId: 'orla', name: 'Orla', importTaxRate: 0, quotes: [{ ...quote, commodityId: 'boar-hide', sellPrice: 10, buyPrice: 13, held: 3, heldGross: 27 }, { ...quote, commodityId: 'stone-axe', sellPrice: 40, buyPrice: 80 }] };
+
+  it('a unidade sai pelo preço de agora, o lote pelo total do servidor, e a compra pelo preço de agora', () => {
+    const lines = merchantOption(AT, { ...HERO, inventory: { 'boar-hide': 3 }, coins: 500 } as CharacterState, catalog, quotes)!.lines;
+    expect(lines.map((l) => l.net)).toEqual(['+9', '+25', '−84']);
+  });
+});

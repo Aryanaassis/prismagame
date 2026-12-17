@@ -1,8 +1,12 @@
 /** Moeda e mercador (spec 020 FR-003, SC-001, SC-002): vender, comprar, recusas, reposição e conservação. */
+import { MemoryGameQueries } from '../../src/adapters/memory/memory-queries';
+import { viewMarketQuotes } from '../../src/application/markets';
 import { resolveJob } from '../../src/application/resolve-job';
 import { startTrade } from '../../src/application/trade';
+import { packVolume, regionalEconomy, volumeAt, volumeCounter } from '../../src/domain/commodities';
 import { seededRng } from '../../src/domain/random';
 import { type EconomyRules, type TradeSide, packSold } from '../../src/domain/trade';
+import { ALPHA } from '../support/alpha';
 import { buildWorld, characterSeed } from '../support/world';
 
 const HOUR = 3_600_000;
@@ -161,5 +165,62 @@ describe('negociar com o mercador (spec 020)', () => {
     const state = w.uow.snapshot();
     expect(state.ledger.reduce((s, e) => s + e.delta, 0)).toBe(state.characters.c1?.coins);
     expect(state.ledger.filter((e) => e.reason === 'FEE').length).toBeGreaterThan(500);
+  });
+});
+
+describe('mercado que reage ao volume (spec 061; DEC-142)', () => {
+  const RULES: EconomyRules = regionalEconomy({
+    feeRate: 0.05, tradeMs: 2_000, restockMs: HOUR,
+    merchants: [{ id: 'mercador', name: 'Mercador', at: { q: 1, r: 0 }, localBiomes: ['FOREST'], buys: [{ itemId: 'hardwood', price: 14 }], sells: [{ itemId: 'hardwood', price: 20, stock: 50 }] }],
+    commodities: [{ id: 'hardwood', name: 'Madeira de Lei', category: 'TOOLS', originBiomes: ['FOREST'], basePrice: 100, rarity: 0.5 }],
+  });
+  function market(woods: number, money = 0) {
+    const w = buildWorld({ characters: [characterSeed('c1', { inventory: { hardwood: woods }, skills: [], coins: money, inventoryWeightMax: 1_000_000 })], tiles: [{ coord: { q: 0, r: 0 }, level: 0, terrain: 'PLAINS', object: null, resources: {} }], items: { hardwood: { weightGrams: 1_200 } } });
+    return { ...w, deps: { ...w.deps, economy: RULES } };
+  }
+  const lot = (side: TradeSide, quantity: number) => ({ ...INPUT, side, itemId: 'hardwood', quantity });
+  const quote = async (w: ReturnType<typeof market>) => {
+    const r = await viewMarketQuotes(new MemoryGameQueries(() => w.uow.snapshot()), RULES, INPUT, w.clock.now());
+    if (!r.ok) throw new Error(r.reason);
+    return r.market.quotes[0]!;
+  };
+  const FULL = RULES.merchants[0]!.buys[0]!.price;
+
+  it('vender em lote rende menos que o preço cheio vezes a quantidade, derruba o preço, e ele volta com as horas', async () => {
+    const w = market(21);
+    const before = await quote(w);
+    expect(before).toMatchObject({ sellPrice: FULL, held: 21 });
+    expect(await trade(w, lot('sell', 20))).toBe('RESOLVED');
+    const gross = (w.uow.snapshot().events.at(-1)?.payload as { trade: { gross: number } }).trade.gross;
+    expect(gross).toBeLessThan(20 * FULL);
+    expect(gross).toBeGreaterThan(20 * FULL * 0.7);
+    const after = await quote(w);
+    expect(after.sellPrice).toBeLessThan(FULL * 0.75);
+    expect(after.heldGross).toBe(after.sellPrice);
+    w.clock.advance(HOUR);
+    const later = await quote(w);
+    expect(later.sellPrice).toBeGreaterThan(after.sellPrice);
+    expect(later.sellPrice).toBeLessThan(FULL);
+    w.clock.advance(20 * HOUR);
+    expect((await quote(w)).sellPrice).toBe(FULL);
+  });
+
+  it('comprar encarece a próxima unidade, e comprar para revender ali mesmo dá prejuízo', async () => {
+    const w = market(0, 100_000);
+    const dear = (await quote(w)).buyPrice;
+    expect(await trade(w, lot('buy', 30))).toBe('RESOLVED');
+    expect((await quote(w)).buyPrice).toBeGreaterThan(dear);
+    expect(await trade(w, lot('sell', 30))).toBe('RESOLVED');
+    expect(await coins(w)).toBeLessThan(100_000);
+  });
+
+  it('o contador guarda o volume com limite, decai à metade por hora e cabe no nome de 40 letras', () => {
+    const now = 1_800_000_000_000;
+    expect(volumeAt(packVolume(12.3, now), now)).toBeCloseTo(12.3);
+    expect(volumeAt(packVolume(-40, now), now + HOUR)).toBeCloseTo(-20);
+    expect(volumeAt(packVolume(5_000, now), now)).toBe(100);
+    expect(volumeAt(0, now)).toBe(0);
+    expect(Number.isSafeInteger(packVolume(100, now))).toBe(true);
+    for (const m of ALPHA.economy!.merchants) for (const c of ALPHA.economy!.commodities!) expect(volumeCounter(m.id, c.id).length).toBeLessThanOrEqual(40);
   });
 });

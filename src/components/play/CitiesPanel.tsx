@@ -19,15 +19,17 @@ const inputClass = 'h-8 min-w-0 rounded-md border bg-background px-2 text-sm';
 function PolicyForm({ city, save }: { city: CityData; save(policy: CityPolicyInput): Promise<void> }) {
   const [land, setLand] = useState(city.landTaxPct);
   const [market, setMarket] = useState(city.marketTaxPct);
+  const [imported, setImported] = useState(city.importTaxPct ?? 0);
   const [sanctuary, setSanctuary] = useState(city.sanctuary);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save({ landTaxPct: land, marketTaxPct: market, sanctuary });
+    void save({ landTaxPct: land, marketTaxPct: market, importTaxPct: imported, sanctuary });
   };
   return (
     <form aria-label={`Política de ${city.name}`} onSubmit={submit} className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
       <label className="flex items-center gap-1">Terra %<input type="number" min={0} max={25} aria-label="Imposto de terra" value={land} onChange={(e) => setLand(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
       <label className="flex items-center gap-1">Mercado %<input type="number" min={0} max={25} aria-label="Taxa de mercado" value={market} onChange={(e) => setMarket(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
+      <label className="flex items-center gap-1">Importação %<input type="number" min={0} max={25} aria-label="Imposto de importação" value={imported} onChange={(e) => setImported(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
       <label className="flex items-center gap-1"><input type="checkbox" aria-label="Santuário" checked={sanctuary} onChange={(e) => setSanctuary(e.target.checked)} />Santuário</label>
       <Button type="submit" size="sm">Salvar política</Button>
     </form>
@@ -37,14 +39,25 @@ function PolicyForm({ city, save }: { city: CityData; save(policy: CityPolicyInp
 function CityRow({ city, me, act }: { city: CityData; me: string; act: Omit<CitiesPanelProps, 'me' | 'load' | 'found'> }) {
   const [candidate, setCandidate] = useState('');
   const isMayor = city.mayorId === me;
+  const candidates = city.candidates ?? [];
+  const running = candidates.some((c) => c.characterId === me);
+  const mayor = isMayor ? 'você é o Prefeito' : city.mayorName ? `Prefeito ${city.mayorName}` : 'sem Prefeito';
   return (
     <li className="rounded border p-2 text-sm">
       <p className="font-semibold">{city.name}</p>
-      <p className="text-xs text-muted-foreground">{`Centro ${city.center.q},${city.center.r} · terra ${city.landTaxPct}% · mercado ${city.marketTaxPct}%${city.sanctuary ? ' · Santuário' : ''}${isMayor ? ' · você é o Prefeito' : ''}`}</p>
+      <p className="text-xs text-muted-foreground">{`Centro ${city.center.q},${city.center.r} · terra ${city.landTaxPct}% · mercado ${city.marketTaxPct}% · importação ${city.importTaxPct ?? 0}%${city.sanctuary ? ' · Santuário' : ''} · ${mayor}`}</p>
+      <p className="text-xs text-muted-foreground">{`Eleição até ${new Date(city.electionEndsAt).toLocaleDateString('pt-BR')} · ${candidates.length === 0 ? 'nenhum candidato ainda' : `candidatos: ${candidates.map((c) => c.name).join(', ')}`}`}</p>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        <Button size="sm" variant="outline" onClick={() => void act.run(city.id)}>{`Candidatar-se (${formatCoins(gameCost('mayorFee'))})`}</Button>
-        <input aria-label={`Candidato em ${city.name}`} placeholder="ID do candidato" value={candidate} onChange={(e) => setCandidate(e.target.value)} className={`${inputClass} w-32`} />
-        <Button size="sm" variant="outline" disabled={candidate.trim() === ''} onClick={() => void act.vote(city.id, candidate.trim())}>Votar</Button>
+        <Button size="sm" variant="outline" disabled={running} onClick={() => void act.run(city.id)}>{running ? 'Você é candidato' : `Candidatar-se (${formatCoins(gameCost('mayorFee'))})`}</Button>
+        {candidates.length > 0 ? (
+          <>
+            <select aria-label={`Candidato em ${city.name}`} value={candidate} onChange={(e) => setCandidate(e.target.value)} className={`${inputClass} w-40`}>
+              <option value="">Escolher candidato…</option>
+              {candidates.map((c) => <option key={c.characterId} value={c.characterId}>{c.name}</option>)}
+            </select>
+            <Button size="sm" variant="outline" disabled={candidate === ''} onClick={() => void act.vote(city.id, candidate)}>Votar</Button>
+          </>
+        ) : null}
       </div>
       {isMayor ? <PolicyForm city={city} save={(p) => act.setPolicy(city.id, p)} /> : null}
     </li>

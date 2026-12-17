@@ -178,3 +178,29 @@ describe('mercado P2P: a trava segue a ordem dos ids', () => {
     expect(await buyOrder(w.mDeps, { playerId: 'p1', characterId: 'c1', cityId: city.city.id, orderId: order.order.id, quantity: 3 })).toMatchObject({ ok: true, remaining: 0 });
   });
 });
+
+describe('imposto de importação do Prefeito (spec 062; DEC-143)', () => {
+  const def = (originBiomes: string[]) => [{ id: 'wood', name: 'Madeira', category: 'TOOLS' as const, originBiomes, basePrice: 10, rarity: 1 }];
+  /** Vende 10 a 10 (bruto 100) numa cidade de Planície, com mercado a 10% e importação a 20%. */
+  async function sale(commodities: P2pMarketDeps['commodities']) {
+    const w = world();
+    await claimHex({ ...w.mDeps, biomes: BIOMES, spawn: SPAWN }, { playerId: 'p1', characterId: 'c1' });
+    const city = await foundCity(w.mDeps, { playerId: 'p1', characterId: 'c1', name: 'Porto Alfândega' });
+    if (!city.ok) throw new Error('cidade');
+    const cityId = city.city.id;
+    const policy = { landTaxPct: 0, marketTaxPct: 10, sanctuary: false };
+    const mayor = { playerId: 'p1', characterId: 'c1', cityId };
+    expect(await setCityPolicy(w.mDeps, { ...mayor, policy: { ...policy, importTaxPct: 26 } })).toEqual({ ok: false, reason: 'INVALID_TAX' });
+    expect(await setCityPolicy(w.mDeps, { ...mayor, policy: { ...policy, importTaxPct: 20 } })).toEqual({ ok: true });
+    const order = await postSellOrder(w.mDeps, { ...mayor, itemId: 'wood', quality: 'COMMON', quantity: 10, unitPrice: 10 });
+    if (!order.ok) throw new Error(order.reason);
+    return buyOrder({ ...w.mDeps, ...(commodities ? { commodities } : {}) }, { playerId: 'p2', characterId: 'c2', cityId, orderId: order.order.id, quantity: 10 });
+  }
+
+  it('commodity de fora paga mercado mais importação; a da terra e o item comum pagam só o mercado', async () => {
+    expect(await sale(def(['DESERT']))).toMatchObject({ ok: true, gross: 100, fee: 30, sellerNet: 70 });
+    expect(await sale(def(['PLAINS']))).toMatchObject({ ok: true, fee: 10, sellerNet: 90 });
+    expect(await sale([])).toMatchObject({ ok: true, fee: 10 });
+    expect(await sale(undefined)).toMatchObject({ ok: true, fee: 10 });
+  });
+});

@@ -42,6 +42,22 @@ export type Attributes = Readonly<Record<AttributeId, number>>;
 /** DEC-59 Q1: fixos em 10 nesta spec (valor padrão do esquema, migração 001). */
 export const BASE_ATTRIBUTES: Attributes = { strength: 10, dexterity: 10, intelligence: 10, constitution: 10 };
 
+/** Atributos de agora: a base menos os drenos ativos da magia, no mínimo 1 (spec 060; DEC-141). */
+export function drainedAttributes(drains: readonly { readonly stat: AttributeId; readonly amount: number }[]): Attributes {
+  if (drains.length === 0) return BASE_ATTRIBUTES;
+  const now = { ...BASE_ATTRIBUTES };
+  for (const d of drains) now[d.stat] = Math.max(1, now[d.stat] - d.amount);
+  return now;
+}
+
+/** Pontos de Constituição abaixo da base: cada um aumenta o golpe recebido em 1/`attributeDivisor` (DEC-141). */
+export const frailtyOf = (attributes: Attributes): number => Math.max(0, BASE_ATTRIBUTES.constitution - attributes.constitution);
+
+/** Dano de um golpe em quem está com a Constituição drenada. */
+export function damageTaken(raw: number, defender: Pick<HunterFighter, 'armor' | 'frailty'>): number {
+  return finalDamage(raw * (1 + (defender.frailty ?? 0) / COMBAT.attributeDivisor), defender.armor);
+}
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** `HitChance = 50% + (skill do atacante − skill do defensor) × 0,4%`, em [5%, 95%]; skills armazenadas (×10). */
@@ -104,6 +120,8 @@ export interface HunterFighter {
   readonly health: number;
   readonly rawDamage: number;
   readonly armor: number;
+  /** Constituição drenada (spec 060); ausente = nenhuma. */
+  readonly frailty?: number;
   /** Magia conjurada para esta caçada; ausente = caçada sem magia. */
   readonly spell?: SpellEffect;
 }
@@ -140,7 +158,7 @@ export interface HuntReport {
 export function simulateHunt(hunter: HunterFighter, creature: CreatureFighter, rng: Rng): HuntReport {
   const spellDealt = hunter.spell ? spellDamage(hunter.spell) : 0;
   const dealt = finalDamage(hunter.rawDamage + spellDealt, creature.armor);
-  const taken = finalDamage(creature.rawDamage, hunter.armor);
+  const taken = damageTaken(creature.rawDamage, hunter);
   const toHit = { hunter: hitChance(hunter.attackSkill, creature.skill), creature: hitChance(creature.skill, hunter.defenseSkill) };
   let hunterHealth = hunter.health;
   let creatureHealth = creature.health;

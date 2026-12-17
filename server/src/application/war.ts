@@ -3,7 +3,7 @@
  * (spec 031; Manifesto IV 4.3; DEC-94).
  */
 import { bitsOf, permsOf } from '../domain/clan';
-import { BASE_ATTRIBUTES, bestWeapon } from '../domain/combat';
+import { bestWeapon } from '../domain/combat';
 import type { Axial } from '../domain/hex';
 import {
   WAR,
@@ -17,6 +17,7 @@ import {
   validateWarDeclaration,
 } from '../domain/war';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
+import { attributesOf } from './spellcraft';
 
 export interface WarDeps {
   readonly uow: UnitOfWork;
@@ -156,7 +157,7 @@ export async function attackControlTower(deps: WarDeps, input: { playerId: strin
     if (!check.ok || !war) return check.ok ? { ok: false, reason: 'NO_ACTIVE_WAR' } : check;
 
     const gear = await store.gearOf(ch.id);
-    const strike = applyTowerStrike(tower.health, bestWeapon(gear.weapons, BASE_ATTRIBUTES));
+    const strike = applyTowerStrike(tower.health, bestWeapon(gear.weapons, await attributesOf(store, ch.id, now)));
     await store.setLastPvpAt(ch.id, now);
     if (strike.destroyed) {
       await store.deleteControlTower(tower.coord);

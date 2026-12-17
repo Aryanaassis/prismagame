@@ -9,19 +9,16 @@ import {
   GRIMOIRES,
   grimoireById,
   MITIGATIONS,
-  mitigationById,
-  resolveCast,
-  spellById,
+  spellFragmentId,
   SPELLS,
   SUPREME_SPELL_IDS,
   TOMES,
   tomeById,
-  validateCast,
 } from '../domain/magic';
 import type { Rng } from '../domain/random';
-import { SKILL_TOTAL_CAP, totalSkillValue } from '../domain/skills';
 import type { ActiveStatDrain } from './magic-ports';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
+import { applyCast, attributesOf, planCast, spellPower } from './spellcraft';
 
 export interface MagicDeps {
   readonly uow: UnitOfWork;
@@ -62,6 +59,9 @@ export interface MagicScreenView {
     readonly effectiveHealthCost: number;
     readonly statDrain: { readonly stat: string; readonly amount: number; readonly permanent: boolean; readonly durationMs: number | null } | null;
     readonly basePower: number;
+    /** O fragmento que cada conjuração consome (DEC-115) e quantos o personagem tem (spec 060). */
+    readonly fragmentItemId: string | null;
+    readonly fragmentsHave: number;
   }[];
   readonly mitigations: readonly { readonly itemId: string; readonly name: string; readonly quantity: number; readonly healthReduction: number; readonly blocksStatDrain: boolean }[];
   readonly drains: readonly ActiveStatDrain[];
@@ -87,11 +87,12 @@ function buildMagicView(
     const skillVal = profile.spellSkills[sp.id] ?? 0;
     const cost = effectiveSpellCost(sp, skillVal, null);
     const sd = sp.statDrain;
+    const fragment = spellFragmentId(sp.id);
     return {
       id: sp.id, name: sp.name, tier: sp.tier, description: sp.description,
       learned: sSet.has(sp.id), skillValue: skillVal, baseHealthCost: sp.healthCost, effectiveHealthCost: cost.healthCost,
       statDrain: sd ? { stat: sd.stat, amount: sd.amount, permanent: sd.durationMs === null, durationMs: sd.durationMs } : null,
-      basePower: sp.basePower,
+      basePower: sp.basePower, fragmentItemId: fragment, fragmentsHave: fragment ? itemCount(inv, fragment) : 0,
     };
   });
   return {
@@ -186,53 +187,21 @@ export interface CastResult {
   readonly skillGain: number;
 }
 
+/** Treino da magia fora da caçada: o mesmo preço da caçada (spec 060), sem o dano, que só existe na luta. */
 export async function castSpell(deps: MagicDeps, input: { playerId: string; characterId: string; spellId: string; mitigationItemId?: string }): Promise<MagicResult<CastResult>> {
-  const spell = spellById(input.spellId);
-  if (!spell) return { ok: false, reason: 'UNKNOWN_SPELL' };
-  const mitigation = input.mitigationItemId ? mitigationById(input.mitigationItemId) : null;
-  if (input.mitigationItemId && !mitigation) return { ok: false, reason: 'UNKNOWN_MITIGATION' };
   const now = deps.clock.now();
   return deps.uow.run(async (store) => {
     const ch = await store.lockCharacter(input.characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
     if (ch.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
-    const profile = await store.magic.getProfile(ch.id, now);
-    const inv = await store.inventoryOf(ch.id);
-    const skillVal = profile.spellSkills[spell.id] ?? 0;
-    const cost = effectiveSpellCost(spell, skillVal, mitigation);
-    const consumedMit = cost.consumedItemId ? pickInputs(inv, { [cost.consumedItemId]: 1 }) : null;
-    const hp = healthAt(ch.health, now);
-    const problem = validateCast({ learned: profile.spells.includes(spell.id), health: hp, cost, hasMitigation: Boolean(consumedMit) });
-    if (problem) return { ok: false, reason: problem };
-
-    const outcome = resolveCast(spell, skillVal, cost, deps.rng);
-    if (consumedMit) await store.changeInventory(ch.id, { remove: consumedMit, add: [] });
-    const nextHp = Math.max(1, hp - outcome.healthDrained);
-    await store.setHealth(ch.id, nextHp, now);
-    let drainRecord: ActiveStatDrain | null = null;
-    if (outcome.statDrain) {
-      drainRecord = {
-        id: deps.ids.newId(),
-        stat: outcome.statDrain.stat,
-        amount: outcome.statDrain.amount,
-        expiresAt: outcome.statDrain.durationMs === null ? null : now + outcome.statDrain.durationMs,
-      };
-      await store.magic.addStatDrain(ch.id, drainRecord, now);
-    }
-    const magicSum = Object.values(profile.spellSkills).reduce((a, v) => a + v, 0);
-    const headroom = Math.max(0, SKILL_TOTAL_CAP - (totalSkillValue(ch.skills) + magicSum));
-    const gained = Math.max(0, Math.min(outcome.skillGain, headroom, 1000 - skillVal));
-    if (gained > 0) await store.magic.setSpellSkill(ch.id, spell.id, skillVal + gained);
-    return {
-      ok: true,
-      data: {
-        spellId: spell.id,
-        power: outcome.power,
-        healthDrained: outcome.healthDrained,
-        healthRemaining: nextHp,
-        statDrain: drainRecord,
-        skillGain: gained,
-      },
-    };
+    const health = healthAt(ch.health, now);
+    const plan = await planCast(store, ch, input, health, now);
+    if ('refused' in plan) return { ok: false, reason: plan.refused };
+    const attributes = await attributesOf(store, ch.id, now);
+    const { outcome, drain, skillGain } = await applyCast(store, ch.id, plan, { rng: deps.rng, drainId: deps.ids.newId(), now });
+    const healthRemaining = Math.max(1, health - outcome.healthDrained);
+    await store.setHealth(ch.id, healthRemaining, now);
+    const power = Math.round(spellPower(plan.spell.basePower, plan.skillValue, attributes));
+    return { ok: true, data: { spellId: plan.spell.id, power, healthDrained: outcome.healthDrained, healthRemaining, statDrain: drain, skillGain } };
   });
 }

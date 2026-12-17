@@ -28,6 +28,8 @@ export interface CityRecord {
   readonly mayorId: string | null;
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
+  /** Imposto sobre commodity de fora (spec 062); ausente, 0 (na política, não muda). */
+  readonly importTaxPct?: number;
   readonly sanctuary: boolean;
   readonly electionCycle: number;
   readonly electionEndsAt: number;
@@ -37,6 +39,8 @@ export interface CityRecord {
 export interface CityPolicy {
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
+  /** Imposto sobre commodity de fora (spec 062); ausente, 0 (na política, não muda). */
+  readonly importTaxPct?: number;
   readonly sanctuary: boolean;
 }
 
@@ -70,7 +74,7 @@ export function validateCityFounding(input: CityFoundInput): { ok: true; name: s
 
 export function validatePolicyUpdate(policy: CityPolicy): { ok: true } | { ok: false; reason: 'INVALID_TAX' } {
   const validTax = (n: number) => Number.isInteger(n) && n >= CITY.minTaxPct && n <= CITY.maxTaxPct;
-  if (!validTax(policy.landTaxPct) || !validTax(policy.marketTaxPct)) return { ok: false, reason: 'INVALID_TAX' };
+  if (!validTax(policy.landTaxPct) || !validTax(policy.marketTaxPct) || !validTax(policy.importTaxPct ?? 0)) return { ok: false, reason: 'INVALID_TAX' };
   return { ok: true };
 }
 

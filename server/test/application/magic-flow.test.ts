@@ -25,11 +25,11 @@ describe('magic flow (spec 046)', () => {
     if (!initial.ok) return;
     expect(initial.data.spells.every((s) => !s.learned)).toBe(true);
 
-    // 2. Concede 3 fragmentos de cada grimório + 1 Cálice de Âmbar + 1 Selo de Preservação
+    // 2. Concede 3 fragmentos de cada grimório, os das três conjurações (um cada, DEC-115) + 1 Cálice de Âmbar + 1 Selo de Preservação
     await uow.run((store) => store.changeInventory(cid, {
       remove: [],
       add: [
-        ...GRIMOIRES.map((g) => ({ itemId: g.fragmentItemId, quality: 'COMMON' as const, quantity: 3 })),
+        ...GRIMOIRES.map((g) => ({ itemId: g.fragmentItemId, quality: 'COMMON' as const, quantity: g.id === 'grimoire-depths' ? 5 : g.id === 'grimoire-forest' ? 4 : 3 })),
         { itemId: 'amber-chalice', quality: 'COMMON', quantity: 1 },
         { itemId: 'preservation-seal', quality: 'COMMON', quantity: 1 },
       ],
@@ -66,6 +66,9 @@ describe('magic flow (spec 046)', () => {
     expect(cast3.ok).toBe(true);
     if (!cast3.ok) return;
     expect(cast3.data.statDrain).toBeNull();
+
+    // sem fragmento, o treino também é recusado (spec 060)
+    expect(await castSpell(deps, { playerId: 'p1', characterId: cid, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });
 
     // 8. O que já foi desbloqueado não se desbloqueia de novo; outro jogador e personagem inexistente são recusados
     expect(await assembleGrimoire(deps, 'p1', cid, GRIMOIRES[0]!.id)).toEqual({ ok: false, reason: 'ALREADY_UNLOCKED' });

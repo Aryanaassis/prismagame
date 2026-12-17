@@ -420,8 +420,13 @@ export interface CityData {
   readonly center: Axial;
   readonly radius: number;
   readonly mayorId: string | null;
+  /** Nome do Prefeito e candidatos da eleição em curso; ausentes em servidor anterior. */
+  readonly mayorName?: string | null;
+  readonly candidates?: readonly { readonly characterId: string; readonly name: string }[];
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
+  /** Imposto sobre commodity de fora (spec 062); ausente em servidor anterior. */
+  readonly importTaxPct?: number;
   readonly sanctuary: boolean;
   readonly electionCycle: number;
   readonly electionEndsAt: number;
@@ -431,6 +436,8 @@ export interface CityData {
 export interface CityPolicyInput {
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
+  /** Imposto sobre commodity de fora (spec 062); ausente em servidor anterior. */
+  readonly importTaxPct?: number;
   readonly sanctuary: boolean;
 }
 
@@ -502,6 +509,12 @@ export interface ClanPublicData {
   readonly createdAt: number;
 }
 
+/** Página de um ranking: 20 por página, a partir de 0 (spec 022 I6). */
+export interface RankingPage<T> {
+  readonly entries: readonly T[];
+  readonly total: number;
+}
+
 export interface CharacterRankingData {
   readonly rank: number;
   readonly characterId: string;
@@ -529,6 +542,9 @@ export interface CommodityQuoteData {
   readonly sellPrice: number;
   readonly buyPrice: number;
   readonly importTax: number;
+  /** Quanto o personagem leva e quanto renderia vender tudo, antes da taxa (spec 061). */
+  readonly held?: number;
+  readonly heldGross?: number;
 }
 
 export interface MarketQuotesData {
@@ -557,7 +573,7 @@ export interface ClanScreenData {
     readonly circulars: readonly { readonly id: number; readonly authorId: string | null; readonly authorName: string; readonly body: string; readonly at: number }[];
     readonly treasury: number;
     readonly arrears: number;
-    readonly treasuryLog: readonly { readonly id: number; readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP'; readonly delta: number; readonly characterId: string | null; readonly characterName: string; readonly at: number }[];
+    readonly treasuryLog: readonly { readonly id: number; readonly kind: 'DEPOSIT' | 'WITHDRAW' | 'UPKEEP' | 'WAR' | 'LAND_TAX' | 'LAND_CLAIM'; readonly delta: number; readonly characterId: string | null; readonly characterName: string; readonly at: number }[];
     readonly relations: readonly { readonly clanId: string; readonly name: string; readonly tag: string; readonly kind: 'ALLY' | 'NAP' | 'HOSTILE'; readonly status: 'PENDING' | 'ACTIVE'; readonly proposedByMe: boolean; readonly updatedAt: number }[];
   } | null;
   readonly rankId: number | null;
@@ -619,62 +635,4 @@ export interface AuditRecord {
   readonly hash: string;
 }
 
-/** Estado da tela de Magias (spec 046; DEC-110). */
-export interface MagicStatDrainData {
-  readonly id: string;
-  readonly stat: string;
-  readonly amount: number;
-  readonly expiresAt: number | null;
-}
-
-export interface MagicScreenData {
-  readonly health: { readonly current: number; readonly max: number };
-  readonly grimoires: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly biomes: readonly string[];
-    readonly fragmentItemId: string;
-    readonly fragmentsHave: number;
-    readonly fragmentsRequired: number;
-    readonly unlocked: boolean;
-    readonly spellIds: readonly string[];
-  }[];
-  readonly tomes: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly requiredGrimoires: readonly string[];
-    readonly unlocked: boolean;
-    readonly canBind: boolean;
-    readonly spellIds: readonly string[];
-  }[];
-  readonly supreme: { readonly unlocked: boolean; readonly canAwaken: boolean; readonly spellIds: readonly string[] };
-  readonly spells: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly tier: string;
-    readonly description: string;
-    readonly learned: boolean;
-    readonly skillValue: number;
-    readonly baseHealthCost: number;
-    readonly effectiveHealthCost: number;
-    readonly statDrain: { readonly stat: string; readonly amount: number; readonly permanent: boolean; readonly durationMs: number | null } | null;
-    readonly basePower: number;
-  }[];
-  readonly mitigations: readonly {
-    readonly itemId: string;
-    readonly name: string;
-    readonly quantity: number;
-    readonly healthReduction: number;
-    readonly blocksStatDrain: boolean;
-  }[];
-  readonly drains: readonly MagicStatDrainData[];
-}
-
-export interface MagicCastResult {
-  readonly spellId: string;
-  readonly power: number;
-  readonly healthDrained: number;
-  readonly healthRemaining: number;
-  readonly statDrain: MagicStatDrainData | null;
-  readonly skillGain: number;
-}
+export * from './protocol-magic';

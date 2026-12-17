@@ -57,6 +57,8 @@ export function computeFill(input: {
   readonly quantity: number;
   readonly unitPrice: number;
   readonly marketTaxPct: number;
+  /** Só para a commodity que não nasce na cidade (spec 062). */
+  readonly importTaxPct?: number;
   readonly buyerCoins: number;
 }): FillComputation {
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > input.remaining) {
@@ -64,7 +66,7 @@ export function computeFill(input: {
   }
   const gross = input.quantity * input.unitPrice;
   if (input.buyerCoins < gross) return { ok: false, reason: 'NOT_ENOUGH_COINS' };
-  const fee = marketFee(gross, input.marketTaxPct);
+  const fee = Math.min(gross, marketFee(gross, input.marketTaxPct) + marketFee(gross, input.importTaxPct ?? 0));
   const sellerNet = gross - fee;
   const remainingAfter = input.remaining - input.quantity;
   return { ok: true, gross, fee, sellerNet, remainingAfter, filled: remainingAfter === 0 };

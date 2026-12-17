@@ -2,7 +2,8 @@
 /** Mercado entre Jogadores local por cidade (spec 036; spec 033): ordens abertas, comprar, cancelar e vender. */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import type { Catalog, CityData, MarketOrderData, Quality } from '@/lib/game-client/protocol';
+import { hexDistance } from '@/lib/game-client/hex-layout';
+import type { Axial, Catalog, CityData, MarketOrderData, Quality } from '@/lib/game-client/protocol';
 
 export interface SellOrderInput { itemId: string; quality: Quality; quantity: number; unitPrice: number }
 
@@ -16,16 +17,23 @@ export interface P2pMarketPanelProps {
   /** QoL (spec 039 FR-004): nomes amigáveis e itens do inventário para escolher sem digitar ID cru. */
   catalog?: Catalog | null;
   inventory?: Readonly<Record<string, number>>;
+  /** Onde o personagem está: o mercado é local, só se vê e negocia dentro da cidade (DEC-84). Sem ela, o servidor decide. */
+  at?: { readonly position: Axial; readonly level: number };
 }
 
+/** Dentro do raio da cidade, na superfície (a mesma regra do servidor). */
+export const insideCity = (city: CityData, at: { readonly position: Axial; readonly level: number }): boolean => at.level === 0 && hexDistance(at.position, city.center) <= city.radius;
+
 const inputClass = 'h-8 min-w-0 rounded-md border bg-background px-2 text-sm';
+
+const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = { COMMON: '', EXCELLENT: ' (excelente)', MASTERWORK: ' (obra-prima)' };
 
 const labelOf = (catalog: Catalog | null | undefined, id: string) => catalog?.items.find((i) => i.id === id)?.name ?? id;
 
 function OrderRow({ order, label, mine, onBuy, onCancel }: { order: MarketOrderData; label: string; mine: boolean; onBuy(): void; onCancel(): void }) {
   return (
     <li className="flex items-center gap-2 rounded border px-2 py-1 text-sm">
-      <span className="flex-1 truncate">{`${label} (${order.quality}) · ${order.remaining} × ${order.unitPrice}`}</span>
+      <span className="flex-1 truncate">{`${label}${QUALITY_SUFFIX[order.quality]} · ${order.remaining} × ${order.unitPrice}`}</span>
       {mine ? <Button size="sm" variant="ghost" onClick={onCancel}>Cancelar</Button> : <Button size="sm" onClick={onBuy}>Comprar</Button>}
     </li>
   );
@@ -69,17 +77,40 @@ function filterOrders(orders: readonly MarketOrderData[], filter: string, catalo
   return orders.filter((o) => labelOf(catalog, o.itemId).toLowerCase().includes(query) || o.itemId.toLowerCase().includes(query));
 }
 
-export function P2pMarketPanel(props: P2pMarketPanelProps) {
-  const { me, loadCities, loadOrders, catalog, inventory } = props;
+const isAway = (city: CityData | undefined, at: P2pMarketPanelProps['at']): boolean => Boolean(city && at && !insideCity(city, at));
+
+function startingCity(cities: readonly CityData[], at: P2pMarketPanelProps['at']): string {
+  const here = at ? cities.find((c) => insideCity(c, at)) : undefined;
+  return (here ?? cities[0])?.id ?? '';
+}
+
+/** A cidade do mercado (a de onde se está, se houver) e as ordens dela; de fora da cidade, nada se pede ao servidor. */
+function useMarket({ loadCities, loadOrders, at }: Pick<P2pMarketPanelProps, 'loadCities' | 'loadOrders' | 'at'>) {
   const [cities, setCities] = useState<readonly CityData[]>([]);
   const [cityId, setCityId] = useState('');
-  const [filter, setFilter] = useState('');
   const [orders, setOrders] = useState<readonly MarketOrderData[]>([]);
-  useEffect(() => { void loadCities().then((list) => { setCities(list ?? []); setCityId((cur) => cur || list?.[0]?.id || ''); }); }, [loadCities]);
-  const reload = useCallback(async () => setOrders(cityId ? ((await loadOrders(cityId)) ?? []) : []), [cityId, loadOrders]);
+  useEffect(() => {
+    void loadCities().then((list) => {
+      setCities(list ?? []);
+      setCityId((cur) => cur || startingCity(list ?? [], at));
+    });
+    // a cidade de onde se está só escolhe a inicial: andar não recarrega a lista
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadCities]);
+  const city = cities.find((c) => c.id === cityId);
+  const away = isAway(city, at);
+  const reload = useCallback(async () => {
+    const list = cityId && !away ? await loadOrders(cityId) : null;
+    setOrders(list ?? []);
+  }, [away, cityId, loadOrders]);
   useEffect(() => { void reload(); }, [reload]);
-  const after = (p: Promise<void>) => void p.then(reload);
-  const visible = filterOrders(orders, filter, catalog);
+  return { cities, city, cityId, setCityId, away, orders, reload };
+}
+
+export function P2pMarketPanel(props: P2pMarketPanelProps) {
+  const { catalog } = props;
+  const { cities, city, cityId, setCityId, away, orders, reload } = useMarket(props);
+  const [filter, setFilter] = useState('');
   return (
     <section aria-label="Mercado entre jogadores" className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex gap-1.5">
@@ -88,12 +119,23 @@ export function P2pMarketPanel(props: P2pMarketPanelProps) {
         </select>
         <input aria-label="Filtrar ordens" placeholder="Filtrar…" value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputClass} w-28`} />
       </div>
-      <ul aria-label="Ordens abertas" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-        {visible.length === 0 ? <li className="text-xs text-muted-foreground">Nenhuma ordem aberta.</li> : visible.map((o) => (
-          <OrderRow key={o.id} order={o} label={labelOf(catalog, o.itemId)} mine={o.sellerId === me} onBuy={() => after(props.buy(cityId, o.id, o.remaining))} onCancel={() => after(props.cancel(cityId, o.id))} />
-        ))}
-      </ul>
-      {cityId ? <SellForm onPost={(order) => props.post(cityId, order).then(reload)} catalog={catalog} inventory={inventory} /> : null}
+      {away && city ? (
+        <p className="text-xs text-muted-foreground">{`O mercado é local: vá até ${city.name} (centro ${city.center.q}, ${city.center.r}) para ver as ordens e negociar.`}</p>
+      ) : (
+        <OrderList {...props} cityId={cityId} orders={filterOrders(orders, filter, catalog)} after={(p) => void p.then(reload)} />
+      )}
+      {city && !away ? <p className="text-xs text-muted-foreground">{`Quem vende paga ${city.marketTaxPct}% à cidade${city.importTaxPct ? ` e mais ${city.importTaxPct}% se a commodity vier de outra região` : ''}.`}</p> : null}
+      {city && !away ? <SellForm onPost={(order) => props.post(cityId, order).then(reload)} catalog={catalog} inventory={props.inventory} /> : null}
     </section>
+  );
+}
+
+function OrderList({ me, cityId, orders, catalog, buy, cancel, after }: Pick<P2pMarketPanelProps, 'me' | 'catalog' | 'buy' | 'cancel'> & { cityId: string; orders: readonly MarketOrderData[]; after(p: Promise<void>): void }) {
+  return (
+    <ul aria-label="Ordens abertas" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      {orders.length === 0 ? <li className="text-xs text-muted-foreground">Nenhuma ordem aberta.</li> : orders.map((o) => (
+        <OrderRow key={o.id} order={o} label={labelOf(catalog, o.itemId)} mine={o.sellerId === me} onBuy={() => after(buy(cityId, o.id, o.remaining))} onCancel={() => after(cancel(cityId, o.id))} />
+      ))}
+    </ul>
   );
 }

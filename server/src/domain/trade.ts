@@ -119,6 +119,8 @@ export interface TradeState {
   /** Gramas livres na mochila e o peso de uma unidade do item (só na compra). */
   readonly freeGrams?: number;
   readonly unitGrams?: number;
+  /** Preço do lote com o volume de agora (commodity, spec 061); sem ele, preço fixo × quantidade. */
+  readonly gross?: number;
 }
 
 export type TradeCheck = { ok: true; data: TradeJobData } | { ok: false; reason: TradeRejection };
@@ -136,7 +138,7 @@ function checkSell(rules: EconomyRules, merchant: Merchant, request: TradeReques
   const offer = merchant.buys.find((b) => b.itemId === request.itemId);
   if (!offer) return { ok: false, reason: 'NOT_TRADED' };
   if (!pickInputs(state.inventory, { [request.itemId]: request.quantity })) return { ok: false, reason: 'MISSING_ITEMS' };
-  const gross = offer.price * request.quantity;
+  const gross = state.gross ?? offer.price * request.quantity;
   return { ok: true, data: { ...request, gross, fee: tradeFee(gross, rules.feeRate) } };
 }
 
@@ -144,7 +146,7 @@ function checkBuy(rules: EconomyRules, merchant: Merchant, request: TradeRequest
   const offer = merchant.sells.find((s) => s.itemId === request.itemId);
   if (!offer) return { ok: false, reason: 'NOT_TRADED' };
   if (state.sold + request.quantity > offer.stock) return { ok: false, reason: 'OUT_OF_STOCK' };
-  const gross = offer.price * request.quantity;
+  const gross = state.gross ?? offer.price * request.quantity;
   const fee = tradeFee(gross, rules.feeRate);
   if (state.coins < gross + fee) return { ok: false, reason: 'NOT_ENOUGH_COINS' };
   if ((state.unitGrams ?? 0) * request.quantity > (state.freeGrams ?? Infinity)) return { ok: false, reason: 'OVERWEIGHT' };

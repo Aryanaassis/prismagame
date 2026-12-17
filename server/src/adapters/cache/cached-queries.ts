@@ -34,6 +34,7 @@ export class CachedGameQueries implements GameQueries {
   getCharacter(characterId: string): Promise<CharacterView | null> { return this.inner.getCharacter(characterId); }
   tilesInRadius(center: Axial, radius: number, level?: Level): Promise<TileView[]> { return this.inner.tilesInRadius(center, radius, level); }
   lodCounts(level: Level, radius: number, cells: readonly Cell[]): Promise<LodCountRow[]> { return this.inner.lodCounts(level, radius, cells); }
+  worldCounters(names: readonly string[]): Promise<Readonly<Record<string, number>>> { return this.inner.worldCounters(names); }
   clanScreen(characterId: string): Promise<ClanScreen> { return this.inner.clanScreen(characterId); }
   publicClan(clanId: string): Promise<ClanPublic | null> { return this.inner.publicClan(clanId); }
   listClans(page: number): Promise<{ readonly clans: readonly ClanPublic[]; readonly total: number }> { return this.inner.listClans(page); }

@@ -93,7 +93,7 @@ const orderParams = {
 
 /** Rotas do Mercado entre Jogadores local por cidade (spec 033 FR-004). */
 function registerOrderRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
-  const mDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, ...(deps.transports ? { transports: deps.transports } : {}) });
+  const mDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, ...(deps.transports ? { transports: deps.transports } : {}), ...(deps.economy?.commodities ? { commodities: deps.economy.commodities } : {}) });
 
   app.get<{ Params: { characterId: string; cityId: string } }>(
     '/v1/characters/:characterId/cities/:cityId/orders',

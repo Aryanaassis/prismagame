@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { GameContent } from '../../src/domain/game-content';
+import { hexesInRadius } from '../../src/domain/hex';
 import { buildPlanetaryAtlas, effectiveWorldRadius, hexMetersOf } from '../../src/domain/planetary-world';
 
 const ALPHA = JSON.parse(readFileSync(join(__dirname, '..', '..', 'content', 'alpha.json'), 'utf8')) as GameContent;
@@ -43,5 +44,33 @@ describe('PlanetaryAtlas — Mundo em Escala Planetária da Terra (spec 048; DEC
     expect(cave).not.toBeNull();
     expect(cave!.level).toBe(-1);
     expect(cave!.terrain).toMatch(/^CAVE_/);
+  });
+
+  it('DEC-137: contar um disco dá o mesmo que amostrar hexágono a hexágono (nascimento, longe, borda do mundo e caverna)', () => {
+    const R = atlas.playableRadius;
+    const centers = [{ q: 0, r: 0 }, { q: 3500, r: -1200 }, { q: -2801, r: 5003 }, { q: R - 10, r: 0 }, { q: 0, r: -R }, { q: R + 500, r: 0 }];
+    for (const level of [0, -1] as const) {
+      for (const center of centers) {
+        for (const radius of [0, 5, 50]) {
+          const expected = new Map<string, number>();
+          const add = (k: string) => expected.set(k, (expected.get(k) ?? 0) + 1);
+          for (const coord of hexesInRadius(center, radius)) {
+            const t = atlas.sampleTile(coord, level);
+            if (!t) continue;
+            add(`T:${t.terrain}`);
+            if (t.object) add(`O:${t.object}`);
+          }
+          expect(atlas.countDisc(center, radius, level)).toEqual(expected);
+        }
+      }
+    }
+  });
+
+  it('DEC-137: conta igual também sem ampliação do mundo (escala 1)', () => {
+    const flat = buildPlanetaryAtlas({ ...miniContent, worldMacroScale: 1 });
+    const counts = flat.countDisc({ q: 4, r: -2 }, 5, 0);
+    const terrains = [...counts].filter(([k]) => k.startsWith('T:')).reduce((sum, [, n]) => sum + n, 0);
+    expect(terrains).toBe(91);
+    for (const coord of hexesInRadius({ q: 4, r: -2 }, 5)) expect(counts.has(`T:${flat.sampleBiome(coord.q, coord.r)}`)).toBe(true);
   });
 });

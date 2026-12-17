@@ -1,5 +1,5 @@
 /** Adaptador em memória das cidades, eleições e políticas do Prefeito (spec 032). */
-import type { CityStore } from '../../application/city-ports';
+import type { CityBoard, CityStore } from '../../application/city-ports';
 import type { CityRecord } from '../../domain/city';
 import { hexDistance, hexesInRadius } from '../../domain/hex';
 import { type MemoryState, tileKey } from './memory-state';
@@ -37,6 +37,18 @@ function applySanctuary(state: MemoryState, center: { readonly q: number; readon
   }
 }
 
+/** Nome do Prefeito e candidatos da eleição em curso, por nome; personagem apagado não aparece. */
+function cityBoard(state: MemoryState, city: CityRecord): CityBoard {
+  const nameOf = (id: string) => state.characters[id]?.name ?? null;
+  const prefix = `${city.id}:${city.electionCycle}:`;
+  const ids = Object.keys(state.cities.candidates).filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
+  const candidates = ids.flatMap((characterId) => {
+    const name = nameOf(characterId);
+    return name ? [{ characterId, name }] : [];
+  });
+  return { ...city, mayorName: city.mayorId ? nameOf(city.mayorId) : null, candidates: candidates.sort((a, b) => (a.name < b.name ? -1 : 1)) };
+}
+
 export function createMemoryCityStore(state: MemoryState, beforeCall: (op: string) => void): CityStore {
   const cs = () => state.cities;
   return {
@@ -58,6 +70,10 @@ export function createMemoryCityStore(state: MemoryState, beforeCall: (op: strin
     async listCities() {
       beforeCall('listCities');
       return Object.values(cs().cities).sort((a, b) => a.foundedAt - b.foundedAt);
+    },
+    async listCityBoards() {
+      beforeCall('listCityBoards');
+      return Object.values(cs().cities).sort((a, b) => a.foundedAt - b.foundedAt).map((c) => cityBoard(state, c));
     },
     async hasPropertyInCity(who, center, radius) {
       beforeCall('hasPropertyInCity');
