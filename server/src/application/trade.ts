@@ -7,11 +7,11 @@ import type { ActionJob } from '../domain/action-job';
 import { lotPrice, packVolume, quoter, volumeAt, volumeCounter } from '../domain/commodities';
 import { pickInputs } from '../domain/craft';
 import { type EconomyRules, type TradeCheck, type TradeRejection, type TradeRequest, checkTrade, ledgerOf, packSold, soldNow, stockCounter } from '../domain/trade';
-import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
+import type { TransportSpec } from '../domain/transport';
 import { type CancelReason, cancelJob } from './cancel-job';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
-import { removalOverweight } from './carry';
+import { carryCapacity, removalOverweight } from './carry';
 
 export interface StartTradeDeps {
   readonly uow: UnitOfWork;
@@ -90,9 +90,7 @@ async function checkWithStore(
   }
   const sold = soldNow(await store.lockWorldCounter(stockCounter(request.merchantId, request.itemId)), now, rules.restockMs);
   const unitGrams = (await store.itemWeights([request.itemId]))[request.itemId] ?? 0;
-  const capacity = transports && transports.size > 0
-    ? effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(await store.inventoryOf(character.id), transports))
-    : character.inventoryWeightMax;
+  const capacity = await carryCapacity(store, character, transports);
   return checkTrade(rules, request, { ...base, inventory: [], sold, unitGrams, freeGrams: capacity - character.inventoryWeightCurrent });
 }
 

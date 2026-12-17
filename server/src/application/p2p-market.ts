@@ -8,9 +8,9 @@ import { hexDistance } from '../domain/hex';
 import { type MarketOrder, computeFill, validateSellOrder } from '../domain/p2p-market';
 import type { Quality } from '../domain/quality';
 import { CHARACTER, TAX_SINK } from '../domain/trade';
-import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
+import type { TransportSpec } from '../domain/transport';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
-import { removalOverweight } from './carry';
+import { carryCapacity, removalOverweight } from './carry';
 
 export interface P2pMarketDeps {
   readonly uow: UnitOfWork;
@@ -104,10 +104,7 @@ export async function buyOrder(
     if (!fill.ok) return fill;
 
     const weights = await store.itemWeights([order.itemId]);
-    const buyerInv = await store.inventoryOf(buyer.id);
-    const maxWeight = deps.transports
-      ? effectiveCarryCapacity(buyer.inventoryWeightMax, effectiveTransport(buyerInv, deps.transports))
-      : buyer.inventoryWeightMax;
+    const maxWeight = await carryCapacity(store, buyer, deps.transports);
     const addedWeight = (weights[order.itemId] ?? 0) * input.quantity;
     if (buyer.inventoryWeightCurrent + addedWeight > maxWeight) return { ok: false, reason: 'OVERWEIGHT' };
 

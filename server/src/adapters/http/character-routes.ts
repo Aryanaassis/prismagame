@@ -8,6 +8,9 @@ import type { EconomyRules, TradeRequest } from '../../domain/trade';
 import type { TransportSpec } from '../../domain/transport';
 import type { VesselKind } from '../../domain/vessel';
 import { VITALS } from '../../domain/vitals';
+import { COMBAT_QUALITY } from '../../domain/combat';
+import type { EquipSlot, GearRef } from '../../domain/equipment';
+import { equip } from '../../application/equip';
 import type { Chart } from '../../domain/course';
 import { registerVesselRoutes } from './vessel-routes';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -50,7 +53,7 @@ import { type FoodValue, NOURISHMENT } from '../../domain/nourishment';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { attackTowerBody, buildBody, eatBody, landBidBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { attackTowerBody, buildBody, eatBody, equipBody, landBidBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -124,7 +127,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const craftRules = { successChance: SUCCESS_CHANCE };
   const foods = deps.foods ?? new Map<string, FoodValue>();
   const nourishment = { speed: NOURISHMENT.speed, foods: Object.fromEntries(foods) };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], vessels: deps.vessels ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, vitals: { runFactor: VITALS.runFactor, runCost: VITALS.runCost }, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], vessels: deps.vessels ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, vitals: { runFactor: VITALS.runFactor, runCost: VITALS.runCost }, gearQuality: COMBAT_QUALITY, transports: [...(deps.transports?.values() ?? [])], ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
   const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;
@@ -368,7 +371,18 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerCityRoutes(app, deps);
   registerChestRoutes(app, deps);
   registerVesselRoutes(app, deps);
+  registerEquipRoute(app, deps);
   registerChatRoutes(app, deps);
+}
+
+/** Equipar, esvaziar o lugar ou voltar ao automático (spec 075 FR-003). */
+function registerEquipRoute(app: FastifyInstance, deps: CharacterRouteDeps): void {
+  app.post<{ Params: CharacterParams; Body: { slot: EquipSlot; item?: GearRef | null } }>('/v1/characters/:characterId/equipment', { schema: { params: characterParams, body: equipBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await equip({ uow: deps.game.uow, ...(deps.transports ? { transports: deps.transports } : {}) }, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+    return result.ok ? reply.send({ loadout: result.loadout }) : denied(reply, result.reason);
+  });
 }
 
 /** Guerra de clãs e Torres de Controle (spec 031 FR-004; Manifesto IV 4.3). */

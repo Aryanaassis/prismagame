@@ -10,7 +10,6 @@ import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedC
 import * as clans from './pg-clan-store';
 import type { LedgerEntry } from '../../domain/trade';
 import { type ActionJob, type JobStatus, canTransition } from '../../domain/action-job';
-import type { ArmorInstance, AttributeId, WeaponInstance } from '../../domain/combat';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
 import type { InventoryStack } from '../../domain/craft';
@@ -29,11 +28,12 @@ import { createPgP2pMarketStore } from './pg-p2p-market-store';
 import { createPgChestStore } from './pg-chest-store';
 import { createPgChatStore } from './pg-chat-store';
 import * as tiles from './pg-tiles';
+import type { Loadout } from '../../domain/equipment';
 import type { VitalSnapshot, Vitals } from '../../domain/vitals'; import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, setVitalsRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, setVitalsRow, gearRows, setLoadoutRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -470,20 +470,8 @@ export class PgGameStore implements GameStore {
     return rows.map(toCreature);
   }
 
-  async gearOf(characterId: string): Promise<{ weapons: WeaponInstance[]; armors: ArmorInstance[] }> {
-    // ordem por item e qualidade (a mesma da memória)
-    const { rows } = await this.tx.query<{ quality: Quality; damage: number | null; attribute: AttributeId | null; armor: number | null }>(
-      `SELECT ci.quality, (i.effects->>'weapon_damage')::float8 AS damage, i.effects->>'weapon_attribute' AS attribute, (i.effects->>'armor_value')::float8 AS armor
-         FROM character_inventory ci JOIN items i ON i.id = ci.item_id
-        WHERE ci.character_id = $1 AND ci.quantity > 0 AND (i.effects ? 'weapon_damage' OR i.effects ? 'armor_value')
-        ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)`,
-      [characterId],
-    );
-    return {
-      weapons: rows.flatMap((r) => (r.damage !== null && r.attribute !== null ? [{ damage: r.damage, attribute: r.attribute, quality: r.quality }] : [])),
-      armors: rows.flatMap((r) => (r.armor !== null ? [{ armor: r.armor, quality: r.quality }] : [])),
-    };
-  }
+  gearOf = (characterId: string) => gearRows(this.tx, characterId);
+  setLoadout = (id: string, loadout: Loadout) => setLoadoutRow(this.tx, id, loadout);
 
   async inventoryOf(characterId: string): Promise<InventoryStack[]> {
     const { rows } = await this.tx.query<{ item_key: string; quality: Quality; quantity: number }>(

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { VitalBars, type Screen } from './Cockpit';
 import { type VitalText, vitalTexts } from '@/lib/game-client/vitals-view';
 import { objectName } from '@/lib/game-client/objects';
+import { transportsInUse } from '@/lib/game-client/worn';
 import { vesselAboard } from '@/lib/game-client/vessel-view';
 import { formatHexDistance, hexDistance, SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
 import type { HealthText } from '@/lib/game-client/hunt-view';
@@ -68,7 +69,7 @@ function moveLabel(character: CharacterState): string | null {
 /** Peso e como se viaja: a pé, de montaria, de carroça ou no barco. */
 function Burden({ character }: { character: CharacterState }) {
   const boat = vesselAboard(character);
-  const ride = boat ? objectName(boat.kind) : transportSummary(character.inventory).label;
+  const ride = boat ? objectName(boat.kind) : transportSummary(transportsInUse(character)).label;
   return (
     <div className="flex items-center gap-1.5 text-xs text-amber-100/90" title={boat ? `A bordo: ${ride}` : ride ? `Transporte: ${ride}` : 'A pé'}>
       <Weight className="h-3.5 w-3.5 text-amber-400/80" aria-hidden="true" />

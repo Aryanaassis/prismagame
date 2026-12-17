@@ -1,32 +1,12 @@
 /**
- * Tela de Inventário (Manifesto Cap. III 2.2; spec 004 FR-014). Puro: inventário do servidor + catálogo → linhas que
- * a tela filtra e ordena. Item fora do catálogo nunca some: aparece com o id e tipo desconhecido.
+ * A ficha de um item (Manifesto Cap. III 2.2; spec 075 FR-004): o que o catálogo e a qualidade dizem dele, pronto para a
+ * tela. Item fora do catálogo nunca some: aparece com o id e tipo desconhecido.
  */
-import type { Catalog, InventoryStack } from './protocol';
-
-export type InventorySort = 'name' | 'weight' | 'type';
-export const INVENTORY_SORTS: readonly { id: InventorySort; label: string }[] = [
-  { id: 'name', label: 'Nome' },
-  { id: 'weight', label: 'Peso' },
-  { id: 'type', label: 'Tipo' },
-];
-
-export interface InventoryRow {
-  /** Chave da pilha: o id do item (Comum) ou `item#QUALIDADE`, como no servidor. */
-  readonly id: string;
-  readonly itemId: string;
-  /** Qualidade da pilha (spec 005 FR-014); Comum quando o servidor não manda pilhas. */
-  readonly quality: string;
-  readonly name: string;
-  /** Tipo do catálogo (TOOL, RESOURCE…) ou UNKNOWN para item fora dele. */
-  readonly type: string;
-  readonly quantity: number;
-  readonly unitGrams: number | null;
-  readonly totalGrams: number | null;
-  readonly toolTag: string | null;
-  /** Velocidade de coleta do item (spec 005 Q11); null quando o item não define (vale 1). */
-  readonly toolSpeed: number | null;
-}
+import { qualityLabel } from './craft-view';
+import { foodOf, foodText } from './nourishment';
+import type { Catalog, CatalogItem, InventoryStack } from './protocol';
+import { formatKg } from './view-model';
+import { toolLabel } from './worn';
 
 const TYPE_LABEL: Readonly<Record<string, string>> = {
   TOOL: 'Ferramenta',
@@ -38,42 +18,40 @@ const TYPE_LABEL: Readonly<Record<string, string>> = {
   UNKNOWN: 'Desconhecido',
 };
 
-export function itemTypeLabel(type: string): string {
-  return TYPE_LABEL[type] ?? type;
+const ATTRIBUTE_LABEL: Readonly<Record<string, string>> = { strength: 'força', dexterity: 'destreza', intelligence: 'inteligência', constitution: 'constituição' };
+
+export const itemTypeLabel = (type: string): string => TYPE_LABEL[type] ?? type;
+
+export const itemName = (itemId: string, catalog: Catalog | null): string => catalog?.items.find((i) => i.id === itemId)?.name ?? itemId;
+
+const decimal = (n: number, digits = 1) => n.toLocaleString('pt-BR', { maximumFractionDigits: digits });
+
+type Fact = readonly [label: string, value: string];
+
+/** O que o item faz em uso: dano, armadura, trabalho, carga ou alimento, já com a qualidade. */
+function workFacts(item: CatalogItem, quality: InventoryStack['quality'], catalog: Catalog): Fact[] {
+  const factor = catalog.gearQuality?.[quality] ?? 1;
+  const ride = catalog.transports?.find((t) => t.id === item.id);
+  const food = foodOf(item.id);
+  const facts: Fact[] = [];
+  if (item.weaponDamage != null) facts.push(['Dano', `${decimal(item.weaponDamage * factor)}${item.weaponAttribute ? ` (${ATTRIBUTE_LABEL[item.weaponAttribute] ?? item.weaponAttribute})` : ''}`]);
+  if (item.armorValue != null) facts.push(['Armadura', decimal(item.armorValue * factor)]);
+  if (item.toolTag) facts.push(['Serve como', toolLabel(item.toolTag)]);
+  if (item.toolSpeed != null) facts.push(['Velocidade da ferramenta', `×${decimal(item.toolSpeed, 2)}`]);
+  if (ride && ride.carryBonusGrams > 0) facts.push(['Carga', `+${formatKg(ride.carryBonusGrams)}`]);
+  if (ride && ride.speedFactor < 1) facts.push(['Passo', `${Math.round((1 / ride.speedFactor - 1) * 100)}% mais rápido`]);
+  if (food) facts.push(['Ao comer', foodText(food)]);
+  return facts;
 }
 
-function row({ itemId, quality, quantity }: InventoryStack, catalog: Catalog | null): InventoryRow {
-  const id = quality === 'COMMON' ? itemId : `${itemId}#${quality}`;
+/** As linhas da ficha, na ordem da tela. */
+export function itemFacts({ itemId, quality, quantity }: InventoryStack, catalog: Catalog | null): Fact[] {
   const item = catalog?.items.find((i) => i.id === itemId);
-  if (!item) return { id, itemId, quality, name: itemId, type: 'UNKNOWN', quantity, unitGrams: null, totalGrams: null, toolTag: null, toolSpeed: null };
-  return { id, itemId, quality, name: item.name, type: item.type, quantity, unitGrams: item.weightGrams, totalGrams: item.weightGrams * quantity, toolTag: item.toolTag, toolSpeed: item.toolSpeed ?? null };
-}
-
-/** Uma linha por pilha (item, qualidade); sem pilhas (servidor anterior à Forja), uma por item, tudo Comum. */
-export function inventoryRows(inventory: Readonly<Record<string, number>>, catalog: Catalog | null, stacks?: readonly InventoryStack[]): InventoryRow[] {
-  const source = stacks ?? Object.entries(inventory).map(([itemId, quantity]) => ({ itemId, quality: 'COMMON' as const, quantity }));
-  return source.filter((s) => s.quantity > 0).map((s) => row(s, catalog));
-}
-
-const byName = (a: InventoryRow, b: InventoryRow) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
-const byType = (a: string, b: string) => itemTypeLabel(a).localeCompare(itemTypeLabel(b), 'pt-BR');
-const COMPARE: Readonly<Record<InventorySort, (a: InventoryRow, b: InventoryRow) => number>> = {
-  name: byName,
-  // mais pesado primeiro; sem peso conhecido vai para o fim
-  weight: (a, b) => (b.totalGrams ?? -1) - (a.totalGrams ?? -1) || byName(a, b),
-  type: (a, b) => byType(a.type, b.type) || byName(a, b),
-};
-
-export function sortRows(rows: readonly InventoryRow[], by: InventorySort): InventoryRow[] {
-  return [...rows].sort(COMPARE[by]);
-}
-
-/** `ALL` mostra tudo. */
-export function filterRows(rows: readonly InventoryRow[], type: string): InventoryRow[] {
-  return type === 'ALL' ? [...rows] : rows.filter((r) => r.type === type);
-}
-
-/** Tipos presentes no inventário, em ordem de rótulo: viram os botões de filtro. */
-export function typesPresent(rows: readonly InventoryRow[]): string[] {
-  return [...new Set(rows.map((r) => r.type))].sort(byType);
+  const weight = !item ? '—' : quantity > 1 ? `${formatKg(item.weightGrams)} cada · ${formatKg(item.weightGrams * quantity)} no total` : formatKg(item.weightGrams);
+  return [
+    ['Tipo', itemTypeLabel(item?.type ?? 'UNKNOWN')],
+    ['Qualidade', qualityLabel(quality)],
+    ...(item && catalog ? workFacts(item, quality, catalog) : []),
+    ['Peso', weight],
+  ];
 }

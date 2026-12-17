@@ -11,6 +11,8 @@ import type { MenuPoint } from './FloatingMenu';
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { cameraForKey, centerOn, panBy, screenToWorld, zoomAt, zoomStep, ZOOM, type Camera, type ViewSize } from '@/lib/game-client/camera';
 import { buildPreview, subscribeBuildPreview } from '@/lib/game-client/build-preview';
+import { cursorCss } from '@/lib/game-client/cursors';
+import type { PointerAction } from '@/lib/game-client/pointer-action';
 import { drawHexMap, type CanvasMapState } from '@/lib/game-client/canvas-draw';
 import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { IDLE, pointerDown, pointerMove, pointerUp, type GestureState } from '@/lib/game-client/gesture';
@@ -37,7 +39,11 @@ export interface HexMapProps {
   position: Axial;
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
-  /** Clique direito ou duplo clique num hexágono para andar direto (spec 041 FR-004). */
+  /** O que o clique esquerdo do mouse faria no hexágono (spec 074): dá o cursor e o rótulo; sem ela, o clique abre o menu. */
+  actionAt?(tile: Tile): PointerAction | null;
+  /** Clique esquerdo num hexágono com ação. */
+  onAct?(action: PointerAction): void;
+  /** Clique esquerdo no mapa afastado: viajar até lá (spec 071). */
   onQuickMove?(coord: Axial): void;
   /** Clique no mapa afastado (spec 071): o hexágono sob o ponteiro e onde abrir o menu. */
   onSelectFar?(coord: Axial, at: MenuPoint): void;
@@ -251,12 +257,16 @@ function useCanvasPointer(deps: {
   syncScale: (k: number) => void;
   onSelect(tile: Tile, at?: MenuPoint): void;
   onSelectCell?: ((cell: LodCell) => void) | undefined;
+  actionAt?: HexMapProps['actionAt'];
+  onAct?: HexMapProps['onAct'];
+  labelRef: RefObject<HTMLDivElement | null>;
+  cursorRef: MutableRefObject<string>;
   onQuickMove?: ((coord: Axial) => void) | undefined;
   onSelectFar?: ((coord: Axial, at: MenuPoint) => void) | undefined;
   setHovered(tile: Tile | null): void;
   setRasterHover(hover: RasterHover | null): void;
 }) {
-  const { canvasRef, camRef, userPannedRef, byKey, showRaster, lodMap, schedule, syncScale, onSelect, onSelectCell, onQuickMove, onSelectFar, setHovered, setRasterHover } = deps;
+  const { canvasRef, camRef, userPannedRef, byKey, showRaster, lodMap, schedule, syncScale, onSelect, onSelectCell, actionAt, onAct, labelRef, cursorRef, onQuickMove, onSelectFar, setHovered, setRasterHover } = deps;
   const hoveredRef = useRef<Tile | null>(null);
   const gestureRef = useRef<GestureState>(IDLE);
   const minZoom = showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
@@ -290,9 +300,11 @@ function useCanvasPointer(deps: {
 
   const onPointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
     const p = localPoint(e);
+    // o rótulo segue o ponteiro sem passar pelo React
+    if (labelRef.current) labelRef.current.style.transform = `translate(${p.x + 18}px, ${p.y + 16}px)`;
     if (!gestureRef.current.pointers[e.pointerId]) {
       if (e.pointerType !== 'mouse') return;
-      if (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster') {
+      if (isFar()) {
         const coord = coordAt(p);
         if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); }
         setRasterHover({ coord, cell: findLodCell(lodMap, coord), scale: scaleForZoom(camRef.current.k, SIZE) });
@@ -305,7 +317,7 @@ function useCanvasPointer(deps: {
     }
     const { state, pan, zoom } = pointerMove(gestureRef.current, e.pointerId, p);
     gestureRef.current = state;
-    if (pan) { userPannedRef.current = true; camRef.current = panBy(camRef.current, pan.dx, pan.dy); }
+    if (pan) { e.currentTarget.style.cursor = 'grabbing'; userPannedRef.current = true; camRef.current = panBy(camRef.current, pan.dx, pan.dy); }
     if (zoom) { camRef.current = zoomAt(camRef.current, zoom.anchor, zoom.factor, minZoom); syncScale(camRef.current.k); }
     if (pan || zoom) schedule();
   };
@@ -313,32 +325,40 @@ function useCanvasPointer(deps: {
   const onPointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
     const { state, wasDrag } = pointerUp(gestureRef.current, e.pointerId);
     gestureRef.current = state;
+    e.currentTarget.style.cursor = cursorRef.current;
     if (wasDrag) return;
     const p = localPoint(e);
-    if (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster') {
-      const cell = findLodCell(lodMap, coordAt(p));
-      if (cell && onSelectCell) onSelectCell(cell);
-      onSelectFar?.(coordAt(p), { x: e.clientX, y: e.clientY });
-      return;
-    }
+    const at = { x: e.clientX, y: e.clientY };
+    const mouse = e.pointerType === 'mouse';
+    if (isFar()) return mouse && onQuickMove ? onQuickMove(coordAt(p)) : openFar(p, at);
     const hit = tileAt(p);
-    if (hit) onSelect(hit, { x: e.clientX, y: e.clientY });
+    if (!hit) return;
+    // mouse: o clique age; o resto das opções fica no clique direito. Toque e caneta abrem o menu
+    const action = mouse && onAct ? actionAt?.(hit) : undefined;
+    if (action) return onAct?.(action);
+    onSelect(hit, at);
   };
 
-  const quickWalk = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (!onQuickMove) return;
+  const isFar = () => showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster';
+  const openFar = (p: Point, at: MenuPoint) => {
+    const cell = findLodCell(lodMap, coordAt(p));
+    if (cell && onSelectCell) onSelectCell(cell);
+    onSelectFar?.(coordAt(p), at);
+  };
+
+  const openMenu = (e: MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    // afastado, o clique direito começa uma viagem longa (spec 071); perto, anda até o hexágono visto
-    const far = showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster';
-    const hit = far ? coordAt(localPoint(e)) : tileAt(localPoint(e))?.coord;
-    if (hit) onQuickMove({ q: hit.q, r: hit.r });
+    const at = { x: e.clientX, y: e.clientY };
+    if (isFar()) return openFar(localPoint(e), at);
+    const hit = tileAt(localPoint(e));
+    if (hit) onSelect(hit, at);
   };
 
   const onPointerLeave = () => {
     if (hoveredRef.current) { hoveredRef.current = null; setHovered(null); }
     setRasterHover(null);
   };
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onContextMenu: quickWalk, onDoubleClick: quickWalk };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onContextMenu: openMenu };
 }
 
 const HEX_DEFAULTS = {
@@ -376,7 +396,8 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
   const hoveredFauna = useMemo(() => (hovered ? p.fauna.filter((f) => same(f.coord, hovered.coord)) : NO_FAUNA), [hovered, p.fauna]);
   const minZoom = p.showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
   const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule, syncScale } = useCanvasEngine(p);
-  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, showRaster: p.showRaster, lodMap: p.lodMap, schedule, syncScale, onSelect: p.onSelect, onSelectCell: p.onSelectCell, onQuickMove: p.onQuickMove, onSelectFar: p.onSelectFar, setHovered, setRasterHover });
+  const pointer = usePointerHint(liveTile(hovered, byKey), rasterHover !== null, p);
+  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, showRaster: p.showRaster, lodMap: p.lodMap, schedule, syncScale, onSelect: p.onSelect, onSelectCell: p.onSelectCell, actionAt: p.actionAt, onAct: p.onAct, labelRef: pointer.labelRef, cursorRef: pointer.cursorRef, onQuickMove: p.onQuickMove, onSelectFar: p.onSelectFar, setHovered, setRasterHover });
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const next = cameraForKey(camRef.current, e.key, viewRef.current, home, minZoom);
@@ -393,7 +414,8 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
     <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>
       {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(p.position, hovered.coord)} chars={hoveredChars} fauna={hoveredFauna} /> : null}
       {!hovered && rasterHover ? <RasterHoverPill hover={rasterHover} distance={hexDistance(p.position, rasterHover.coord)} /> : null}
-      <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full cursor-grab active:cursor-grabbing" {...handlers} />
+      <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full" style={{ cursor: pointer.cursor }} {...handlers} />
+      <div ref={pointer.labelRef} aria-hidden="true" data-testid="pointer-action" className={`pointer-events-none absolute left-0 top-0 z-20 hidden max-w-[260px] rounded bg-black/75 px-1.5 py-0.5 text-[11px] text-amber-50 ${pointer.label ? 'lg:block' : ''}`}>{pointer.label}</div>
       <SemanticOverlay tiles={p.tiles} position={p.position} selected={p.selected} extras={extras} portals={p.portals} merchants={p.merchants} characters={p.characters} destination={p.destination} journey={p.journey} lodMap={p.lodMap} selectedCell={p.selectedCell} catalog={p.catalog} onSelect={p.onSelect} onSelectCell={p.onSelectCell} onHover={setHovered} />
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="secondary" aria-label="Aproximar" onClick={() => zoom(1)}><Plus aria-hidden="true" /></Button>
@@ -404,6 +426,26 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
     </div>
   );
 });
+
+/** O cursor e o rótulo do que o clique faria sob o ponteiro (spec 074 FR-001). */
+/** O hexágono sob o ponteiro como está agora: o guardado pode ser de uma leitura anterior. */
+const liveTile = (hovered: Tile | null, byKey: ReadonlyMap<string, Tile>): Tile | null => (hovered ? (byKey.get(key(hovered.coord)) ?? null) : null);
+
+/** Cursor e rótulo: a ação do hexágono; no mapa afastado, a viagem; sem nada, a mão de arrastar. */
+function hintFor(action: PointerAction | null, travels: boolean, afloat: boolean): { cursor: string; label: string } {
+  if (action) return { cursor: cursorCss(action.cursor), label: action.label };
+  if (travels) return { cursor: cursorCss(afloat ? 'sail' : 'walk'), label: `${afloat ? 'Navegar' : 'Viajar'} para cá` };
+  return { cursor: 'grab', label: '' };
+}
+
+function usePointerHint(tile: Tile | null, far: boolean, p: Pick<HexMapProps, 'actionAt' | 'onQuickMove' | 'vessel'>) {
+  const labelRef = useRef<HTMLDivElement>(null);
+  const cursorRef = useRef('grab');
+  const action = tile && p.actionAt ? p.actionAt(tile) : null;
+  const hint = hintFor(action, far && p.onQuickMove !== undefined, Boolean(p.vessel));
+  cursorRef.current = hint.cursor;
+  return { labelRef, cursorRef, ...hint };
+}
 
 /** Correr ou andar (spec 073 FR-005): vale para o próximo destino; também na tecla R. */
 function RunButton({ blocked }: { blocked: string | null }) {

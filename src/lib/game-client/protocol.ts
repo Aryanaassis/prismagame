@@ -62,6 +62,14 @@ export interface ActiveJob {
 
 export type Quality = 'COMMON' | 'EXCELLENT' | 'MASTERWORK';
 
+/** Os lugares do boneco (spec 075): arma, armadura, montaria e veículo. */
+export type EquipSlot = 'weapon' | 'armor' | 'mount' | 'vehicle';
+
+export interface GearRef {
+  readonly itemId: string;
+  readonly quality: Quality;
+}
+
 export interface InventoryStack {
   readonly itemId: string;
   readonly quality: Quality;
@@ -96,6 +104,8 @@ export interface CharacterState extends CharacterSummary {
   readonly coins?: number;
   /** Bem alimentado até esta hora (spec 069); 0 ou ausente, não está. */
   readonly fedUntil?: number;
+  /** O que se escolheu usar (spec 075): lugar ausente é automático; null, vazio de propósito. */
+  readonly loadout?: Partial<Readonly<Record<EquipSlot, GearRef | null>>>;
 }
 
 /** Mercador (spec 020): o que compra e o que vende, com o preço antes da taxa e o estoque por período. */
@@ -386,6 +396,9 @@ export interface Catalog {
   /** Cascos (spec 070): o passo na água e o porão. Opcional: servidores anteriores não mandam. */
   readonly vessels?: readonly { readonly id: string; readonly stepFactor: number; readonly holdGrams: number }[];
   readonly workbench?: { readonly object: string; readonly speed: number };
+  /** Montarias e veículos (spec 027) e quanto a qualidade multiplica arma e armadura (spec 075). Opcionais: servidores anteriores não mandam. */
+  readonly transports?: readonly { readonly id: string; readonly kind: 'MOUNT' | 'VEHICLE'; readonly speedFactor: number; readonly carryBonusGrams: number }[];
+  readonly gearQuality?: Readonly<Record<Quality, number>>;
   /** Portais vagantes (spec 014): duração da exploração e nomes dos tipos. Opcional: servidores anteriores não mandam. */
   readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };
   /** Prospecção (spec 015): o objeto que se examina, o tempo base, a ferramenta e a skill. Opcional: servidores anteriores não mandam. */

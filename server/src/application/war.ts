@@ -5,6 +5,7 @@
 import { atTownHall } from '../domain/city';
 import { bitsOf, permsOf } from '../domain/clan';
 import { bestWeapon } from '../domain/combat';
+import { wornGear } from '../domain/equipment';
 import type { Axial } from '../domain/hex';
 import type { Level } from '../domain/walk';
 import {
@@ -166,7 +167,7 @@ export async function attackControlTower(deps: WarDeps, input: { playerId: strin
     });
     if (!check.ok || !war) return check.ok ? { ok: false, reason: 'NO_ACTIVE_WAR' } : check;
 
-    const gear = await store.gearOf(ch.id);
+    const gear = wornGear(await store.gearOf(ch.id), ch.loadout);
     const strike = applyTowerStrike(tower.health, bestWeapon(gear.weapons, await attributesOf(store, ch.id, now)));
     await store.setLastPvpAt(ch.id, now);
     if (strike.destroyed) {

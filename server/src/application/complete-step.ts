@@ -99,5 +99,5 @@ async function continueTo(store: GameStore, { job, character, rules }: StepInput
   if (!rules) return null;
   const base: WalkRules = { climbTimeMs: 0, ...rules };
   const trip = { from: at, goal, course: job.walk?.course ?? [] };
-  return nextLeg(store, await pacedRules(store, base, character.id), trip, walkerOf(store, base, character.id, { from: at, to: goal }));
+  return nextLeg(store, await pacedRules(store, base, character), trip, walkerOf(store, base, character.id, { from: at, to: goal }));
 }

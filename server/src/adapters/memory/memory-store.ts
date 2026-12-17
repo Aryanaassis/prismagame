@@ -5,7 +5,7 @@ import * as clans from './memory-clans';
 import type { DungeonInstance } from '../../domain/dungeon';
 import { type ActionJob, canTransition, isClaimable } from '../../domain/action-job';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
-import type { ArmorInstance, WeaponInstance } from '../../domain/combat';
+import type { Loadout } from '../../domain/equipment';
 import type { InventoryStack } from '../../domain/craft';
 import type { CreatureContent } from '../../domain/game-content';
 import type { TileState } from '../../domain/gather';
@@ -30,7 +30,7 @@ import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
 import { type ToolInstance, stackKey } from '../../domain/quality';
-import { type MemoryState, type TileSeed, type OutboxRow, appendAuditRecord, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
+import { type MemoryState, type TileSeed, type OutboxRow, appendAuditRecord, gearOfState, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
 
 /** GameStore sobre uma cópia de trabalho do estado; a MemoryUnitOfWork decide commit ou rollback. */
 export class MemoryGameStore implements GameStore {
@@ -432,21 +432,8 @@ export class MemoryGameStore implements GameStore {
     return Object.values(this.state.creatures).sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  async gearOf(characterId: string): Promise<{ weapons: WeaponInstance[]; armors: ArmorInstance[] }> {
-    this.beforeCall('gearOf');
-    const stacks = inventoryStacks(this.state.inventories[characterId] ?? {});
-    const item = (id: string) => this.state.items[id];
-    return {
-      weapons: stacks.flatMap(({ itemId, quality }) => {
-        const i = item(itemId);
-        return i?.weaponDamage !== undefined && i.weaponAttribute !== undefined ? [{ damage: i.weaponDamage, attribute: i.weaponAttribute, quality }] : [];
-      }),
-      armors: stacks.flatMap(({ itemId, quality }) => {
-        const armor = item(itemId)?.armorValue;
-        return armor !== undefined ? [{ armor, quality }] : [];
-      }),
-    };
-  }
+  gearOf = async (characterId: string) => { this.beforeCall('gearOf'); return gearOfState(this.state, characterId); };
+  setLoadout = async (id: string, loadout: Loadout) => { this.beforeCall('setLoadout'); this.requireCharacter(id).loadout = loadout; };
 
   async inventoryOf(characterId: string): Promise<InventoryStack[]> {
     this.beforeCall('inventoryOf');

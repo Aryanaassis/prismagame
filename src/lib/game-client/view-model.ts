@@ -69,6 +69,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   TILE_TAKEN: 'Já há algo neste hexágono.',
   WRONG_SOIL: 'Esta cultura não nasce neste solo.',
   NOT_FOOD: 'Isto não se come.',
+  WRONG_SLOT: 'Isto não se usa aí.',
   JUST_ATE: 'Você acabou de comer. Espere um minuto.',
   NOT_HUNGRY: 'Você está satisfeito: comer agora seria desperdício.',
   NOTHING_TO_DISMANTLE: 'Não há nada deste tipo para desmontar aqui.',

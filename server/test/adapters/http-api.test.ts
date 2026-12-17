@@ -864,6 +864,24 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_FOOD' }]);
   });
 
+  it('Equipar (spec 075): exige sessão, valida o corpo, recusa pelas regras e a leitura traz o que se usa', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().gearQuality).toEqual({ COMMON: 1, EXCELLENT: 1.15, MASTERWORK: 1.3 });
+    const { bearer } = await signedIn(app, 'arma@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Armado' } })).json().characterId;
+    const url = `/v1/characters/${cid}/equipment`;
+    expect((await request(app, { method: 'POST', url, payload: { slot: 'weapon' } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url, headers: h, payload: { slot: 'boots' } })).statusCode).toBe(400);
+    const missing = await request(app, { method: 'POST', url, headers: h, payload: { slot: 'weapon', item: { itemId: 'stone-spear', quality: 'COMMON' } } });
+    expect([missing.statusCode, missing.json()]).toEqual([422, { error: 'MISSING_ITEMS' }]);
+    const wrong = await request(app, { method: 'POST', url, headers: h, payload: { slot: 'armor', item: { itemId: 'primitive-axe', quality: 'COMMON' } } });
+    expect([wrong.statusCode, wrong.json()]).toEqual([400, { error: 'WRONG_SLOT' }]);
+    const bare = await request(app, { method: 'POST', url, headers: h, payload: { slot: 'weapon', item: null } });
+    expect(bare.json()).toEqual({ loadout: { weapon: null } });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: h })).json().loadout).toEqual({ weapon: null });
+  });
+
   it('Cerco (spec 057 FR-003, FR-004): exige sessão, valida corpo e recusa pelas regras', async () => {
     const { app } = server();
     // o catálogo traz a vida das faces e o dano das ferramentas, para o cliente mostrar o que o servidor usa

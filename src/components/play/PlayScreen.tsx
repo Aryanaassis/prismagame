@@ -10,8 +10,9 @@ import { AccountPanel } from './AccountPanel';
 import type { GameSession } from '@/hooks/useGame';
 import type { Axial, CharacterState, FaunaEntityData, Portal, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { exploreOption, portalName } from '@/lib/game-client/portals';
-import { useMarketQuotes } from '@/hooks/useMarketQuotes';
-import { merchantAt, merchantMarks, merchantOption } from '@/lib/game-client/trade-view';
+import { useMapActions, type MapActions, type OpenWindow } from '@/hooks/useMapActions';
+import { WindowHost } from './WindowHost';
+import { merchantAt, merchantMarks } from '@/lib/game-client/trade-view';
 import { ClanScreen } from './ClanScreen';
 import { FloatingPanel, type MenuPoint } from './FloatingMenu';
 import { dungeonOption, isDungeonLevel } from '@/lib/game-client/dungeon-view';
@@ -20,7 +21,7 @@ import { CharacterPicker } from './CharacterPicker';
 import { TileMenu } from './SidePanels';
 import { hexDistance } from '@/lib/game-client/hex-layout';
 import { objectsNear } from '@/lib/game-client/craft-view';
-import { InventoryScreen } from './InventoryScreen';
+import { InventoryScreen, type InventoryTab } from './InventoryScreen';
 import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
 import { useJourney } from '@/hooks/useJourney';
@@ -72,7 +73,12 @@ interface SidePanesProps {
   onCloseMenu(): void;
   desktop: boolean;
   onCloseDrawer(): void;
+  actions: MapActions;
+  /** Pedido de abrir a aba Criar (clique na bancada, na forja ou na fogueira). */
+  openTab: OpenTab;
 }
+
+type OpenTab = { readonly tab: InventoryTab; readonly seq: number } | null;
 
 type Overview = ReturnType<typeof useOverview>;
 
@@ -85,16 +91,16 @@ type Overview = ReturnType<typeof useOverview>;
 function sideAsideClass(desktop: boolean, onMap: boolean, showCellDrawer: boolean): string {
   if (!desktop) return `flex min-h-0 flex-col overflow-y-auto pt-1.5 ${onMap ? '' : 'flex-1'}`;
   if (onMap && !showCellDrawer) return 'contents';
-  return 'fixed bottom-20 right-3 top-28 z-20 flex w-[380px] flex-col overflow-y-auto rounded-xl border border-amber-500/35 bg-[#1b1612]/95 p-3 shadow-2xl backdrop-blur-sm';
+  return 'fixed bottom-20 right-3 top-28 z-20 flex w-[404px] flex-col overflow-y-auto rounded-xl border border-amber-500/35 bg-[#1b1612]/95 p-3 shadow-2xl backdrop-blur-sm';
 }
 
-function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop'> & { onMap: boolean }) {
-  const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, onMap } = props;
+function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'current' | 'now' | 'overview' | 'menuAt' | 'onCloseMenu' | 'desktop' | 'actions'> & { onMap: boolean }) {
+  const { session, character, current, now, overview, menuAt, onCloseMenu, desktop, actions, onMap } = props;
   if (overview.scale !== 'local') return overview.cell || !desktop ? <CellPanel scale={overview.scale} cell={overview.cell} catalog={session.catalog} /> : null;
-  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} onDone={onCloseMenu} /> : null;
+  const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} actions={actions} onDone={onCloseMenu} /> : null;
   if (tileMenu && menuAt && onMap) {
     return (
-      <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-[340px] overflow-y-auto">
+      <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-max min-w-[260px] max-w-[354px] overflow-y-auto">
         {tileMenu}
       </FloatingPanel>
     );
@@ -104,7 +110,7 @@ function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'curr
 }
 
 function SidePanes(props: SidePanesProps) {
-  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer } = props;
+  const { screen, session, character, current, journal, now, overview, menuAt, onCloseMenu, desktop, onCloseDrawer, actions, openTab } = props;
   const onMap = screen === 'map';
   const showCellDrawer = overview.scale !== 'local' && overview.cell !== null;
   const mapPaneClass = desktop && onMap && !showCellDrawer ? 'contents' : paneClass(screen, 'map');
@@ -121,28 +127,25 @@ function SidePanes(props: SidePanesProps) {
         <div className={desktop ? 'fixed right-3 top-28 z-20 w-72' : ''}>
           <ActiveActions character={character} catalog={session.catalog} now={now} />
         </div>
-        <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} onMap={onMap} />
+        <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} actions={actions} onMap={onMap} />
       </div>
       <div data-testid="pane-inventory" className={paneClass(screen, 'inventory')}>
-        <InventoryScreen character={character} catalog={session.catalog} now={now} nearby={objectsNear(session.viewport?.tiles ?? [], character.position)} onCraft={(id) => void session.craft(id)} onEat={(id, quality) => void session.eat(id, quality)} />
+        <InventoryScreen character={character} catalog={session.catalog} now={now} nearby={objectsNear(session.viewport?.tiles ?? [], character.position)} openTab={openTab} onEquip={(slot, item) => void session.equip(slot, item)} onCraft={(id) => void session.craft(id)} onEat={(id, quality) => void session.eat(id, quality)} />
       </div>
       <OtherPanes screen={screen} session={session} character={character} journal={journal} />
     </aside>
   );
 }
 
-/** Baú ao alcance (spec 053): no próprio hexágono ou num vizinho; o servidor confere a chave. */
-const chestInReach = (tile: Tile, character: CharacterState) => (tile.object ?? '').startsWith('CHEST_') && hexDistance(tile.coord, character.position) <= 1;
-
 /** O menu do hexágono selecionado, com as ações ligadas à sessão; fecha o menu flutuante ao disparar uma ação. */
-function TileActions({ session, character, current, now, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; onDone(): void }) {
+function TileActions({ session, character, current, now, actions, onDone }: { session: GameSession; character: CharacterState; current: Tile; now: number; actions: MapActions; onDone(): void }) {
   const { catalog } = session;
-  const merchant = merchantAt(current.coord, catalog);
-  const near = merchant !== null && (character.level ?? 0) === 0 && hexDistance(merchant.at, character.position) <= 1;
-  const quotes = useMarketQuotes(session.loadQuotes, near ? merchant.id : null, character.coins);
   if (!catalog) return null;
   const targets = (session.viewport?.characters ?? []).filter((c) => c.position.q === current.coord.q && c.position.r === current.coord.r);
-  const run = (fn: () => Promise<void>) => { onDone(); void fn(); };
+  const run = (fn: () => Promise<void>) => { onDone(); actions.forget(); void fn(); };
+  const open = (window: OpenWindow) => { onDone(); actions.open(window); };
+  const near = hexDistance(current.coord, character.position) <= 1;
+  const merchant = near && (character.level ?? 0) === 0 ? merchantAt(current.coord, catalog) : null;
   return (
     <TileMenu
       tile={current}
@@ -161,8 +164,8 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onProspect={() => run(() => session.prospect(current.coord))}
       onTerraform={() => run(() => session.terraform())}
       dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
-      trade={merchantOption(current.coord, character, catalog, quotes)}
-      onTrade={(request) => run(() => session.trade(request))}
+      merchant={merchant?.name ?? null}
+      onTrade={() => open({ kind: 'trade', at: current.coord })}
       onDungeon={(option) => run(() => (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? '')))}
       pvpTargets={targets}
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
@@ -173,12 +176,9 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       viewerClanId={session.viewport?.viewerClanId ?? null}
       onSiege={(option) => run(() => session.siege(option))}
       onAttackTower={() => run(() => session.attackControlTower(current.coord))}
-      hold={(vesselId) => ({ load: () => session.loadHold(vesselId), deposit: (stack) => session.holdMove(vesselId, 'deposit', stack), withdraw: (stack) => session.holdMove(vesselId, 'withdraw', stack) })}
-      chest={chestInReach(current, character) ? {
-        load: () => session.loadChest(current.coord),
-        deposit: (stack) => session.chestDeposit(current.coord, stack),
-        withdraw: (stack) => session.chestWithdraw(current.coord, stack),
-      } : null}
+      onHold={(vesselId) => open({ kind: 'hold', vesselId })}
+      chest={near && (current.object ?? '').startsWith('CHEST_')}
+      onChest={() => open({ kind: 'chest', at: current.coord })}
     />
   );
 }
@@ -270,6 +270,7 @@ interface WorldProps {
   tiles: readonly Tile[];
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
+  actions: MapActions;
   onQuickMove(coord: Axial): void;
   /** Clique no mapa afastado: abre o menu da viagem longa (spec 071). */
   onSelectFar(coord: Axial, at: MenuPoint): void;
@@ -295,7 +296,7 @@ function walkProps(character: CharacterState) {
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, onQuickMove, onSelectFar, intro, overview, catalog, portals, characters, fauna } = props;
+  const { onMap, character, tiles, selected, onSelect, actions, onQuickMove, onSelectFar, intro, overview, catalog, portals, characters, fauna } = props;
   const [scaleReq, setScaleReq] = useState<{ scale: 'local' | 'region' | 'continent'; seq: number } | null>(null);
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
   const { level, destination, walkStep, walkPath, vessel } = walkProps(character);
@@ -315,7 +316,7 @@ function World(props: WorldProps) {
       ) : !surface && overview.scale !== 'local' ? (
         <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
       ) : (
-        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} runBlocked={runBlocked(character)} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
+        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} actionAt={actions.actionAt} onAct={actions.run} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} runBlocked={runBlocked(character)} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
       )}
     </section>
   );
@@ -420,6 +421,13 @@ function useFarPoint() {
   return { point, open, close };
 }
 
+/** Clicar numa bancada, forja ou fogueira abre o Inventário na aba Criar. */
+function useCraftTab(setScreen: (s: Screen) => void) {
+  const [openTab, setOpenTab] = useState<OpenTab>(null);
+  const showCraft = () => { setScreen('inventory'); setOpenTab((prev) => ({ tab: 'craft', seq: (prev?.seq ?? 0) + 1 })); };
+  return { openTab, showCraft };
+}
+
 const flipScreen = (s: Screen) => (prev: Screen) => (prev === s ? 'map' : s);
 
 function GameView({ session }: { session: GameSession }) {
@@ -438,7 +446,9 @@ function GameView({ session }: { session: GameSession }) {
   const closeAll = useCallback(() => { setHelpOpen(false); menu.close(); setScreen('map'); }, [menu]);
   useDesktopShortcuts(desktop, toggleScreen, closeAll, useCallback(() => setHelpOpen((v) => !v), []));
   const far = useFarPoint();
-  const quickMove = useCallback((to: Axial) => void session.move(to, char.level), [session, char.level]);
+  const { openTab, showCraft } = useCraftTab(setScreen);
+  const actions = useMapActions(session, showCraft);
+  const quickMove = (to: Axial) => { actions.forget(); void session.move(to, char.level); };
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const { current, location, health, progress } = gameDerived(character, viewport, selected, now);
   const css = layoutClasses(desktop);
@@ -446,8 +456,8 @@ function GameView({ session }: { session: GameSession }) {
     <div className={css.root}>
       <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
       <div className={css.body}>
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} onSelectFar={far.open} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
-        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} actions={actions} onQuickMove={quickMove} onSelectFar={far.open} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
+        <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} actions={actions} openTab={openTab} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />
       {far.point ? (
@@ -455,6 +465,7 @@ function GameView({ session }: { session: GameSession }) {
           <TravelMenu from={character.position} to={far.point.coord} afloat={vesselAboard(character) !== null} onTravel={(to) => { far.close(); void session.move(to, 0); }} />
         </FloatingPanel>
       ) : null}
+      {catalog ? <WindowHost session={session} character={character} catalog={catalog} actions={actions} /> : null}
       <FloatingEffects events={events} catalog={catalog} />
       <Notifications entries={journal} />
     </div>

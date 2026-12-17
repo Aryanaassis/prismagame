@@ -653,10 +653,10 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       it('gearOf: armas e armaduras do inventário, por qualidade; o resto fica de fora', async () => {
         const gear = await tx((s) => s.gearOf(C1));
         expect(gear.weapons).toEqual([
-          { damage: 8, attribute: 'dexterity', quality: 'COMMON' },
-          { damage: 8, attribute: 'dexterity', quality: 'MASTERWORK' },
+          { itemId: 'stone-spear', damage: 8, attribute: 'dexterity', quality: 'COMMON' },
+          { itemId: 'stone-spear', damage: 8, attribute: 'dexterity', quality: 'MASTERWORK' },
         ]);
-        expect(gear.armors).toEqual([{ armor: 60, quality: 'EXCELLENT' }]);
+        expect(gear.armors).toEqual([{ itemId: 'leather-jerkin', armor: 60, quality: 'EXCELLENT' }]);
       });
 
       it('job HUNT guarda o retrato da caçada e o devolve na reivindicação', async () => {
@@ -1031,6 +1031,14 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.moveCharacter(C1, { q: 0, r: 0 }, 0));
       expect(await read()).toEqual({ stamina: vital(39, 6), mana: vital(7, 5) });
       await expect(tx((s) => s.setVitals(uuid(999), { mana: vital(1, 1) }))).rejects.toThrow();
+    });
+
+    it('o que se usa fica no personagem e vem na leitura (spec 075)', async () => {
+      expect((await tx((s) => s.lockCharacter(C1)))?.loadout ?? {}).toEqual({});
+      const chosen = { weapon: { itemId: 'stone-spear', quality: 'MASTERWORK' as const }, mount: null };
+      await tx((s) => s.setLoadout(C1, chosen));
+      expect((await tx((s) => s.lockCharacter(C1)))?.loadout).toEqual(chosen);
+      await expect(tx((s) => s.setLoadout(uuid(999), {}))).rejects.toThrow();
     });
 
     it('a refeição fica no personagem (spec 069)', async () => {

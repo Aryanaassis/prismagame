@@ -118,7 +118,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={s} />);
     expect(screen.getByText('Ana')).toBeInTheDocument();
     expect(screen.getByText('online')).toBeInTheDocument();
-    expect(screen.getByText('Machado Primitivo')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Machado Primitivo ×1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /×2$/ })).toBeInTheDocument();
     expect(screen.getByText(/4,0 kg/)).toBeInTheDocument();
     expect(screen.getByText('10,5')).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe('PlayScreen', () => {
     // servidor antigo, sem startedAt: só o tempo restante, sem barra (spec 004, casos de borda)
     expect(activeOnMap()).toHaveTextContent('Viajando para Q 1, R 0faltam 2,5 s');
     expect(activeOnMapPane().queryByRole('progressbar', { name: /^Progresso de/ })).toBeNull();
-    expect(screen.getByText('gema')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'gema ×1' })).toBeInTheDocument();
     expect(screen.getByText('alquimia')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Fechar'));
     expect(s.dismissError).toHaveBeenCalled();
@@ -453,8 +453,11 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByLabelText(/\(1, 0\)/));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
     fireEvent.click(within(menu).getByRole('button', { name: 'Abrir baú' }));
-    expect(await within(menu).findByText('Vazio.')).toBeInTheDocument();
+    // spec 075 FR-005: o baú abre numa janela, ao lado da mochila
+    const box = await screen.findByRole('dialog', { name: 'Baú' });
     expect(s.loadChest).toHaveBeenCalledWith({ q: 1, r: 0 });
+    expect(within(box).getByRole('list', { name: 'No baú' })).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'Madeira ×2' })).toBeInTheDocument();
   });
 
   it('zoom (spec 012 FR-005): Região desenha as células; tocar numa mostra o resumo; Local volta ao mapa de hexágonos', async () => {
@@ -543,9 +546,16 @@ describe('PlayScreen', () => {
     expect(screen.getByTestId('merchant-stall')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/mercador: Mercador da Orla \(1, 0\)/));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
-    expect(within(menu).getByText('+34')).toBeInTheDocument();
-    expect(within(menu).getByRole('button', { name: 'Comprar Machado de Pedra' })).toBeDisabled();
-    fireEvent.click(within(menu).getByRole('button', { name: 'Vender 3 Pele de Javali' }));
+    // spec 075 FR-005: a banca abre numa janela; cada item com o preço líquido da taxa
+    fireEvent.click(within(menu).getByRole('button', { name: 'Negociar com Mercador da Orla' }));
+    const stall = screen.getByRole('dialog', { name: 'Mercador da Orla' });
+    fireEvent.click(within(stall).getByRole('button', { name: 'Machado de Pedra ×1' }));
+    expect(within(stall).getByRole('button', { name: 'Comprar Machado de Pedra' })).toBeDisabled();
+    fireEvent.click(within(stall).getByRole('button', { name: 'Pele de Javali ×3' }));
+    expect(within(stall).getByRole('button', { name: 'Vender 3 Pele de Javali' })).toHaveTextContent('(+34)');
+    expect(within(stall).getByRole('button', { name: 'Vender 1 Pele de Javali' })).toHaveTextContent('(+11)');
+    // clique direito leva a pilha inteira
+    fireEvent.contextMenu(within(stall).getByRole('button', { name: 'Pele de Javali ×3' }));
     expect(s.trade).toHaveBeenCalledWith({ merchantId: 'orla', side: 'sell', itemId: 'boar-hide', quantity: 3 });
   });
 

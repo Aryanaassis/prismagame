@@ -4,12 +4,12 @@
  * Regra de ouro: o estado exibido vem SEMPRE do servidor (reconsulta a cada evento/reconexão).
  * Composta por hooks pequenos de responsabilidade única (feedback, mundo, eventos, conta).
  */
-import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
+import type { BoxContents } from '@/lib/game-client/box';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, GameEvent, HuntCast, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, LandAuctionData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, EquipSlot, GameEvent, GearRef, HuntCast, InventoryStack, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, LandAuctionData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
@@ -494,7 +494,7 @@ function useBrowseClans(api: GameApi, check: (result: ApiResult<unknown>) => boo
 
 /** Conteúdo do baú (spec 053 FR-006): leitura sob demanda; sem acesso ou falha vira null (e a mensagem). */
 function useLoadChest(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
-  return useCallback(async (at: Axial): Promise<ChestContents | null> => {
+  return useCallback(async (at: Axial): Promise<BoxContents | null> => {
     const id = selected.current;
     if (!id || !api.chest) return null;
     const result = await api.chest(id, at);
@@ -504,7 +504,7 @@ function useLoadChest(api: GameApi, check: (result: ApiResult<unknown>) => boole
 
 /** Porão do barco (spec 070 FR-005): como o baú, pelo id da embarcação. */
 function useLoadHold(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
-  return useCallback(async (vesselId: string): Promise<ChestContents | null> => {
+  return useCallback(async (vesselId: string): Promise<BoxContents | null> => {
     const id = selected.current;
     if (!id || !api.hold) return null;
     const result = await api.hold(id, vesselId);
@@ -537,9 +537,9 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     build: (structureId: string, target: Axial, mask?: number) => command((id) => (mask === undefined ? api.build(id, structureId, target) : api.build(id, structureId, target, mask))),
     dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
-    holdMove: (vesselId: string, way: 'deposit' | 'withdraw', stack: ChestStack) => command((id) => (api.holdMove ? api.holdMove(id, vesselId, way, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
-    chestDeposit: (at: Axial, stack: ChestStack) => command((id) => (api.chestDeposit ? api.chestDeposit(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
-    chestWithdraw: (at: Axial, stack: ChestStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
+    holdMove: (vesselId: string, way: 'deposit' | 'withdraw', stack: InventoryStack) => command((id) => (api.holdMove ? api.holdMove(id, vesselId, way, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
+    chestDeposit: (at: Axial, stack: InventoryStack) => command((id) => (api.chestDeposit ? api.chestDeposit(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
+    chestWithdraw: (at: Axial, stack: InventoryStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     siege: (option: SiegeOption) => command((id) => sendSiege(api, id, option)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
     move: (target: Axial, level?: Level) => command((id) => (wantsRun() ? api.move(id, target, level, true) : api.move(id, target, level))),
@@ -552,6 +552,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     claimHex: (forClan?: boolean) => command((id) => api.claimHex(id, forClan)),
     abandonHex: () => command((id) => api.abandonHex(id)),
     eat: (itemId: string, quality: Quality) => command((id) => api.eat(id, itemId, quality)),
+    equip: (slot: EquipSlot, item: GearRef | null | undefined) => command((id) => (api.equip ? api.equip(id, slot, item) : Promise.resolve({ ok: true as const, data: undefined }))),
     bidLand: (amount: number) => command((id) => api.bidLand(id, amount)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),

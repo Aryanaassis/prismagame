@@ -60,13 +60,13 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
   const destination: Place = { q: input.target.q, r: input.target.r, level: input.level ?? character.level };
   const who = walkerOf(store, deps, character.id, { from, to: destination });
   const trip: Trip = { state, from, destination, who };
-  const route = isFar(deps.chart, trip) ? await farRoute(store, deps, character.id, trip) : await nearRoute(store, deps, character.id, trip);
+  const route = isFar(deps.chart, trip) ? await farRoute(store, deps, character, trip) : await nearRoute(store, deps, character, trip);
   if (!route.ok) return route;
   const { path, onward } = route;
   const end = onward ? path.at(-1) : undefined;
   const plan = { path, destination: end ? { q: end.q, r: end.r, level: end.level } : destination, ...(onward ? { onward } : {}) };
   const now = deps.clock.now();
-  const onFoot = input.run === true && (await pacedRules(store, deps, character.id)) === deps;
+  const onFoot = input.run === true && (await pacedRules(store, deps, character)) === deps;
   if (walking) return redirect(store, walking, { ...plan, pace: onFoot ? paceOf(character, now) : {} });
   const first = onFoot && !(await startsAfloat(store, deps, from)) ? payRun(vitalsOf(character).stamina, now, character.meal?.fedUntil) : null;
   return begin(store, deps, { character, ...plan, ...(first ? { paid: first } : {}) });
@@ -94,15 +94,15 @@ type Route = { ok: true; path: readonly WalkStep[]; onward?: Onward } | { ok: fa
 /** Viagem longa (spec 071): além do alcance de um caminho só; vale na superfície. */
 const isFar = (chart: unknown, { from, destination }: Trip): boolean => chart !== undefined && from.level === 0 && destination.level === 0 && hexDistance(from, destination) > WALK_RADIUS;
 
-async function farRoute(store: GameStore, deps: StartMoveDeps, characterId: string, { state, from, destination, who }: Trip): Promise<Route> {
+async function farRoute(store: GameStore, deps: StartMoveDeps, character: CharacterRecord, { state, from, destination, who }: Trip): Promise<Route> {
   if (state === 'BUSY') return { ok: false, reason: 'BUSY' };
   // só se o lugar existe: o destino longe não é travado nem gravado
   if ((await store.readArea(destination, 0, [0])).length === 0) return { ok: false, reason: 'NO_SUCH_TILE' };
-  const leg = await nextLeg(store, await pacedRules(store, deps, characterId), { from, goal: destination, course: [] }, who);
+  const leg = await nextLeg(store, await pacedRules(store, deps, character), { from, goal: destination, course: [] }, who);
   return leg ? { ok: true, path: leg.path, onward: { goal: destination, course: leg.course } } : { ok: false, reason: 'NO_PATH' };
 }
 
-async function nearRoute(store: GameStore, deps: StartMoveDeps, characterId: string, { state, from, destination, who }: Trip): Promise<Route> {
+async function nearRoute(store: GameStore, deps: StartMoveDeps, character: CharacterRecord, { state, from, destination, who }: Trip): Promise<Route> {
   const tile = state === 'BUSY' ? null : await store.lockTile(destination, destination.level);
   // só o destino na água pergunta pelo barco antes do caminho (DEC-80)
   const sea = isWater(deps, tile) ? await who.seaOf() : null;
@@ -120,7 +120,7 @@ async function nearRoute(store: GameStore, deps: StartMoveDeps, characterId: str
   });
   if (!validation.ok) return validation;
   if (validation.stay) return { ok: true, path: [] };
-  return planned(await shortestPath(store, await pacedRules(store, deps, characterId), from, destination, { ...who, ...(boards ? { boardAt: destination } : {}) }));
+  return planned(await shortestPath(store, await pacedRules(store, deps, character), from, destination, { ...who, ...(boards ? { boardAt: destination } : {}) }));
 }
 
 /** O job de quem anda; null se está livre ou ocupado em outra ação. */

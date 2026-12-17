@@ -19,41 +19,30 @@ beforeEach(() => localStorage.clear());
 describe('tela de Inventário (spec 004 FR-014)', () => {
   const rich = { ...HERO, inventory: { 'primitive-axe': 1, wood: 3, gema: 2 } };
 
-  it('carga, filtro por tipo, ordenação e detalhe do item; sem ações que o servidor não aceita', () => {
+  it('carga, grade com o desenho de cada item, ficha e dica (spec 075)', () => {
     render(<PlayScreen session={session({ character: rich })} />);
     fireEvent.click(nav('Inventário'));
     const inv = screen.getByRole('region', { name: 'Inventário' });
     expect(within(inv).getByText('4,0 kg / 30,0 kg')).toBeInTheDocument();
     const items = () => within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(items()).toEqual(['gema ×2', 'Machado Primitivo ×1', 'Madeira ×3']);
-    // spec 007 FR-007: espaço quadrado com o nome; a quantidade no canto só quando passa de 1
-    const slot = within(inv).getByRole('button', { name: 'Madeira ×3' });
-    expect(slot).toHaveTextContent('Madeira3');
-    expect(within(inv).getByRole('button', { name: 'Machado Primitivo ×1' })).toHaveTextContent(/^Machado Primitivo$/);
-
-    // filtro e ordem em listas de escolha, numa linha só
-    const sort = within(inv).getByRole('combobox', { name: 'Ordenar por' });
-    fireEvent.change(sort, { target: { value: 'weight' } });
-    expect(sort).toHaveValue('weight');
-    expect(items()).toEqual(['Madeira ×3', 'Machado Primitivo ×1', 'gema ×2']);
-    fireEvent.change(sort, { target: { value: 'type' } });
-    expect(items()).toEqual(['gema ×2', 'Machado Primitivo ×1', 'Madeira ×3']);
-
-    const filter = within(inv).getByRole('combobox', { name: 'Filtrar por tipo' });
-    fireEvent.change(filter, { target: { value: 'RESOURCE' } });
-    expect(items()).toEqual(['Madeira ×3']);
-    fireEvent.change(filter, { target: { value: 'ALL' } });
-    expect(items()).toHaveLength(3);
+    expect(items()).toEqual(['Machado Primitivo ×1', 'Madeira ×3', 'gema ×2']);
+    // o machado ocupa 1 × 3 quadros; a quantidade no canto só quando passa de 1
+    const axe = within(inv).getByRole('button', { name: 'Machado Primitivo ×1' });
+    expect(axe.parentElement).toHaveStyle({ width: '34px', height: '102px' });
+    expect(within(inv).getByRole('button', { name: 'Madeira ×3' })).toHaveTextContent('3');
+    expect(axe).toHaveTextContent('');
 
     expect(within(inv).getByText('Toque num item para ver os detalhes.')).toBeInTheDocument();
-    fireEvent.click(within(inv).getByRole('button', { name: 'Machado Primitivo ×1' }));
+    fireEvent.click(axe);
     const detail = within(inv).getByRole('region', { name: 'Detalhes do item' });
     expect(within(detail).getByRole('heading', { name: 'Machado Primitivo' })).toBeInTheDocument();
     expect(detail).toHaveTextContent('TipoFerramenta');
-    expect(detail).toHaveTextContent('Peso2,0 kg cada · 2,0 kg no total');
-    expect(detail).toHaveTextContent('Ferramenta paraaxe');
+    expect(detail).toHaveTextContent('Peso2,0 kg');
+    expect(detail).toHaveTextContent('Serve comoMachado');
     expect(detail).not.toHaveTextContent('Velocidade da ferramenta');
+    // ferramenta não se equipa nem se come: ela trabalha sozinha, a melhor de cada tipo
     expect(within(detail).queryByRole('button')).toBeNull();
+    expect(within(inv).getByRole('list', { name: 'Ferramentas' })).toHaveTextContent('Machado');
 
     // item fora do catálogo: sem peso conhecido
     fireEvent.click(within(inv).getByRole('button', { name: 'gema ×2' }));
@@ -167,7 +156,7 @@ describe('criação e qualidade (spec 005 FR-013, FR-014)', () => {
     const inv = screen.getByRole('region', { name: 'Inventário' });
     const items = within(within(inv).getByRole('list', { name: 'Itens' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(items).toEqual(['Machado de Pedra ×1', 'Machado de Pedra Obra-Prima ×1']);
-    expect(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' })).toHaveTextContent('Obra-Prima');
+    // a moldura dourada diz a obra-prima; o nome completo fica no rótulo
     fireEvent.click(within(inv).getByRole('button', { name: 'Machado de Pedra Obra-Prima ×1' }));
     const detail = within(inv).getByRole('region', { name: 'Detalhes do item' });
     expect(detail).toHaveTextContent('QualidadeObra-Prima');

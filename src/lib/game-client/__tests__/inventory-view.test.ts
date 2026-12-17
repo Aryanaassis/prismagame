@@ -1,68 +1,51 @@
-import { filterRows, inventoryRows, itemTypeLabel, sortRows, typesPresent } from '../inventory-view';
+import { itemFacts, itemName, itemTypeLabel } from '../inventory-view';
+import { setNourishment } from '../nourishment';
 import type { Catalog } from '../protocol';
 
 const catalog = {
   items: [
-    { id: 'axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe' },
-    { id: 'wood', name: 'Madeira', type: 'RESOURCE', weightGrams: 1000, toolTag: null },
-    { id: 'stone', name: 'Pedra', type: 'RESOURCE', weightGrams: 1500, toolTag: null },
+    { id: 'axe', name: 'Machado Primitivo', type: 'TOOL', weightGrams: 2000, toolTag: 'axe', toolSpeed: 1.15 },
+    { id: 'spear', name: 'Lança', type: 'WEAPON', weightGrams: 1500, toolTag: null, weaponDamage: 10, weaponAttribute: 'strength' },
+    { id: 'coat', name: 'Gibão', type: 'ARMOR', weightGrams: 3000, toolTag: null, armorValue: 6 },
+    { id: 'pack-mule', name: 'Mula', type: 'EQUIPMENT', weightGrams: 0, toolTag: null },
+    { id: 'riding-horse', name: 'Cavalo', type: 'EQUIPMENT', weightGrams: 0, toolTag: null },
+    { id: 'bread', name: 'Pão', type: 'RESOURCE', weightGrams: 350, toolTag: null },
   ],
-  resources: [],
-  biomes: [],
-  moveTimeMs: 3000,
+  resources: [], biomes: [], moveTimeMs: 3000,
+  gearQuality: { COMMON: 1, EXCELLENT: 1.15, MASTERWORK: 1.3 },
+  transports: [
+    { id: 'pack-mule', kind: 'MOUNT', speedFactor: 1, carryBonusGrams: 50_000 },
+    { id: 'riding-horse', kind: 'MOUNT', speedFactor: 0.6, carryBonusGrams: 20_000 },
+  ],
+  nourishment: { speed: 1.1, foods: { bread: { heals: 12, fedMs: 4 * 3_600_000 } } },
 } as unknown as Catalog;
 
-describe('tela de Inventário (spec 004 FR-014; Manifesto Cap. III 2.2)', () => {
-  const rows = inventoryRows({ axe: 1, wood: 3, stone: 1, gema: 2, vazio: 0 }, catalog);
+const facts = (itemId: string, quality: 'COMMON' | 'EXCELLENT' | 'MASTERWORK' = 'COMMON', quantity = 1) => Object.fromEntries(itemFacts({ itemId, quality, quantity }, catalog));
 
-  it('linhas com nome, tipo, quantidade e peso; item fora do catálogo usa o id e tipo desconhecido; quantidade 0 some', () => {
-    expect(rows.find((r) => r.id === 'wood')).toEqual({ id: 'wood', itemId: 'wood', quality: 'COMMON', name: 'Madeira', type: 'RESOURCE', quantity: 3, unitGrams: 1000, totalGrams: 3000, toolTag: null, toolSpeed: null });
-    expect(rows.find((r) => r.id === 'gema')).toEqual({ id: 'gema', itemId: 'gema', quality: 'COMMON', name: 'gema', type: 'UNKNOWN', quantity: 2, unitGrams: null, totalGrams: null, toolTag: null, toolSpeed: null });
-    expect(rows.map((r) => r.id)).not.toContain('vazio');
-    expect(inventoryRows({ wood: 1 }, null)[0]).toMatchObject({ name: 'wood', type: 'UNKNOWN' });
+describe('ficha do item (spec 075 FR-004)', () => {
+  beforeAll(() => setNourishment(catalog));
+  afterAll(() => setNourishment(null));
+
+  it('tipo, qualidade e peso; a pilha mostra o peso de cada e o total', () => {
+    expect(facts('axe', 'COMMON', 3)).toMatchObject({ Tipo: 'Ferramenta', Qualidade: 'Comum', Peso: '2,0 kg cada · 6,0 kg no total', 'Serve como': 'Machado', 'Velocidade da ferramenta': '×1,15' });
+    expect(facts('axe').Peso).toBe('2,0 kg');
   });
 
-  it('arma e armadura em português (spec 007 FR-007: nada de WEAPON cru na tela)', () => {
-    expect(['WEAPON', 'ARMOR'].map(itemTypeLabel)).toEqual(['Arma', 'Armadura']);
+  it('arma e armadura com a qualidade aplicada, como na luta', () => {
+    expect(facts('spear', 'MASTERWORK').Dano).toBe('13 (força)');
+    expect(facts('coat', 'EXCELLENT').Armadura).toBe('6,9');
   });
 
-  it('rótulos de tipo em português; tipo novo aparece cru', () => {
-    expect(['TOOL', 'RESOURCE', 'CONSUMABLE', 'EQUIPMENT', 'UNKNOWN', 'RUNA'].map(itemTypeLabel)).toEqual([
-      'Ferramenta',
-      'Recurso',
-      'Consumível',
-      'Equipamento',
-      'Desconhecido',
-      'RUNA',
-    ]);
+  it('montaria: carga e passo; comida: o que faz', () => {
+    expect(facts('pack-mule')).toMatchObject({ Carga: '+50,0 kg' });
+    expect(facts('pack-mule').Passo).toBeUndefined();
+    expect(facts('riding-horse')).toMatchObject({ Passo: '67% mais rápido' });
+    expect(facts('bread')['Ao comer']).toBe('+12 de vida · bem alimentado por 4 h');
   });
 
-  it('ordena por nome (A→Z), por peso (mais pesado primeiro; sem peso no fim) e por tipo (depois nome)', () => {
-    expect(sortRows(rows, 'name').map((r) => r.name)).toEqual(['gema', 'Machado Primitivo', 'Madeira', 'Pedra']);
-    expect(sortRows(rows, 'weight').map((r) => r.id)).toEqual(['wood', 'axe', 'stone', 'gema']);
-    expect(sortRows(rows, 'type').map((r) => r.id)).toEqual(['gema', 'axe', 'wood', 'stone']);
-    // não altera a lista original
-    expect(rows[0].id).toBe('axe');
-  });
-
-  it('pilhas por qualidade (spec 005 FR-007, FR-014): uma linha por pilha, que não se misturam', () => {
-    const stacks = [
-      { itemId: 'axe', quality: 'COMMON' as const, quantity: 1 },
-      { itemId: 'axe', quality: 'MASTERWORK' as const, quantity: 1 },
-      { itemId: 'wood', quality: 'COMMON' as const, quantity: 3 },
-    ];
-    const byStack = inventoryRows({ axe: 2, wood: 3 }, catalog, stacks);
-    expect(byStack.map((r) => [r.id, r.itemId, r.quality, r.quantity])).toEqual([
-      ['axe', 'axe', 'COMMON', 1],
-      ['axe#MASTERWORK', 'axe', 'MASTERWORK', 1],
-      ['wood', 'wood', 'COMMON', 3],
-    ]);
-    expect(byStack[1]).toMatchObject({ name: 'Machado Primitivo', totalGrams: 2000 });
-  });
-
-  it('filtra por tipo; "ALL" mostra tudo; os tipos presentes viram os botões de filtro', () => {
-    expect(filterRows(rows, 'RESOURCE').map((r) => r.id)).toEqual(['wood', 'stone']);
-    expect(filterRows(rows, 'ALL')).toHaveLength(4);
-    expect(typesPresent(rows)).toEqual(['UNKNOWN', 'TOOL', 'RESOURCE']);
+  it('item fora do catálogo: o id, tipo desconhecido e peso sem número', () => {
+    expect(itemName('gema', catalog)).toBe('gema');
+    expect(facts('gema')).toEqual({ Tipo: 'Desconhecido', Qualidade: 'Comum', Peso: '—' });
+    expect(['WEAPON', 'ARMOR', 'RUNA'].map(itemTypeLabel)).toEqual(['Arma', 'Armadura', 'RUNA']);
   });
 });

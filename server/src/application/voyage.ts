@@ -6,10 +6,11 @@
  */
 import { planCourse } from '../domain/course';
 import { type Axial, hexDistance, sameHex } from '../domain/hex';
-import { effectiveTransport, travelStepMs } from '../domain/transport';
+import { travelStepMs } from '../domain/transport';
 import { type Place, WALK_RADIUS, type WalkStep } from '../domain/walk';
 import { moverKeyOf } from './keys';
-import type { GameStore } from './ports';
+import { transportInUse } from './carry';
+import type { CharacterRecord, GameStore } from './ports';
 import { type WalkRules, type Walker, shortestPath } from './route';
 import { type Sea, seaFor } from './sailing';
 
@@ -24,9 +25,9 @@ export function walkerOf(store: GameStore, rules: WalkRules, characterId: string
 }
 
 /** As regras com o passo de quem vai montado ou com carroça (spec 027); o barco não muda com elas. */
-export async function pacedRules(store: GameStore, rules: WalkRules, characterId: string): Promise<WalkRules> {
+export async function pacedRules(store: GameStore, rules: WalkRules, character: Pick<CharacterRecord, 'id' | 'loadout'>): Promise<WalkRules> {
   if (!rules.transports || rules.transports.size === 0) return rules;
-  const profile = effectiveTransport(await store.inventoryOf(characterId), rules.transports);
+  const profile = transportInUse(await store.inventoryOf(character.id), character.loadout, rules.transports);
   return profile.speedFactor < 1 ? { ...rules, moveTimeMs: travelStepMs(rules.moveTimeMs, profile) } : rules;
 }
 

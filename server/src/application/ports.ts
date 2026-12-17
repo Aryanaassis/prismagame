@@ -20,6 +20,7 @@ import type { LandStore } from './land-ports';
 import type { VesselStore } from './vessel-ports';
 import type { Vessel } from '../domain/vessel';
 import type { VitalSnapshot, Vitals } from '../domain/vitals';
+import type { Loadout } from '../domain/equipment';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChestStore } from './chest-ports';
 import type { ChatStore } from './chat-ports';
@@ -56,6 +57,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly meal?: Meal;
   /** Vigor e mana gravados (spec 073); ausentes, cheios. */
   readonly vitals?: Vitals;
+  /** O que está equipado (spec 075); ausente, tudo no automático. */
+  readonly loadout?: Loadout;
 }
 
 /** Um hexágono lido para o caminho (spec 009 FR-002; spec 045): sem trava, nos dois níveis. */
@@ -213,6 +216,8 @@ export interface GameStore extends ClanStore {
   setMeal(characterId: string, meal: Meal): Promise<void>;
   /** Grava vigor, mana ou os dois (spec 073). */
   setVitals(characterId: string, vitals: Partial<Vitals>): Promise<void>;
+  /** Grava o que está equipado (spec 075). */
+  setLoadout(characterId: string, loadout: Loadout): Promise<void>;
   /** Liga ou desliga o estado de Santuário num hexágono (spec 029; Manifesto IV 1.4 Regra 3). */
   setTileSanctuary(coord: Axial, sanctuary: boolean, level?: Level): Promise<void>;
   /** Define ou limpa o dono de um hexágono na superfície (spec 030; Manifesto IV 4.1). */
@@ -389,6 +394,8 @@ export interface CharacterView extends CharacterSummary {
   readonly fedUntil: number;
   /** Retrato do vigor e da mana (spec 073); a leitura regenera com a hora. */
   readonly vitals: Vitals;
+  /** O que está equipado (spec 075). */
+  readonly loadout: Loadout;
   /** As embarcações do personagem (spec 070); a sem lugar é a em que ele está a bordo. */
   readonly vessels: readonly Omit<Vessel, 'ownerId'>[];
   readonly activeJob: ActiveJobView | null;

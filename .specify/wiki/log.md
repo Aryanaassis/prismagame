@@ -899,3 +899,12 @@
 - Corrigido no caminho: o botão Treinar ignorava a contramedida escolhida ao conferir a vida.
 - Evidência: servidor 1.522 testes com PostgreSQL real (1 pulado), 98,6% linhas e 90,91% ramos; cliente 646; `tsc` 0; Gauntlet PASS.
 - Ao vivo, com conta de teste: 13 passos correndo em 7,3 s previstos contra 12,1 s andando, 13 de vigor gastos; alimentado, 10 de vigor em 15 s; magia de 10 de vida cobrou 5 de vida e 5 de mana. Barras e botão conferidos por foto.
+
+## 2026-12-17 — Mouse que age e itens visuais (specs 074 e 075)
+
+- [Estudo 33](../../docs/study/33-itens-visuais-e-mouse-que-age.md): o clique esquerdo abria o menu e nenhum cursor dizia o que ele faria; os itens eram quadrados iguais; o servidor sempre usava a melhor arma, armadura, montaria e carroça, sem escolha (não dava para descer do cavalo e correr).
+- O cursor mostra a ação; o clique esquerdo age e, de longe, anda até ao lado e age ao chegar; o direito abre o menu, agora em ícones. Inventário em grade com desenho por item, boneco com arma, armadura, montaria e veículo, cinto de ferramentas; baú, porão e mercador em janelas de duas grades.
+- Equipamento no servidor: migração 057 (`loadout` JSONB, lido na mesma consulta do personagem). A escolha vale na caçada, no PvP, na guerra, no passo e na carga.
+- Corrigido no caminho: o baú lia o total por item e misturava as qualidades da mochila.
+- Evidência: servidor 1.539 testes com PostgreSQL real (1 pulado), 98,61% linhas e 91% ramos; cliente 664; `tsc` 0; Gauntlet PASS.
+- Ao vivo, com conta de teste: migração aplicada (19 personagens no automático); lança equipada pelo clique direito e gravada; cursor e rótulo sobre árvore, chão e arbusto; um clique numa árvore a 2 m andou até ao lado e cortou; menu de ícones no clique direito. Telas conferidas por foto; os itens da prova foram retirados e o personagem voltou ao lugar.

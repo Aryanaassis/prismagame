@@ -128,11 +128,11 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
       const spear = { id: 'stone-spear', name: 'Lança de Pedra', type: 'WEAPON', weightGrams: 2200, toolTag: null, toolSpeed: null };
       expect(await admin.runAdmin((s) => s.upsertItem({ ...spear, weaponDamage: 9, weaponAttribute: 'strength' }))).toBe('OK');
       expect(await admin.runAdmin((s) => s.getItem('stone-spear'))).toEqual({ ...spear, weaponDamage: 9, weaponAttribute: 'strength' });
-      expect((await world.run((s) => s.gearOf(C1))).weapons).toEqual([{ damage: 9, attribute: 'strength', quality: 'COMMON' }]);
+      expect((await world.run((s) => s.gearOf(C1))).weapons).toEqual([{ itemId: 'stone-spear', damage: 9, attribute: 'strength', quality: 'COMMON' }]);
       // o editor manda o item inteiro: sem os campos, deixa de ser arma
       expect(await admin.runAdmin((s) => s.upsertItem({ ...spear, type: 'ARMOR', armorValue: 40 }))).toBe('OK');
       expect(await admin.runAdmin((s) => s.getItem('stone-spear'))).toEqual({ ...spear, type: 'ARMOR', armorValue: 40 });
-      expect(await world.run((s) => s.gearOf(C1))).toEqual({ weapons: [], armors: [{ armor: 40, quality: 'COMMON' }] });
+      expect(await world.run((s) => s.gearOf(C1))).toEqual({ weapons: [], armors: [{ itemId: 'stone-spear', armor: 40, quality: 'COMMON' }] });
       const graph = await admin.runAdmin((s) => s.contentGraph());
       expect(graph.items.find((i) => i.id === 'stone-spear')).toEqual({ id: 'stone-spear', toolTag: null, armorValue: 40 });
     });

@@ -12,6 +12,7 @@ import { type SqlDatabase, readOnly } from './sql';
 import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './pg-clan-store';
 import { CREATURE_SELECT, type CreatureRow, type VitalColumns, toVitals, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
+import type { Loadout } from '../../domain/equipment';
 import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
 
@@ -47,6 +48,7 @@ interface CharacterViewRow {
   fed_until: string | number;
   stamina: VitalColumns;
   mana: VitalColumns;
+  loadout: Loadout;
   job_id: string | null;
   creature_id: string | null;
   structure_id: string | null;
@@ -149,7 +151,7 @@ export class PgGameQueries implements GameQueries {
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
-        'get_char_view_v4',
+        'get_char_view_v5',
       );
       const c = rows[0];
       if (!c) return null;
@@ -471,6 +473,7 @@ function toView(
     health: toHealth(c),
     fedUntil: Number(c.fed_until),
     vitals: toVitals(c),
+    loadout: c.loadout,
     vessels: (c.vessels ?? []).map(([id, kind, q, r, refits]) => ({ id, kind, at: q === null || r === null ? null : { q, r }, refits })),
     activeJob,
   };

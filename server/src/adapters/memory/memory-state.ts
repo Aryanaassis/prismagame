@@ -15,7 +15,8 @@ import type { Vitals } from '../../domain/vitals';
 import { emptyVesselState, type VesselState } from './memory-vessels';
 import { emptyChatState, type ChatState } from './memory-chat';
 import type { DungeonInstance } from '../../domain/dungeon';
-import type { AttributeId, HealthSnapshot } from '../../domain/combat';
+import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../../domain/combat';
+import type { Loadout } from '../../domain/equipment';
 import type { CreatureContent } from '../../domain/game-content';
 import type { InventoryStack } from '../../domain/craft';
 import { parseStackKey, qualityRank } from '../../domain/quality';
@@ -75,6 +76,7 @@ export interface CharacterRow {
   lastPvpAt?: number;
   meal?: Meal;
   vitals?: Vitals;
+  loadout?: Loadout;
 }
 
 /** Um lançamento do livro-razão em memória (spec 020 FR-002). */
@@ -191,6 +193,21 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
     .filter(([, quantity]) => quantity > 0)
     .map(([key, quantity]) => ({ ...parseStackKey(key), quantity }))
     .sort((a, b) => a.itemId.localeCompare(b.itemId) || qualityRank(a.quality) - qualityRank(b.quality));
+}
+
+/** Armas e armaduras carregadas, por item e qualidade. */
+export function gearOfState(state: Pick<MemoryState, 'inventories' | 'items'>, characterId: string): { weapons: WeaponInstance[]; armors: ArmorInstance[] } {
+  const stacks = inventoryStacks(state.inventories[characterId] ?? {});
+  return {
+    weapons: stacks.flatMap(({ itemId, quality }) => {
+      const i = state.items[itemId];
+      return i?.weaponDamage !== undefined && i.weaponAttribute !== undefined ? [{ itemId, damage: i.weaponDamage, attribute: i.weaponAttribute, quality }] : [];
+    }),
+    armors: stacks.flatMap(({ itemId, quality }) => {
+      const armor = state.items[itemId]?.armorValue;
+      return armor !== undefined ? [{ itemId, armor, quality }] : [];
+    }),
+  };
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {

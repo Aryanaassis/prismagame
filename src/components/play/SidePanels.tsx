@@ -1,14 +1,13 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Coins, Crosshair, Flag, Footprints, Hammer, Layers, Pickaxe, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
-import { ChestPanel, type ChestActions } from './ChestPanel';
-import type { Catalog, CharacterState, HuntCast, HuntOptions, MagicScreenData, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
+import { Command, Group, MenuInfo, type CommandAction } from './MenuGrid';
+import type { Catalog, CharacterState, HuntCast, HuntOptions, MagicScreenData, Level, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { LandAuction, type AuctionActions } from './LandAuction';
 import { SpellChoice } from './SpellChoice';
-import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
 import type { ExploreOption } from '@/lib/game-client/portals';
 import { prospectOption, type ProspectOption } from '@/lib/game-client/prospect-view';
@@ -26,58 +25,12 @@ import { Ornament } from './Cockpit';
 
 const BUSY = ERROR_MESSAGES.BUSY;
 
-/** O que a linha mostra de uma ação: `label` é o nome acessível completo ("Coletar Madeira"); a linha mostra só o
- * alvo, o verbo é o título do grupo. `hint` é o motivo do bloqueio; o de ocupado não se repete aqui (FR-003). */
-interface CommandAction {
-  readonly label: string;
-  readonly target: string;
-  readonly enabled: boolean;
-  readonly hint?: string;
-}
+const STRUCTURE_ICON: Readonly<Record<string, LucideIcon>> = {
+  'wooden-wall': BrickWall, 'stone-wall': BrickWall, 'wooden-gate': DoorOpen, 'wood-floor': Grid3x3, 'stone-floor': Grid3x3, passage: ArrowDownUp,
+  forge: Flame, firepit: Flame, 'wooden-chest': Package, raft: Sailboat, rowboat: Sailboat, sailboat: Sailboat, 'vessel-hold': PackageOpen, 'vessel-sail': Sailboat,
+};
 
-interface CommandProps {
-  action: CommandAction;
-  icon: LucideIcon;
-  meta?: ReactNode;
-  onRun(): void;
-}
-
-/** Uma linha da lista de comandos (spec 007 FR-002): 44 px, cursor ▸ ao passar, sem fundo âmbar. */
-function Command({ action, icon: Icon, meta, onRun }: CommandProps) {
-  const { label, target, enabled, hint } = action;
-  return (
-    <div>
-      <button
-        type="button"
-        aria-label={label}
-        disabled={!enabled}
-        onClick={onRun}
-        className="group flex h-11 w-full items-center gap-2.5 rounded px-1.5 text-left text-[15px] hover:bg-muted disabled:text-muted-foreground disabled:opacity-60 disabled:hover:bg-transparent"
-      >
-        <span aria-hidden="true" className="w-2 text-accent opacity-0 group-hover:opacity-100 group-disabled:!opacity-0">
-          ▸
-        </span>
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1 truncate">{target}</span>
-        {meta}
-      </button>
-      {hint && hint !== BUSY ? <p className="pb-1 pl-11 text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div>
-      <h3 className="px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-const Time = ({ value }: { value?: string }) => (value ? <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{value}</span> : null);
-
-function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAction[]; onGather(id: string): void; onMove(level?: Level): void }) {
+function TileCommands({ actions, catalog, onGather, onMove }: { actions: readonly TileAction[]; catalog: Catalog; onGather(id: string): void; onMove(level?: Level): void }) {
   const gathers = actions.filter((a) => a.kind === 'gather');
   const moves = actions.filter((a) => a.kind === 'move');
   return (
@@ -85,14 +38,14 @@ function TileCommands({ actions, onGather, onMove }: { actions: readonly TileAct
       {gathers.length > 0 ? (
         <Group title={gathers[0]?.verb ?? 'Coletar'}>
           {gathers.map((a) => (
-            <Command key={a.resourceId} action={a} icon={Sprout} onRun={() => onGather(a.resourceId)} />
+            <Command key={a.resourceId} action={a} icon={Sprout} itemId={catalog.resources.find((x) => x.id === a.resourceId)?.itemId} onRun={() => onGather(a.resourceId)} />
           ))}
         </Group>
       ) : null}
       {moves.length > 0 ? (
         <Group title="Mover">
           {moves.map((a) => (
-            <Command key={a.label} action={a} icon={a.level === undefined ? Footprints : Layers} meta={<Time value={a.time} />} onRun={() => onMove(a.level)} />
+            <Command key={a.label} action={a} icon={a.level === undefined ? Footprints : Layers} notes={[a.time]} onRun={() => onMove(a.level)} />
           ))}
         </Group>
       ) : null}
@@ -114,21 +67,13 @@ function BuildRow(props: {
   onDismantle(structureId: string, mask: number): void;
 }) {
   const { option: o, editing, mask, onToggleShape, onMask, onBuild, onDismantle } = props;
-  const meta = (
-    <>
-      <span className="shrink-0 text-xs text-muted-foreground">{o.materials}</span>
-      <Time value={o.time} />
-    </>
-  );
   const btnCls = editing ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-border/60 text-muted-foreground hover:text-foreground';
   return (
-    <div>
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">
-          <Command action={o} icon={Hammer} meta={meta} onRun={() => onBuild(o.structureId)} />
-        </div>
+    <div className={editing ? 'w-full' : ''}>
+      <div className="w-[62px]">
+        <Command action={o} icon={STRUCTURE_ICON[o.structureId] ?? Hammer} notes={[o.materials, o.time]} onRun={() => onBuild(o.structureId)} />
         {o.modular ? (
-          <button type="button" aria-label={`Formato de ${o.target}`} aria-expanded={editing} onClick={onToggleShape} className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${btnCls}`}>
+          <button type="button" aria-label={`Formato de ${o.target}`} aria-expanded={editing} onClick={onToggleShape} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[10px] leading-none ${btnCls}`}>
             Formato
           </button>
         ) : null}
@@ -156,34 +101,27 @@ function BuildCommands({ title = 'Construir', coord, options, onBuild, onDismant
   const run = (id: string, m?: number) => { setEditing(null); onBuild(id, m); };
   const takeDown = (id: string, m: number) => { setEditing(null); onDismantle(id, m); };
   return (
-    <div>
-      <button type="button" aria-expanded={open} aria-label={`${title} (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
+    <div className={open ? 'basis-full' : ''}>
+      <button type="button" aria-expanded={open} aria-label={`${title} (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1 pb-0.5 pt-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
         <Chevron className="h-3 w-3" aria-hidden="true" />
         {title}
       </button>
-      {open ? options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />) : null}
+      {open ? <div className="flex flex-wrap gap-1 px-1">{options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />)}</div> : null}
     </div>
   );
 }
 
 /** O barco deste hexágono (spec 070): quanto anda e carrega, o porão e, atracado, desmanchar. */
-function VesselCommands({ tile, character, catalog, hold, onDismantle }: { tile: Tile; character: CharacterState; catalog: Catalog; hold?: ((vesselId: string) => ChestActions) | undefined; onDismantle(structureId: string, mask: number): void }) {
+function VesselCommands({ tile, character, catalog, onHold, onDismantle }: { tile: Tile; character: CharacterState; catalog: Catalog; onHold?: ((vesselId: string) => void) | undefined; onDismantle(structureId: string, mask: number): void }) {
   const boat = vesselInReach(tile, character);
   if (!boat) return null;
   const hull = boat.at ? hullStructure(boat, catalog) : null;
   return (
-    <Group title={objectName(boat.kind)}>
-      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{vesselText(boat, catalog)}</p>
-      {hold ? <ChestPanel key={`hold-${boat.id}`} title="Porão" chest={hold(boat.id)} inventory={character.inventory} catalog={catalog} /> : null}
-      {hull ? <Command action={{ label: `Desmanchar ${hull.name}`, target: 'Desmanchar (devolve 2/3 do casco)', enabled: character.activeJob === null }} icon={Hammer} onRun={() => onDismantle(hull.id, FULL_MASK)} /> : null}
+    <Group title={objectName(boat.kind)} note={<p className="px-1 pb-1 text-[11px] text-muted-foreground">{vesselText(boat, catalog)}</p>}>
+      {onHold ? <Command action={{ label: 'Abrir porão', target: 'Porão', enabled: true }} icon={PackageOpen} onRun={() => onHold(boat.id)} /> : null}
+      {hull ? <Command action={{ label: `Desmanchar ${hull.name}`, target: 'Desmanchar', enabled: character.activeJob === null }} icon={Hammer} notes={['Devolve 2/3 do casco']} onRun={() => onDismantle(hull.id, FULL_MASK)} /> : null}
     </Group>
   );
-}
-
-function PlantRow({ option, onPlant }: { option: BuildOption; onPlant(structureId: string): void }) {
-  const { materials, time, structureId } = option;
-  const meta = <><span>{materials}</span><Time value={time} /></>;
-  return <Command action={option} icon={Sprout} meta={meta} onRun={() => onPlant(structureId)} />;
 }
 
 /** Lavoura (spec 068 FR-005): só as culturas que nascem neste chão. */
@@ -191,7 +129,7 @@ function PlantCommands({ options, onPlant }: { options: readonly BuildOption[]; 
   if (options.length === 0) return null;
   return (
     <Group title="Plantar">
-      {options.map((b) => <PlantRow key={b.structureId} option={b} onPlant={onPlant} />)}
+      {options.map((b) => <Command key={b.structureId} action={b} icon={Sprout} itemId={b.structureId.replace('plant-', '')} notes={[b.materials, b.time]} onRun={() => onPlant(b.structureId)} />)}
     </Group>
   );
 }
@@ -204,7 +142,7 @@ function ProspectCommand({ option, onProspect }: { option: ProspectOption | null
       <Command
         action={option}
         icon={Pickaxe}
-        meta={<Time value={option.time} />}
+        notes={[option.time]}
         onRun={onProspect}
       />
     </Group>
@@ -219,36 +157,20 @@ function DungeonCommand({ option, onDungeon }: { option: DungeonOption | null; o
       <Command
         action={option}
         icon={Layers}
-        meta={<Time value={option.time} />}
+        notes={[option.time, option.kind === 'enter' ? 'Instância só sua; o que acontecer lá dentro se desfaz.' : null]}
         onRun={() => onDungeon(option)}
       />
-      {option.kind === 'enter' ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">Instância só sua; o que acontecer lá dentro se desfaz.</p> : null}
     </Group>
   );
 }
 
-function TradeCommand({ line, time, onTrade }: { line: TradeLine; time: string; onTrade(request: TradeRequest): void }) {
-  const action = { label: line.label, target: line.label, enabled: line.enabled, ...(line.hint ? { hint: line.hint } : {}) };
-  const meta = (
-    <>
-      <span className="shrink-0 tabular-nums text-xs text-accent">{line.net}</span>
-      <Time value={time} />
-    </>
-  );
-  return <Command action={action} icon={Coins} meta={meta} onRun={() => onTrade(line.request)} />;
-}
-
-/** Mercador no hexágono (spec 020 FR-005): vender e comprar, com o efeito líquido no saldo (já com a taxa de 5%). */
-function TradeCommands({ option, onTrade }: { option: MerchantOption | null; onTrade(request: TradeRequest): void }) {
-  if (!option) return null;
+/** Lugares que abrem uma janela de itens (spec 075 FR-005): a banca do mercador e o baú. */
+function WindowCommands({ merchant, chest, onTrade, onChest }: { merchant: string | null; chest: boolean; onTrade(): void; onChest(): void }) {
+  if (!merchant && !chest) return null;
   return (
-    <Group title={option.name}>
-      {option.blocked ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.blocked}</p> : null}
-      {option.lines.map((line) => (
-        <TradeCommand key={line.key} line={line} time={option.time} onTrade={onTrade} />
-      ))}
-      {option.wants ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.wants}</p> : null}
-      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{`Preços com a taxa de ${option.fee} já descontada.`}</p>
+    <Group title={merchant ?? 'Baú'}>
+      {merchant ? <Command action={{ label: `Negociar com ${merchant}`, target: 'Negociar', enabled: true }} icon={Coins} onRun={onTrade} /> : null}
+      {chest ? <Command action={{ label: 'Abrir baú', target: 'Abrir', enabled: true }} icon={PackageOpen} onRun={onChest} /> : null}
     </Group>
   );
 }
@@ -261,10 +183,9 @@ function TerraformCommand({ option, onTerraform }: { option: TerraformOption | n
       <Command
         action={option}
         icon={TreePine}
-        meta={<Time value={option.time} />}
+        notes={[option.time, option.cost]}
         onRun={onTerraform}
       />
-      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{option.cost}</p>
     </Group>
   );
 }
@@ -277,7 +198,7 @@ function ExploreCommand({ option, onExplore }: { option: ExploreOption | null; o
       <Command
         action={option}
         icon={Sparkles}
-        meta={<Time value={option.time} />}
+        notes={[option.time]}
         onRun={() => onExplore(option.portalId)}
       />
     </Group>
@@ -291,20 +212,16 @@ function HuntCommands({ tile, character, hunts, onHunt, loadMagic }: { tile: Til
   const actions = here ? huntActions(hunts, character) : [];
   if (actions.length === 0) return null;
   return (
-    <Group title="Caçar">
-      {huntAreaText(hunts) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{huntAreaText(hunts)}</p> : null}
+    <Group title="Caçar" note={<>
+      {huntAreaText(hunts) ? <p className="px-1 pb-1 text-[11px] text-muted-foreground">{huntAreaText(hunts)}</p> : null}
       {loadMagic ? <SpellChoice load={loadMagic} cast={cast} onCast={setCast} /> : null}
+    </>}>
       {actions.map((a) => (
         <Command
           key={a.creatureId}
           action={a}
           icon={Crosshair}
-          meta={
-            <>
-              <span className="shrink-0 text-xs text-muted-foreground">{a.risk}</span>
-              <Time value={a.time} />
-            </>
-          }
+          notes={[a.risk, a.time]}
           onRun={() => (cast ? onHunt(a.creatureId, cast) : onHunt(a.creatureId))}
         />
       ))}
@@ -338,7 +255,7 @@ function SiegeCommands({ options, onSiege }: { options: readonly SiegeOption[]; 
   return (
     <Group title="Cerco">
       {options.map((o) => (
-        <Command key={`${o.kind}-${o.layer}-${o.target.q},${o.target.r}-${o.edge ?? ''}`} action={{ label: o.label, target: o.label, enabled: true }} icon={o.kind === 'strike' ? Pickaxe : Hammer} onRun={() => onSiege(o)} />
+        <Command key={`${o.kind}-${o.layer}-${o.target.q},${o.target.r}-${o.edge ?? ''}`} action={{ label: o.label, target: o.kind === 'strike' ? 'Golpear' : 'Reparar', enabled: true }} icon={o.kind === 'strike' ? Pickaxe : Hammer} onRun={() => onSiege(o)} />
       ))}
     </Group>
   );
@@ -351,14 +268,14 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   if (ownership === null && auction) return <Group title="Território"><LandAuction actions={auction} /></Group>;
   return (
     <Group title="Território">
-      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas; imposto semanal a partir de ${formatCoins(gameCost('landTax'))})`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={() => onClaim(false)} /> : null}
-      {ownership === null && hasClan ? <Command action={{ label: `Reivindicar para o clã (${formatCoins(gameCost('landClaim'))} da tesouraria)`, target: 'Reivindicar para o clã (tesouraria)', enabled: true }} icon={Flag} onRun={() => onClaim(true)} /> : null}
-      {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
+      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas; imposto semanal a partir de ${formatCoins(gameCost('landTax'))})`, target: 'Reivindicar', enabled: true }} icon={Flag} onRun={() => onClaim(false)} /> : null}
+      {ownership === null && hasClan ? <Command action={{ label: `Reivindicar para o clã (${formatCoins(gameCost('landClaim'))} da tesouraria)`, target: 'Para o clã', enabled: true }} icon={Flag} onRun={() => onClaim(true)} /> : null}
+      {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
     </Group>
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = null, hold, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -384,9 +301,10 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Entrar ou sair de uma masmorra (spec 018); null sem nada aqui. */
   dungeon?: DungeonOption | null;
   onDungeon?(option: DungeonOption): void;
-  /** Mercador neste hexágono (spec 020); null sem mercador. */
-  trade?: MerchantOption | null;
-  onTrade?(request: TradeRequest): void;
+  /** Nome do mercador deste hexágono (spec 020); null sem mercador. */
+  merchant?: string | null;
+  /** Abre a banca do mercador. */
+  onTrade?(): void;
   /** Outros personagens visíveis neste hexágono (spec 029 FR-007). */
   pvpTargets?: readonly VisibleCharacterData[];
   onAttack?(targetId: string): void;
@@ -395,10 +313,11 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   onAbandon?(): void;
   /** Leilão da terra, só em zona segura (spec 067). */
   auction?: AuctionActions | null;
-  /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
-  chest?: ChestActions | null;
-  /** Porão do barco ao alcance (spec 070 FR-005). */
-  hold?(vesselId: string): ChestActions;
+  /** Há baú ao alcance neste hexágono (spec 053 FR-006). */
+  chest?: boolean;
+  onChest?(): void;
+  /** Abre o porão do barco ao alcance (spec 070 FR-005). */
+  onHold?(vesselId: string): void;
   /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
   viewTiles?: readonly Tile[];
   /** O clã de quem joga, para saber de quem é a terra (DEC-129). */
@@ -434,22 +353,23 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && !vesselInReach(tile, character) && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
-      <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
-      {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: towerAttack, enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
-      <SiegeCommands options={siege} onSiege={onSiege} />
-      <TradeCommands option={trade} onTrade={onTrade} />
-      <DungeonCommand option={dungeon} onDungeon={onDungeon} />
-      <ExploreCommand option={explore} onExplore={onExplore} />
-      <ProspectCommand option={prospect} onProspect={onProspect} />
-      <TerraformCommand option={terraform} onTerraform={onTerraform} />
-      {chest ? <ChestPanel key={`chest-${tile.coord.q},${tile.coord.r}`} chest={chest} inventory={character.inventory} catalog={catalog} /> : null}
-      <VesselCommands tile={tile} character={character} catalog={catalog} hold={hold} onDismantle={onDismantle} />
-      <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
-      <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
-      <PlantCommands options={builds.filter((b) => b.crop)} onPlant={onBuild} />
-      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} title={isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir'} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
-      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !merchant && !chest && !vesselInReach(tile, character) && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      <MenuInfo idle="Passe o mouse ou toque num ícone para ver os detalhes.">
+        <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
+        {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
+        <SiegeCommands options={siege} onSiege={onSiege} />
+        <WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} />
+        <DungeonCommand option={dungeon} onDungeon={onDungeon} />
+        <ExploreCommand option={explore} onExplore={onExplore} />
+        <ProspectCommand option={prospect} onProspect={onProspect} />
+        <TerraformCommand option={terraform} onTerraform={onTerraform} />
+        <VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} />
+        <TileCommands actions={actions} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} />
+        <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
+        <PlantCommands options={builds.filter((b) => b.crop)} onPlant={onBuild} />
+        <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} title={isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir'} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
+        {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
+      </MenuInfo>
     </section>
   );
 }

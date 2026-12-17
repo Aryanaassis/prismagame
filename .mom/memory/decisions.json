@@ -1114,6 +1114,20 @@
       "title": "Vigor e mana (spec 073)",
       "choice": "Vigor (100, volta 1 a cada 3 s, no dobro do ritmo para quem esta bem alimentado) serve para correr a pe: 1 por hexagono, com 60% do tempo; nao vale montado, com carroca nem no barco. Mana (100, volta 1 a cada 10 s) paga ate metade do preco em vida de uma magia, depois da maestria e da contramedida; a outra metade e sempre do corpo (DEC-110). Nenhum dos dois bloqueia nem castiga. Provisoria: revisavel pelo PO.",
       "rationale": "Pedido do PO em 2026-12-17. O Manifesto II 1.2 e III 2.1 manda que existam e aparecam, mas nao diz para que servem. Estudo 32."
+    },
+    {
+      "id": "DEC-159",
+      "date": "2026-12-17",
+      "title": "Mouse que age (spec 074)",
+      "choice": "No PC, o cursor mostra o que o clique esquerdo faz no hexagono sob ele (andar, cortar, minerar, colher, pescar, cacar, atacar inimigo de cla, abrir bau, usar bancada, negociar, descer, explorar, embarcar, navegar); o clique esquerdo faz a acao e, de longe, anda ate ao lado e age ao chegar. O clique direito abre o menu, agora em icones com uma linha de detalhes. Desmontar, construir e reivindicar so pelo menu. No toque, o toque abre o menu como antes. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17. Estudo 33."
+    },
+    {
+      "id": "DEC-160",
+      "date": "2026-12-17",
+      "title": "Itens visuais e equipamento (spec 075)",
+      "choice": "Itens desenhados numa grade de tamanhos (arma longa 1x3, armadura 2x3, recurso 1x1); a grade organiza e o peso continua sendo o limite; a arrumacao fica no aparelho. Equipamento no servidor por lugar (arma, armadura, montaria, veiculo) em loadout JSONB (migracao 057): ausente e automatico (o melhor carregado), null e vazio, escolhido vale enquanto estiver no inventario; o item continua no inventario e pesa igual. Ferramentas nao se equipam (a mais rapida trabalha). Desmontar carregado e recusado. Bau, porao e mercador em janelas de duas grades. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17. Estudo 33."
     }
   ]
 }

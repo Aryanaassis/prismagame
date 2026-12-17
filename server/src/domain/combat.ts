@@ -82,24 +82,26 @@ export function finalDamage(raw: number, armor: number): number {
 }
 
 export interface WeaponInstance {
+  readonly itemId: string;
   readonly damage: number;
   readonly attribute: AttributeId;
   readonly quality: Quality;
 }
 
 export interface ArmorInstance {
+  readonly itemId: string;
   readonly armor: number;
   readonly quality: Quality;
 }
 
 /** Dano bruto por golpe da melhor arma do inventário (DEC-59 Q7); sem arma, punhos com Força (Q6). */
-export function bestWeapon(weapons: readonly WeaponInstance[], attributes: Attributes): number {
+export function bestWeapon(weapons: readonly Omit<WeaponInstance, 'itemId'>[], attributes: Attributes): number {
   const fists = rawDamage(COMBAT.fistDamage, attributes.strength);
   return weapons.reduce((best, w) => Math.max(best, rawDamage(w.damage * COMBAT_QUALITY[w.quality], attributes[w.attribute])), fists);
 }
 
 /** Armadura da melhor peça do inventário (DEC-59 Q7); sem armadura, 0. */
-export function bestArmor(armors: readonly ArmorInstance[]): number {
+export function bestArmor(armors: readonly Omit<ArmorInstance, 'itemId'>[]): number {
   return armors.reduce((best, a) => Math.max(best, a.armor * COMBAT_QUALITY[a.quality]), 0);
 }
 

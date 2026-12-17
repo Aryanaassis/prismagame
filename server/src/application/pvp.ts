@@ -11,6 +11,7 @@ import type { Rng } from '../domain/random';
 import { findSkill, totalSkillValue } from '../domain/skills';
 import { CHARACTER } from '../domain/trade';
 import { cancelJob } from './cancel-job';
+import { wornGear } from '../domain/equipment';
 import { leaveAdrift } from './sailing';
 import type { VesselBook } from '../domain/vessel';
 import { attributesOf } from './spellcraft';
@@ -83,7 +84,7 @@ async function clanRelation(store: GameStore, attackerId: string, defenderId: st
 }
 
 async function fighterOf(store: GameStore, combat: CombatContent, character: CharacterRecord, now: number): Promise<HunterFighter> {
-  const gear = await store.gearOf(character.id);
+  const gear = wornGear(await store.gearOf(character.id), character.loadout);
   const skill = (id: string) => findSkill(character.skills, id)?.value ?? 0;
   const attributes = await attributesOf(store, character.id, now);
   return {

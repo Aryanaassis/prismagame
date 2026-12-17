@@ -36,6 +36,7 @@ import { type CastRefusal, applyCast, attributesOf, planCast, spellPower } from 
 import { scheduleSafely } from './scheduling';
 import { capacityFor } from './carry';
 import type { TransportSpec } from '../domain/transport';
+import { wornGear } from '../domain/equipment';
 
 export interface StartHuntDeps {
   readonly uow: UnitOfWork;
@@ -92,7 +93,7 @@ async function sceneOf(
   // a área de caça é a célula de Região onde está, no nível dele (spec 013 FR-001)
   const radius = LOD_RADIUS.region;
   const area = await store.readArea(cellCenter(cellOf(character.position, radius), radius), radius, [character.level]);
-  const gear = await store.gearOf(character.id);
+  const gear = wornGear(await store.gearOf(character.id), character.loadout);
   // com magia, o caçador entra na luta já pagando o custo vital (Lei do Preço Vital): a simulação parte dessa vida,
   // e a resolução grava a vida que sai dela — sem isso, o custo seria devolvido no fim da caçada
   const health = healthAt(character.health, now) - (spell?.healthCost ?? 0);

@@ -3,16 +3,20 @@
  * ativo (spec 027). O banco não confere a base (migração 046); toda entrada de itens passa por aqui.
  */
 import type { InventoryStack } from '../domain/craft';
+import { type Loadout, inUse } from '../domain/equipment';
 import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
 import type { GameStore } from './ports';
 
-type Carrier = { readonly id: string; readonly inventoryWeightCurrent: number; readonly inventoryWeightMax: number };
+type Carrier = { readonly id: string; readonly inventoryWeightCurrent: number; readonly inventoryWeightMax: number; readonly loadout?: Loadout };
 type Stacks = readonly { readonly itemId: string; readonly quantity: number }[];
+
+/** O transporte que está em uso (spec 075): o do lugar dele, ou o melhor. */
+export const transportInUse = (stacks: Stacks, loadout: Loadout | undefined, transports: ReadonlyMap<string, TransportSpec>) => effectiveTransport(inUse(stacks, loadout, transports), transports);
 
 /** Capacidade efetiva; lê o inventário só se há transportes no conteúdo e ele não veio pronto. */
 export async function carryCapacity(store: GameStore, character: Carrier, transports?: ReadonlyMap<string, TransportSpec>, inventory?: Stacks): Promise<number> {
   if (!transports || transports.size === 0) return character.inventoryWeightMax;
-  return effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(inventory ?? (await store.inventoryOf(character.id)), transports));
+  return effectiveCarryCapacity(character.inventoryWeightMax, transportInUse(inventory ?? (await store.inventoryOf(character.id)), character.loadout, transports));
 }
 
 /**
@@ -38,16 +42,16 @@ export async function removalOverweight(
   if (!transports || !removed.some((s) => transports.has(s.itemId))) return false;
   const inventory = await store.inventoryOf(character.id);
   const left = inventory.map((s) => ({ itemId: s.itemId, quantity: s.quantity - removed.filter((r) => r.itemId === s.itemId && r.quality === s.quality).reduce((n, r) => n + r.quantity, 0) }));
-  const capacity = effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(left, transports));
+  const capacity = effectiveCarryCapacity(character.inventoryWeightMax, transportInUse(left, character.loadout, transports));
   return character.inventoryWeightCurrent - removedGrams > capacity;
 }
 
 /** A leitura do personagem com a capacidade efetiva (FR-004): o inventário vem resumido por item. */
-export function withCarryCapacity<T extends { readonly inventory: Readonly<Record<string, number>>; readonly inventoryWeightMax: number }>(
+export function withCarryCapacity<T extends { readonly inventory: Readonly<Record<string, number>>; readonly inventoryWeightMax: number; readonly loadout?: Loadout }>(
   view: T,
   transports: ReadonlyMap<string, TransportSpec> | undefined,
 ): T {
   if (!transports || transports.size === 0) return view;
   const stacks = Object.entries(view.inventory).map(([itemId, quantity]) => ({ itemId, quantity }));
-  return { ...view, inventoryWeightMax: effectiveCarryCapacity(view.inventoryWeightMax, effectiveTransport(stacks, transports)) };
+  return { ...view, inventoryWeightMax: effectiveCarryCapacity(view.inventoryWeightMax, transportInUse(stacks, view.loadout, transports)) };
 }

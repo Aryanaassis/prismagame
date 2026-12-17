@@ -392,6 +392,17 @@ export const skillParams = {
   properties: { characterId: ID, skillId: ID },
 } as const;
 
+/** Equipar (spec 075 FR-003): `item` null esvazia o lugar; ausente, volta ao automático. */
+export const equipBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['slot'],
+  properties: {
+    slot: { type: 'string', enum: ['weapon', 'armor', 'mount', 'vehicle'] },
+    item: { type: ['object', 'null'], additionalProperties: false, required: ['itemId', 'quality'], properties: { itemId: { type: 'string', minLength: 1, maxLength: 50 }, quality: { type: 'string', enum: ['COMMON', 'EXCELLENT', 'MASTERWORK'] } } },
+  },
+} as const;
+
 export const marketParams = {
   type: 'object',
   additionalProperties: false,

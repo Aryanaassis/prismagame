@@ -16,18 +16,16 @@ const raftTile = { coord: { q: 1, r: 0 }, terrain: 'WATER', object: 'RAFT', reso
 const moored = { id: 'b1', kind: 'RAFT', at: { q: 1, r: 0 }, refits: {} };
 
 describe('embarcações na tela (spec 070 FR-007)', () => {
-  it('o menu do próprio barco: embarcar, porão e desmanchar', async () => {
+  it('o menu do próprio barco: embarcar, porão e desmanchar', () => {
     const onMove = jest.fn();
     const onDismantle = jest.fn();
-    const chest = { load: jest.fn(async () => ({ items: [], usedGrams: 0, capacityGrams: 60_000 })), deposit: jest.fn(async () => undefined), withdraw: jest.fn(async () => undefined) };
-    const hold = jest.fn(() => chest);
-    render(<TileMenu tile={raftTile} character={me({ vessels: [moored] })} catalog={catalog} onGather={jest.fn()} onMove={onMove} onDismantle={onDismantle} hold={hold} />);
+    const onHold = jest.fn();
+    render(<TileMenu tile={raftTile} character={me({ vessels: [moored] })} catalog={catalog} onGather={jest.fn()} onMove={onMove} onDismantle={onDismantle} onHold={onHold} />);
     expect(screen.getByText('4,6 km/h · porão de 60 kg')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Embarcar/ }));
     expect(onMove).toHaveBeenCalledWith(raftTile, undefined);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abrir porão' })); });
-    expect(hold).toHaveBeenCalledWith('b1');
-    expect(screen.getByText('0 de 60 kg')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir porão' }));
+    expect(onHold).toHaveBeenCalledWith('b1');
     fireEvent.click(screen.getByRole('button', { name: 'Desmanchar Jangada' }));
     expect(onDismantle).toHaveBeenCalledWith('raft', 63);
   });

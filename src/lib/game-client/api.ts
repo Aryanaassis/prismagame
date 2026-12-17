@@ -2,8 +2,8 @@
  * Cliente HTTP tipado. Mesma origem (o Next reescreve /v1/* para o servidor), então o cookie de
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
-import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntCast, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { BoxContents } from './box';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -83,6 +83,8 @@ export interface GameApi {
   claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
   abandonHex(id: string): Promise<ApiResult<undefined>>;
   eat(id: string, itemId: string, quality: Quality): Promise<ApiResult<{ health: number; fedUntil: number }>>;
+  /** Equipar (spec 075): `item` null esvazia o lugar; ausente, volta ao automático. */
+  equip?(id: string, slot: EquipSlot, item: GearRef | null | undefined): Promise<ApiResult<unknown>>;
   landAuction(id: string): Promise<ApiResult<{ auction: LandAuctionData | null }>>;
   bidLand(id: string, amount: number): Promise<ApiResult<{ amount: number; endsAt: number }>>;
   listWars(id: string): Promise<ApiResult<{ wars: readonly ClanWarData[] }>>;
@@ -106,12 +108,12 @@ export interface GameApi {
   devAutoLogin?(): Promise<ApiResult<{ expiresAt: number }>>;
   magic?(id: string): Promise<ApiResult<MagicScreenData>>;
   /** Baú (spec 053): conteúdo, guardar e retirar; opcionais para clientes de teste antigos. */
-  chest?(id: string, at: Axial): Promise<ApiResult<ChestContents>>;
+  chest?(id: string, at: Axial): Promise<ApiResult<BoxContents>>;
   /** Porão do barco (spec 070 FR-005). */
-  hold?(id: string, vesselId: string): Promise<ApiResult<ChestContents>>;
-  holdMove?(id: string, vesselId: string, way: 'deposit' | 'withdraw', stack: ChestStack): Promise<ApiResult<undefined>>;
-  chestDeposit?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
-  chestWithdraw?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
+  hold?(id: string, vesselId: string): Promise<ApiResult<BoxContents>>;
+  holdMove?(id: string, vesselId: string, way: 'deposit' | 'withdraw', stack: InventoryStack): Promise<ApiResult<undefined>>;
+  chestDeposit?(id: string, at: Axial, stack: InventoryStack): Promise<ApiResult<undefined>>;
+  chestWithdraw?(id: string, at: Axial, stack: InventoryStack): Promise<ApiResult<undefined>>;
   /** Cerco (spec 057): golpear uma face e reparar uma camada; opcionais para clientes de teste antigos. */
   siegeStrike?(id: string, body: { target: Axial; layer: 'wall' | 'gate'; edge: number }): Promise<ApiResult<{ damage: number; layerDamage: number; faceHealth: number; fell: boolean }>>;
   siegeRepair?(id: string, body: { target: Axial; layer: 'wall' | 'gate' }): Promise<ApiResult<{ consumed: Readonly<Record<string, number>> }>>;
@@ -166,6 +168,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     landAuction: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/territory/auction`),
     bidLand: (id, amount) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/bid`, { amount }),
     eat: (id, itemId, quality) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/eat`, { itemId, quality }),
+    equip: (id, slot, item) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/equipment`, item === undefined ? { slot } : { slot, item }),
     abandonHex: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/abandon`),
     listWars: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/war`),
     declareWar: (id, targetClanId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/declare`, { targetClanId }),
