@@ -86,6 +86,17 @@ describe('ritos da cidade (spec 066; Manifesto IV 1.4 e 4.2)', () => {
   });
 });
 
+describe('primeira eleição (DEC-151)', () => {
+  it('a primeira dura 3 dias; as seguintes, 30', async () => {
+    const w = world();
+    const c = await city(w);
+    expect(c.electionEndsAt).toBe(T0 + 3 * 86_400_000);
+    w.setNow(c.electionEndsAt);
+    expect(await concludeElection(w.d, c.id)).toMatchObject({ ok: true, nextCycle: 2 });
+    expect((await w.uow.run((s) => s.cities.lockCity(c.id)))?.electionEndsAt).toBe(c.electionEndsAt + 30 * 86_400_000);
+  });
+});
+
 describe('ritos da guerra (spec 066; Manifesto IV 4.3)', () => {
   async function clans(w: ReturnType<typeof world>) {
     const k1 = await foundClan(w.deps, { ...as('c1'), name: 'Orla', tag: 'ORL' });

@@ -25,6 +25,7 @@ Votava-se e declarava-se guerra de qualquer lugar; o fundador ligava o Santuári
 
 - **FR-001:** objeto `TOWN_HALL`, alcance de 1 hexágono, para o voto e a declaração.
 - **FR-002:** `mayorElected` na cidade; eleição sem vencedor mantém o mandato que havia.
+- **FR-002a:** a primeira eleição termina em 3 dias; as seguintes, em 30 (`DEC-151`).
 - **FR-003:** `war_spoils` e `spoilState`.
 - **FR-004:** trilha de auditoria para `TILE_OWNER`, `PVP_DEFEAT` e `MARKET_TRADE`.
 - **FR-005:** migrações 052 e 053, nos dois adaptadores; nome de cidade único sem diferenciar maiúsculas.

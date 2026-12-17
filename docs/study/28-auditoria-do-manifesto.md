@@ -79,3 +79,12 @@ Dois desvios foram **aprovados** e não são incoerência: capacidade de carga f
 
 1. **Q1 — Chat:** guardar toda conversa, como manda o Manifesto V, ou manter só as 100 últimas por privacidade?
 2. **Q2 — Primeira eleição:** manter 30 dias até a primeira, ou encurtar só ela (por exemplo, 3 dias) para a cidade nova poder ligar o Santuário logo?
+
+## 8. Respostas do PO (2026-12-17)
+
+| Pergunta | Resposta | Registro |
+|---|---|---|
+| Q1 — Chat | "mantenha o chat assim" | `DEC-152`, emenda ao Manifesto V 1.2 |
+| Q2 — Primeira eleição | "encurte a primeira eleição para 3 dias" | `DEC-151` |
+
+Com isso, nenhuma incoerência encontrada neste estudo fica aberta.

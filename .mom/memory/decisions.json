@@ -1058,6 +1058,20 @@
       "title": "Leilao de terra em zona segura (spec 067)",
       "choice": "Em Santuario nao se reivindica: leilao de 24 h, lance inicial de 200, aumento minimo de 5% (10 moedas), prazo estendido a 10 min do ultimo lance. O lance sai na hora e volta inteiro ao superado. So personagem da lance; o lance a frente conta no limite de terras. Provisoria: revisavel pelo PO.",
       "rationale": "Meta do PO. Manifesto IV 4.1: posse via leiloes em zonas seguras. Estudo 28."
+    },
+    {
+      "id": "DEC-151",
+      "date": "2026-12-17",
+      "title": "Primeira eleicao da cidade em 3 dias",
+      "choice": "A primeira eleicao de uma cidade termina 3 dias depois da fundacao; as seguintes seguem mensais (30 dias). Sem votos na primeira, o fundador segue sem mandato ate a proxima.",
+      "rationale": "PO respondeu a Q2 do estudo 28 em 2026-12-17: 'encurte a primeira eleicao para 3 dias'."
+    },
+    {
+      "id": "DEC-152",
+      "date": "2026-12-17",
+      "title": "Chat: so as 100 ultimas mensagens por canal",
+      "choice": "O jogo nao guarda toda conversa: ficam as 100 ultimas por canal (DEC-97). Emenda ao Manifesto Cap. V 1.2, que pede o registro de toda conversa de chat.",
+      "rationale": "PO respondeu a Q1 do estudo 28 em 2026-12-17: 'mantenha o chat assim'. Motivo levado ao PO: privacidade (LGPD)."
     }
   ]
 }

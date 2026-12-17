@@ -384,7 +384,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-151**.
+  - A próxima decisão é a **DEC-153**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
@@ -474,7 +474,7 @@ O push direto na `main` está autorizado pelo PO.
 
 Nenhuma é urgente:
 - **Calibração da capacidade (DEC-37/39/40):** abandonada pelo PO (DEC-145, [estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md)). Não implemente.
-- **Auditoria do Manifesto:** o [estudo 28](../../docs/study/28-auditoria-do-manifesto.md) lista o que foi corrigido, o que confere e o que ainda falta construir. Q1 (chat) e Q2 (primeira eleição) com o PO.
+- **Auditoria do Manifesto:** o [estudo 28](../../docs/study/28-auditoria-do-manifesto.md) lista o que foi corrigido, o que confere e o que ainda falta construir. O PO respondeu as duas perguntas (DEC-151 e DEC-152).
 - **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.
 - **Geração do mundo inteiro:** leva ~25 s, uma vez por mundo.

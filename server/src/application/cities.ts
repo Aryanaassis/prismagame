@@ -59,7 +59,7 @@ export async function foundCity(deps: CityDeps, input: { playerId: string; chara
       marketTaxPct: CITY.defaultMarketTaxPct,
       sanctuary: false,
       electionCycle: 1,
-      electionEndsAt: now + CITY.electionCycleMs,
+      electionEndsAt: now + CITY.firstElectionMs,
       foundedAt: now,
     };
     const inserted = await store.cities.insertCity(city);

@@ -861,3 +861,8 @@
 - **A prova ao vivo pegou o que a memória não mostrou:** cobrir um lance dava erro 500, porque `LAND_REFUND` não cabia nos 10 caracteres da coluna. Migração 053 e um contrato que grava todos os motivos do livro-razão nos dois bancos.
 - Ao vivo, com contas de teste: cidade fundada com Câmara, Santuário recusado sem eleição, voto recusado longe da Câmara, eleição, Santuário, leilão aberto, coberto e encerrado. A cidade e os hexágonos da prova foram apagados. Cópia do banco antes da migração: `prismma_live-antes-052.dump`, na pasta de rascunho.
 - Aberto, com o PO: Q1 (guardar toda conversa de chat?) e Q2 (prazo da primeira eleição).
+
+## 2026-12-17 — Respostas do PO ao estudo 28
+
+- Primeira eleição da cidade em 3 dias, as seguintes em 30 (DEC-151).
+- O chat segue com as 100 últimas mensagens por canal: emenda ao Manifesto V 1.2 (DEC-152).

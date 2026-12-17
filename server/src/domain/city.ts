@@ -13,6 +13,8 @@ export const CITY = {
   defaultRadius: 10,
   minDistanceBetweenCities: 25,
   electionCycleMs: 30 * DAY,
+  /** Só a primeira: sem Prefeito eleito, a cidade nova não liga o Santuário (DEC-151). */
+  firstElectionMs: 3 * DAY,
   defaultMarketTaxPct: 5, // canônico Manifesto IV 3.2
   minTaxPct: 0,
   maxTaxPct: 25, // canônico Manifesto IV 3.2
