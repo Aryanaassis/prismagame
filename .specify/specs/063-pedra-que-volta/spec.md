@@ -21,6 +21,11 @@ A Pedra da superfície some para sempre, embora a `DEC-31` e a `DEC-35` peçam r
 - A Rocha da caverna continua como está: ela é a matéria da prospecção (`DEC-74`).
 - O cascalho não conta como marca de jogador para os portais, como os restos dos outros minerais.
 
+## User Stories
+
+- **US-1:** como coletor, encontro pedra de novo perto da cidade depois de meses, em vez de um deserto permanente.
+- **US-2:** como construtor, quebro a pedra e construo no lugar dela, como sempre.
+
 ## Acceptance Scenarios
 
 - **Given** uma Pedra quebrada, **When** passam 179 dias, **Then** ainda é cascalho; **When** passam 180, **Then** é Pedra com 5 de estoque.
