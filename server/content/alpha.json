@@ -2502,6 +2502,14 @@
             "price": 20
           },
           {
+            "itemId": "coarse-hide",
+            "price": 10
+          },
+          {
+            "itemId": "cougar-pelt",
+            "price": 28
+          },
+          {
             "itemId": "spider-silk",
             "price": 3
           },

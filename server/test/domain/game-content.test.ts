@@ -502,3 +502,12 @@ describe('conteúdo quebrado é recusado com a causa', () => {
     expect(validateWorld(MINI_ALPHA, [{ coord: { q, r }, biome: land, object: null }])).toEqual([]);
   });
 });
+
+describe('todo loot serve para algo (Estudo 24 §9; DEC-136)', () => {
+  it('cada item que uma criatura deixa entra numa receita ou é comprado por um Relicário', () => {
+    const inRecipes = new Set(ALPHA.recipes.flatMap((r) => Object.keys(r.inputs)));
+    const bought = new Set((ALPHA.economy?.merchants ?? []).flatMap((m) => m.buys.map((b) => b.itemId)));
+    const useless = ALPHA.creatures.flatMap((c) => c.loot.map((l) => l.itemId)).filter((id) => !inRecipes.has(id) && !bought.has(id));
+    expect([...new Set(useless)]).toEqual([]);
+  });
+});

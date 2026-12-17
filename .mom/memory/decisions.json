@@ -953,6 +953,13 @@
       "title": "Clã desfeito: memoria igual ao PostgreSQL",
       "choice": "Ao desfazer um cla (ultimo membro sai ou e apagado), a memoria agora faz o que o banco faz: solta a terra do cla, apaga as torres e as guerras dele e tira o cla do ranking; vitoria registrada passa a sem vencedor. A sucessao do lider apagado (melhor rank, depois o mais antigo) ganhou contrato nos dois adaptadores.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): na memoria, a terra ficava no nome de um cla inexistente e a guerra continuava, enquanto o PostgreSQL soltava e apagava em cascata."
+    },
+    {
+      "id": "DEC-136",
+      "date": "2026-12-17",
+      "title": "Todo loot serve para algo; Relicario da Orla compra couro grosso e pele de puma",
+      "choice": "Regra de conteudo testada: todo item que uma criatura deixa entra numa receita ou e comprado por um Relicario. O Relicario da Orla passa a comprar couro grosso (coarse-hide, 10 moedas) e pele de puma (cougar-pelt, 28), provisorios.",
+      "rationale": "Auditoria das tabelas do Estudo 24 pedida pelo PO em 2026-12-17: a Hiena e o Puma (spec 047) deixavam itens sem uso nenhum. Precos entre os existentes (pele de javali 12, pele de lobo 20), pelo tier da criatura."
     }
   ]
 }
