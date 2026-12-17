@@ -73,4 +73,36 @@ describe('fauna domain (spec 042)', () => {
     expect(returning.state).toBe('RETURN');
     expect(hexDistance(returning.target!, base.leashOrigin)).toBeLessThan(6);
   });
+
+  const wolf = (over = {}) => ({
+    id: 'w', speciesId: AGGRO_SPEC.id, name: AGGRO_SPEC.name, behavior: AGGRO_SPEC.behavior, role: AGGRO_SPEC.role,
+    tier: 2, level: 0, coord: { q: 0, r: 0 }, target: null, stepCompletesAt: null, leashOrigin: { q: 0, r: 0 },
+    state: 'IDLE' as const, hp: 80, maxHp: 80, nextDecisionAt: 0, ...over,
+  });
+  const ctx = (over = {}) => ({ now: 1_000, players: [] as { q: number; r: number }[], rng: seededRng(5), walkable: () => true, sanctuary: () => false, ...over });
+
+  it('bordas da IA: colado no jogador fica em alerta; sem vizinho livre descansa; passo em curso espera; ao chegar decide', () => {
+    expect(stepFaunaEntity(wolf(), AGGRO_SPEC, ctx({ players: [{ q: 1, r: 0 }] }))).toMatchObject({ state: 'ALERT', target: null });
+    expect(stepFaunaEntity(wolf(), AGGRO_SPEC, ctx({ walkable: () => false }))).toMatchObject({ state: 'IDLE' });
+    const walking = wolf({ target: { q: 1, r: 0 }, stepCompletesAt: 2_000, state: 'WANDER' });
+    expect(stepFaunaEntity(walking, AGGRO_SPEC, ctx())).toBe(walking);
+    expect(stepFaunaEntity(walking, AGGRO_SPEC, ctx({ now: 2_000 }))).toMatchObject({ coord: { q: 1, r: 0 }, state: 'IDLE' });
+    const chasing = wolf({ target: { q: 1, r: 0 }, stepCompletesAt: 2_000, state: 'ALERT' });
+    expect(stepFaunaEntity(chasing, AGGRO_SPEC, ctx({ now: 2_000 }))).toMatchObject({ coord: { q: 1, r: 0 }, state: 'ALERT', nextDecisionAt: 2_200 });
+    expect(stepFaunaEntity(wolf({ nextDecisionAt: 5_000 }), AGGRO_SPEC, ctx())).toMatchObject({ nextDecisionAt: 5_000 });
+  });
+
+  it('o espírito encurralado (sem saída que afaste) não foge; na borda da coleira a fera não persegue', () => {
+    const sprite = { ...wolf(), speciesId: ELUSIVE_SPEC.id, behavior: ELUSIVE_SPEC.behavior, role: ELUSIVE_SPEC.role };
+    const cornered = stepFaunaEntity(sprite, ELUSIVE_SPEC, ctx({ players: [{ q: -1, r: 0 }], walkable: (c: { q: number; r: number }) => c.q === -1 && c.r === 0 }));
+    expect(cornered.state).not.toBe('FLEE');
+    // na borda da coleira, a fera não começa perseguição nova (volta para a origem)
+    expect(stepFaunaEntity(wolf({ coord: { q: 4, r: 0 } }), AGGRO_SPEC, ctx({ players: [{ q: 6, r: 0 }] })).state).not.toBe('ALERT');
+  });
+
+  it('sem espécie ou sem hexágono do bioma, nada nasce', () => {
+    expect(spawnRegionFauna({ regionKey: 'r', tiles: TILES, specs: [], rng: seededRng(1), level: 0, now: 0, maxCount: 4 })).toEqual([]);
+    expect(spawnRegionFauna({ regionKey: 'r', tiles: TILES.filter((t) => t.terrain === 'WATER'), specs: [AGGRO_SPEC], rng: seededRng(1), level: 0, now: 0, maxCount: 4 })).toEqual([]);
+    expect(spawnRegionFauna({ regionKey: 'r', tiles: [{ coord: { q: 0, r: 0 }, terrain: 'DESERT', walkable: true, sanctuary: false }], specs: [AGGRO_SPEC], rng: seededRng(1), level: 0, now: 0, maxCount: 4 })).toEqual([]);
+  });
 });

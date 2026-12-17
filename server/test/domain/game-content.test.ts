@@ -479,3 +479,26 @@ describe('alcançabilidade da caçada (DEC-48 regra 1; spec 006 FR-010, SC-003)'
   });
 });
 
+
+describe('conteúdo quebrado é recusado com a causa', () => {
+  const errorsOf = (over: Partial<GameContent>) => validateContent({ ...MINI_ALPHA, ...over } as GameContent);
+
+  it('tempo de subida inválido, objeto com id fora do padrão, caverna ausente', () => {
+    expect(errorsOf({ climbTimeMs: 0 })).toContain('climbTimeMs inválido');
+    const bad = { ...MINI_ALPHA.objects[0]!, id: 'arvore torta' };
+    expect(errorsOf({ objects: [...MINI_ALPHA.objects, bad] }).some((e) => e.includes('arvore torta'))).toBe(true);
+    expect(errorsOf({ cave: undefined } as unknown as Partial<GameContent>)).toContain('caverna ausente');
+  });
+
+  it('nascimento: fora do mundo, na água, sob objeto sólido; terra livre passa', () => {
+    const { q, r } = MINI_ALPHA.characterTemplate.spawn;
+    const water = MINI_ALPHA.biomes.find((b) => b.traversal !== 'LAND')!.id;
+    const land = MINI_ALPHA.biomes.find((b) => b.traversal === 'LAND')!.id;
+    const solid = MINI_ALPHA.objects.find((o) => o.blocks)!.id;
+    expect(validateWorld(MINI_ALPHA, [])[0]).toContain('nascimento fora do mundo');
+    expect(validateWorld(MINI_ALPHA, [{ coord: { q, r }, biome: water, object: null }])[0]).toContain('precisa ser terra');
+    expect(validateWorld(MINI_ALPHA, [{ coord: { q, r }, biome: 'INEXISTENTE', object: null }])[0]).toContain('desconhecida');
+    expect(validateWorld(MINI_ALPHA, [{ coord: { q, r }, biome: land, object: solid }])[0]).toContain('objeto sólido');
+    expect(validateWorld(MINI_ALPHA, [{ coord: { q, r }, biome: land, object: null }])).toEqual([]);
+  });
+});

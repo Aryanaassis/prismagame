@@ -117,3 +117,22 @@ describe('masmorras (spec 018)', () => {
     expect(result).toEqual({ ok: false, reason: 'UNBUILDABLE' });
   });
 });
+
+describe('masmorra: nível reaproveitado (spec 018; 30.000 instâncias)', () => {
+  it('a instância antiga ainda aberta no mesmo nível é fechada antes: quem estava dentro volta à âncora', async () => {
+    const w = buildWorld({ characters: [characterSeed('c1', { position: ANCHOR }), characterSeed('c2', { position: ANCHOR })], tiles: TILES });
+    const deps = { ...w.deps, portals: WORLD, dungeons: RULES, objects: BOOK };
+    expect(await startEnterDungeon(deps, { ...WHO, portalId: 'P0.0' })).toMatchObject({ ok: true });
+    w.clock.advance(3000);
+    expect(await resolveJob(deps, 'job-1')).toBe('RESOLVED');
+    expect(w.uow.snapshot().characters.c1).toMatchObject({ level: -100 });
+    // o contador dá a volta: a próxima instância cai no mesmo nível -100
+    await w.uow.run(async (s) => { await s.lockWorldCounter('dungeons-opened'); await s.setWorldCounter('dungeons-opened', 30_000); });
+    expect(await startEnterDungeon(deps, { playerId: 'player-of-c2', characterId: 'c2', portalId: 'P0.0' })).toMatchObject({ ok: true });
+    w.clock.advance(3000);
+    expect(await resolveJob(deps, 'job-2')).toBe('RESOLVED');
+    expect(w.uow.snapshot().characters.c1).toMatchObject({ level: 0, position: ANCHOR });
+    expect(w.uow.snapshot().characters.c2).toMatchObject({ level: -100 });
+    expect(await w.uow.run((s) => s.findDungeon(-100))).toMatchObject({ characterId: 'c2' });
+  });
+});
