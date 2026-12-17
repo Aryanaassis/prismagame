@@ -31,7 +31,8 @@ import { HexMap, terrainLabel } from './HexMap';
 import { actionProgress, jobEndsAt, locationText } from '@/lib/game-client/view-model';
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
-import { CellPanel, OverviewMap, ScaleSwitch, useOverview } from './OverviewMap';
+import { vesselAboard } from '@/lib/game-client/vessel-view';
+import { CellPanel, OverviewMap, TravelMenu, ScaleSwitch, useOverview } from './OverviewMap';
 
 /** Relógio de parede só quando há contagem ativa (ação ou regeneração de vida; spec 039 FR-001). */
 function useNow(active: boolean, intervalMs = 250): number {
@@ -171,6 +172,7 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       viewerClanId={session.viewport?.viewerClanId ?? null}
       onSiege={(option) => run(() => session.siege(option))}
       onAttackTower={() => run(() => session.attackControlTower(current.coord))}
+      hold={(vesselId) => ({ load: () => session.loadHold(vesselId), deposit: (stack) => session.holdMove(vesselId, 'deposit', stack), withdraw: (stack) => session.holdMove(vesselId, 'withdraw', stack) })}
       chest={chestInReach(current, character) ? {
         load: () => session.loadChest(current.coord),
         deposit: (stack) => session.chestDeposit(current.coord, stack),
@@ -267,7 +269,9 @@ interface WorldProps {
   tiles: readonly Tile[];
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
-  onQuickMove(tile: Tile): void;
+  onQuickMove(coord: Axial): void;
+  /** Clique no mapa afastado: abre o menu da viagem longa (spec 071). */
+  onSelectFar(coord: Axial, at: MenuPoint): void;
   /** Primeiro olhar da Jornada Inaugural (FR-016). */
   intro: boolean;
   overview: Overview;
@@ -285,15 +289,15 @@ function walkProps(character: CharacterState) {
   const job = character.activeJob;
   const destination = job?.destination && job.destination.level === level ? job.destination : null;
   const walkStep = job?.type === 'MOVE' && destination ? { target: job.target, completesAt: job.completesAt } : null;
-  return { level, destination, walkStep, walkPath: job?.walkPath };
+  return { level, destination, walkStep, walkPath: job?.walkPath, vessel: vesselAboard(character)?.kind ?? null };
 }
 
 /** O mapa: no celular só na tela Mapa, com pelo menos 45% da coluna; no desktop sempre à vista, à esquerda (DEC-55). */
 function World(props: WorldProps) {
-  const { onMap, character, tiles, selected, onSelect, onQuickMove, intro, overview, catalog, portals, characters, fauna } = props;
+  const { onMap, character, tiles, selected, onSelect, onQuickMove, onSelectFar, intro, overview, catalog, portals, characters, fauna } = props;
   const [scaleReq, setScaleReq] = useState<{ scale: 'local' | 'region' | 'continent'; seq: number } | null>(null);
   const wisps = useMemo(() => (portals ?? []).map((p) => ({ coord: p.coord, kind: p.kind, name: portalName(p.kind, catalog) })), [portals, catalog]);
-  const { level, destination, walkStep, walkPath } = walkProps(character);
+  const { level, destination, walkStep, walkPath, vessel } = walkProps(character);
   const merchants = useMemo(() => merchantMarks(catalog, level), [catalog, level]);
   const homeKey = `${character.id}@${level}`;
   const surface = level === 0;
@@ -310,7 +314,7 @@ function World(props: WorldProps) {
       ) : !surface && overview.scale !== 'local' ? (
         <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
       ) : (
-        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
+        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
       )}
     </section>
   );
@@ -406,6 +410,14 @@ function gameDerived(character: CharacterState, viewport: NonNullable<GameSessio
   };
 }
 
+/** O ponto escolhido no mapa afastado, para o menu da viagem longa (spec 071). */
+function useFarPoint() {
+  const [point, setPoint] = useState<{ readonly coord: Axial; readonly at: MenuPoint } | null>(null);
+  const open = useCallback((coord: Axial, at: MenuPoint) => setPoint({ coord, at }), []);
+  const close = useCallback(() => setPoint(null), []);
+  return { point, open, close };
+}
+
 const flipScreen = (s: Screen) => (prev: Screen) => (prev === s ? 'map' : s);
 
 function GameView({ session }: { session: GameSession }) {
@@ -423,7 +435,8 @@ function GameView({ session }: { session: GameSession }) {
   const toggleScreen = useCallback((s: Screen) => setScreen(flipScreen(s)), []);
   const closeAll = useCallback(() => { setHelpOpen(false); menu.close(); setScreen('map'); }, [menu]);
   useDesktopShortcuts(desktop, toggleScreen, closeAll, useCallback(() => setHelpOpen((v) => !v), []));
-  const quickMove = useCallback((t: Tile) => void session.move(t.coord, char.level), [session, char.level]);
+  const far = useFarPoint();
+  const quickMove = useCallback((to: Axial) => void session.move(to, char.level), [session, char.level]);
   if (!character || !viewport) return <p className="p-4 text-center text-muted-foreground">Carregando o mundo…</p>;
   const { current, location, health, progress } = gameDerived(character, viewport, selected, now);
   const css = layoutClasses(desktop);
@@ -431,10 +444,15 @@ function GameView({ session }: { session: GameSession }) {
     <div className={css.root}>
       <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
       <div className={css.body}>
-        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
+        <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} onQuickMove={quickMove} onSelectFar={far.open} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} />
       </div>
       <CockpitFooter desktop={desktop} screen={screen} journal={journal} journey={journey} helpOpen={helpOpen} onChange={setScreen} onToggleJournal={() => toggleScreen('journal')} onCloseHelp={() => setHelpOpen(false)} />
+      {far.point ? (
+        <FloatingPanel at={far.point.at} label="Viagem" onClose={far.close} className="w-[280px]">
+          <TravelMenu from={character.position} to={far.point.coord} afloat={vesselAboard(character) !== null} onTravel={(to) => { far.close(); void session.move(to, 0); }} />
+        </FloatingPanel>
+      ) : null}
       <FloatingEffects events={events} catalog={catalog} />
       <Notifications entries={journal} />
     </div>

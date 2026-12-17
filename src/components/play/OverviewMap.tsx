@@ -14,6 +14,9 @@ import { ObjectGlyph } from '@/components/map/ObjectGlyph';
 import { PortalWisp } from '@/components/map/hex-parts';
 import { portalName } from '@/lib/game-client/portals';
 import { PlayerMarker } from '@/components/map/hex-parts';
+import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortcuts';
+import { Button } from '@/components/ui/button';
+import { formatCoord } from '@/lib/game-client/view-model';
 import { Ornament } from './Cockpit';
 
 const SCALE_NAME: Readonly<Record<MapScale, string>> = { local: 'Local', region: 'Região', continent: 'Continente' };
@@ -145,6 +148,17 @@ export function CellPanel({ scale, cell, catalog }: { scale: MapScale; cell: Lod
       </h2>
       <p className="pt-1 text-sm">{objectsText(cell.objects, catalog)}</p>
       {cell.portal ? <p className="pt-1 text-sm">Portal vagante: {portalName(cell.portal, catalog)}</p> : null}
+    </section>
+  );
+}
+
+/** Menu de um ponto do mapa afastado (spec 071 FR-004): viajar para lá, com a distância em linha reta. */
+export function TravelMenu({ from, to, afloat, onTravel }: { from: Axial; to: Axial; afloat: boolean; onTravel(to: Axial): void }) {
+  return (
+    <section aria-label="Viagem" className="space-y-1.5 rounded-md border bg-card px-3 py-2.5">
+      <p className="text-xs text-muted-foreground">{`${formatCoord(to)} · ${formatHexDistance(hexDistance(from, to))} em linha reta`}</p>
+      <Button type="button" size="sm" variant="secondary" className="w-full" onClick={() => onTravel(to)}>{afloat ? 'Navegar para cá' : 'Viajar para cá'}</Button>
+      <p className="text-xs text-muted-foreground">{afloat ? 'O barco contorna a terra e para na margem mais perto.' : 'O caminho contorna a água; para atravessá-la, use um barco.'}</p>
     </section>
   );
 }

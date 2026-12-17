@@ -1086,6 +1086,20 @@
       "title": "Comer: bem alimentado, o trabalho rende mais (spec 069)",
       "choice": "Comer cura e deixa bem alimentado: coletar, criar, construir, plantar, prospectar e terraformar saem 10% mais rapido, por ate 12 h acumuladas. Nao ha fome nem castigo. Uma refeicao por minuto, nunca durante uma acao. Provisoria: revisavel pelo PO.",
       "rationale": "Comida nao servia para nada. Manifesto I: o minerador precisa do fazendeiro para se alimentar. Estudo 29."
+    },
+    {
+      "id": "DEC-155",
+      "date": "2026-12-17",
+      "title": "Embarcacoes (spec 070)",
+      "choice": "O barco e um objeto do mundo com dono: lanca-se e melhora-se por obra na agua, embarca-se andando ate ele, atraca ao pisar em terra, leva carga no porao e apodrece em 30 dias sem uso. Cascos: Jangada (1,1 do passo a pe, 60 kg), Barco a remo (0,8; 150 kg), Veleiro (0,55; 500 kg); melhorias de vela (x0,9 no passo) e porao (+100 kg), 3 niveis. So o dono usa; ate 5 por personagem. Provisoria: revisavel pelo PO.",
+      "rationale": "DEC-22 e pedido do PO em 2026-12-17. 47% da terra do planeta so se alcanca por agua. Estudo 30."
+    },
+    {
+      "id": "DEC-156",
+      "date": "2026-12-17",
+      "title": "Viagem longa (spec 071)",
+      "choice": "Na superficie, o destino pode ficar a qualquer distancia: o servidor traca a rota no mapa natural, anda em trechos com o tempo inteiro de cada passo e para onde nada mais aproxima. O barco nao desembarca sozinho no caminho. O jogador tem 20 s para reconectar antes de ser dado por ausente. Provisoria: revisavel pelo PO.",
+      "rationale": "A travessia mais curta tem 4 km e um clique levava 40 m. Mantem a DEC-84: nada e instantaneo. Estudo 30."
     }
   ]
 }

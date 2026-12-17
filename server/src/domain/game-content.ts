@@ -4,6 +4,7 @@
  */
 import { commodityErrors } from './commodities';
 import { type TransportSpec, transportErrors } from './transport';
+import { type VesselKind, vesselErrors } from './vessel';
 import { type EconomyRules, economyErrors } from './trade';
 import { type StructureContent, structureErrors } from './build';
 import { type FoodValue, foodErrors } from './nourishment';
@@ -75,7 +76,7 @@ export interface ResourceContent {
   readonly gainAmount: number;
 }
 
-/** WATER só é atravessável com embarcação (DEC-22). */
+/** WATER só é atravessável com embarcação (DEC-22; spec 070). */
 export type Traversal = 'LAND' | 'WATER';
 export const TRAVERSALS: readonly Traversal[] = ['LAND', 'WATER'];
 
@@ -160,6 +161,8 @@ export interface GameContent {
   readonly economy?: EconomyRules;
   /** Transporte: montarias e veículos (spec 027). */
   readonly transports?: readonly TransportSpec[];
+  /** Cascos das embarcações (spec 070); as obras que os lançam e melhoram estão em `structures`. */
+  readonly vessels?: readonly VesselKind[];
   readonly worldRadius: number;
   /** Fator de escala planetária sobre o atlas tectônico (spec 048; DEC-113): raio efetivo = worldRadius * worldMacroScale. */
   readonly worldMacroScale?: number;
@@ -232,6 +235,7 @@ export function validateContent(c: GameContent): string[] {
     if (c.economy.commodities) errors.push(...commodityErrors(c.economy.commodities, items, new Set(c.biomes.map((b) => b.id))));
   }
   if (c.transports) errors.push(...transportErrors(c.transports, items));
+  errors.push(...vesselErrors(c));
   if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
   if (!c.biomes.some((b) => b.traversal === 'LAND')) errors.push('é exigido ao menos um bioma de terra');

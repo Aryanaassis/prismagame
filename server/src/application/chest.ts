@@ -7,11 +7,11 @@ import type { InventoryStack } from '../domain/craft';
 import { admits } from '../domain/gate';
 import { type Axial, hexDistance } from '../domain/hex';
 import type { Quality } from '../domain/quality';
-import { type TransportSpec, effectiveCarryCapacity, effectiveTransport } from '../domain/transport';
+import type { TransportSpec } from '../domain/transport';
 import type { Place } from '../domain/walk';
 import { moverKeyOf, ownerKeysOf } from './keys';
-import type { CharacterRecord, GameStore, UnitOfWork } from './ports';
-import { removalOverweight } from './carry';
+import type { CharacterRecord, GameStore, InventoryChange, UnitOfWork } from './ports';
+import { carryCapacity, removalOverweight } from './carry';
 
 export interface ChestDeps {
   readonly uow: UnitOfWork;
@@ -37,10 +37,17 @@ export type OpenChestResult =
   | { ok: true; items: InventoryStack[]; usedGrams: number; capacityGrams: number }
   | { ok: false; reason: AccessRejection };
 
-interface Opened {
+/** Um lugar que guarda pilhas: o baú do hexágono (spec 053) ou o porão do barco (spec 070). */
+export interface Box {
+  read(): Promise<InventoryStack[]>;
+  change(change: InventoryChange): Promise<void>;
+}
+
+/** Aberto para quem tem a chave e está ao alcance. */
+export interface Opened {
   readonly ok: true;
   readonly character: CharacterRecord;
-  readonly place: Place;
+  readonly box: Box;
   readonly capacityGrams: number;
 }
 
@@ -55,61 +62,76 @@ async function access(store: GameStore, input: ChestInput): Promise<Opened | { o
   const keys = await ownerKeysOf(store, tile.owner);
   if (keys && !admits(keys, await moverKeyOf(store, character.id))) return { ok: false, reason: 'CHEST_LOCKED' };
   const place = { q: input.at.q, r: input.at.r, level: character.level };
-  return { ok: true, character, place, capacityGrams: CHEST_CAPACITY_GRAMS[tile.object!] ?? 0 };
+  const box: Box = { read: () => store.chests.lockChest(place), change: (c) => store.chests.changeChest(place, c) };
+  return { ok: true, character, box, capacityGrams: CHEST_CAPACITY_GRAMS[tile.object!] ?? 0 };
 }
 
 async function weightsOf(store: GameStore, stacks: readonly InventoryStack[], extra: string): Promise<Record<string, number>> {
   return store.itemWeights([...new Set([...stacks.map((s) => s.itemId), extra])]);
 }
 
+export async function listBox(store: GameStore, opened: Opened): Promise<OpenChestResult> {
+  const items = await opened.box.read();
+  const weights = await store.itemWeights(items.map((s) => s.itemId));
+  return { ok: true, items, usedGrams: chestWeight(items, weights), capacityGrams: opened.capacityGrams };
+}
+
+type Wanted = Pick<ChestMove, 'itemId' | 'quality' | 'quantity'>;
+type MoveResult = { ok: true } | { ok: false; reason: ChestRejection };
+type Transports = ReadonlyMap<string, TransportSpec> | undefined;
+
+/** Do inventário para o baú ou porão, até a capacidade dele. */
+export async function depositInto(store: GameStore, opened: Opened, input: Wanted, transports: Transports): Promise<MoveResult> {
+  const { character, box } = opened;
+  if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
+  if (!Number.isInteger(input.quantity) || input.quantity <= 0) return { ok: false, reason: 'INVALID_QUANTITY' };
+  const stack = (await store.inventoryOf(character.id)).find((s) => s.itemId === input.itemId && s.quality === input.quality);
+  if (!stack || stack.quantity < input.quantity) return { ok: false, reason: 'MISSING_ITEMS' };
+  const items = await box.read();
+  const weights = await weightsOf(store, items, input.itemId);
+  if (chestWeight(items, weights) + (weights[input.itemId] ?? 0) * input.quantity > opened.capacityGrams) return { ok: false, reason: 'CHEST_FULL' };
+  const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
+  // guardar o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
+  if (await removalOverweight(store, character, [moved], (weights[input.itemId] ?? 0) * input.quantity, transports)) return { ok: false, reason: 'OVERWEIGHT' };
+  await store.changeInventory(character.id, { remove: [moved], add: [] });
+  await box.change({ remove: [], add: [moved] });
+  return { ok: true };
+}
+
+/** Do baú ou porão para o inventário, até o que o personagem carrega. */
+export async function withdrawFrom(store: GameStore, opened: Opened, input: Wanted, transports: Transports): Promise<MoveResult> {
+  const { character, box } = opened;
+  if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
+  if (!Number.isInteger(input.quantity) || input.quantity <= 0) return { ok: false, reason: 'INVALID_QUANTITY' };
+  const stack = (await box.read()).find((s) => s.itemId === input.itemId && s.quality === input.quality);
+  if (!stack || stack.quantity < input.quantity) return { ok: false, reason: 'MISSING_ITEMS' };
+  const weight = (await store.itemWeights([input.itemId]))[input.itemId] ?? 0;
+  const maxWeight = await carryCapacity(store, character, transports);
+  if (character.inventoryWeightCurrent + weight * input.quantity > maxWeight) return { ok: false, reason: 'OVERWEIGHT' };
+  const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
+  await box.change({ remove: [moved], add: [] });
+  await store.changeInventory(character.id, { remove: [], add: [moved] });
+  return { ok: true };
+}
+
 export async function openChest(deps: ChestDeps, input: ChestInput): Promise<OpenChestResult> {
   return deps.uow.run(async (store) => {
     const opened = await access(store, input);
-    if (!opened.ok) return opened;
-    const items = await store.chests.lockChest(opened.place);
-    const weights = await store.itemWeights(items.map((s) => s.itemId));
-    return { ok: true, items, usedGrams: chestWeight(items, weights), capacityGrams: opened.capacityGrams };
+    return opened.ok ? listBox(store, opened) : opened;
   });
 }
 
-export async function depositToChest(deps: ChestDeps, input: ChestMove): Promise<{ ok: true } | { ok: false; reason: ChestRejection }> {
+export async function depositToChest(deps: ChestDeps, input: ChestMove): Promise<MoveResult> {
   return deps.uow.run(async (store) => {
     const opened = await access(store, input);
-    if (!opened.ok) return opened;
-    if (opened.character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
-    if (!Number.isInteger(input.quantity) || input.quantity <= 0) return { ok: false, reason: 'INVALID_QUANTITY' };
-    const stack = (await store.inventoryOf(opened.character.id)).find((s) => s.itemId === input.itemId && s.quality === input.quality);
-    if (!stack || stack.quantity < input.quantity) return { ok: false, reason: 'MISSING_ITEMS' };
-    const items = await store.chests.lockChest(opened.place);
-    const weights = await weightsOf(store, items, input.itemId);
-    if (chestWeight(items, weights) + (weights[input.itemId] ?? 0) * input.quantity > opened.capacityGrams) return { ok: false, reason: 'CHEST_FULL' };
-    const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
-    // guardar o transporte de quem está carregado acima do que sobra (spec 055 FR-003)
-    if (await removalOverweight(store, opened.character, [moved], (weights[input.itemId] ?? 0) * input.quantity, deps.transports)) return { ok: false, reason: 'OVERWEIGHT' };
-    await store.changeInventory(opened.character.id, { remove: [moved], add: [] });
-    await store.chests.changeChest(opened.place, { remove: [], add: [moved] });
-    return { ok: true };
+    return opened.ok ? depositInto(store, opened, input, deps.transports) : opened;
   });
 }
 
-export async function withdrawFromChest(deps: ChestDeps, input: ChestMove): Promise<{ ok: true } | { ok: false; reason: ChestRejection }> {
+export async function withdrawFromChest(deps: ChestDeps, input: ChestMove): Promise<MoveResult> {
   return deps.uow.run(async (store) => {
     const opened = await access(store, input);
-    if (!opened.ok) return opened;
-    const { character } = opened;
-    if (character.busyJobId !== null) return { ok: false, reason: 'BUSY' };
-    if (!Number.isInteger(input.quantity) || input.quantity <= 0) return { ok: false, reason: 'INVALID_QUANTITY' };
-    const stack = (await store.chests.lockChest(opened.place)).find((s) => s.itemId === input.itemId && s.quality === input.quality);
-    if (!stack || stack.quantity < input.quantity) return { ok: false, reason: 'MISSING_ITEMS' };
-    const weight = (await store.itemWeights([input.itemId]))[input.itemId] ?? 0;
-    const maxWeight = deps.transports
-      ? effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(await store.inventoryOf(character.id), deps.transports))
-      : character.inventoryWeightMax;
-    if (character.inventoryWeightCurrent + weight * input.quantity > maxWeight) return { ok: false, reason: 'OVERWEIGHT' };
-    const moved = { itemId: input.itemId, quality: input.quality, quantity: input.quantity };
-    await store.chests.changeChest(opened.place, { remove: [moved], add: [] });
-    await store.changeInventory(character.id, { remove: [], add: [moved] });
-    return { ok: true };
+    return opened.ok ? withdrawFrom(store, opened, input, deps.transports) : opened;
   });
 }
 

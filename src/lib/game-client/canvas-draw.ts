@@ -9,9 +9,10 @@ import { terrainFill } from './canvas-terrain';
 import { COMMODITY_ART, commodityDots } from './commodity-art';
 import { axialToPixel, pixelToAxial, type Point } from './hex-layout';
 import type { Axial, FaunaBehavior, FaunaEntityData, LodCell, LodMap, MapRelation, Tile, VisibleCharacterData } from './protocol';
-import { bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
+import { beginRasterFrame, bestReadyTile, HEX_SIMPLE_THRESHOLD_PX, hexWidthPx, rasterZoomFor, renderModeFor, visibleRasterTiles } from './raster-tiles';
 import { faceHealthOf } from './siege-view';
 import { SELECTION_RING } from './theme';
+import { NO_WATER, drawVessel, packAxial, waterOf } from './vessel-art';
 
 type Ctx = CanvasRenderingContext2D;
 type ObjectDrawer = (ctx: Ctx, p: Point, s: number) => void;
@@ -295,6 +296,8 @@ export interface CanvasMapState {
   readonly portals: readonly { readonly coord: Axial; readonly kind: string; readonly name: string }[];
   readonly merchants: readonly { readonly coord: Axial; readonly name: string }[];
   readonly characters: readonly VisibleCharacterData[];
+  /** O casco em que o personagem está (spec 070). */
+  readonly vessel?: string | null;
   readonly fauna?: readonly FaunaEntityData[];
   /** Pirâmide rasterizada ativa (nível 0 / superfície; spec 044). */
   readonly showRaster?: boolean;
@@ -405,6 +408,10 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
     dot(c, p, 0.26 * s, { fill: '#3a3632', stroke: '#8d8984' });
     dot(c, { x: p.x, y: p.y - 0.02 * s }, 0.12 * s, { fill: '#f2a03d', stroke: '#c4471a' });
   },
+  // embarcações (spec 070)
+  RAFT: (c, p, s) => drawVessel(c, p, s, 'RAFT'),
+  ROWBOAT: (c, p, s) => drawVessel(c, p, s, 'ROWBOAT'),
+  SAILBOAT: (c, p, s) => drawVessel(c, p, s, 'SAILBOAT'),
   DUNGEON_EXIT: (c, p, s) => drawBox(c, p, s, '#e9d9a6', '#5a4a2a'),
   DUNGEON_CHEST: (c, p, s) => drawBox(c, p, s, '#8f5c2c', '#3a2410'),
 };
@@ -484,9 +491,11 @@ function drawWorldMarkers(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pul
     const c = axialToPixel(m.coord, size);
     if (isVisible(frame.cam, frame.view, c, margin)) drawMerchant(ctx, c, size);
   }
+  const afloat = state.characters.length > 0 ? waterOf(state.tiles) : NO_WATER;
   for (const ch of state.characters) {
     const c = axialToPixel(ch.position, size);
     if (!isVisible(frame.cam, frame.view, c, margin)) continue;
+    if (afloat.has(packAxial(ch.position.q, ch.position.r))) drawVessel(ctx, c, size, 'ROWBOAT');
     const color = RELATION_COLOR[ch.relation];
     dot(ctx, { x: c.x, y: c.y - 4 }, 5, { fill: color, stroke: '#0f172a', lw: 1.5 });
     if (ch.clanTag) {
@@ -525,7 +534,6 @@ function drawPathTrace(ctx: Ctx, state: CanvasMapState, now: number) {
 
 /** Índice dos hexágonos com objeto, por lista de hexágonos (a lista só muda quando o viewport muda: 0 varreduras por quadro). */
 const objectIndex = new WeakMap<readonly Tile[], Map<number, string>>();
-const packAxial = (q: number, r: number) => (q + 0x8000) * 0x10000 + (r + 0x8000);
 
 function objectsOf(tiles: readonly Tile[]): Map<number, string> {
   let index = objectIndex.get(tiles);
@@ -572,7 +580,8 @@ function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, p
     hexPath(ctx, playerPixel.x, playerPixel.y, size - 2); ctx.stroke();
     ctx.restore();
   }
-  const r = Math.max(size / 3, 7 / frame.cam.k);
+  if (state.vessel) drawVessel(ctx, playerPixel, size * 1.25, state.vessel);
+  const r = Math.max(size / (state.vessel ? 5 : 3), (state.vessel ? 5 : 7) / frame.cam.k);
   const sw = 2 / Math.max(frame.cam.k, 0.5);
   ctx.save(); ctx.globalAlpha = 0.3 + 0.5 * pulse; ctx.strokeStyle = '#ffae42'; ctx.lineWidth = sw * 0.85;
   ctx.beginPath(); ctx.arc(playerPixel.x, playerPixel.y, r * 1.45, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -580,11 +589,12 @@ function drawPlayerAndRoute(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, p
   drawObjectBadge(ctx, state);
 }
 
-function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize, dpr: number) {
-  const z = rasterZoomFor(cam.k, dpr);
-  const tiles = visibleRasterTiles(cam, view, z);
+function drawRasterLayer(ctx: Ctx, cam: Camera, view: ViewSize) {
+  // um pixel da imagem por pixel CSS: em tela densa, o dobro pedia 4 vezes mais imagens
+  const z = rasterZoomFor(cam.k);
+  beginRasterFrame();
   ctx.imageSmoothingEnabled = z < 4;
-  for (const t of tiles) {
+  for (const t of visibleRasterTiles(cam, view, z)) {
     const ready = bestReadyTile(t.z, t.x, t.y);
     if (!ready) continue;
     ctx.drawImage(ready.img, ready.sx, ready.sy, ready.sw, ready.sh, t.wx, t.wy, t.wSpan, t.wSpan);
@@ -666,7 +676,7 @@ export function drawHexMap(ctx: Ctx, state: CanvasMapState, frame: DrawFrame) {
   const mode = state.showRaster ? renderModeFor(cam.k, state.size) : 'hex-full';
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 360));
   if (state.showRaster && (mode !== 'hex-full' || cam.k < 0.9)) {
-    drawRasterLayer(ctx, cam, view, dpr);
+    drawRasterLayer(ctx, cam, view);
   }
   if (mode === 'raster') {
     drawRasterOverlay(ctx, state, frame, pulse);

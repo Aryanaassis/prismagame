@@ -1,4 +1,7 @@
 import {
+  beginRasterFrame,
+  bestReadyTile,
+  subscribeTileLoads,
   HEX_METERS,
   HEX_RASTER_THRESHOLD_PX,
   hexWidthPx,
@@ -43,5 +46,44 @@ describe('raster-tiles LoD contínuo planetário (spec 044 / spec 048)', () => {
     const partialZ3 = visibleRasterTiles({ x: 640, y: 400, k: 0.0002 }, { width: 1280, height: 800 }, 3);
     expect(partialZ3.length).toBeGreaterThan(0);
     expect(partialZ3.length).toBeLessThan(64);
+  });
+});
+
+describe('fila das imagens do mapa', () => {
+  const images: { src: string; onload?: () => void; onerror?: () => void }[] = [];
+  const RealImage = global.Image;
+  beforeEach(() => {
+    images.length = 0;
+    jest.useFakeTimers();
+    global.Image = function FakeImage(this: object) { images.push(this as never); } as never;
+  });
+  afterEach(() => { global.Image = RealImage; jest.useRealTimers(); });
+
+  it('pede a grosseira primeiro, poucas por vez, e tenta de novo a recusada', () => {
+    const drawn = jest.fn();
+    const stop = subscribeTileLoads(drawn);
+    const frame = () => { beginRasterFrame(); for (let x = 40; x < 60; x++) bestReadyTile(9, x, 80); };
+    frame();
+    jest.advanceTimersByTime(5_000);
+    // três em voo, mesmo com 20 na tela; a primeira é a de dois níveis acima
+    expect(images.map((i) => i.src)).toHaveLength(3);
+    expect(images[0]!.src).toMatch(/\/v1\/world\/tiles\/7\//);
+    images[0]!.onerror!();
+    expect(drawn).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1_200);
+    expect(drawn).toHaveBeenCalledTimes(1);
+    images[1]!.onload!();
+    images[2]!.onload!();
+    const refused = images[0]!.src;
+    frame();
+    jest.advanceTimersByTime(1_000);
+    expect(images.slice(3).map((i) => i.src)).toContain(refused);
+    // a tela mudou: o que não se vê mais sai da fila
+    const asked = images.length;
+    beginRasterFrame();
+    for (const i of images.slice(3)) i.onload!();
+    jest.advanceTimersByTime(5_000);
+    expect(images.length).toBeLessThanOrEqual(asked + 1);
+    stop();
   });
 });

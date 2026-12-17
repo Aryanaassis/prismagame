@@ -46,6 +46,6 @@ describe('painel do baú (spec 053 FR-006)', () => {
     const c = { ...chest(), load: jest.fn(async () => null) };
     render(<ChestPanel chest={c} inventory={{}} catalog={CATALOG} />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir baú' }));
-    expect(await screen.findByText('Não foi possível abrir o baú.')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível abrir.')).toBeInTheDocument();
   });
 });

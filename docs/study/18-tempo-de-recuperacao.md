@@ -275,5 +275,5 @@ A calibração muda o tamanho do mundo produtivo; a válvula corrige o ritmo. O 
 | Pergunta | Resposta | Registro | Hoje (2026-12-17) |
 |----------|----------|----------|---|
 | Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 | 🚫 Abandonado pelo PO em 2026-12-17 (`DEC-145`, estudo 26). |
-| Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 | ❌ Não implementado (depende do estudo de embarcações, `DEC-22`). |
+| Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 | ✅ Terras novas: embarcações na spec 070 ([estudo 30](30-embarcacoes-e-viagem-longa.md)). |
 | Q8 — Santuário | Mundo sem lei até que jogadores criem cidades e leis. Emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada na tabela de divergências do `AGENTS.md` | DEC-42 | ✅ Aplicado: Santuário só pelo Prefeito (spec 032). |

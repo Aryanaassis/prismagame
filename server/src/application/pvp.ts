@@ -11,6 +11,8 @@ import type { Rng } from '../domain/random';
 import { findSkill, totalSkillValue } from '../domain/skills';
 import { CHARACTER } from '../domain/trade';
 import { cancelJob } from './cancel-job';
+import { leaveAdrift } from './sailing';
+import type { VesselBook } from '../domain/vessel';
 import { attributesOf } from './spellcraft';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
 
@@ -21,6 +23,8 @@ export interface AttackCharacterDeps {
   readonly rng: Rng;
   readonly combat: CombatContent;
   readonly spawn: Axial;
+  /** Embarcações (spec 070): o barco do derrotado fica onde ele caiu. */
+  readonly vessels?: VesselBook;
 }
 
 export interface AttackCharacterInput {
@@ -148,6 +152,7 @@ async function executeAttack(store: GameStore, deps: AttackCharacterDeps, input:
   await store.setLastPvpAt(attacker.id, now);
   if (strike.hit) await store.setHealth(defender.id, strike.defenderHealthAfter, now);
   if (strike.defeated) {
+    await leaveAdrift(store, deps.vessels, defender, now);
     await applyDefeat(store, attacker.id, defender.id, deps.spawn, strike.coinLoot, eventId, now);
     await store.appendAudit({ actorPlayerId: attacker.playerId, action: 'PVP_DEFEAT', target: defender.id, before: { position: defender.position, level: defender.level }, after: { attackerId: attacker.id, coinLoot: strike.coinLoot }, occurredAt: now });
   }

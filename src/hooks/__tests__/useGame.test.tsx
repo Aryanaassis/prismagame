@@ -373,6 +373,17 @@ describe('useGame', () => {
     }
   });
 
+  it('prazo de meses à vista (cascalho, barco): o agendamento nunca passa do que o navegador aceita', async () => {
+    const timers = jest.spyOn(window, 'setTimeout');
+    const viewport = jest.fn(() => ok({ ...STUMPS_VIEW, tiles: [{ ...STUMP, regrowsAt: Date.now() + 180 * 86_400_000 }] }));
+    const { result } = setup(fakeApi({ viewport }));
+    await waitFor(() => expect(result.current.phase).toBe('choosing'));
+    await act(() => result.current.select('c1'));
+    const delays = timers.mock.calls.map(([, ms]) => ms ?? 0);
+    expect(Math.max(...delays)).toBe(3_600_000);
+    timers.mockRestore();
+  });
+
   it('renascimento à vista (spec 010): lê o viewport de novo quando vence, com a folga do processo do servidor', async () => {
     jest.useFakeTimers({ now: 1_000_000 });
     try {

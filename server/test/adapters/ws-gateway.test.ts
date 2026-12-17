@@ -350,4 +350,27 @@ describe('rito RT04: limites do upgrade e lápides', () => {
     bob.close();
     await t.stop();
   });
+
+  it('folga para reconectar (spec 071 FR-005): a queda curta não tira o jogador do jogo; a longa, sim', async () => {
+    const seen: boolean[] = [];
+    const other = createServer();
+    const patient = attachEventGateway(other, { path: '/v1/events', allowedOrigins: [ORIGIN], authenticate: async (token) => SESSIONS[token] ?? null, offlineGraceMs: 150, onPresence: async (_id, isOnline) => { seen.push(isOnline); } });
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+    const token = Object.keys(SESSIONS)[0]!;
+    const open = () => new Promise<WebSocket>((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${(other.address() as AddressInfo).port}/v1/events`, { headers: { origin: ORIGIN, cookie: `prismma_session=${token}` } });
+      ws.once('open', () => resolve(ws)).once('error', reject);
+    });
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const closed = (ws: WebSocket) => new Promise((resolve) => { ws.once('close', resolve); ws.close(); });
+    await closed(await open());
+    const back = await open();
+    await wait(300);
+    expect(seen).not.toContain(false);
+    await closed(back);
+    await wait(300);
+    expect(seen.at(-1)).toBe(false);
+    await patient.close();
+    await new Promise<void>((resolve) => other.close(() => resolve()));
+  });
 });

@@ -305,6 +305,12 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
       ['plant-wheat', { object: 'WHEAT_SPROUT' }, { wheat: 1 }, 'hoe', 'farming', 8000],
       ['plant-potato', { object: 'POTATO_SPROUT' }, { potato: 1 }, 'hoe', 'farming', 8000],
       ['plant-rice', { object: 'RICE_SPROUT' }, { rice: 1 }, 'hoe', 'farming', 8000],
+      // embarcações (spec 070; DEC-155, provisório)
+      ['raft', { object: 'RAFT' }, { wood: 12 }, 'hammer', 'crafting', 30_000],
+      ['rowboat', { object: 'ROWBOAT' }, { hardwood: 8, wood: 10, 'iron-ingot': 2 }, 'hammer', 'crafting', 120_000],
+      ['sailboat', { object: 'SAILBOAT' }, { hardwood: 20, 'iron-ingot': 4, 'fine-silk': 6 }, 'hammer', 'crafting', 300_000],
+      ['vessel-sail', { object: 'SAILBOAT' }, { 'fine-silk': 3, hardwood: 1 }, 'hammer', 'crafting', 60_000],
+      ['vessel-hold', { object: 'SAILBOAT' }, { hardwood: 3, 'iron-ingot': 1 }, 'hammer', 'crafting', 60_000],
     ]);
     expect(ALPHA.objects.find((o) => o.id === 'WALL_STONE')).toMatchObject({ blocks: true, stock: { stone: 4 } });
     const passage = ALPHA.structures.find((x) => x.id === 'passage')!;

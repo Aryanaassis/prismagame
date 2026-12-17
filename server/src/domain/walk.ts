@@ -90,7 +90,7 @@ function rebuild(cameFrom: ReadonlyMap<string, { readonly step: WalkStep; readon
 }
 
 /** Fila de prioridade mínima (heap binário). */
-class MinHeap<T> {
+export class MinHeap<T> {
   private readonly items: T[] = [];
   constructor(private readonly less: (a: T, b: T) => number) {}
 

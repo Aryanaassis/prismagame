@@ -21,7 +21,7 @@ const chestParams = {
   properties: { characterId: { type: 'string', minLength: 1, maxLength: 64 }, q: COORD, r: COORD },
 } as const;
 
-const chestMoveBody = {
+export const chestMoveBody = {
   type: 'object',
   additionalProperties: false,
   required: ['itemId', 'quality', 'quantity'],

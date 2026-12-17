@@ -65,6 +65,10 @@ export interface WalkJobData {
   /** Passos depois do em curso, com a duração de cada um. */
   readonly rest: readonly WalkStep[];
   readonly destination: Place;
+  /** Viagem longa (spec 071): o destino final; `destination` é só o fim do trecho em curso. */
+  readonly goal?: Place;
+  /** Os próximos pontos de parada da rota. */
+  readonly course?: readonly Axial[];
 }
 
 export interface HuntJobData {

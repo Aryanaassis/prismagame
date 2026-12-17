@@ -24,15 +24,15 @@ import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
 import { createPgCityStore } from './pg-city-store';
 import { createPgLandStore } from './pg-land-store';
+import { createPgVesselStore } from './pg-vessel-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
 import { createPgChestStore } from './pg-chest-store';
-import type { TileModularPatch } from '../../application/ports';
 import { createPgChatStore } from './pg-chat-store';
 import * as tiles from './pg-tiles';
 import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
-import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
+import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
@@ -161,8 +161,8 @@ export class PgGameStore implements GameStore {
     return tiles.readArea(this.tx, this.atlas, center, radius, levels);
   }
 
-  get chests() { return createPgChestStore(this.tx); }
-  get land() { return createPgLandStore(this.tx); }
+  get chests() { return createPgChestStore(this.tx); } get land() { return createPgLandStore(this.tx); }
+  get vessels() { return createPgVesselStore(this.tx); }
   get magic() { return createPgMagicStore(this.tx); }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {

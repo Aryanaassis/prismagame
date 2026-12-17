@@ -37,8 +37,13 @@ import { resolveJob } from '../application/resolve-job';
 import type { PortalWorld } from '../application/explore';
 import { type GameContent, movementRules, objectRules } from '../domain/game-content';
 import { transportCatalog } from '../domain/transport';
+import { vesselBook } from '../domain/vessel';
+import { type Chart, chartOf } from '../domain/course';
 import type { Rng } from '../domain/random';
 import { startPeriodic } from './periodic';
+
+/** Tempo para o jogador reconectar sem perder a ação em curso (spec 071 FR-005; provisório, DEC-156). */
+const OFFLINE_GRACE_MS = 20_000;
 
 export const CONTENT_FILE = join(__dirname, '..', '..', 'content', 'alpha.json');
 
@@ -99,11 +104,13 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
 
   // A caminhada rearma o job a cada passo e agenda o seguinte (spec 009 FR-004): a resolução precisa do agendador, que
   // por sua vez chama a resolução. A ligação é tardia, pelo objeto abaixo.
-  const walk = { moveTimeMs: deps.content.moveTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects) };
+  const transports = transportCatalog(deps.content.transports);
+  const vessels = vesselBook(deps.content);
+  // a viagem longa planeja o próximo trecho na resolução (spec 071): as mesmas regras de quem começa a andar
+  const walk = { moveTimeMs: deps.content.moveTimeMs, climbTimeMs: deps.content.climbTimeMs, biomes: movementRules(deps.content.biomes), objects: objectRules(deps.content.objects), transports, vessels, ...(deps.atlas ? { chart: planetChart(deps.content, deps.atlas) } : {}) };
   const lateScheduler: JobScheduler = { schedule: (jobId, runAt) => game.scheduler.schedule(jobId, runAt) };
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
-  const transports = transportCatalog(deps.content.transports);
   const appraiser = landAppraiser(deps.content);
   const fauna = createFaunaWorld({
     creatures: deps.content.creatures,
@@ -116,9 +123,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const atlas = deps.atlas;
   const natural = atlas ? { natural: (coord: Axial, level: Level) => atlas.sampleTile(coord, level) } : {};
   const made = madeObjects(deps.content.structures ?? [], objects);
-  const resolveDeps = { ...natural, made, uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
+  const resolveDeps = { ...natural, made, vessels, uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
-  const game = { uow, clock, ids, rng, made, scheduler: deps.makeScheduler(resolve) };
+  const game = { uow, clock, ids, rng, made, vessels, scheduler: deps.makeScheduler(resolve) };
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
@@ -132,9 +139,11 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     admin: { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
     moveTimeMs: deps.content.moveTimeMs,
     climbTimeMs: deps.content.climbTimeMs,
+    ...(walk.chart ? { chart: walk.chart } : {}),
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
     objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb, clearable }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}), ...(clearable ? { clearable } : {}) })),
     structures: deps.content.structures,
+    vessels: deps.content.vessels ?? [],
     foods: new Map(deps.content.items.flatMap((i) => (i.food ? [[i.id, i.food] as const] : []))),
     workbench: deps.content.workbench,
     ...(portals ? { portals } : {}),
@@ -190,6 +199,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     authenticate: (token) => authenticate(deps.accounts, token),
     allowUpgrade: (ip) => requestRateLimiter.allow(ip),
     clientIp: (request) => clientIp(request, deps.trustedProxies),
+    offlineGraceMs: OFFLINE_GRACE_MS,
     onPresence: (playerId, isOnline) => setPresence({ uow }, playerId, isOnline),
     // RT03 S-13: erro de protocolo do cliente é esperado sob ataque (aviso); os demais são falha do servidor.
     onError: (error, source) => {
@@ -237,7 +247,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const stopRegrowth = runLoops
     ? startPeriodic(
         guarded(LEADER_LOCK.REGROWTH, async () => {
-          const report = await regrowDue({ uow, clock, objects, ...natural });
+          const report = await regrowDue({ uow, clock, objects, vessels, ...natural });
           if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
           const dungeons = await closeExpiredDungeons({ uow, clock, ids });
           if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
@@ -335,6 +345,11 @@ export function clientIp(request: IncomingMessage, trustedProxies: readonly stri
   const chain = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map(strip).filter(Boolean);
   for (let i = chain.length - 1; i >= 0; i--) if (!trusted(chain[i] as string)) return chain[i] as string;
   return remote;
+}
+
+/** O mapa das viagens longas (spec 071): o atlas, com uma amostra por célula na malha larga. */
+function planetChart(content: GameContent, atlas: PlanetaryAtlas): Chart {
+  return chartOf(content, { origin: content.characterTemplate.spawn, wideStep: atlas.macroScale, terrainAt: atlas.sampleBiome, objectAt: (q, r) => atlas.sampleTile({ q, r }, 0)?.object ?? null });
 }
 
 /** Portais do conteúdo (spec 014): terra é o bioma de terra que não pede embarcação. */

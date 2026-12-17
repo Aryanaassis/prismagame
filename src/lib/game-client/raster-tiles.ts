@@ -97,23 +97,59 @@ export function subscribeTileLoads(onLoad: () => void): () => void {
   return () => { listeners.delete(onLoad); };
 }
 
-/** Busca um tile no cache do navegador; se ainda não baixou, dispara o fetch e notifica quando pronto. */
-export function requestRasterTile(z: number, x: number, y: number): HTMLImageElement | null {
+/**
+ * Fila de imagens. Uma tela inteira pede dezenas e cada uma custa ~40 ms ao servidor, que aceita 20 pedidos por segundo
+ * de cada jogador: pedidas todas juntas, metade era recusada e o mapa ficava preto. Saem no máximo 10 por segundo,
+ * deixando a outra metade para o jogo; a recusada volta à fila no próximo desenho.
+ */
+const TILE_INTERVAL_MS = 100;
+const TILE_RETRY_MS = 1_200;
+const TILES_IN_FLIGHT = 3;
+let waiting: string[] = [];
+let inFlight = 0;
+let pump: ReturnType<typeof setTimeout> | null = null;
+
+/** Início de um desenho: o que saiu da tela deixa a fila. */
+export function beginRasterFrame(): void {
+  waiting = [];
+}
+
+const notify = () => { for (const cb of listeners) cb(); };
+
+function startNext(): void {
+  pump = null;
+  const key = inFlight < TILES_IN_FLIGHT ? waiting.shift() : undefined;
+  if (key === undefined) return;
+  const img = new Image();
+  const entry: TileEntry = { img, ready: false };
+  tileCache.set(key, entry);
+  inFlight++;
+  img.onload = () => { inFlight--; entry.ready = true; notify(); schedulePump(); };
+  img.onerror = () => { inFlight--; tileCache.delete(key); setTimeout(notify, TILE_RETRY_MS); schedulePump(); };
+  img.src = `/v1/world/tiles/${key}.png`;
+  schedulePump();
+}
+
+function schedulePump(): void {
+  if (pump === null && waiting.length > 0 && inFlight < TILES_IN_FLIGHT) pump = setTimeout(startNext, TILE_INTERVAL_MS);
+}
+
+/** A imagem, se já chegou; senão, entra na fila (`first`: na frente) e quem desenha é avisado quando chegar. */
+export function requestRasterTile(z: number, x: number, y: number, first = false): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   const key = `${z}/${x}/${y}`;
   const hit = tileCache.get(key);
   if (hit) return hit.ready ? hit.img : null;
-  const img = new Image();
-  const entry: TileEntry = { img, ready: false };
-  tileCache.set(key, entry);
-  img.onload = () => {
-    entry.ready = true;
-    for (const cb of listeners) cb();
-  };
-  img.onerror = () => { tileCache.delete(key); };
-  img.src = `/v1/world/tiles/${z}/${x}/${y}.png`;
+  if (!waiting.includes(key)) {
+    if (first) waiting.unshift(key);
+    else waiting.push(key);
+  }
+  schedulePump();
   return null;
 }
+
+/** Quantos níveis acima fica a imagem grosseira que aparece primeiro: uma cobre 16 das finas. */
+const PREVIEW_LEVELS = 2;
 
 /** Fallback suave: se o tile `z` ainda está carregando, tenta achar o tile pai já pronto em `z - 1`. */
 export function bestReadyTile(z: number, x: number, y: number): { img: HTMLImageElement; sx: number; sy: number; sw: number; sh: number } | null {
@@ -135,5 +171,6 @@ export function bestReadyTile(z: number, x: number, y: number): { img: HTMLImage
       };
     }
   }
+  if (z - PREVIEW_LEVELS >= RASTER_MIN_ZOOM) requestRasterTile(z - PREVIEW_LEVELS, x >> PREVIEW_LEVELS, y >> PREVIEW_LEVELS, true);
   return null;
 }

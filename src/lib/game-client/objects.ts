@@ -30,6 +30,10 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   POTATO_RIPE: 'Batata madura',
   RICE_SPROUT: 'Muda de arroz',
   RICE_RIPE: 'Arroz maduro',
+  // spec 070: as embarcações
+  RAFT: 'Jangada',
+  ROWBOAT: 'Barco a remo',
+  SAILBOAT: 'Veleiro',
   // spec 018: a masmorra
   DUNGEON_WALL: 'Parede da masmorra',
   DUNGEON_EXIT: 'Saída da masmorra',

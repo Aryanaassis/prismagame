@@ -47,7 +47,7 @@ describe('formatação', () => {
   it('mensagens de erro conhecidas e genérica', () => {
     expect(errorMessage('BUSY')).toBe('Seu personagem já está ocupado.');
     expect(errorMessage('QUALQUER')).toBe('Algo deu errado. Tente novamente.');
-    expect(errorMessage('REQUIRES_VESSEL')).toBe('É preciso uma embarcação para entrar na água.');
+    expect(errorMessage('REQUIRES_VESSEL')).toBe('Para entrar na água é preciso um barco seu: construa um na margem e ande até ele.');
   });
 });
 
@@ -92,7 +92,7 @@ describe('tileActions (menu contextual)', () => {
 describe('tileActions — destino que o próprio hexágono impede', () => {
   it('água: desabilitado com o motivo (spec 002 FR-007)', () => {
     expect(tileActions({ ...tile(3, 0), terrain: 'WATER' }, HERO, CATALOG)).toEqual([
-      { kind: 'move', label: 'Ir para cá · 3 m', target: 'Para cá', time: '3 m', enabled: false, hint: 'É preciso uma embarcação para entrar na água.' },
+      { kind: 'move', label: 'Ir para cá · 3 m', target: 'Para cá', time: '3 m', enabled: false, hint: 'Para entrar na água é preciso um barco seu: construa um na margem e ande até ele.' },
     ]);
   });
 });
@@ -115,7 +115,7 @@ describe('tileActions — caverna (spec 009 FR-009, FR-010)', () => {
 
   it('recusas novas do caminho', () => {
     expect([errorMessage('TOO_FAR'), errorMessage('NO_PATH'), errorMessage('ALREADY_THERE')]).toEqual([
-      'Longe demais: escolha um destino a até 40 m.',
+      'Longe demais: no subsolo, escolha um destino a até 40 m.',
       'Não há caminho até lá.',
       'Você já está aqui.',
     ]);

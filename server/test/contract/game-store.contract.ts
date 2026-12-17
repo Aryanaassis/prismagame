@@ -1066,6 +1066,38 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.land.countLeading(C2))).toBe(1);
     });
 
+    it('embarcações (spec 070): frota, atracar e embarcar, melhorias, porão e o que apodrece', async () => {
+      const A = uuid(761);
+      const B = uuid(762);
+      const raft = (id: string, q: number | null) => ({ id, ownerId: C1, kind: 'RAFT', at: q === null ? null : { q, r: 0 }, refits: {} });
+      await tx(async (s) => {
+        await s.vessels.insertVessel(raft(B, null));
+        await s.vessels.insertVessel(raft(A, 3));
+      });
+      expect(await tx((s) => s.vessels.fleetOf(C1))).toEqual([raft(A, 3), raft(B, null)]);
+      expect(await tx((s) => s.vessels.fleetOf(C2))).toEqual([]);
+      await tx(async (s) => {
+        await s.vessels.setMooring(B, { q: 4, r: 0 });
+        await s.vessels.setMooring(A, null);
+        await s.vessels.setRefits(B, { 'vessel-sail': 2 });
+      });
+      expect(await tx((s) => s.vessels.fleetOf(C1))).toEqual([raft(A, null), { ...raft(B, 4), refits: { 'vessel-sail': 2 } }]);
+      const wood = (quantity: number, quality: 'COMMON' | 'EXCELLENT' = 'COMMON') => ({ itemId: 'wood', quality, quantity });
+      await tx((s) => s.vessels.changeHold(B, { remove: [], add: [wood(3), wood(1, 'EXCELLENT')] }));
+      await tx((s) => s.vessels.changeHold(B, { remove: [wood(1), wood(1, 'EXCELLENT')], add: [wood(5)] }));
+      expect(await tx((s) => s.vessels.lockHold(B))).toEqual([wood(7)]);
+      await expect(tx((s) => s.vessels.changeHold(B, { remove: [wood(8)], add: [] }))).rejects.toThrow('porão sem 8');
+      await expect(tx((s) => s.vessels.setMooring(uuid(769), null))).rejects.toThrow('embarcação inexistente');
+      await tx((s) => s.vessels.deleteMooredAt({ q: 4, r: 0 }));
+      expect(await tx((s) => s.vessels.lockHold(B))).toEqual([]);
+      await tx((s) => s.vessels.deleteVessel(A));
+      expect(await tx((s) => s.vessels.fleetOf(C1))).toEqual([]);
+      // a conta eliminada leva a frota (LGPD)
+      await tx((s) => s.vessels.insertVessel(raft(A, 3)));
+      await tx((s) => s.deleteCharactersOf(P1));
+      expect(await tx((s) => s.vessels.fleetOf(C1))).toEqual([]);
+    });
+
     it('Cidades e Eleições (spec 032): persiste cidade, 1 voto por conta Player e Santuário por raio', async () => {
       const CT = uuid(720);
       await tx(async (s) => {

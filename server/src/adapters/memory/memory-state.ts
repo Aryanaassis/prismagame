@@ -11,6 +11,7 @@ import { emptyCityState, type CityState } from './memory-cities';
 import { emptyLandState, type LandState } from './memory-land';
 import { emptyP2pMarketState, type P2pMarketState } from './memory-p2p-market';
 import type { ChestState } from './memory-chests';
+import { emptyVesselState, type VesselState } from './memory-vessels';
 import { emptyChatState, type ChatState } from './memory-chat';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AttributeId, HealthSnapshot } from '../../domain/combat';
@@ -94,6 +95,8 @@ export interface MemoryState {
   land: LandState;
   p2pMarket: P2pMarketState;
   chests: ChestState;
+  /** Embarcações e porões (spec 070). */
+  fleet: VesselState;
   /** Perfil mágico por personagem (spec 046; DEC-128). */
   magic: MagicState;
   chat: ChatState;
@@ -189,7 +192,7 @@ export function inventoryStacks(inventory: Readonly<Record<string, number>>): In
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, magic: {}, chat: emptyChatState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
+  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, fleet: emptyVesselState(), magic: {}, chat: emptyChatState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

@@ -7,7 +7,7 @@ import { type Axial, hexDistance } from './hex';
 import { type Place, WALK_RADIUS, type WalkStep, samePlace } from './walk';
 
 /**
- * REQUIRES_VESSEL: destino de travessia WATER (spec 002 FR-007) até existir o sistema de embarcações (DEC-22).
+ * REQUIRES_VESSEL: destino na água sem barco (spec 002 FR-007; spec 070 FR-003).
  * BLOCKED: destino com objeto sólido (spec 008 FR-008). TOO_FAR, NO_PATH, ALREADY_THERE: spec 009 FR-003.
  */
 export type MoveRejection = 'BUSY' | 'NO_SUCH_TILE' | 'REQUIRES_VESSEL' | 'BLOCKED' | 'TOO_FAR' | 'NO_PATH' | 'ALREADY_THERE';
@@ -53,11 +53,12 @@ export function walkPathOf(target: Axial, rest: readonly WalkStep[]): Axial[] {
 }
 
 /** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001); null nas outras ações. */
-export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null; walkPath?: Axial[] } {
+export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: Place } {
   if (!job.walk) return { destination: null, arrivesAt: null };
   return {
     destination: job.walk.destination,
     arrivesAt: arrivalAt(job.completesAt, job.walk.rest),
     walkPath: walkPathOf(job.target, job.walk.rest),
+    ...(job.walk.goal ? { goal: job.walk.goal } : {}),
   };
 }

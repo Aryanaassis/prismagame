@@ -64,6 +64,8 @@ function useRefreshWhenReady(hunts: HuntOptions | null, refresh: () => Promise<v
 
 /** Intervalo do processo de renascimento no servidor (spec 010, DEC-68 Q6): o objeto volta até esse tempo depois da hora. */
 const REGROW_PROCESS_MS = 10_000;
+/** A maior espera de um agendamento: depois dela, lê de novo e reagenda. */
+const MAX_WAIT_MS = 3_600_000;
 
 /**
  * Renascimento à vista (spec 010) e portais que andam (spec 014 FR-007): o servidor não manda evento quando o objeto
@@ -76,7 +78,8 @@ function useRefreshOnRegrowth(viewport: Viewport | null, refresh: () => Promise<
     const portal = nextPortalMove(viewport?.portals);
     const times = portal === null ? regrowths : [...regrowths, portal];
     if (times.length === 0) return;
-    const wait = Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS);
+    // o navegador dispara na hora um prazo acima de 24,8 dias (cascalho: 180; barco: 30): sem o teto, virava um laço
+    const wait = Math.min(Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS), MAX_WAIT_MS);
     const timer = setTimeout(() => void refresh(), wait);
     return () => clearTimeout(timer);
   }, [viewport, refresh]);
@@ -101,7 +104,7 @@ function useFaunaPoll(
   api: GameApi,
   radius: number,
   selected: MutableRefObject<string | null>,
-  viewportCenter: MutableRefObject<Axial | null>,
+  { viewportCenter, latestView }: Pick<WorldWriters, 'viewportCenter' | 'latestView'>,
   active: boolean,
   onViewport: (v: Viewport) => void,
 ) {
@@ -110,10 +113,12 @@ function useFaunaPoll(
     const timer = setInterval(() => {
       const id = selected.current;
       if (!id) return;
-      void api.viewport(id, radius).then((v) => { if (v.ok) { viewportCenter.current = v.data.center; onViewport(v.data); } });
+      // uma leitura pedida depois desta é mais nova: esta não grava por cima
+      const view = latestView.current;
+      void api.viewport(id, radius).then((v) => { if (v.ok && view === latestView.current) { viewportCenter.current = v.data.center; onViewport(v.data); } });
     }, 2_000);
     return () => clearInterval(timer);
-  }, [active, api, onViewport, radius, selected, viewportCenter]);
+  }, [active, api, onViewport, radius, selected, viewportCenter, latestView]);
 }
 
 function movedFarFromCenter(at: Axial | undefined, vc: Axial | null): at is Axial {
@@ -187,7 +192,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
 
   useRefreshWhenReady(hunts, refreshWorld);
   useRefreshOnRegrowth(viewport, refreshWorld);
-  useFaunaPoll(api, radius, selected, viewportCenter, Boolean(viewport?.fauna), setViewport);
+  useFaunaPoll(api, radius, selected, { viewportCenter, latestView }, Boolean(viewport?.fauna), setViewport);
 
   return { catalog, character, viewport, hunts, refreshWorld, applyProgress, ensureCatalog, clear };
 }
@@ -393,6 +398,7 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     loadMap: useLoadMap(api, check, selected),
     loadClan: useLoadClan(api, check, selected),
     loadChest: useLoadChest(api, check, selected),
+    loadHold: useLoadHold(api, check, selected),
     browseClans: useBrowseClans(api, check),
     ...useRankings(api, check),
     loadQuotes: useLoadQuotes(api, selected),
@@ -495,6 +501,16 @@ function useLoadChest(api: GameApi, check: (result: ApiResult<unknown>) => boole
   }, [api, check, selected]);
 }
 
+/** Porão do barco (spec 070 FR-005): como o baú, pelo id da embarcação. */
+function useLoadHold(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (vesselId: string): Promise<ChestContents | null> => {
+    const id = selected.current;
+    if (!id || !api.hold) return null;
+    const result = await api.hold(id, vesselId);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check, selected]);
+}
+
 /** Tela de Clã (spec 021): leitura sob demanda; falha vira null (e a mensagem). */
 function useLoadClan(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
   return useCallback(async (): Promise<ClanScreenData | null> => {
@@ -520,6 +536,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
     build: (structureId: string, target: Axial, mask?: number) => command((id) => (mask === undefined ? api.build(id, structureId, target) : api.build(id, structureId, target, mask))),
     dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
+    holdMove: (vesselId: string, way: 'deposit' | 'withdraw', stack: ChestStack) => command((id) => (api.holdMove ? api.holdMove(id, vesselId, way, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     chestDeposit: (at: Axial, stack: ChestStack) => command((id) => (api.chestDeposit ? api.chestDeposit(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     chestWithdraw: (at: Axial, stack: ChestStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     siege: (option: SiegeOption) => command((id) => sendSiege(api, id, option)),

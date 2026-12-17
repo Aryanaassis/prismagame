@@ -23,7 +23,7 @@
 | `DEC-36` | coleta rende menos no objeto esgotado | ✅ `densityQuantity` (spec 016) |
 | `DEC-37`, `DEC-40` | capacidade ajustada todo dia pela demanda, alvo de 60% da renovação máxima, +25% / −5% por dia, de ×0,25 a ×100 | ❌ não existe |
 | `DEC-39` | modificador global lento da renovação, até ±25%, anunciado como estação | ❌ não existe |
-| `DEC-41` | terra mais rica **e** terras novas | 🟡 terras novas existem desde o mundo planetário (`DEC-113`); ilhas esperam embarcações (`DEC-22`) |
+| `DEC-41` | terra mais rica **e** terras novas | 🟡 terras novas existem desde o mundo planetário (`DEC-113`); as do outro lado da água abriram com as embarcações (spec 070) |
 
 Três fatos mudaram desde que o PO aprovou a calibração (2026-12-07):
 

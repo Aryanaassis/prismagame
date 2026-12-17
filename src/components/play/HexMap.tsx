@@ -37,7 +37,11 @@ export interface HexMapProps {
   selected: Axial | null;
   onSelect(tile: Tile, at?: MenuPoint): void;
   /** Clique direito ou duplo clique num hexágono para andar direto (spec 041 FR-004). */
-  onQuickMove?(tile: Tile): void;
+  onQuickMove?(coord: Axial): void;
+  /** Clique no mapa afastado (spec 071): o hexágono sob o ponteiro e onde abrir o menu. */
+  onSelectFar?(coord: Axial, at: MenuPoint): void;
+  /** O casco em que o personagem está (spec 070). */
+  vessel?: string | null;
   homeKey?: string;
   journey?: { target: Axial | null } | null;
   destination?: Axial | null;
@@ -127,6 +131,7 @@ interface EngineState {
   merchants: NonNullable<HexMapProps['merchants']>;
   characters: NonNullable<HexMapProps['characters']>;
   fauna: NonNullable<HexMapProps['fauna']>;
+  vessel: string | null;
   showRaster: boolean;
   lodMap: LodMap | null;
   selectedCell: LodCell | null;
@@ -142,7 +147,7 @@ function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
   return {
     tiles: s.tiles, size: SIZE, playerPixel, selected: s.selected,
     destination: s.destination, ...(s.walkPath ? { walkPath: s.walkPath } : {}),
-    journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters, fauna: s.fauna,
+    journey: s.journey ?? null, portals: s.portals, merchants: s.merchants, characters: s.characters, fauna: s.fauna, vessel: s.vessel,
     showRaster: s.showRaster, lodMap: s.lodMap, selectedCell: s.selectedCell,
   };
 }
@@ -215,7 +220,7 @@ function useCanvasEngine(props: EngineState) {
   useEffect(() => {
     schedule();
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); rafRef.current = 0; };
-  }, [props.tiles, props.selected, props.destination, props.walkPath, props.journey, props.portals, props.merchants, props.characters, props.lodMap, props.selectedCell, schedule]);
+  }, [props.tiles, props.selected, props.destination, props.walkPath, props.journey, props.portals, props.merchants, props.characters, props.lodMap, props.selectedCell, props.vessel, schedule]);
 
   return { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule, syncScale };
 }
@@ -243,11 +248,12 @@ function useCanvasPointer(deps: {
   syncScale: (k: number) => void;
   onSelect(tile: Tile, at?: MenuPoint): void;
   onSelectCell?: ((cell: LodCell) => void) | undefined;
-  onQuickMove?: ((tile: Tile) => void) | undefined;
+  onQuickMove?: ((coord: Axial) => void) | undefined;
+  onSelectFar?: ((coord: Axial, at: MenuPoint) => void) | undefined;
   setHovered(tile: Tile | null): void;
   setRasterHover(hover: RasterHover | null): void;
 }) {
-  const { canvasRef, camRef, userPannedRef, byKey, showRaster, lodMap, schedule, syncScale, onSelect, onSelectCell, onQuickMove, setHovered, setRasterHover } = deps;
+  const { canvasRef, camRef, userPannedRef, byKey, showRaster, lodMap, schedule, syncScale, onSelect, onSelectCell, onQuickMove, onSelectFar, setHovered, setRasterHover } = deps;
   const hoveredRef = useRef<Tile | null>(null);
   const gestureRef = useRef<GestureState>(IDLE);
   const minZoom = showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
@@ -309,6 +315,7 @@ function useCanvasPointer(deps: {
     if (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster') {
       const cell = findLodCell(lodMap, coordAt(p));
       if (cell && onSelectCell) onSelectCell(cell);
+      onSelectFar?.(coordAt(p), { x: e.clientX, y: e.clientY });
       return;
     }
     const hit = tileAt(p);
@@ -316,10 +323,12 @@ function useCanvasPointer(deps: {
   };
 
   const quickWalk = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (!onQuickMove || (showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster')) return;
+    if (!onQuickMove) return;
     e.preventDefault();
-    const hit = tileAt(localPoint(e));
-    if (hit) onQuickMove(hit);
+    // afastado, o clique direito começa uma viagem longa (spec 071); perto, anda até o hexágono visto
+    const far = showRaster && renderModeFor(camRef.current.k, SIZE) === 'raster';
+    const hit = far ? coordAt(localPoint(e)) : tileAt(localPoint(e))?.coord;
+    if (hit) onQuickMove({ q: hit.q, r: hit.r });
   };
 
   const onPointerLeave = () => {
@@ -338,6 +347,7 @@ const HEX_DEFAULTS = {
   merchants: NO_MERCHANTS,
   characters: NO_CHARACTERS,
   fauna: NO_FAUNA,
+  vessel: null,
   showRaster: false,
   lodMap: null,
   selectedCell: null,
@@ -363,7 +373,7 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
   const hoveredFauna = useMemo(() => (hovered ? p.fauna.filter((f) => same(f.coord, hovered.coord)) : NO_FAUNA), [hovered, p.fauna]);
   const minZoom = p.showRaster ? WORLD_ZOOM_MIN : ZOOM.min;
   const { wrapRef, canvasRef, camRef, viewRef, userPannedRef, home, schedule, syncScale } = useCanvasEngine(p);
-  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, showRaster: p.showRaster, lodMap: p.lodMap, schedule, syncScale, onSelect: p.onSelect, onSelectCell: p.onSelectCell, onQuickMove: p.onQuickMove, setHovered, setRasterHover });
+  const handlers = useCanvasPointer({ canvasRef, camRef, userPannedRef, byKey, showRaster: p.showRaster, lodMap: p.lodMap, schedule, syncScale, onSelect: p.onSelect, onSelectCell: p.onSelectCell, onQuickMove: p.onQuickMove, onSelectFar: p.onSelectFar, setHovered, setRasterHover });
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const next = cameraForKey(camRef.current, e.key, viewRef.current, home, minZoom);

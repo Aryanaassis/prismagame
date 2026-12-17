@@ -7,7 +7,7 @@ import { laborMs } from '../domain/nourishment';
 import { isChestObject } from '../domain/chest';
 import { isDungeonLevel } from '../domain/dungeon';
 import { canModifyTile } from '../domain/territory';
-import type { ActionJob } from '../domain/action-job';
+import type { ActionJob, BuildJobData } from '../domain/action-job';
 import { type BuildRejection, type BuildSite, type SiteRules, type StructureContent, isModularGate, validateBuildStart, validateDismantleStart } from '../domain/build';
 import type { MovementRule, ObjectRule } from '../domain/game-content';
 import { type Axial, hexDistance } from '../domain/hex';
@@ -15,6 +15,7 @@ import type { Level } from '../domain/walk';
 import type { TileState } from '../domain/gather';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { scheduleSafely } from './scheduling';
+import { checkScrap, yardWork } from './vessel-yard';
 
 /** O que conferir no lugar: travessia do chão e se o objeto bloqueia, do conteúdo. */
 export interface SiteContent {
@@ -106,12 +107,15 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
   const character = await store.lockCharacter(input.characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
-  const structure = deps.structures.get(input.structureId);
-  if (!structure) return { ok: false, reason: 'UNKNOWN_STRUCTURE' };
+  const asked = deps.structures.get(input.structureId);
+  if (!asked) return { ok: false, reason: 'UNKNOWN_STRUCTURE' };
   // a masmorra não se edita (spec 018 FR-006, DEC-77): lá dentro, só objetos, que somem com ela
-  if (isDungeonLevel(character.level) && ('floor' in structure.places || structure.bothLevels)) return { ok: false, reason: 'UNBUILDABLE' };
+  if (isDungeonLevel(character.level) && ('floor' in asked.places || asked.bothLevels)) return { ok: false, reason: 'UNBUILDABLE' };
 
-  if (input.dismantle) return createDismantleJob(store, deps, input, character, structure);
+  if (input.dismantle) return asked.afloat ? createScrapJob(store, deps, input, character, asked) : createDismantleJob(store, deps, input, character, asked);
+  const work = asked.afloat ? await yardWork(store, character.id, asked, input.target) : { ok: true as const, structure: asked };
+  if (!work.ok) return work;
+  const { structure } = work;
 
   const inventory = await store.inventoryOf(character.id);
   const { site, tiles } = await readSite(store, structure, input.target, character.level);
@@ -168,17 +172,29 @@ async function createDismantleJob(
     mask: input.mask ?? 0,
   });
   if (!validation.ok) return validation;
+  return openDismantle(store, deps, { target: input.target, character, durationMs: validation.durationMs, build: { structure, level: character.level, consumed: [], mask: validation.removedMask, dismantle: true } });
+}
+
+/** Desmanchar um barco (spec 070 FR-006). */
+async function createScrapJob(store: GameStore, deps: StartBuildDeps, input: StartBuildInput, character: CharacterRecord, structure: StructureContent): Promise<StartBuildResult> {
+  const check = await checkScrap(store, character, structure, input.target);
+  if (!check.ok) return check;
+  return openDismantle(store, deps, { target: input.target, character, durationMs: check.durationMs, build: { structure, level: character.level, consumed: [], dismantle: true } });
+}
+
+async function openDismantle(store: GameStore, deps: StartBuildDeps, work: { target: Axial; character: CharacterRecord; durationMs: number; build: BuildJobData }): Promise<StartBuildResult> {
+  const { character, build } = work;
   const now = deps.clock.now();
   const job: ActionJob = {
     id: deps.ids.newId(),
     characterId: character.id,
     type: 'BUILD',
     resourceId: null,
-    target: input.target,
+    target: work.target,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
-    build: { structure, level: character.level, consumed: [], mask: validation.removedMask, dismantle: true },
+    completesAt: now + laborMs(work.durationMs, character.meal?.fedUntil, now),
+    build,
   };
   await store.insertJob(job);
   await store.setCharacterBusy(character.id, job.id);
@@ -187,7 +203,7 @@ async function createDismantleJob(
     characterId: character.id,
     jobId: job.id,
     occurredAt: now,
-    payload: { structureId: structure.id, dismantle: true, at: { ...input.target, level: character.level }, completesAt: job.completesAt },
+    payload: { structureId: build.structure.id, dismantle: true, at: { ...work.target, level: character.level }, completesAt: job.completesAt },
   });
   return { ok: true, jobId: job.id, completesAt: job.completesAt };
 }

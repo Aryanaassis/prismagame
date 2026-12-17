@@ -20,6 +20,8 @@ async function call<T>(fetchImpl: FetchLike, method: string, path: string, body?
   }
   const text = await res.text();
   const json = text ? safeParse(text) : undefined;
+  // leitura cortada no caminho chega com 200 e sem corpo: não é dado, é falha de rede
+  if (res.ok && json === undefined && (method === 'GET' || text)) return { ok: false, status: 0, error: NETWORK_ERROR };
   if (res.ok) return { ok: true, data: json as T };
   const error = typeof json?.error === 'string' ? json.error : `HTTP_${res.status}`;
   return Array.isArray(json?.details) ? { ok: false, status: res.status, error, details: json.details } : { ok: false, status: res.status, error };
@@ -105,6 +107,9 @@ export interface GameApi {
   magic?(id: string): Promise<ApiResult<MagicScreenData>>;
   /** Baú (spec 053): conteúdo, guardar e retirar; opcionais para clientes de teste antigos. */
   chest?(id: string, at: Axial): Promise<ApiResult<ChestContents>>;
+  /** Porão do barco (spec 070 FR-005). */
+  hold?(id: string, vesselId: string): Promise<ApiResult<ChestContents>>;
+  holdMove?(id: string, vesselId: string, way: 'deposit' | 'withdraw', stack: ChestStack): Promise<ApiResult<undefined>>;
   chestDeposit?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
   chestWithdraw?(id: string, at: Axial, stack: ChestStack): Promise<ApiResult<undefined>>;
   /** Cerco (spec 057): golpear uma face e reparar uma camada; opcionais para clientes de teste antigos. */
@@ -131,6 +136,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
     build: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, mask === undefined ? { structureId, target } : { structureId, target, mask }),
     dismantle: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, { structureId, target, mask, dismantle: true }),
+    hold: (id, vesselId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/vessels/${c(vesselId)}/hold`),
+    holdMove: (id, vesselId, way, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/vessels/${c(vesselId)}/${way}`, stack),
     chest: (id, at) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}`),
     chestDeposit: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/deposit`, stack),
     chestWithdraw: (id, at, stack) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/chests/${at.q}/${at.r}/withdraw`, stack),

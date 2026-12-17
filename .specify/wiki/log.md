@@ -875,3 +875,12 @@
 - Quem já tinha personagem recebe a skill que uma coleta passou a exigir (Agricultura), na carga do conteúdo.
 - Evidência: servidor 1.471 testes com PostgreSQL real (1 pulado), 98,53% linhas e 90,91% ramos; cliente 630; `tsc` 0; Gauntlet PASS.
 - Ao vivo, com conta de teste: comer (50 → 62 de vida), árvore derrubada, trigo plantado sobre o toco em 7,4 s, maduro, colhido (+5) e toco de volta. A tentativa de assar pão falhou no sorteio da Artesania 0, como manda a Lei da Forja. O amadurecimento foi adiantado no banco. Tela conferida por foto; tudo que a prova pôs no mundo foi retirado.
+
+## 2026-12-17 — Embarcações e viagem longa (specs 070 e 071)
+
+- [Estudo 30](../../docs/study/30-embarcacoes-e-viagem-longa.md): 47% da terra só se alcança por água; a travessia mais curta tem 4 km e um clique levava 40 m.
+- O barco é obra, objeto com dono e porão; embarcar é andar até ele. A viagem longa traça a rota no mapa natural em duas malhas. A primeira versão, em linha reta, empacava no litoral: a simulação mostrou antes de ir ao jogo.
+- Incoerências achadas na prova ao vivo e corrigidas: laço de consultas perto de cascalho (agendamento acima de 24,8 dias), mapa da Região preto por excesso de pedidos, queda curta de rede cancelando a ação, carroça contada duas vezes na capacidade mostrada, leitura de fauna que quebrava com resposta vazia.
+- `resolve-job` e `start-move` foram divididos: `route` (caminho), `complete-step` (passo), `voyage` (trechos), `sailing` (margem).
+- Evidência: servidor 1.501 testes com PostgreSQL real (1 pulado), 98,57% linhas e 90,89% ramos; cliente 641; `tsc` 0; Gauntlet PASS. A folga de reconexão entrou depois, com o teste dela e os do gateway e do runtime (39).
+- Ao vivo, com contas de teste: jangada construída, porão, embarque, viagem longa, mudança de rumo, desembarque e desmanche; passo de 794 ms para 785 da regra. Telas conferidas por foto; tudo que a prova pôs no mundo foi retirado.

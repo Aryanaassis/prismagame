@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 069 (comer, DEC-154). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois das specs 070 (embarcações) e 071 (viagem longa), DEC-155 e DEC-156. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -151,6 +151,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [067 Leilão de terra](../specs/067-leilao-de-terra/spec.md) | ✅ concluída (DEC-150: leilão de 24 h em zona segura) |
 | [068 Lavoura](../specs/068-lavoura/spec.md) | ✅ concluída (DEC-153: trigo, batata e arroz por solo) |
 | [069 Comer](../specs/069-comer/spec.md) | ✅ concluída (DEC-154: comida cura e acelera o trabalho) |
+| [070 Embarcações](../specs/070-embarcacoes/spec.md) | ✅ concluída (DEC-155: barco com dono, porão e melhorias; migração 055) |
+| [071 Viagem longa](../specs/071-viagem-longa/spec.md) | ✅ concluída (DEC-156: destino a qualquer distância, em trechos; 20 s para reconectar) |
 
 ---
 

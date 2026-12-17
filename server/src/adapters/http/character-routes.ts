@@ -6,6 +6,9 @@ import { startTrade } from '../../application/trade';
 import { viewMarketQuotes } from '../../application/markets';
 import type { EconomyRules, TradeRequest } from '../../domain/trade';
 import type { TransportSpec } from '../../domain/transport';
+import type { VesselKind } from '../../domain/vessel';
+import type { Chart } from '../../domain/course';
+import { registerVesselRoutes } from './vessel-routes';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AccountDeps } from '../../application/accounts';
 import { createCharacter, toggleSkillLock } from '../../application/characters';
@@ -77,6 +80,10 @@ export interface CharacterRouteDeps {
   /** O que se constrói (spec 011 FR-001) e a bancada (FR-005), do conteúdo. */
   readonly structures?: readonly StructureContent[];
   readonly workbench?: WorkbenchRule;
+  /** Cascos das embarcações (spec 070), para o catálogo. */
+  readonly vessels?: readonly VesselKind[];
+  /** Mapa das viagens longas (spec 071); sem ele, anda-se até 40 m por vez. */
+  readonly chart?: Chart;
   /** Portais vagantes (spec 014), do conteúdo; sem eles, o mundo não tem portais. */
   readonly portals?: PortalWorld;
   /** Prospecção (spec 015), do conteúdo. */
@@ -116,7 +123,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const craftRules = { successChance: SUCCESS_CHANCE };
   const foods = deps.foods ?? new Map<string, FoodValue>();
   const nourishment = { speed: NOURISHMENT.speed, foods: Object.fromEntries(foods) };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], vessels: deps.vessels ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
   const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;
@@ -332,7 +339,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
-      const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects, ...(deps.transports ? { transports: deps.transports } : {}) };
+      const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects, ...(deps.transports ? { transports: deps.transports } : {}), ...(deps.chart ? { chart: deps.chart } : {}) };
       const { target, level } = request.body;
       const input = { playerId: session.playerId, characterId: request.params.characterId, target, ...(level === undefined ? {} : { level }) };
       const result = await startMove({ ...deps.game, ...walk }, input);
@@ -359,6 +366,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerWarRoutes(app, deps);
   registerCityRoutes(app, deps);
   registerChestRoutes(app, deps);
+  registerVesselRoutes(app, deps);
   registerChatRoutes(app, deps);
 }
 
@@ -467,7 +475,7 @@ function registerPvpRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const result = await attackCharacter(
-        { uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, rng: deps.game.rng, combat: deps.combat, spawn: deps.template.spawn },
+        { uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, rng: deps.game.rng, combat: deps.combat, spawn: deps.template.spawn, ...(deps.game.vessels ? { vessels: deps.game.vessels } : {}) },
         { playerId: session.playerId, characterId: request.params.characterId, targetCharacterId: request.body.targetCharacterId },
       );
       if (!result.ok) return denied(reply, result.reason);

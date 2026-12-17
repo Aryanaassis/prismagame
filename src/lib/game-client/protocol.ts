@@ -54,6 +54,8 @@ export interface ActiveJob {
   readonly arrivesAt?: number | null;
   /** Passos restantes do A* (spec 041): usados pelo Path Trace estilo HoMM. */
   readonly walkPath?: readonly Axial[];
+  /** Viagem longa (spec 071): o destino final; `destination` é o fim do trecho em curso. */
+  readonly goal?: Place;
 }
 
 export type Quality = 'COMMON' | 'EXCELLENT' | 'MASTERWORK';
@@ -62,6 +64,14 @@ export interface InventoryStack {
   readonly itemId: string;
   readonly quality: Quality;
   readonly quantity: number;
+}
+
+/** Uma embarcação do personagem (spec 070): `refits` é o nível de cada melhoria. */
+export interface VesselData {
+  readonly id: string;
+  readonly kind: string;
+  readonly at: Axial | null;
+  readonly refits: Readonly<Record<string, number>>;
 }
 
 export interface CharacterState extends CharacterSummary {
@@ -74,6 +84,8 @@ export interface CharacterState extends CharacterSummary {
   readonly inventoryWeightCurrent: number;
   readonly inventoryWeightMax: number;
   readonly activeJob: ActiveJob | null;
+  /** Embarcações (spec 070); a sem lugar é a em que o personagem está. Opcional: servidores anteriores não mandam. */
+  readonly vessels?: readonly VesselData[];
   /** Vida já regenerada até agora (spec 006 FR-006). Opcional: servidores anteriores à Lei da Espada não mandam. */
   readonly health?: Health;
   /** Saldo de moedas (spec 020). Opcional: servidores anteriores não mandam. */
@@ -318,6 +330,9 @@ export interface CatalogStructure {
   readonly clears?: readonly string[];
   /** Lavoura (spec 068): os biomas em que se planta. */
   readonly soil?: readonly string[];
+  /** Estaleiro (spec 070): obra na água; com `refit`, melhora um barco em vez de lançar outro. */
+  readonly afloat?: true;
+  readonly refit?: { readonly kinds: readonly string[]; readonly maxLevel: number; readonly stepFactor?: number; readonly holdGrams?: number };
   readonly inputs: Readonly<Record<string, number>>;
   readonly requiredToolTag: string | null;
   readonly skillId: string;
@@ -364,6 +379,8 @@ export interface Catalog {
   readonly creatures?: readonly CatalogCreature[];
   /** Construções e bancada (spec 011). Opcionais: servidores anteriores não mandam. */
   readonly structures?: readonly CatalogStructure[];
+  /** Cascos (spec 070): o passo na água e o porão. Opcional: servidores anteriores não mandam. */
+  readonly vessels?: readonly { readonly id: string; readonly stepFactor: number; readonly holdGrams: number }[];
   readonly workbench?: { readonly object: string; readonly speed: number };
   /** Portais vagantes (spec 014): duração da exploração e nomes dos tipos. Opcional: servidores anteriores não mandam. */
   readonly portals?: { readonly exploreMs: number; readonly kinds: readonly { readonly id: string; readonly name: string }[] };

@@ -4,6 +4,7 @@
  */
 import type { Axial } from '../domain/hex';
 import { type ObjectBook, type TileObjectState, placed, reclaimed, renewOne } from '../domain/object-life';
+import type { VesselBook } from '../domain/vessel';
 import type { Level } from '../domain/walk';
 import type { NaturalWorld } from './complete-build';
 import type { Clock, DueRegrowth, GameStore, UnitOfWork } from './ports';
@@ -14,6 +15,8 @@ export interface RegrowDeps {
   readonly objects: ObjectBook;
   /** O hexágono como o mundo o gerou (spec 064); sem ele, o campo abandonado fica vazio. */
   readonly natural?: NaturalWorld;
+  /** Embarcações (spec 070): a que apodrece leva o registro e o porão. */
+  readonly vessels?: VesselBook;
   /** Adiamento quando o objeto que volta bloquearia um personagem no hexágono (DEC-68 Q5). */
   readonly retryMs?: number;
   /** Hexágonos por lote (DEC-68 Q6). */
@@ -56,6 +59,7 @@ const fades = (due: DueRegrowth, deps: RegrowDeps): boolean => {
 
 /** A natureza retoma o chão da lavoura abandonada; raro, por isso a leitura do hexágono só aqui. */
 async function faded(store: GameStore, due: DueRegrowth, deps: RegrowDeps, now: number): Promise<{ state: TileObjectState; outcome: 'regrown' }> {
+  if (due.object !== null && deps.vessels?.kinds.has(due.object)) await store.vessels.deleteMooredAt(due.coord);
   const tile = await store.lockTile(due.coord, due.level);
   return { state: reclaimed(deps.natural?.(due.coord, due.level), tile?.terrain, deps.objects, now) ?? placed(null, deps.objects, now), outcome: 'regrown' };
 }

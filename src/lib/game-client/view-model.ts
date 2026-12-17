@@ -1,6 +1,7 @@
 /**
  * Lógica de apresentação pura (testável sem DOM). Dicas ao jogador — o servidor continua decidindo.
  */
+import { vesselAboard, vesselAt } from './vessel-view';
 import { hexDistance } from './hex-layout';
 import type { Axial, Catalog, CharacterState, Level, Tile } from './protocol';
 
@@ -51,11 +52,16 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   MISSING_SKILL: 'Você não tem a habilidade necessária.',
   OVERWEIGHT: 'Seu inventário está pesado demais.',
   NOT_ADJACENT: 'Só é possível mover para um hexágono vizinho.',
-  TOO_FAR: 'Longe demais: escolha um destino a até 40 m.',
+  TOO_FAR: 'Longe demais: no subsolo, escolha um destino a até 40 m.',
   NO_PATH: 'Não há caminho até lá.',
   ALREADY_THERE: 'Você já está aqui.',
   NO_SUCH_TILE: 'Esse hexágono não existe.',
-  REQUIRES_VESSEL: 'É preciso uma embarcação para entrar na água.',
+  REQUIRES_VESSEL: 'Para entrar na água é preciso um barco seu: construa um na margem e ande até ele.',
+  NEEDS_WATER: 'Isto se constrói na água, ao lado da margem.',
+  NOT_YOUR_VESSEL: 'Este barco não é seu.',
+  TOO_MANY_VESSELS: 'Você já tem 5 barcos: desmanche um antes.',
+  REFIT_MAX: 'Esta melhoria já está no máximo.',
+  HOLD_NOT_EMPTY: 'Esvazie o porão antes de desmanchar o barco.',
   SKILL_TOO_LOW: 'Sua habilidade ainda é baixa para esta receita.',
   MISSING_INPUTS: 'Faltam materiais.',
   UNKNOWN_STRUCTURE: 'Esta construção não existe mais.',
@@ -215,7 +221,7 @@ export function tileActions(tile: Tile, character: CharacterState, catalog: Cata
   if (distance > WALK_RADIUS) return [];
   const job = character.activeJob;
   // andando, dá para mudar de destino (spec 009 FR-006); em outra ação, não
-  const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0 };
+  const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0, afloat: vesselAboard(character) !== null, mine: vesselAt(character, tile.coord) !== null };
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   // coleta no nível do personagem: na caverna, minera-se a rocha ao lado (spec 010 FR-001)
   const stocked = distance <= 1 ? Object.entries(tile.resources).filter(([, stock]) => stock > 0) : [];
@@ -236,6 +242,9 @@ interface MoveContext {
   readonly distance: number;
   readonly catalog: Catalog;
   readonly level: Level;
+  /** A bordo, navega-se; em terra, só se entra no próprio barco (spec 070). */
+  readonly afloat: boolean;
+  readonly mine: boolean;
 }
 
 const linksLevels = (tile: Tile, catalog: Catalog) => Boolean(tile.object && catalog.objects?.find((o) => o.id === tile.object)?.linksLevels);
@@ -246,10 +255,19 @@ function walkAction(tile: Tile, ctx: MoveContext): TileAction {
   const biome = ctx.catalog.biomes.find((b) => b.id === tile.terrain);
   const time = meters(ctx.distance);
   const base = { kind: 'move' as const, label: `Ir para cá · ${time}`, target: MOVE_TARGET, time };
-  if (biome?.traversal === 'WATER') return { ...base, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
+  if (biome?.traversal === 'WATER') return sailAction(tile, ctx, base);
   // Objeto sólido (spec 008 FR-008); objeto fora do catálogo não bloqueia, a mesma regra do servidor.
   if (tile.object && ctx.catalog.objects?.find((o) => o.id === tile.object)?.blocks) return { ...base, enabled: false, hint: ERROR_MESSAGES.BLOCKED };
   return ctx.busy ? { ...base, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...base, enabled: true };
+}
+
+/** Ir a um hexágono de água (spec 070 FR-003): embarcar no próprio barco ou, a bordo, navegar. */
+function sailAction(tile: Tile, ctx: MoveContext, base: { readonly kind: 'move'; readonly label: string; readonly target: string; readonly time: string }): TileAction {
+  const boards = ctx.mine && !ctx.afloat;
+  const action = boards ? { ...base, label: `Embarcar · ${base.time}`, target: 'Embarcar' } : { ...base, label: `Navegar para cá · ${base.time}`, target: 'Navegar para cá' };
+  if (!boards && !ctx.afloat) return { ...base, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
+  if (!boards && tile.object) return { ...action, enabled: false, hint: ERROR_MESSAGES.TILE_TAKEN };
+  return ctx.busy ? { ...action, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...action, enabled: true };
 }
 
 /** Descer ou subir pela entrada de caverna (spec 009 FR-009); de longe, anda até ela e troca de nível. */
@@ -286,10 +304,14 @@ function gatherAction(
 
 const HOUR_MS = 3_600_000;
 
+/** Cascos (spec 070): o prazo deles é o de apodrecer sem uso. */
+export const VESSEL_OBJECTS: ReadonlySet<string> = new Set(['RAFT', 'ROWBOAT', 'SAILBOAT']);
+
 /** O que o prazo do objeto quer dizer: a lavoura amadurece e, depois, passa do ponto (spec 068). */
 function growthVerb(tile: Tile): string {
   if (tile.object?.endsWith('_SPROUT')) return 'Pronto para colher';
   if (tile.object?.endsWith('_RIPE')) return 'Passa do ponto';
+  if (VESSEL_OBJECTS.has(tile.object ?? '')) return 'Sem uso, apodrece';
   return Object.values(tile.resources).some((n) => n > 0) ? 'Cresce +1' : 'Rebrota';
 }
 

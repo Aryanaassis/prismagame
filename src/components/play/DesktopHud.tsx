@@ -6,7 +6,9 @@
 import { Backpack, Compass, Crown, Flame, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Screen } from './Cockpit';
-import { SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
+import { objectName } from '@/lib/game-client/objects';
+import { vesselAboard } from '@/lib/game-client/vessel-view';
+import { formatHexDistance, hexDistance, SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 import type { JournalEntry } from '@/lib/game-client/journal';
 import type { JourneyStep } from '@/lib/game-client/journey';
@@ -55,11 +57,23 @@ function AdminModeButton({ adminMode }: { adminMode?: DesktopTopBarProps['adminM
   );
 }
 
+/** Peso e como se viaja: a pé, de montaria, de carroça ou no barco. */
+function Burden({ character }: { character: CharacterState }) {
+  const boat = vesselAboard(character);
+  const ride = boat ? objectName(boat.kind) : transportSummary(character.inventory).label;
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-amber-100/90" title={boat ? `A bordo: ${ride}` : ride ? `Transporte: ${ride}` : 'A pé'}>
+      <Weight className="h-3.5 w-3.5 text-amber-400/80" aria-hidden="true" />
+      {/* a capacidade do servidor já soma a montaria e a carroça (spec 055 FR-004) */}
+      <span className="tabular-nums">{formatWeightKg(character.inventoryWeightCurrent, character.inventoryWeightMax)}</span>
+      {ride ? <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200">{ride}</span> : null}
+    </div>
+  );
+}
+
 /** Placa flutuante no topo esquerdo/direito do desktop: personagem, vida, peso/montaria, moedas e ação em curso. */
 export function DesktopTopBar(props: DesktopTopBarProps) {
   const { character, location, connected, health, progress, now, screen, onToggle, onOpenHelp } = props;
-  const transport = transportSummary(character.inventory);
-  const weightLabel = formatWeightKg(character.inventoryWeightCurrent, character.inventoryWeightMax + transport.bonusGrams);
   const job = character.activeJob;
   const remainingMs = job ? Math.max(0, jobEndsAt(job) - now) : 0;
   return (
@@ -78,11 +92,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
         </div>
         <div className="h-7 w-px bg-amber-500/25" aria-hidden="true" />
         {health ? <DesktopHealth health={health} /> : null}
-        <div className="flex items-center gap-1.5 text-xs text-amber-100/90" title={transport.label ? `Transporte: ${transport.label}` : 'A pé'}>
-          <Weight className="h-3.5 w-3.5 text-amber-400/80" aria-hidden="true" />
-          <span className="tabular-nums">{weightLabel}</span>
-          {transport.label ? <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200">{transport.label}</span> : null}
-        </div>
+        <Burden character={character} />
         {character.coins !== undefined ? (
           <div aria-label={`${character.coins} moedas`} className="text-right" title={`${character.coins} moedas`}>
             <div aria-hidden="true" className="text-[10px] uppercase tracking-wider text-amber-200/60">Moedas</div>
@@ -91,7 +101,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
         ) : null}
       </div>
       <div className="pointer-events-auto flex items-center gap-2">
-        {job ? <ActiveJobPill label={jobActionLabel(job.type)} remaining={formatCountdown(remainingMs)} progress={progress} /> : null}
+        {job ? <ActiveJobPill label={job.type === 'MOVE' && vesselAboard(character) ? 'Navegando' : jobActionLabel(job.type)} remaining={job.goal ? formatHexDistance(hexDistance(job.target, job.goal)) : formatCountdown(remainingMs)} progress={job.goal ? null : progress} /> : null}
         <div className={`flex items-center gap-1 rounded-lg px-1.5 py-1 ${SURFACE}`}>
           <AdminModeButton adminMode={props.adminMode} />
           <Button type="button" variant="ghost" size="icon" aria-label="Atalhos (?)" title="Atalhos (?)" onClick={onOpenHelp}>

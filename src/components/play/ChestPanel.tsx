@@ -49,7 +49,7 @@ function StackRow({ stack, catalog, verb, onRun }: { stack: ChestStack; catalog:
   );
 }
 
-export function ChestPanel({ chest, inventory, catalog }: { chest: ChestActions; inventory: Readonly<Record<string, number>>; catalog: Catalog }) {
+export function ChestPanel({ chest, inventory, catalog, title = 'Baú' }: { title?: string; chest: ChestActions; inventory: Readonly<Record<string, number>>; catalog: Catalog }) {
   const [open, setOpen] = useState(false);
   const [contents, setContents] = useState<ChestContents | null | 'failed'>(null);
   const reload = async () => setContents((await chest.load()) ?? 'failed');
@@ -66,17 +66,17 @@ export function ChestPanel({ chest, inventory, catalog }: { chest: ChestActions;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-label="Abrir baú" onClick={toggle} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
+      <button type="button" aria-expanded={open} aria-label={`Abrir ${title.toLowerCase()}`} onClick={toggle} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
         <Chevron className="h-3 w-3" aria-hidden="true" />
         <Package className="h-3 w-3" aria-hidden="true" />
-        Baú
+        {title}
       </button>
-      {open && contents === 'failed' ? <p className="px-1.5 py-1 text-xs text-muted-foreground">Não foi possível abrir o baú.</p> : null}
+      {open && contents === 'failed' ? <p className="px-1.5 py-1 text-xs text-muted-foreground">Não foi possível abrir.</p> : null}
       {open && contents && contents !== 'failed' ? (
         <div className="rounded border border-border/40 bg-black/20 py-1">
           <p className="px-1.5 text-[11px] text-muted-foreground">{`${kg(contents.usedGrams)} de ${kg(contents.capacityGrams)} kg`}</p>
           {contents.items.length === 0 ? <p className="px-1.5 py-0.5 text-xs text-muted-foreground">Vazio.</p> : null}
-          <ul aria-label="No baú">{contents.items.map((s) => <StackRow key={`${s.itemId}#${s.quality}`} stack={s} catalog={catalog} verb="Retirar" onRun={(st) => void act(chest.withdraw, st)} />)}</ul>
+          <ul aria-label={`No ${title.toLowerCase()}`}>{contents.items.map((s) => <StackRow key={`${s.itemId}#${s.quality}`} stack={s} catalog={catalog} verb="Retirar" onRun={(st) => void act(chest.withdraw, st)} />)}</ul>
           <p className="px-1.5 pt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Inventário</p>
           <ul aria-label="No inventário">{carried.map((s) => <StackRow key={`${s.itemId}#${s.quality}`} stack={s} catalog={catalog} verb="Guardar" onRun={(st) => void act(chest.deposit, st)} />)}</ul>
         </div>

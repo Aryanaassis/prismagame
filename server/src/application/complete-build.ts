@@ -4,15 +4,17 @@
  * a skill. Tudo no mesmo commit (IMM-007).
  */
 import type { ActionJob, BuildJobData } from '../domain/action-job';
-import { type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularGate, isModularWall, placementProblem, resolveBuild } from '../domain/build';
+import { type BuildSite, type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularGate, isModularWall, placementProblem, resolveBuild } from '../domain/build';
 import { FULL_MASK, popcount6 } from '../domain/modular-build';
 import { type NaturalTile, type ObjectBook, placed, reclaimed } from '../domain/object-life';
 import type { Axial } from '../domain/hex';
 import type { Rng } from '../domain/random';
+import type { VesselBook } from '../domain/vessel';
 import type { Level } from '../domain/walk';
 import { cancelJob } from './cancel-job';
 import type { CharacterRecord, GameStore } from './ports';
 import { type SiteContent, needsOwner, readSite, siteRules, territoryProblem } from './start-build';
+import { finishScrap, finishYardWork, yardWork } from './vessel-yard';
 
 export interface BuildCompletion {
   readonly job: ActionJob;
@@ -24,6 +26,8 @@ export interface BuildCompletion {
   readonly book: ObjectBook;
   /** O hexágono como o mundo o gerou (spec 064 FR-002); sem ele, o chão desmontado fica vazio. */
   readonly natural?: NaturalWorld;
+  /** Embarcações (spec 070); sem elas, a obra do estaleiro é devolvida. */
+  readonly vessels?: VesselBook;
 }
 
 export type NaturalWorld = (coord: Axial, level: Level) => NaturalTile | null;
@@ -43,6 +47,7 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
   const { site, tiles } = await readSite(store, structure, job.target, level);
   // a posse pode ter mudado durante a obra (spec 049 FR-005): quem não pode mexer não grava nada
   if (await territoryProblem(store, character.id, tiles)) return cancelJob(store, job, now, 'TERRITORY_PROTECTED');
+  if (structure.afloat) return completeYard(store, input, site);
   if (data.dismantle) return completeDismantle(store, input, structure, site.here);
   const mask = effectiveMask(structure, data.mask);
   if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE), mask)) return cancelJob(store, job, now, 'TARGET_BLOCKED');
@@ -66,7 +71,12 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
     await store.writeTileObject(job.target, level, state);
     if (structure.bothLevels) await store.writeTileObject(job.target, level === 0 ? -1 : 0, state);
   }
-  const outcome = resolveBuild({ skills: character.skills, structure }, input.rng);
+  return finishBuild(store, input, structure, level);
+}
+
+/** A obra está feita: a skill sobe e o personagem fica livre. */
+async function finishBuild(store: GameStore, { job, character, now, rng }: BuildCompletion, structure: StructureContent, level: Level, told: Readonly<Record<string, unknown>> = {}): Promise<'RESOLVED'> {
+  const outcome = resolveBuild({ skills: character.skills, structure }, rng);
   if (outcome.skillGain > 0) await store.saveSkills(character.id, outcome.skills.filter((s) => s.skillId === structure.skillId));
   await store.finishJob(job.id, 'DONE');
   await store.setCharacterBusy(character.id, null);
@@ -75,9 +85,25 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
     characterId: character.id,
     jobId: job.id,
     occurredAt: now,
-    payload: { structureId: structure.id, at: { ...job.target, level }, skillGain: outcome.skillGain },
+    payload: { structureId: structure.id, at: { ...job.target, level }, skillGain: outcome.skillGain, ...told },
   });
   return 'RESOLVED';
+}
+
+/** Estaleiro (spec 070): o lugar e a frota são conferidos de novo antes de lançar, melhorar ou desmanchar. */
+async function completeYard(store: GameStore, input: BuildCompletion, site: BuildSite): Promise<'RESOLVED' | 'CANCELLED'> {
+  const { job, character, now } = input;
+  const { structure, level, dismantle } = buildOf(job);
+  if (!input.vessels) return cancelJob(store, job, now, 'TARGET_BLOCKED');
+  if (dismantle) {
+    const problem = await finishScrap(store, input.vessels, job, structure, now);
+    return problem ? cancelJob(store, job, now, problem) : finishBuild(store, input, { ...structure, gainChance: 0 }, level, { dismantled: FULL_MASK, refunded: dismantleRefund(structure.inputs, 6) });
+  }
+  if (placementProblem(structure, site, siteRules(input.site ?? NO_SITE))) return cancelJob(store, job, now, 'TARGET_BLOCKED');
+  const work = await yardWork(store, character.id, structure, job.target);
+  if (!work.ok) return cancelJob(store, job, now, work.reason);
+  await finishYardWork(store, input.vessels, job, work, now);
+  return finishBuild(store, input, structure, level);
 }
 
 /**

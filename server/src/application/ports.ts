@@ -17,6 +17,8 @@ import type { ClanWar, ControlTower } from '../domain/war';
 import type { ClanQueries, ClanStore, VisibleCharacter } from './clan-ports';
 import type { CityStore } from './city-ports';
 import type { LandStore } from './land-ports';
+import type { VesselStore } from './vessel-ports';
+import type { Vessel } from '../domain/vessel';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChestStore } from './chest-ports';
 import type { ChatStore } from './chat-ports';
@@ -234,6 +236,8 @@ export interface GameStore extends ClanStore {
   readonly cities: CityStore;
   /** Despojos de guerra e leilões de terra (specs 066 e 067). */
   readonly land: LandStore;
+  /** Embarcações e porões (spec 070). */
+  readonly vessels: VesselStore;
   /** Mercado entre jogadores local por cidade (spec 033; DEC-89, DEC-96). */
   readonly p2pMarket: P2pMarketStore;
   readonly chests: ChestStore;
@@ -356,6 +360,8 @@ export interface ActiveJobView {
   readonly arrivesAt: number | null;
   /** Passos restantes do A* (spec 041 FR-001); presente só em caminhadas. */
   readonly walkPath?: readonly Axial[];
+  /** Viagem longa (spec 071): o destino final, além do fim do trecho (`destination`). */
+  readonly goal?: Place;
 }
 
 export interface CharacterView extends CharacterSummary {
@@ -374,6 +380,8 @@ export interface CharacterView extends CharacterSummary {
   readonly health: HealthSnapshot;
   /** Bem alimentado até esta hora (epoch ms); 0, nunca comeu (spec 069). */
   readonly fedUntil: number;
+  /** As embarcações do personagem (spec 070); a sem lugar é a em que ele está a bordo. */
+  readonly vessels: readonly Omit<Vessel, 'ownerId'>[];
   readonly activeJob: ActiveJobView | null;
 }
 

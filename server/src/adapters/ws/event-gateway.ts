@@ -21,6 +21,11 @@ export interface EventGatewayOptions {
   /** Chamado na 1ª conexão (true) e ao fechar a última (false) de cada jogador. Falha é registrada, não derruba. */
   readonly onPresence?: (playerId: string, isOnline: boolean) => Promise<void>;
   /**
+   * Quanto esperar a reconexão antes de dar o jogador por ausente (spec 071 FR-005). Ausente, a ação em curso é cancelada:
+   * sem folga, uma queda de um segundo na rede encerrava uma travessia de meia hora. Padrão: nenhuma.
+   */
+  readonly offlineGraceMs?: number;
+  /**
    * Falhas, rotuladas pela origem: `presence` (gravar presença), `connection` (erro de protocolo do cliente, esperado
    * sob ataque: registrar como aviso), `upgrade` (exceção ao aceitar), `server` (o próprio WebSocketServer). RT03 S-13.
    */
@@ -217,7 +222,8 @@ function track(byPlayer: Map<string, Set<WebSocket>>, playerId: string, ws: WebS
     sockets.delete(ws);
     if (sockets.size > 0) return;
     byPlayer.delete(playerId);
-    notify(false);
+    if (!options.offlineGraceMs) return notify(false);
+    setTimeout(() => { if (!byPlayer.has(playerId)) notify(false); }, options.offlineGraceMs).unref();
   });
 }
 

@@ -1,3 +1,5 @@
+import { vesselBook } from '../../src/domain/vessel';
+import { ALPHA } from '../support/alpha';
 import type { FastifyInstance } from 'fastify';
 import { buildHttpServer } from '../../src/adapters/http/server';
 import { MemoryIdentityUnitOfWork } from '../../src/adapters/memory/memory-identity';
@@ -85,7 +87,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
   });
   const identity = new MemoryIdentityUnitOfWork();
   const app = buildHttpServer({
-    game: world.deps,
+    game: { ...world.deps, vessels: vesselBook(ALPHA) },
     queries: world.uow.queries(),
     admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES } },
     moveTimeMs: 3000,
@@ -825,6 +827,28 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([far.statusCode, far.json()]).toEqual([422, { error: 'NOT_AT_LOCATION' }]);
     const bad = await request(app, { method: 'POST', url: `/v1/characters/${cid}/chests/0/0/withdraw`, headers: h, payload: { itemId: 'wood', quality: 'COMMON', quantity: 0 } });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('Porão (spec 070 FR-005): exige sessão, só o dono abre, valida o corpo; a ficha traz a frota', async () => {
+    const { app, world } = server();
+    const { bearer } = await signedIn(app, 'mar@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Navegante' } })).json().characterId;
+    await world.uow.run((s) => s.vessels.insertVessel({ id: 'boat', ownerId: cid, kind: 'RAFT', at: { q: -1, r: 0 }, refits: {} }));
+    const url = `/v1/characters/${cid}/vessels`;
+    expect((await request(app, { method: 'GET', url: `${url}/boat/hold` })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: `${url}/boat/deposit`, payload: { itemId: 'wood', quality: 'COMMON', quantity: 1 } })).statusCode).toBe(401);
+    const other = await request(app, { method: 'GET', url: `${url}/ghost/hold`, headers: h });
+    expect([other.statusCode, other.json()]).toEqual([403, { error: 'NOT_YOUR_VESSEL' }]);
+    const open = await request(app, { method: 'GET', url: `${url}/boat/hold`, headers: h });
+    expect([open.statusCode, open.json()]).toEqual([200, { items: [], usedGrams: 0, capacityGrams: 60_000 }]);
+    const axe = { itemId: 'primitive-axe', quality: 'COMMON', quantity: 1 };
+    expect((await request(app, { method: 'POST', url: `${url}/boat/deposit`, headers: h, payload: axe })).statusCode).toBe(204);
+    expect((await request(app, { method: 'POST', url: `${url}/boat/withdraw`, headers: h, payload: { ...axe, quantity: 0 } })).statusCode).toBe(400);
+    const none = await request(app, { method: 'POST', url: `${url}/boat/withdraw`, headers: h, payload: { ...axe, quantity: 2 } });
+    expect([none.statusCode, none.json()]).toEqual([422, { error: 'MISSING_ITEMS' }]);
+    const me = (await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: h })).json();
+    expect(me.vessels).toEqual([{ id: 'boat', kind: 'RAFT', at: { q: -1, r: 0 }, refits: {} }]);
   });
 
   it('Comer (spec 069): exige sessão, valida o corpo, recusa pelas regras, e o catálogo traz as comidas', async () => {

@@ -6,6 +6,7 @@ import { craftDuration } from './craft-view';
 import { isDungeonLevel } from './dungeon-view';
 import { hexDistance } from './hex-layout';
 import type { Catalog, CatalogStructure, CharacterState, Tile } from './protocol';
+import { type YardEntry, isWaterTile, yardEntries } from './vessel-view';
 import { ERROR_MESSAGES, formatSeconds } from './view-model';
 
 export interface BuildOption {
@@ -102,14 +103,22 @@ export function buildOptions(tile: Tile, character: CharacterState, catalog: Cat
   const distance = hexDistance(tile.coord, character.position);
   if (distance > BUILD_REACH || !catalog.structures) return [];
   // o lugar não aceita nada (achado da prova): sem grupo, em vez de uma linha desabilitada por construção
-  if (catalog.biomes.find((b) => b.id === tile.terrain)?.traversal !== 'LAND' || occupied(tile, catalog)) return [];
+  const afloat = isWaterTile(tile, catalog) && (character.level ?? 0) === 0;
+  if (!afloat && (catalog.biomes.find((b) => b.id === tile.terrain)?.traversal !== 'LAND' || occupied(tile, catalog))) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   const ctx = { tile, character, catalog, distance, tools };
+  if (afloat) return yardEntries(tile, character, catalog).map((entry) => yardOption(entry, ctx));
   // numa masmorra o servidor recusa piso e passagem (spec 018): o menu nem os oferece (spec 051 FR-004)
   const below = isDungeonLevel(character.level);
   // lavoura só aparece onde nasce (spec 068): sem linha desabilitada por cultura
   const grows = (s: CatalogStructure) => !s.soil || (s.soil.includes(tile.terrain) && !(tile.floorMask ?? 0));
-  return catalog.structures.filter((s) => grows(s) && (!below || !('floor' in s.places || s.bothLevels))).map((s) => option(s, ctx));
+  return catalog.structures.filter((s) => !s.afloat && grows(s) && (!below || !('floor' in s.places || s.bothLevels))).map((s) => option(s, ctx));
+}
+
+/** Uma linha do estaleiro (spec 070): a obra comum, com o nome da melhoria e o limite da frota. */
+function yardOption({ structure, label, hint }: YardEntry, ctx: BuildContext): BuildOption {
+  const base = { ...option(structure, ctx), label, ...(structure.refit ? { target: label } : {}) };
+  return hint ? { ...base, enabled: false, hint: ERROR_MESSAGES[hint] ?? hint } : base;
 }
 
 function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {

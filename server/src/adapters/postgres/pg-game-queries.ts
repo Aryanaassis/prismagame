@@ -30,6 +30,7 @@ interface CatalogItemRow {
 interface CharacterViewRow {
   skills: Array<[string, number, boolean]>;
   inventory: Array<[string, Quality, number]>;
+  vessels: Array<[string, string, number | null, number | null, Record<string, number>]> | null;
   id: string;
   char_name: string;
   player_id: string;
@@ -141,11 +142,12 @@ export class PgGameQueries implements GameQueries {
                 -- ordem por item e qualidade (a mesma da memória: COMMON < EXCELLENT < MASTERWORK)
                 (SELECT COALESCE(json_agg(json_build_array(i.item_key, ci.quality, ci.quantity)
                           ORDER BY i.item_key, array_position(ARRAY['COMMON','EXCELLENT','MASTERWORK']::varchar[], ci.quality)), '[]')
-                   FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = c.id) AS inventory
+                   FROM character_inventory ci JOIN items i ON i.id = ci.item_id WHERE ci.character_id = c.id) AS inventory,
+                (SELECT json_agg(json_build_array(v.id, v.kind, v.q_coord, v.r_coord, v.refits) ORDER BY v.id) FROM vessels v WHERE v.owner_id = c.id) AS vessels
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
-        'get_char_view_v2',
+        'get_char_view_v3',
       );
       const c = rows[0];
       if (!c) return null;
@@ -466,16 +468,18 @@ function toView(
     coins: Number(c.coins),
     health: toHealth(c),
     fedUntil: Number(c.fed_until),
+    vessels: (c.vessels ?? []).map(([id, kind, q, r, refits]) => ({ id, kind, at: q === null || r === null ? null : { q, r }, refits })),
     activeJob,
   };
 }
 
 /** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001). */
-function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[] } {
+function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: WalkJobData['destination'] } {
   if (!c.walk) return { destination: null, arrivesAt: null };
   return {
     destination: c.walk.destination,
     arrivesAt: arrivalAt(Number(c.completes_ms), c.walk.rest),
     walkPath: walkPathOf({ q: c.job_q ?? 0, r: c.job_r ?? 0 }, c.walk.rest),
+    ...(c.walk.goal ? { goal: c.walk.goal } : {}),
   };
 }

@@ -20,6 +20,7 @@ import { ownerLabel, ownershipOf, towerAttackLabel, type Ownership } from '@/lib
 import { biomeStyle } from '@/lib/game-client/biomes';
 import { ERROR_MESSAGES, regrowText, tileActions, type TileAction } from '@/lib/game-client/view-model';
 import { objectName } from '@/lib/game-client/objects';
+import { hullStructure, isWaterTile, vesselInReach, vesselText } from '@/lib/game-client/vessel-view';
 import { terrainLabel } from './HexMap';
 import { Ornament } from './Cockpit';
 
@@ -139,7 +140,7 @@ function BuildRow(props: {
   );
 }
 
-function BuildCommands({ coord, options, onBuild, onDismantle }: { coord: Tile['coord']; options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
+function BuildCommands({ title = 'Construir', coord, options, onBuild, onDismantle }: { title?: string; coord: Tile['coord']; options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [mask, setMask] = useState<number>(FULL_MASK);
@@ -156,12 +157,26 @@ function BuildCommands({ coord, options, onBuild, onDismantle }: { coord: Tile['
   const takeDown = (id: string, m: number) => { setEditing(null); onDismantle(id, m); };
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-label={`Construir (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
+      <button type="button" aria-expanded={open} aria-label={`${title} (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1.5 pb-0.5 pt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
         <Chevron className="h-3 w-3" aria-hidden="true" />
-        Construir
+        {title}
       </button>
       {open ? options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />) : null}
     </div>
+  );
+}
+
+/** O barco deste hexágono (spec 070): quanto anda e carrega, o porão e, atracado, desmanchar. */
+function VesselCommands({ tile, character, catalog, hold, onDismantle }: { tile: Tile; character: CharacterState; catalog: Catalog; hold?: ((vesselId: string) => ChestActions) | undefined; onDismantle(structureId: string, mask: number): void }) {
+  const boat = vesselInReach(tile, character);
+  if (!boat) return null;
+  const hull = boat.at ? hullStructure(boat, catalog) : null;
+  return (
+    <Group title={objectName(boat.kind)}>
+      <p className="px-1.5 pb-1 text-xs text-muted-foreground">{vesselText(boat, catalog)}</p>
+      {hold ? <ChestPanel key={`hold-${boat.id}`} title="Porão" chest={hold(boat.id)} inventory={character.inventory} catalog={catalog} /> : null}
+      {hull ? <Command action={{ label: `Desmanchar ${hull.name}`, target: 'Desmanchar (devolve 2/3 do casco)', enabled: character.activeJob === null }} icon={Hammer} onRun={() => onDismantle(hull.id, FULL_MASK)} /> : null}
+    </Group>
   );
 }
 
@@ -343,7 +358,7 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = null, hold, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -382,6 +397,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   auction?: AuctionActions | null;
   /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
   chest?: ChestActions | null;
+  /** Porão do barco ao alcance (spec 070 FR-005). */
+  hold?(vesselId: string): ChestActions;
   /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
   viewTiles?: readonly Tile[];
   /** O clã de quem joga, para saber de quem é a terra (DEC-129). */
@@ -417,7 +434,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {regrowText(tile, now) ? <p className="px-1.5 pb-1 text-xs text-muted-foreground">{regrowText(tile, now)}</p> : null}
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
-      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
+      {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !trade && !chest && !vesselInReach(tile, character) && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
       <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
       {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: towerAttack, enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
       <SiegeCommands options={siege} onSiege={onSiege} />
@@ -427,10 +444,11 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <ProspectCommand option={prospect} onProspect={onProspect} />
       <TerraformCommand option={terraform} onTerraform={onTerraform} />
       {chest ? <ChestPanel key={`chest-${tile.coord.q},${tile.coord.r}`} chest={chest} inventory={character.inventory} catalog={catalog} /> : null}
+      <VesselCommands tile={tile} character={character} catalog={catalog} hold={hold} onDismantle={onDismantle} />
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
       <PlantCommands options={builds.filter((b) => b.crop)} onPlant={onBuild} />
-      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
+      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} title={isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir'} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
       {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );

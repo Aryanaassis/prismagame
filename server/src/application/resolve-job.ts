@@ -7,7 +7,6 @@ import { resolveHunt } from '../domain/combat';
 import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
-import { arrivalAt } from '../domain/movement';
 import { type ObjectBook, type TileObjectState, afterTaking, reclaimed } from '../domain/object-life';
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
 import { cancelJob } from './cancel-job';
@@ -27,8 +26,8 @@ import { scheduleSafely } from './scheduling';
 import { objectsAround } from './start-craft';
 import { capacityFor } from './carry';
 import type { SiteContent } from './start-build';
-import { type WalkRules, closedEdgesOfTile, enterMs, moverKeyOf } from './start-move';
-import type { MoverKey } from '../domain/gate';
+import { type StepRules, completeStep } from './complete-step';
+import type { VesselBook } from '../domain/vessel';
 import { chestDismantleProblem } from './chest';
 
 export interface ResolveJobDeps {
@@ -40,7 +39,7 @@ export interface ResolveJobDeps {
   /** Sorteio da caçada, semeado pelo job (spec 006 FR-003). Injetável nos testes. */
   readonly huntRng?: (jobId: string) => Rng;
   /** Para ver se o passo da caminhada ainda é passável (spec 009 FR-005); sem ele, só se o hexágono existe. */
-  readonly walk?: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>;
+  readonly walk?: StepRules;
   /** Agenda o passo seguinte da caminhada rearmada (FR-004); sem ele, o reconciliador cobre. */
   readonly scheduler?: JobScheduler;
   /** Ciclo de vida dos objetos (spec 010 FR-002); sem ele, o objeto esgotado sai, como na spec 008. */
@@ -65,6 +64,8 @@ export interface ResolveJobDeps {
   readonly natural?: NaturalWorld;
   /** Objetos postos por jogadores (spec 068 FR-003). */
   readonly made?: ReadonlySet<string>;
+  /** Embarcações (spec 070); sem elas, a obra do estaleiro é devolvida. */
+  readonly vessels?: VesselBook;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -88,7 +89,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
       return typeof step === 'number' ? 'RESOLVED' : step;
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
-    if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}), ...(deps.natural ? { natural: deps.natural } : {}) });
+    if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}), ...(deps.natural ? { natural: deps.natural } : {}), ...(deps.vessels ? { vessels: deps.vessels } : {}) });
     if (job.type === 'ENTER_DUNGEON' || job.type === 'LEAVE_DUNGEON') return completeDungeonJob(store, job, character, now, deps);
     if (job.type === 'TRADE') return completeTrade(store, { job, character, now, ...(deps.economy ? { rules: deps.economy } : {}), ...(deps.transports ? { transports: deps.transports } : {}) });
     if (job.type === 'TERRAFORM') return completeTerraform(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.terraforming ? { list: deps.terraforming } : {}) });
@@ -99,42 +100,6 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
   return outcome;
-}
-
-/**
- * Um passo da caminhada (spec 009 FR-004, FR-005): entra no hexágono do passo e, se ainda há caminho, rearma o mesmo
- * job para o seguinte (devolve a nova hora); senão, conclui. Passo que sumiu ou deixou de ser passável para a
- * caminhada onde o personagem está.
- */
-async function completeStep(store: GameStore, input: { job: ActionJob; character: CharacterRecord; now: number; rules: ResolveJobDeps['walk'] }): Promise<ResolveOutcome | number> {
-  const { job, character, now, rules } = input;
-  const level = job.walk?.level ?? 0;
-  // a parede pode ter sido erguida depois do plano, na face de saída daqui ou na de entrada de lá (spec 049 FR-001):
-  // no mesmo nível, os dois hexágonos vêm numa ida e volta só; subir ou descer no mesmo (q, r) não cruza face
-  const sameLevel = character.level === level;
-  const [tile, here] = sameLevel ? await store.lockTilePair(job.target, character.position, level) : [await store.lockTile(job.target, level), null];
-  if (!tile) return cancelJob(store, job, now, 'TARGET_GONE');
-  // o portão fecha como parede para quem não tem a chave (spec 052 FR-003); sem portão, nada a mais é lido
-  let mover: Promise<MoverKey> | undefined;
-  const moverOf = () => (mover ??= moverKeyOf(store, character.id));
-  const from = here ? { wallMask: await closedEdgesOfTile(store, here, moverOf), q: character.position.q, r: character.position.r } : null;
-  const entering = tile.gateMask ? { ...tile, wallMask: await closedEdgesOfTile(store, tile, moverOf) } : tile;
-  if (rules && enterMs(rules, { ...entering, q: job.target.q, r: job.target.r }, from) === null) return cancelJob(store, job, now, 'PATH_BLOCKED');
-  await store.moveCharacter(job.characterId, job.target, level);
-  const at = { q: job.target.q, r: job.target.r, level };
-  const [next, ...rest] = job.walk?.rest ?? [];
-  if (job.walk && next) {
-    // A hora do passo seguinte conta de agora: depois de um atraso (reinício), a caminhada retoma, não salta.
-    const completesAt = now + next.durationMs;
-    await store.rearmJob(job.id, { target: { q: next.q, r: next.r }, completesAt, walk: { ...job.walk, level: next.level, rest } });
-    const payload = { at, next, completesAt, arrivesAt: arrivalAt(completesAt, rest), to: job.walk.destination };
-    await store.appendEvent({ type: 'ACTION_PROGRESS', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
-    return completesAt;
-  }
-  await store.finishJob(job.id, 'DONE');
-  await store.setCharacterBusy(job.characterId, null);
-  await store.appendEvent({ type: 'ACTION_COMPLETED', characterId: job.characterId, jobId: job.id, occurredAt: now, payload: { to: at } });
-  return 'RESOLVED';
 }
 
 interface CompletionInput {

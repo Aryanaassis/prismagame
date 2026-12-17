@@ -10,6 +10,7 @@ import { FULL_MASK, addedBits, isValidMask, popcount6, scaleBuildInputs, scaleBu
 import { type ToolInstance, bestToolQuality } from './quality';
 import type { Rng } from './random';
 import { type CharacterSkill, findSkill, gainOrCreateSkill } from './skills';
+import type { RefitRule } from './vessel';
 
 /** O que a construção põe: um objeto sobre o chão ou um chão novo (DEC-62). */
 export type StructurePlacement = { readonly object: string } | { readonly floor: string };
@@ -24,6 +25,10 @@ export interface StructureContent {
   readonly clears?: readonly string[];
   /** Lavoura (spec 068): só nestes biomas, em chão sem piso. */
   readonly soil?: readonly string[];
+  /** Estaleiro (spec 070): a obra é na água, e o que ela põe é um casco com dono. */
+  readonly afloat?: true;
+  /** Melhoria de um casco atracado, em vez de um novo. */
+  readonly refit?: RefitRule;
   readonly inputs: Readonly<Record<string, number>>;
   readonly requiredToolTag: string | null;
   readonly skillId: string;
@@ -32,7 +37,7 @@ export interface StructureContent {
   readonly gainAmount: number;
 }
 
-export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE' | 'NEEDS_TERRITORY' | 'WRONG_SOIL';
+export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE' | 'NEEDS_TERRITORY' | 'WRONG_SOIL' | 'NEEDS_WATER' | 'NOT_YOUR_VESSEL' | 'TOO_MANY_VESSELS' | 'REFIT_MAX' | 'HOLD_NOT_EMPTY';
 
 interface SiteTile {
   /** Hexágono sem chão conhecido não serve. */
@@ -96,10 +101,19 @@ export function modularAddedCount(structure: StructureContent, here: SiteTile | 
   return popcount6(addedBits(modularLayer(structure, here).mask, mask));
 }
 
+/** O casco vai em água livre e vazia; a melhoria, no barco que já está ali (spec 070 FR-002). */
+function afloatProblem(structure: StructureContent, here: SiteTile, occupied: boolean, rules: SiteRules): BuildRejection | null {
+  if (here.terrain === undefined || rules.traversal(here.terrain) !== 'WATER') return 'NEEDS_WATER';
+  if (structure.refit) return here.object !== null && structure.refit.kinds.includes(here.object) ? null : 'NOT_YOUR_VESSEL';
+  if (here.object !== null) return 'TILE_TAKEN';
+  return occupied ? 'TILE_OCCUPIED' : null;
+}
+
 /** O problema do lugar, ou null se serve (FR-003; spec 045; spec 049 FR-004). */
 export function placementProblem(structure: StructureContent, site: BuildSite, rules: SiteRules, mask?: number): BuildRejection | null {
   const { here } = site;
   if (!here) return 'NOT_AT_LOCATION';
+  if (structure.afloat) return afloatProblem(structure, here, site.occupied, rules);
   if (here.terrain === undefined || rules.traversal(here.terrain) !== 'LAND') return 'UNBUILDABLE';
   if (structure.soil && (!structure.soil.includes(here.terrain) || (here.floorMask ?? 0) !== 0)) return 'WRONG_SOIL';
   const m = effectiveMask(structure, mask);

@@ -9,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { NOTIFY_MS, jobLabel, type JournalEntry, type JournalTone } from '@/lib/game-client/journal';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { actionProgress, formatSeconds, jobEndsAt } from '@/lib/game-client/view-model';
+import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortcuts';
 import { Ornament } from './Cockpit';
 
 /** Ações Ativas numa linha (spec 007 FR-004); sem ação não ocupa espaço: o menu do hexágono já diz o que dá para fazer. */
@@ -19,13 +20,15 @@ export function ActiveActions({ character, catalog, now }: { character: Characte
   const endsAt = jobEndsAt(job);
   const remaining = endsAt - now;
   // Sem startedAt (servidor antigo), não há como desenhar a barra: só o tempo restante.
-  const percent = job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, endsAt, now) * 100);
+  // viagem longa (spec 071): o relógio é só do trecho em curso; o que importa é a distância que falta
+  const left = job.goal ? formatHexDistance(hexDistance(job.target, job.goal)) : null;
+  const percent = left !== null || job.startedAt === undefined ? null : Math.round(actionProgress(job.startedAt, endsAt, now) * 100);
   return (
     <section aria-label="Ações Ativas" className="shrink-0 space-y-1 rounded-md border bg-card px-3 py-1.5">
       <p className="flex items-center gap-2 text-sm">
         <Hourglass className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
         <span className="flex-1 truncate">{label}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">{remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{left !== null ? `faltam ${left}` : remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</span>
       </p>
       {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-1" /> : null}
     </section>

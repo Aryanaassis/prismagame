@@ -1,5 +1,5 @@
 {
-  "version": "alpha-21",
+  "version": "alpha-22",
   "skills": [
     {
       "id": "woodcutting",
@@ -2720,6 +2720,33 @@
       "regrowth": {
         "afterMs": 604800000
       }
+    },
+    {
+      "id": "RAFT",
+      "name": "Jangada",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "afterMs": 2592000000
+      }
+    },
+    {
+      "id": "ROWBOAT",
+      "name": "Barco a remo",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "afterMs": 2592000000
+      }
+    },
+    {
+      "id": "SAILBOAT",
+      "name": "Veleiro",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "afterMs": 2592000000
+      }
     }
   ],
   "structures": [
@@ -2952,6 +2979,108 @@
       "skillId": "farming",
       "baseTimeMs": 8000,
       "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "raft",
+      "name": "Jangada",
+      "places": {
+        "object": "RAFT"
+      },
+      "afloat": true,
+      "inputs": {
+        "wood": 12
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 30000,
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "rowboat",
+      "name": "Barco a remo",
+      "places": {
+        "object": "ROWBOAT"
+      },
+      "afloat": true,
+      "inputs": {
+        "hardwood": 8,
+        "wood": 10,
+        "iron-ingot": 2
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 120000,
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "sailboat",
+      "name": "Veleiro",
+      "places": {
+        "object": "SAILBOAT"
+      },
+      "afloat": true,
+      "inputs": {
+        "hardwood": 20,
+        "iron-ingot": 4,
+        "fine-silk": 6
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 300000,
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "vessel-sail",
+      "name": "Velas melhores",
+      "places": {
+        "object": "SAILBOAT"
+      },
+      "afloat": true,
+      "refit": {
+        "kinds": [
+          "ROWBOAT",
+          "SAILBOAT"
+        ],
+        "maxLevel": 3,
+        "stepFactor": 0.9
+      },
+      "inputs": {
+        "fine-silk": 3,
+        "hardwood": 1
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 60000,
+      "gainChance": 0.5,
+      "gainAmount": 1
+    },
+    {
+      "id": "vessel-hold",
+      "name": "Porão maior",
+      "places": {
+        "object": "SAILBOAT"
+      },
+      "afloat": true,
+      "refit": {
+        "kinds": [
+          "ROWBOAT",
+          "SAILBOAT"
+        ],
+        "maxLevel": 3,
+        "holdGrams": 100000
+      },
+      "inputs": {
+        "hardwood": 3,
+        "iron-ingot": 1
+      },
+      "requiredToolTag": "hammer",
+      "skillId": "crafting",
+      "baseTimeMs": 60000,
+      "gainChance": 0.5,
       "gainAmount": 1
     }
   ],
@@ -3974,6 +4103,23 @@
       "kind": "VEHICLE",
       "speedFactor": 0.85,
       "carryBonusGrams": 120000
+    }
+  ],
+  "vessels": [
+    {
+      "id": "RAFT",
+      "stepFactor": 1.1,
+      "holdGrams": 60000
+    },
+    {
+      "id": "ROWBOAT",
+      "stepFactor": 0.8,
+      "holdGrams": 150000
+    },
+    {
+      "id": "SAILBOAT",
+      "stepFactor": 0.55,
+      "holdGrams": 500000
     }
   ]
 }

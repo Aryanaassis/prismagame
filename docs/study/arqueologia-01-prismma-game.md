@@ -184,7 +184,7 @@ A leitura completa (blueprint, 4 planos, 18 specs) mostra uma visão coerente, m
 | # | Pergunta | Resposta | Hoje (2026-12-17) |
 |---|---|---|---|
 | 1 | 14 ou 30 biomas? | **30** (DEC-21, substitui DEC-20); recalibrar o gerador para que todos surjam | ✅ Aplicado e depois trocado pelos biomas reais (spec 043). |
-| 2 | Água e arquipélago | **Sistema de embarcações** complexo, escalável e aprimorável, com spec própria (DEC-22) | ❌ O sistema de embarcações não existe: a água exige embarcação e ninguém tem uma. |
+| 2 | Água e arquipélago | **Sistema de embarcações** complexo, escalável e aprimorável, com spec própria (DEC-22) | ✅ Spec 070 (2026-12-17): três cascos, porão e melhorias. |
 | 3 | `modifierBudget` | em aberto: explicação e opções entregues ao PO | — Ainda em aberto (itens em camadas não implementados). |
 | 4 | Escolha da raridade e requisito que substitui `minLevel` | em aberto: explicação e opções entregues ao PO | — Ainda em aberto. |
 | 5 | Moeda no loot | **adiado** para um estudo robusto depois de biomas e criaturas definidos (DEC-23). Tensão registrada: o Cap. IV 3.1 diz que a moeda nasce da venda de troféus a NPCs e de contratos | ✅ Resolvido sem loot de moeda: a moeda nasce na venda aos Relicários (spec 020). |
