@@ -3,8 +3,9 @@
  * Mapa hexagonal em HTML5 <canvas> 2D HiDPI com câmera rAF direta (spec 040; DEC-103).
  * Zero nós SVG para hexágonos e zero re-renders React ao arrastar ou dar zoom (60+ FPS travados).
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
-import { Crosshair, Minus, Plus } from 'lucide-react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
+import { Crosshair, Minus, Plus, Zap } from 'lucide-react';
+import { subscribeRun, toggleRun, wantsRun } from '@/lib/game-client/vitals-view';
 import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
 import { biomeStyle } from '@/lib/game-client/biomes';
@@ -42,6 +43,8 @@ export interface HexMapProps {
   onSelectFar?(coord: Axial, at: MenuPoint): void;
   /** O casco em que o personagem está (spec 070). */
   vessel?: string | null;
+  /** Por que correr não adianta agora (spec 073); null se adianta; ausente, sem o botão. */
+  runBlocked?: string | null;
   homeKey?: string;
   journey?: { target: Axial | null } | null;
   destination?: Axial | null;
@@ -395,11 +398,23 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="secondary" aria-label="Aproximar" onClick={() => zoom(1)}><Plus aria-hidden="true" /></Button>
         <Button type="button" size="icon" variant="secondary" aria-label="Afastar" onClick={() => zoom(-1)}><Minus aria-hidden="true" /></Button>
+        {raw.runBlocked === undefined ? null : <RunButton blocked={raw.runBlocked} />}
         <Button type="button" size="icon" variant="secondary" aria-label="Centrar em mim" title="Centrar em mim" onClick={recenter}><Crosshair aria-hidden="true" /></Button>
       </div>
     </div>
   );
 });
+
+/** Correr ou andar (spec 073 FR-005): vale para o próximo destino; também na tecla R. */
+function RunButton({ blocked }: { blocked: string | null }) {
+  const on = useSyncExternalStore(subscribeRun, wantsRun, () => false);
+  const hint = blocked ?? (on ? 'Correndo: gasta 1 de vigor por metro (R)' : 'Andando: toque para correr (R)');
+  return (
+    <Button type="button" size="icon" variant="secondary" aria-label="Correr" aria-pressed={on} title={hint} onClick={toggleRun} className={on && !blocked ? 'text-emerald-400 ring-1 ring-emerald-500/60' : blocked ? 'opacity-50' : ''}>
+      <Zap aria-hidden="true" />
+    </Button>
+  );
+}
 
 function lodCellLabel(cell: LodCell, scale: LodMap['scale'], catalog: Catalog | null): string {
   const name = scale === 'region' ? 'Região' : 'Continente';

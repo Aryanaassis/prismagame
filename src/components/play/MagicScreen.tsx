@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Crown, Flame, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { STAT_LABEL } from '@/lib/game-client/magic-view';
+import { STAT_LABEL, castPrice, type SpellRow } from '@/lib/game-client/magic-view';
 import type { MagicCastResult, MagicScreenData } from '@/lib/game-client/protocol';
 
 type MagicTab = 'cast' | 'grimoires' | 'tomes';
@@ -95,6 +95,8 @@ function CastPane({
   busy: boolean;
 }) {
   const learned = data.spells.filter((s) => s.learned);
+  const mitigation = data.mitigations.find((m) => m.itemId === mitigationId) ?? null;
+  const priceOf = (sp: SpellRow) => castPrice(sp, mitigation, data.mana);
   if (learned.length === 0) {
     return (
       <div className="rounded-lg border border-amber-500/25 bg-black/25 p-3 text-xs text-muted-foreground">
@@ -105,7 +107,7 @@ function CastPane({
   }
   return (
     <div className="space-y-2.5">
-      <p className="text-[11px] text-muted-foreground">O dano da magia sai na caçada: escolha-a em Caçar, no menu do seu hexágono. Aqui se treina a maestria, pelo mesmo preço: vida e 1 fragmento.</p>
+      <p className="text-[11px] text-muted-foreground">O dano da magia sai na caçada: escolha-a em Caçar, no menu do seu hexágono. Aqui se treina a maestria, pelo mesmo preço: vida e 1 fragmento. A mana paga até metade da vida.</p>
       <MitigationBar mitigations={data.mitigations} selected={mitigationId} onSelect={onMitigation} />
       <ul className="space-y-2">
         {learned.map((sp) => (
@@ -120,7 +122,7 @@ function CastPane({
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{sp.description}</p>
                 <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-red-300/90">
-                  <span>{`Dreno: -${sp.effectiveHealthCost} Vida`}</span>
+                  <span>{`Preço: ${priceOf(sp).health} de vida${priceOf(sp).mana > 0 ? ` e ${priceOf(sp).mana} de mana` : ''}`}</span>
                   {sp.fragmentsHave === undefined ? null : <span>{`Fragmentos: ${sp.fragmentsHave}`}</span>}
                   {sp.statDrain ? (
                     <span>
@@ -129,7 +131,7 @@ function CastPane({
                   ) : null}
                 </div>
               </div>
-              <Button type="button" size="sm" disabled={busy || data.health.current <= sp.effectiveHealthCost || sp.fragmentsHave === 0} onClick={() => onCast(sp.id)}>
+              <Button type="button" size="sm" disabled={busy || data.health.current <= priceOf(sp).health || sp.fragmentsHave === 0} onClick={() => onCast(sp.id)}>
                 Treinar
               </Button>
             </div>

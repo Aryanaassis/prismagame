@@ -32,6 +32,7 @@ import { actionProgress, jobEndsAt, locationText } from '@/lib/game-client/view-
 import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
 import { vesselAboard } from '@/lib/game-client/vessel-view';
+import { runBlocked, toggleRun, vitalTexts } from '@/lib/game-client/vitals-view';
 import { CellPanel, OverviewMap, TravelMenu, ScaleSwitch, useOverview } from './OverviewMap';
 
 /** Relógio de parede só quando há contagem ativa (ação ou regeneração de vida; spec 039 FR-001). */
@@ -314,7 +315,7 @@ function World(props: WorldProps) {
       ) : !surface && overview.scale !== 'local' ? (
         <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
       ) : (
-        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
+        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} runBlocked={runBlocked(character)} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
       )}
     </section>
   );
@@ -343,7 +344,8 @@ function useDesktopShortcuts(enabled: boolean, onToggle: (s: Screen) => void, on
     const onKeyDown = (e: KeyboardEvent) => {
       const action = resolveShortcut({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null });
       if (!action) return;
-      if (action.kind === 'toggle') onToggle(action.screen);
+      if (action.kind === 'run') toggleRun();
+      else if (action.kind === 'toggle') onToggle(action.screen);
       else if (action.kind === 'close') onClose();
       else onHelp();
     };
@@ -369,7 +371,7 @@ function CockpitBars(props: {
   if (desktop) {
     return <DesktopTopBar character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} adminMode={adminMode} />;
   }
-  return <StatusBar name={character.name} location={location} connected={connected} health={health} coins={character.coins} progress={progress} screen={screen} onToggle={onToggle} />;
+  return <StatusBar name={character.name} location={location} connected={connected} health={health} vitals={vitalTexts(character, now)} coins={character.coins} progress={progress} screen={screen} onToggle={onToggle} />;
 }
 
 function CockpitFooter(props: {
@@ -399,7 +401,7 @@ const layoutClasses = (desktop: boolean) => ({
   body: desktop ? 'relative flex min-h-0 flex-1' : 'flex min-h-0 flex-col gap-2 p-2',
 });
 
-const needsClock = (character: CharacterState | null): boolean => Boolean(character?.activeJob || character?.health?.fullAt);
+const needsClock = (character: CharacterState | null): boolean => Boolean(character?.activeJob || character?.health?.fullAt || character?.vitals?.stamina.fullAt || character?.vitals?.mana.fullAt);
 
 function gameDerived(character: CharacterState, viewport: NonNullable<GameSession['viewport']>, selected: Tile | null, now: number) {
   return {

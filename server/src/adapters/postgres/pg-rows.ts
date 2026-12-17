@@ -1,5 +1,6 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
 import type { Meal } from '../../domain/nourishment';
+import type { Vitals } from '../../domain/vitals';
 import type { SqlTx } from './sql';
 import type { TradeJobData } from '../../domain/trade';
 import type { ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
@@ -28,11 +29,30 @@ export interface CharacterRow {
   last_pvp_at?: string | number;
   fed_until: string | number;
   last_meal_at: string | number;
+  stamina: VitalColumns;
+  mana: VitalColumns;
 }
+
+/** [atual, máximo, hora da gravação] */
+export type VitalColumns = [number, number, number];
 
 /** Colunas da vida (spec 006 FR-006), com a hora em milissegundos; `p` é o prefixo da tabela (ex.: 'c.'). */
 export const healthColumns = (p = '') =>
-  `${p}health_current, ${p}health_max, ROUND(EXTRACT(EPOCH FROM ${p}health_updated_at) * 1000)::bigint AS health_updated_ms, ${p}fed_until, ${p}last_meal_at`;
+  `${p}health_current, ${p}health_max, ROUND(EXTRACT(EPOCH FROM ${p}health_updated_at) * 1000)::bigint AS health_updated_ms, ${p}fed_until, ${p}last_meal_at,
+   json_build_array(${p}stamina_current, ${p}stamina_max, ${p}stamina_at) AS stamina, json_build_array(${p}mana_current, ${p}mana_max, ${p}mana_at) AS mana`;
+
+const toVital = ([current, max, updatedAt]: VitalColumns) => ({ current, max, updatedAt: Number(updatedAt) });
+export const toVitals = (row: Pick<CharacterRow, 'stamina' | 'mana'>): Vitals => ({ stamina: toVital(row.stamina), mana: toVital(row.mana) });
+
+/** Vigor e mana (spec 073): só o que veio muda. */
+export async function setVitalsRow(tx: SqlTx, characterId: string, { stamina, mana }: Partial<Vitals>): Promise<void> {
+  const { rows } = await tx.query(
+    `UPDATE characters SET stamina_current = COALESCE($2, stamina_current), stamina_at = COALESCE($3, stamina_at),
+            mana_current = COALESCE($4, mana_current), mana_at = COALESCE($5, mana_at) WHERE id = $1 RETURNING id`,
+    [characterId, stamina?.current ?? null, stamina?.updatedAt ?? null, mana?.current ?? null, mana?.updatedAt ?? null],
+  );
+  if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+}
 
 /** Refeição (spec 069). */
 export async function setMealRow(tx: SqlTx, characterId: string, meal: Meal): Promise<void> {
@@ -175,6 +195,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     health: toHealth(row),
     lastPvpAt: Number(row.last_pvp_at ?? 0),
     meal: { fedUntil: Number(row.fed_until), lastMealAt: Number(row.last_meal_at) },
+    vitals: toVitals(row),
   };
 }
 

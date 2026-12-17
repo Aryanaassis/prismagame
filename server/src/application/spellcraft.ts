@@ -1,6 +1,6 @@
 /**
  * A lei da magia num lugar só (spec 060 FR-001; DEC-110, DEC-115, DEC-141): toda conjuração, na caçada ou no treino,
- * custa vida, um fragmento do grimório e o dreno da magia, e pode dar maestria. `planCast` confere sem mexer em nada;
+ * custa vida (a mana paga até metade, spec 073), um fragmento do grimório e o dreno da magia, e pode dar maestria. `planCast` confere sem mexer em nada;
  * `applyCast` cobra na mesma transação. A vida fica com quem chama (a caçada a grava junto do retrato do caçador).
  */
 import { type Attributes, BASE_ATTRIBUTES, COMBAT, drainedAttributes } from '../domain/combat';
@@ -20,6 +20,7 @@ import {
 import type { InventoryStack } from '../domain/craft';
 import type { Rng } from '../domain/random';
 import { SKILL_TOTAL_CAP, totalSkillValue } from '../domain/skills';
+import { type VitalSnapshot, manaAt, manaFor, vitalsOf } from '../domain/vitals';
 import type { ActiveStatDrain } from './magic-ports';
 import type { CharacterRecord, GameStore } from './ports';
 
@@ -37,7 +38,11 @@ export interface CastPlan {
   readonly skillValue: number;
   /** Quanto a maestria ainda pode subir: teto da magia e teto global (IMM-003). */
   readonly skillRoom: number;
+  /** O preço em vida já sem a parte que a mana paga (spec 073). */
   readonly cost: EffectiveSpellCost;
+  readonly manaSpent: number;
+  /** A mana que sobra, a gravar. */
+  readonly mana: VitalSnapshot;
   readonly consumed: readonly InventoryStack[];
 }
 
@@ -59,7 +64,11 @@ export async function planCast(store: GameStore, character: CharacterRecord, req
   const profile = await store.magic.getProfile(character.id, now);
   const inventory = await store.inventoryOf(character.id);
   const skillValue = profile.spellSkills[spell.id] ?? 0;
-  const cost = effectiveSpellCost(spell, skillValue, mitigation);
+  const price = effectiveSpellCost(spell, skillValue, mitigation);
+  const pool = vitalsOf(character).mana;
+  const manaSpent = manaFor(price.healthCost, manaAt(pool, now));
+  const cost = { ...price, healthCost: price.healthCost - manaSpent };
+  const mana = { ...pool, current: manaAt(pool, now) - manaSpent, updatedAt: now };
   const antidote = cost.consumedItemId ? pickInputs(inventory, { [cost.consumedItemId]: 1 }) : [];
   const problem = validateCast({ learned: profile.spells.includes(spell.id), health, cost, hasMitigation: antidote !== null });
   if (problem) return { refused: problem };
@@ -69,7 +78,7 @@ export async function planCast(store: GameStore, character: CharacterRecord, req
   if (!fragment) return { refused: 'MISSING_FRAGMENT' };
   const magicSum = Object.values(profile.spellSkills).reduce((a, v) => a + v, 0);
   const skillRoom = Math.max(0, Math.min(SPELL_SKILL_CAP - skillValue, SKILL_TOTAL_CAP - totalSkillValue(character.skills) - magicSum));
-  return { spell, skillValue, skillRoom, cost, consumed: [...(antidote ?? []), ...fragment] };
+  return { spell, skillValue, skillRoom, cost, manaSpent, mana, consumed: [...(antidote ?? []), ...fragment] };
 }
 
 export async function applyCast(
@@ -80,6 +89,7 @@ export async function applyCast(
 ): Promise<{ readonly outcome: CastOutcome; readonly drain: ActiveStatDrain | null; readonly skillGain: number }> {
   const outcome = resolveCast(plan.spell, plan.skillValue, plan.cost, deps.rng);
   if (plan.consumed.length > 0) await store.changeInventory(characterId, { remove: plan.consumed, add: [] });
+  if (plan.manaSpent > 0) await store.setVitals(characterId, { mana: plan.mana });
   const drained = outcome.statDrain;
   const drain = drained ? { id: deps.drainId, stat: drained.stat, amount: drained.amount, expiresAt: drained.durationMs === null ? null : deps.now + drained.durationMs } : null;
   if (drain) await store.magic.addStatDrain(characterId, drain, deps.now);

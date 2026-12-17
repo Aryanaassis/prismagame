@@ -2,6 +2,7 @@
  * Casos de uso de leitura (com autorização): o jogador só vê o estado dos próprios personagens.
  * Viewport: Manifesto Cap. II Art. 3 / spec 001 FR-011 (raio configurável, padrão 20).
  */
+import { VITALS, manaAt, manaFullAt, staminaAt, staminaFullAt } from '../domain/vitals';
 import { COMBAT, healthAt, healthFullAt } from '../domain/combat';
 import type { Axial } from '../domain/hex';
 import { type Cell, type CellCount, type CellSummary, LOD_RADIUS, type LodScale, cellCenter, cellOf, cellsAround, summarizeCell } from '../domain/lod';
@@ -29,7 +30,16 @@ export interface HealthView {
   readonly msPerPoint: number;
 }
 
-export type PlayerCharacterView = Omit<CharacterView, 'health'> & { readonly health: HealthView };
+export type PlayerCharacterView = Omit<CharacterView, 'health' | 'vitals'> & { readonly health: HealthView; readonly vitals: { readonly stamina: HealthView; readonly mana: HealthView } };
+
+/** Vigor e mana de agora (spec 073); bem alimentado, o vigor volta no dobro do ritmo. */
+function vitalsView({ vitals: { stamina, mana }, fedUntil }: CharacterView, now: number): PlayerCharacterView['vitals'] {
+  const pace = fedUntil > now ? VITALS.staminaMsPerPoint / VITALS.fedRegen : VITALS.staminaMsPerPoint;
+  return {
+    stamina: { current: staminaAt(stamina, now, fedUntil), max: stamina.max, fullAt: staminaFullAt(stamina, now, fedUntil), msPerPoint: pace },
+    mana: { current: manaAt(mana, now), max: mana.max, fullAt: manaFullAt(mana, now), msPerPoint: VITALS.manaMsPerPoint },
+  };
+}
 
 async function ownedCharacter(queries: GameQueries, playerId: string, characterId: string): Promise<{ ok: true; character: CharacterView } | Denied> {
   const character = await queries.getCharacter(characterId);
@@ -48,7 +58,7 @@ export async function viewCharacter(queries: GameQueries, playerId: string, char
     activeJob?.type === 'HUNT'
       ? { current: health.current, max: health.max, fullAt: null, msPerPoint }
       : { current: healthAt(health, now), max: health.max, fullAt: healthFullAt(health, now), msPerPoint };
-  return { ok: true, character: { ...seen.character, health: view } };
+  return { ok: true, character: { ...seen.character, health: view, vitals: vitalsView(seen.character, now) } };
 }
 
 /** Portais vagantes no viewport (spec 014 FR-005): as regras e o relógio. */

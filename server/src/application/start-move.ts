@@ -6,7 +6,8 @@
 import type { ActionJob, WalkJobData } from '../domain/action-job';
 import { type Axial, hexDistance } from '../domain/hex';
 import { FULL_MASK } from '../domain/modular-build';
-import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkStart } from '../domain/movement';
+import { type MoveRejection, type MoverState, arrivalOf, planned, validateWalkStart } from '../domain/movement';
+import { type VitalSnapshot, payRun, runStepMs, staminaAt, vitalsOf } from '../domain/vitals';
 import { type Level, type Place, WALK_RADIUS, type WalkStep } from '../domain/walk';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { moverKeyOf } from './keys';
@@ -30,6 +31,8 @@ export interface StartMoveInput {
   readonly target: Axial;
   /** Nível do destino; sem ele, o do personagem. */
   readonly level?: Level;
+  /** Correr enquanto houver vigor (spec 073); montado ou no barco, não muda nada. */
+  readonly run?: boolean;
 }
 
 export type StartMoveResult =
@@ -62,8 +65,20 @@ async function planWalk(store: GameStore, deps: StartMoveDeps, input: StartMoveI
   const { path, onward } = route;
   const end = onward ? path.at(-1) : undefined;
   const plan = { path, destination: end ? { q: end.q, r: end.r, level: end.level } : destination, ...(onward ? { onward } : {}) };
-  return walking ? redirect(store, walking, plan) : begin(store, deps, { character, ...plan });
+  const now = deps.clock.now();
+  const onFoot = input.run === true && (await pacedRules(store, deps, character.id)) === deps;
+  if (walking) return redirect(store, walking, { ...plan, pace: onFoot ? paceOf(character, now) : {} });
+  const first = onFoot && !(await startsAfloat(store, deps, from)) ? payRun(vitalsOf(character).stamina, now, character.meal?.fedUntil) : null;
+  return begin(store, deps, { character, ...plan, ...(first ? { paid: first } : {}) });
 }
+
+/** O vigor de agora, para os passos depois do que está em curso; sem nenhum, anda. */
+function paceOf(character: CharacterRecord, now: number): Pace {
+  const left = staminaAt(vitalsOf(character).stamina, now, character.meal?.fedUntil);
+  return left > 0 ? { run: left } : {};
+}
+
+const startsAfloat = async (store: GameStore, deps: StartMoveDeps, from: Place): Promise<boolean> => from.level === 0 && isWater(deps, (await store.readArea(from, 0, [0]))[0]);
 
 interface Trip {
   readonly state: MoverState;
@@ -73,6 +88,7 @@ interface Trip {
 }
 
 type Onward = Pick<WalkJobData, 'goal' | 'course'>;
+type Pace = Pick<WalkJobData, 'run'>;
 type Route = { ok: true; path: readonly WalkStep[]; onward?: Onward } | { ok: false; reason: MoveRejection };
 
 /** Viagem longa (spec 071): além do alcance de um caminho só; vale na superfície. */
@@ -114,17 +130,18 @@ async function walkingJob(store: GameStore, character: CharacterRecord): Promise
   return job?.type === 'MOVE' ? job : null;
 }
 
-async function redirect(store: GameStore, job: ActionJob, plan: { path: readonly WalkStep[]; destination: Place; onward?: Onward }): Promise<Planned> {
-  const walk: WalkJobData = { level: job.walk?.level ?? 0, rest: plan.path, destination: plan.destination, ...plan.onward };
+async function redirect(store: GameStore, job: ActionJob, plan: { path: readonly WalkStep[]; destination: Place; onward?: Onward; pace: Pace }): Promise<Planned> {
+  const walk: WalkJobData = { level: job.walk?.level ?? 0, rest: plan.path, destination: plan.destination, ...plan.onward, ...plan.pace };
   if (!(await store.redirectWalk(job.id, walk))) return { ok: false, reason: 'BUSY' };
-  return { ok: true, jobId: job.id, completesAt: job.completesAt, arrivesAt: arrivalAt(job.completesAt, plan.path), schedule: false };
+  return { ok: true, jobId: job.id, completesAt: job.completesAt, arrivesAt: arrivalOf(job.completesAt, walk), schedule: false };
 }
 
-async function begin(store: GameStore, deps: StartMoveDeps, plan: { character: CharacterRecord; path: readonly WalkStep[]; destination: Place; onward?: Onward }): Promise<Planned> {
+async function begin(store: GameStore, deps: StartMoveDeps, plan: { character: CharacterRecord; path: readonly WalkStep[]; destination: Place; onward?: Onward; paid?: VitalSnapshot }): Promise<Planned> {
   const [first, ...rest] = plan.path;
   // validateWalkStart só devolve caminho vazio para quem já anda; aqui há sempre um primeiro passo.
   if (!first) return { ok: false, reason: 'ALREADY_THERE' };
   const now = deps.clock.now();
+  const walk: WalkJobData = { level: first.level, rest, destination: plan.destination, ...plan.onward, ...(plan.paid ? { run: plan.paid.current } : {}) };
   const job: ActionJob = {
     id: deps.ids.newId(),
     characterId: plan.character.id,
@@ -133,11 +150,12 @@ async function begin(store: GameStore, deps: StartMoveDeps, plan: { character: C
     target: { q: first.q, r: first.r },
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + first.durationMs,
-    walk: { level: first.level, rest, destination: plan.destination, ...plan.onward },
+    completesAt: now + (plan.paid ? runStepMs(first.durationMs) : first.durationMs),
+    walk,
   };
-  const arrivesAt = arrivalAt(now, plan.path);
+  const arrivesAt = arrivalOf(job.completesAt, walk);
   await store.insertJob(job);
+  if (plan.paid) await store.setVitals(plan.character.id, { stamina: plan.paid });
   await store.setCharacterBusy(plan.character.id, job.id);
   await store.appendEvent({
     type: 'ACTION_STARTED',

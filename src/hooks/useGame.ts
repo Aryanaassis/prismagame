@@ -14,6 +14,7 @@ import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
 import { setFedUntil, setNourishment } from '@/lib/game-client/nourishment';
+import { wantsRun } from '@/lib/game-client/vitals-view';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -541,7 +542,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     chestWithdraw: (at: Axial, stack: ChestStack) => command((id) => (api.chestWithdraw ? api.chestWithdraw(id, at, stack) : Promise.resolve({ ok: true as const, data: undefined }))),
     siege: (option: SiegeOption) => command((id) => sendSiege(api, id, option)),
     craft: (recipeId: string) => command((id) => api.craft(id, recipeId)),
-    move: (target: Axial, level?: Level) => command((id) => api.move(id, target, level)),
+    move: (target: Axial, level?: Level) => command((id) => (wantsRun() ? api.move(id, target, level, true) : api.move(id, target, level))),
     hunt: (creatureId: string, cast?: HuntCast) => command((id) => (cast ? api.hunt(id, creatureId, cast) : api.hunt(id, creatureId))),
     explore: (portalId: string) => command((id) => api.explore(id, portalId)),
     prospect: (target: Axial) => command((id) => api.prospect(id, target)),

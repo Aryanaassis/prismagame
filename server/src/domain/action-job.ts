@@ -67,6 +67,8 @@ export interface WalkJobData {
   readonly destination: Place;
   /** Viagem longa (spec 071): o destino final; `destination` é só o fim do trecho em curso. */
   readonly goal?: Place;
+  /** Correndo (spec 073): o vigor que sobra para os próximos passos; ausente, anda. */
+  readonly run?: number;
   /** Os próximos pontos de parada da rota. */
   readonly course?: readonly Axial[];
 }

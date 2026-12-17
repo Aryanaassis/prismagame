@@ -5,7 +5,8 @@
  */
 import { Backpack, Compass, Crown, Flame, HelpCircle, Map as MapIcon, ScrollText, Shield, Sparkles, UserRound, Users, Weight, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { Screen } from './Cockpit';
+import { VitalBars, type Screen } from './Cockpit';
+import { type VitalText, vitalTexts } from '@/lib/game-client/vitals-view';
 import { objectName } from '@/lib/game-client/objects';
 import { vesselAboard } from '@/lib/game-client/vessel-view';
 import { formatHexDistance, hexDistance, SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
@@ -57,6 +58,13 @@ function AdminModeButton({ adminMode }: { adminMode?: DesktopTopBarProps['adminM
   );
 }
 
+/** Andar tem três jeitos; as outras ações têm o nome delas. */
+function moveLabel(character: CharacterState): string | null {
+  if (character.activeJob?.type !== 'MOVE') return null;
+  if (vesselAboard(character)) return 'Navegando';
+  return character.activeJob.running ? 'Correndo' : null;
+}
+
 /** Peso e como se viaja: a pé, de montaria, de carroça ou no barco. */
 function Burden({ character }: { character: CharacterState }) {
   const boat = vesselAboard(character);
@@ -91,7 +99,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
           <p className="truncate text-xs text-amber-200/70">{location}</p>
         </div>
         <div className="h-7 w-px bg-amber-500/25" aria-hidden="true" />
-        {health ? <DesktopHealth health={health} /> : null}
+        {health ? <DesktopHealth health={health} vitals={vitalTexts(character, now)} /> : null}
         <Burden character={character} />
         {character.coins !== undefined ? (
           <div aria-label={`${character.coins} moedas`} className="text-right" title={`${character.coins} moedas`}>
@@ -101,7 +109,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
         ) : null}
       </div>
       <div className="pointer-events-auto flex items-center gap-2">
-        {job ? <ActiveJobPill label={job.type === 'MOVE' && vesselAboard(character) ? 'Navegando' : jobActionLabel(job.type)} remaining={job.goal ? formatHexDistance(hexDistance(job.target, job.goal)) : formatCountdown(remainingMs)} progress={job.goal ? null : progress} /> : null}
+        {job ? <ActiveJobPill label={moveLabel(character) ?? jobActionLabel(job.type)} remaining={job.goal ? formatHexDistance(hexDistance(job.target, job.goal)) : formatCountdown(remainingMs)} progress={job.goal ? null : progress} /> : null}
         <div className={`flex items-center gap-1 rounded-lg px-1.5 py-1 ${SURFACE}`}>
           <AdminModeButton adminMode={props.adminMode} />
           <Button type="button" variant="ghost" size="icon" aria-label="Atalhos (?)" title="Atalhos (?)" onClick={onOpenHelp}>
@@ -116,10 +124,11 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
   );
 }
 
-function DesktopHealth({ health }: { health: HealthText }) {
+function DesktopHealth({ health, vitals }: { health: HealthText; vitals: readonly VitalText[] }) {
   const pct = Math.round((health.current / health.max) * 100);
   return (
-    <div role="meter" aria-label={health.long} title={health.long} aria-valuemin={0} aria-valuemax={health.max} aria-valuenow={health.current} className="w-28 space-y-0.5">
+    <div className="w-28 space-y-0.5">
+    <div role="meter" aria-label={health.long} title={health.long} aria-valuemin={0} aria-valuemax={health.max} aria-valuenow={health.current} className="space-y-0.5">
       <div className="flex justify-between text-[10px] tracking-wider text-amber-200/70">
         <span>VIDA</span>
         <span className="tabular-nums text-amber-50">{`${health.current}/${health.max}`}</span>
@@ -127,6 +136,8 @@ function DesktopHealth({ health }: { health: HealthText }) {
       <div className="h-1.5 overflow-hidden rounded-full bg-black/50">
         <div className="h-full rounded-full bg-gradient-to-r from-red-700 to-red-500" style={{ width: `${pct}%` }} />
       </div>
+    </div>
+      <VitalBars vitals={vitals} />
     </div>
   );
 }

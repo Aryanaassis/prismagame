@@ -4,6 +4,7 @@
  */
 import type { ActionJob } from './action-job';
 import { type Axial, hexDistance } from './hex';
+import { runStepMs } from './vitals';
 import { type Place, WALK_RADIUS, type WalkStep, samePlace } from './walk';
 
 /**
@@ -47,17 +48,23 @@ export function arrivalAt(start: number, path: readonly WalkStep[]): number {
   return path.reduce((t, step) => t + step.durationMs, start);
 }
 
+/** A chegada de uma caminhada em curso: correndo, os passos que o vigor ainda paga são mais rápidos (spec 073). */
+export function arrivalOf(start: number, walk: { readonly rest: readonly WalkStep[]; readonly run?: number }): number {
+  return walk.rest.reduce((t, step, i) => t + (i < (walk.run ?? 0) ? runStepMs(step.durationMs) : step.durationMs), start);
+}
+
 /** Passos restantes da caminhada no mapa (passo em curso + resto do A*; spec 041 FR-001). */
 export function walkPathOf(target: Axial, rest: readonly WalkStep[]): Axial[] {
   return [{ q: target.q, r: target.r }, ...rest.map((s) => ({ q: s.q, r: s.r }))];
 }
 
 /** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001); null nas outras ações. */
-export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: Place } {
+export function walkView(job: ActionJob): { destination: Place | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: Place; running?: true } {
   if (!job.walk) return { destination: null, arrivesAt: null };
   return {
     destination: job.walk.destination,
-    arrivesAt: arrivalAt(job.completesAt, job.walk.rest),
+    arrivesAt: arrivalOf(job.completesAt, job.walk),
+    ...(job.walk.run === undefined ? {} : { running: true as const }),
     walkPath: walkPathOf(job.target, job.walk.rest),
     ...(job.walk.goal ? { goal: job.walk.goal } : {}),
   };

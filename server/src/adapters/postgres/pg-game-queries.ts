@@ -6,12 +6,12 @@ import { type Axial, hexesInRadius } from '../../domain/hex';
 import { type TileAtlas, packKey } from './pg-tiles';
 import { type Cell, cellCenter, cellOf } from '../../domain/lod';
 import type { WalkJobData } from '../../domain/action-job';
-import { arrivalAt, walkPathOf } from '../../domain/movement';
+import { arrivalOf, walkPathOf } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { type SqlDatabase, readOnly } from './sql';
 import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './pg-clan-store';
-import { CREATURE_SELECT, type CreatureRow, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
+import { CREATURE_SELECT, type CreatureRow, type VitalColumns, toVitals, healthColumns, type RecipeRow, RECIPE_SELECT, toCreature, toHealth, toRecipe } from './pg-rows';
 import type { AttributeId } from '../../domain/combat';
 import type { Quality } from '../../domain/quality';
 
@@ -45,6 +45,8 @@ interface CharacterViewRow {
   health_max: number;
   health_updated_ms: string | number;
   fed_until: string | number;
+  stamina: VitalColumns;
+  mana: VitalColumns;
   job_id: string | null;
   creature_id: string | null;
   structure_id: string | null;
@@ -147,7 +149,7 @@ export class PgGameQueries implements GameQueries {
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
-        'get_char_view_v3',
+        'get_char_view_v4',
       );
       const c = rows[0];
       if (!c) return null;
@@ -468,17 +470,19 @@ function toView(
     coins: Number(c.coins),
     health: toHealth(c),
     fedUntil: Number(c.fed_until),
+    vitals: toVitals(c),
     vessels: (c.vessels ?? []).map(([id, kind, q, r, refits]) => ({ id, kind, at: q === null || r === null ? null : { q, r }, refits })),
     activeJob,
   };
 }
 
 /** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001). */
-function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: WalkJobData['destination'] } {
+function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: WalkJobData['destination']; running?: true } {
   if (!c.walk) return { destination: null, arrivesAt: null };
   return {
     destination: c.walk.destination,
-    arrivesAt: arrivalAt(Number(c.completes_ms), c.walk.rest),
+    arrivesAt: arrivalOf(Number(c.completes_ms), c.walk),
+    ...(c.walk.run === undefined ? {} : { running: true as const }),
     walkPath: walkPathOf({ q: c.job_q ?? 0, r: c.job_r ?? 0 }, c.walk.rest),
     ...(c.walk.goal ? { goal: c.walk.goal } : {}),
   };

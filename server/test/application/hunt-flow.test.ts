@@ -299,12 +299,15 @@ describe('Caçada com magia (DEC-115, opções B+D)', () => {
   it('o custo vital entra no retrato do caçador e não é devolvido ao fim da caçada', async () => {
     const w = await withSpell('grimoire-frag-forest', { ...BOAR, damage: 0 });
     expect(await startHunt(w.deps, { ...START, spellId: 'thorn-bind' })).toMatchObject({ ok: true });
-    expect(w.uow.snapshot().jobs['job-1']?.hunt?.hunter.health).toBe(90);
-    expect(w.uow.snapshot().characters.c1?.health.current).toBe(90);
+    expect(w.uow.snapshot().jobs['job-1']?.hunt?.hunter.health).toBe(95);
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(95);
+
+    // a outra metade saiu da mana (spec 073)
+    expect(w.uow.snapshot().characters.c1?.vitals?.mana.current).toBe(95);
 
     w.clock.advance(12_000);
     await resolveJob(w.deps, 'job-1');
-    expect(w.uow.snapshot().characters.c1?.health.current).toBe(90);
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(95);
   });
 
   it('consome o fragmento na qualidade que o caçador tem, não só a Comum', async () => {
@@ -344,7 +347,7 @@ describe('Caçada com magia (DEC-115, opções B+D)', () => {
     expect(held(w, 'preservation-seal')).toBe(0);
     expect(held(w, 'grimoire-frag-forest')).toBe(0);
     expect((await profile(w)).drains).toEqual([]);
-    expect(w.uow.snapshot().characters.c1?.health.current).toBe(100 - Math.round(22 * 0.75));
+    expect(w.uow.snapshot().characters.c1?.health.current).toBe(100 - (17 - 8)); // 22 com o Selo são 17; a mana paga 8 (spec 073)
 
     const poor = await withTome();
     expect(await startHunt(poor.deps, { ...START, spellId: 'living-fortress', mitigationItemId: 'preservation-seal' })).toEqual({ ok: false, reason: 'MISSING_MITIGATION' });

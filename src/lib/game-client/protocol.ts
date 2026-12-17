@@ -54,6 +54,8 @@ export interface ActiveJob {
   readonly arrivesAt?: number | null;
   /** Passos restantes do A* (spec 041): usados pelo Path Trace estilo HoMM. */
   readonly walkPath?: readonly Axial[];
+  /** Correndo (spec 073). */
+  readonly running?: true;
   /** Viagem longa (spec 071): o destino final; `destination` é o fim do trecho em curso. */
   readonly goal?: Place;
 }
@@ -88,6 +90,8 @@ export interface CharacterState extends CharacterSummary {
   readonly vessels?: readonly VesselData[];
   /** Vida já regenerada até agora (spec 006 FR-006). Opcional: servidores anteriores à Lei da Espada não mandam. */
   readonly health?: Health;
+  /** Vigor e mana já regenerados até agora (spec 073). Opcional: servidores anteriores não mandam. */
+  readonly vitals?: { readonly stamina: Health; readonly mana: Health };
   /** Saldo de moedas (spec 020). Opcional: servidores anteriores não mandam. */
   readonly coins?: number;
   /** Bem alimentado até esta hora (spec 069); 0 ou ausente, não está. */

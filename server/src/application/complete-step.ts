@@ -7,7 +7,8 @@ import type { ActionJob, WalkJobData } from '../domain/action-job';
 import type { MoverKey } from '../domain/gate';
 import type { TileState } from '../domain/gather';
 import { sameHex } from '../domain/hex';
-import { arrivalAt } from '../domain/movement';
+import { arrivalOf } from '../domain/movement';
+import { type VitalSnapshot, payRun, runStepMs, vitalsOf } from '../domain/vitals';
 import type { Place, WalkStep } from '../domain/walk';
 import { cancelJob } from './cancel-job';
 import { moverKeyOf } from './keys';
@@ -34,11 +35,19 @@ export async function completeStep(store: GameStore, input: StepInput): Promise<
   const [tile, here] = sameLevel ? await store.lockTilePair(job.target, character.position, level) : [await store.lockTile(job.target, level), null];
   if (!tile) return cancelJob(store, job, now, 'TARGET_GONE');
   if (!(await stepIn(store, input, tile, here))) return cancelJob(store, job, now, 'PATH_BLOCKED');
-  await store.moveCharacter(job.characterId, job.target, level);
+  // correndo, o passo seguinte é pago agora; na água quem anda é o barco (spec 073)
+  const runs = (job.walk?.run ?? 0) > 0 && !(input.rules && isWater(input.rules, tile));
+  const paid = runs ? payRun(vitalsOf(character).stamina, now, character.meal?.fedUntil) : null;
+  const next = job.walk?.rest[0];
+  await store.moveCharacter(job.characterId, job.target, level, (next && paid) || undefined);
   const at: Place = { q: job.target.q, r: job.target.r, level };
-  const [next, ...rest] = job.walk?.rest ?? [];
-  if (job.walk && next) return advance(store, input, at, { ...job.walk, level: next.level, rest }, next);
-  return arriveOrContinue(store, input, at);
+  if (!job.walk || !next) return arriveOrContinue(store, input, at, paid);
+  return advance(store, input, at, { ...paced(job.walk, paid), level: next.level, rest: job.walk.rest.slice(1) }, next);
+}
+
+/** A caminhada com o vigor que sobra; sem vigor para o passo, volta a andar. */
+function paced({ run: _run, ...walk }: WalkJobData, paid: VitalSnapshot | null): WalkJobData {
+  return paid ? { ...walk, run: paid.current } : walk;
 }
 
 /** O passo ainda vale? Se cruza a margem, embarca ou atraca (spec 070). */
@@ -58,15 +67,16 @@ async function stepIn(store: GameStore, { job, character, now, rules }: StepInpu
 
 /** Rearma o job para o passo seguinte. A hora conta de agora: depois de um atraso (reinício), a caminhada retoma, não salta. */
 async function advance(store: GameStore, { job, now }: StepInput, at: Place, walk: WalkJobData, next: WalkStep): Promise<number> {
-  const completesAt = now + next.durationMs;
+  const durationMs = walk.run === undefined ? next.durationMs : runStepMs(next.durationMs);
+  const completesAt = now + durationMs;
   await store.rearmJob(job.id, { target: { q: next.q, r: next.r }, completesAt, walk });
-  const payload = { at, next, completesAt, arrivesAt: arrivalAt(completesAt, walk.rest), to: walk.destination };
+  const payload = { at, next: { ...next, durationMs }, completesAt, arrivesAt: arrivalOf(completesAt, walk), to: walk.destination };
   await store.appendEvent({ type: 'ACTION_PROGRESS', characterId: job.characterId, jobId: job.id, occurredAt: now, payload });
   return completesAt;
 }
 
 /** Fim do caminho: numa viagem longa, o próximo trecho (spec 071); sem trecho que aproxime, ela para ali. */
-async function arriveOrContinue(store: GameStore, input: StepInput, at: Place): Promise<'RESOLVED' | number> {
+async function arriveOrContinue(store: GameStore, input: StepInput, at: Place, paid: VitalSnapshot | null): Promise<'RESOLVED' | number> {
   const { job, now } = input;
   const goal = job.walk?.goal;
   const pending = goal !== undefined && !sameHex(at, goal);
@@ -74,7 +84,10 @@ async function arriveOrContinue(store: GameStore, input: StepInput, at: Place): 
     const leg = await continueTo(store, input, at, goal);
     const [next, ...rest] = leg?.path ?? [];
     const end = leg?.path.at(-1);
-    if (leg && next && end) return advance(store, input, at, { level: next.level, rest, destination: { q: end.q, r: end.r, level: end.level }, goal, course: leg.course }, next);
+    if (leg && next && end) {
+      if (paid) await store.setVitals(job.characterId, { stamina: paid });
+      return advance(store, input, at, paced({ level: next.level, rest, destination: { q: end.q, r: end.r, level: end.level }, goal, course: leg.course }, paid), next);
+    }
   }
   await store.finishJob(job.id, 'DONE');
   await store.setCharacterBusy(job.characterId, null);

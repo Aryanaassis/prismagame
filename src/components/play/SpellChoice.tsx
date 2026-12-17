@@ -33,7 +33,7 @@ export function SpellChoice({ load, cast, onCast }: { load(): Promise<MagicScree
           </select>
         ) : null}
       </div>
-      {spell ? <p className="text-xs text-red-300/90">{spellPriceText(spell, mitigation)}</p> : null}
+      {spell ? <p className="text-xs text-red-300/90">{spellPriceText(spell, mitigation, magic.mana)}</p> : null}
     </div>
   );
 }

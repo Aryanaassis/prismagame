@@ -891,3 +891,11 @@
 - O carregador aceita o acréscimo puro ao mundo planetário sem regenerar, e recusa qualquer outra mudança; o teste compara os dois mundos hexágono a hexágono.
 - Evidência: servidor 1.504 testes com PostgreSQL real (1 pulado), 98,57% linhas e 90,85% ramos; cliente 641; `tsc` 0; Gauntlet PASS.
 - Ao vivo: os 8 hexágonos gravados em `prismma_live` ficaram idênticos (mesma soma) e os personagens antigos receberam a Pesca em 0. Com conta de teste, 3 peixes pescados da margem e um assado. Tudo que a prova pôs no mundo foi retirado.
+
+## 2026-12-17 — Vigor e mana (spec 073)
+
+- [Estudo 32](../../docs/study/32-vigor-e-mana.md): o Manifesto manda que existam e apareçam, mas não diz para que servem. Vigor serve para correr; a mana paga até metade do preço em vida da magia. Nenhum dos dois bloqueia nem castiga.
+- As colunas estavam no banco desde a migração 001, sem uso; a 056 acrescenta a hora da gravação e os limites.
+- Corrigido no caminho: o botão Treinar ignorava a contramedida escolhida ao conferir a vida.
+- Evidência: servidor 1.522 testes com PostgreSQL real (1 pulado), 98,6% linhas e 90,91% ramos; cliente 646; `tsc` 0; Gauntlet PASS.
+- Ao vivo, com conta de teste: 13 passos correndo em 7,3 s previstos contra 12,1 s andando, 13 de vigor gastos; alimentado, 10 de vigor em 15 s; magia de 10 de vida cobrou 5 de vida e 5 de mana. Barras e botão conferidos por foto.

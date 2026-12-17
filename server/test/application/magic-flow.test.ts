@@ -51,8 +51,10 @@ describe('magic flow (spec 046)', () => {
     const cast1 = await castSpell(deps, { playerId: 'p1', characterId: cid, spellId: 'thorn-bind' });
     expect(cast1.ok).toBe(true);
     if (!cast1.ok) return;
-    expect(cast1.data.healthDrained).toBe(10);
-    expect(cast1.data.healthRemaining).toBe(90);
+    // a mana paga metade do preço (spec 073)
+    expect([cast1.data.healthDrained, cast1.data.manaSpent, cast1.data.healthRemaining]).toEqual([5, 5, 95]);
+    const after = await viewMagic(deps, 'p1', cid);
+    expect(after).toMatchObject({ data: { mana: { current: 95, max: 100, share: 0.5 } } });
 
     // 6. Conjura Magia Suprema com Cálice de Âmbar: anula 100% do dreno de HP (mas sofre dreno permanente de Constituição)
     const cast2 = await castSpell(deps, { playerId: 'p1', characterId: cid, spellId: 'crimson-eclipse', mitigationItemId: 'amber-chalice' });
@@ -61,11 +63,13 @@ describe('magic flow (spec 046)', () => {
     expect(cast2.data.healthDrained).toBe(0);
     expect(cast2.data.statDrain?.expiresAt).toBeNull();
 
-    // 7. Conjura com Selo de Preservação: bloqueia o dreno permanente de atributo
+    // 7. Conjura com Selo de Preservação: bloqueia o dreno permanente de atributo; sem mana, o corpo paga tudo
+    await uow.run((s) => s.setVitals(cid, { mana: { current: 0, max: 100, updatedAt: clock.now() } }));
     const cast3 = await castSpell(deps, { playerId: 'p1', characterId: cid, spellId: 'crimson-eclipse', mitigationItemId: 'preservation-seal' });
     expect(cast3.ok).toBe(true);
     if (!cast3.ok) return;
     expect(cast3.data.statDrain).toBeNull();
+    expect([cast3.data.manaSpent, cast3.data.healthDrained > 30]).toEqual([0, true]);
 
     // sem fragmento, o treino também é recusado (spec 060)
     expect(await castSpell(deps, { playerId: 'p1', characterId: cid, spellId: 'thorn-bind' })).toEqual({ ok: false, reason: 'MISSING_FRAGMENT' });

@@ -6,6 +6,7 @@ import { type Cell, cellCenter } from '../../domain/lod';
 import { walkView } from '../../domain/movement';
 import type { Level } from '../../domain/walk';
 import { fleetOf } from './memory-vessels';
+import { vitalsOf } from '../../domain/vitals';
 import { type MemoryState, inventoryStacks, resolveTile, tileKey } from './memory-state';
 import type { CharacterRankingEntry, ClanPublic, ClanRankingEntry, ClanScreen, VisibleCharacter } from '../../application/clan-ports';
 import { characterRankings, charactersInRadius, clanRankings, clanScreen, listClans, publicClan } from './memory-clans';
@@ -120,6 +121,7 @@ export class MemoryGameQueries implements GameQueries {
       coins: c.coins,
       health: c.health,
       fedUntil: c.meal?.fedUntil ?? 0,
+      vitals: vitalsOf(c),
       vessels: fleetOf(state, c.id).map(({ id, kind, at, refits }) => ({ id, kind, at, refits })),
       activeJob: job ? { jobId: job.id, type: job.type, resourceId: job.resourceId, recipeId: job.craft?.recipe.id ?? null, creatureId: job.hunt?.creature.id ?? null, ...(job.build ? { structureId: job.build.structure.id } : {}), ...(job.build?.dismantle ? { dismantle: true as const } : {}), ...(job.explore ? { portalKind: job.explore.kind.id } : {}), target: job.target, startedAt: job.createdAt, completesAt: job.completesAt, ...walkView(job) } : null,
     };

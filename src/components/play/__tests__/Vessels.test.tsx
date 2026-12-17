@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ActiveActions } from '../ActivityPanels';
 import { DesktopTopBar } from '../DesktopHud';
+import { HexMap } from '../HexMap';
 import { TravelMenu } from '../OverviewMap';
 import { TileMenu } from '../SidePanels';
 import type { Catalog, CharacterState, Tile } from '@/lib/game-client/protocol';
@@ -50,6 +51,28 @@ describe('embarcações na tela (spec 070 FR-007)', () => {
     rerender(bar(me({ vessels: [{ ...moored, at: null }], activeJob: job as never })));
     expect(screen.getByText('Navegando')).toBeInTheDocument();
     expect(screen.getByText('2,5 km')).toBeInTheDocument();
+  });
+});
+
+describe('vigor e mana na tela (spec 073 FR-005)', () => {
+  it('a barra de cima mostra as três barras e diz quando se corre', () => {
+    const vital = (current: number) => ({ current, max: 100, fullAt: null });
+    const job = { jobId: 'j', type: 'MOVE', resourceId: null, target: { q: 1, r: 0 }, completesAt: 500, running: true };
+    render(<DesktopTopBar character={me({ vitals: { stamina: vital(40), mana: vital(70) }, activeJob: job as never })} location="" connected health={{ short: 'Vida 90/100', long: 'Vida 90/100', current: 90, max: 100 }} progress={null} now={0} screen="map" onToggle={jest.fn()} onOpenHelp={jest.fn()} />);
+    expect(screen.getAllByRole('meter').map((m) => m.getAttribute('aria-label'))).toEqual(['Vida 90/100', 'Vigor 40/100', 'Mana 70/100']);
+    expect(screen.getByText('Correndo')).toBeInTheDocument();
+  });
+
+  it('o botão do mapa liga a corrida e diz por que não adianta', () => {
+    const map = (blocked: string | null) => <HexMap tiles={[]} position={{ q: 0, r: 0 }} selected={null} onSelect={jest.fn()} runBlocked={blocked} />;
+    const { rerender } = render(map(null));
+    const run = screen.getByRole('button', { name: 'Correr' });
+    expect(run).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(run);
+    expect(run).toHaveAttribute('aria-pressed', 'true');
+    rerender(map('No barco não se corre.'));
+    expect(run).toHaveAttribute('title', 'No barco não se corre.');
+    fireEvent.click(run);
   });
 });
 

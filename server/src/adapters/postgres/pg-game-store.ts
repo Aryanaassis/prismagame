@@ -29,11 +29,11 @@ import { createPgP2pMarketStore } from './pg-p2p-market-store';
 import { createPgChestStore } from './pg-chest-store';
 import { createPgChatStore } from './pg-chat-store';
 import * as tiles from './pg-tiles';
-import type { Level } from '../../domain/walk';
+import type { VitalSnapshot, Vitals } from '../../domain/vitals'; import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, setVitalsRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -120,8 +120,8 @@ export class PgGameStore implements GameStore {
     return rows.length;
   }
 
-  async moveCharacter(characterId: string, to: Axial, level: Level = 0): Promise<void> {
-    await this.tx.query('UPDATE characters SET q_coord = $2, r_coord = $3, level = $4 WHERE id = $1', [characterId, to.q, to.r, level]);
+  async moveCharacter(characterId: string, to: Axial, level: Level = 0, stamina?: VitalSnapshot): Promise<void> {
+    await this.tx.query('UPDATE characters SET q_coord = $2, r_coord = $3, level = $4, stamina_current = COALESCE($5, stamina_current), stamina_at = COALESCE($6, stamina_at) WHERE id = $1', [characterId, to.q, to.r, level, stamina?.current ?? null, stamina?.updatedAt ?? null]);
   }
 
   async markAllOffline(): Promise<void> {
@@ -162,8 +162,7 @@ export class PgGameStore implements GameStore {
   }
 
   get chests() { return createPgChestStore(this.tx); } get land() { return createPgLandStore(this.tx); }
-  get vessels() { return createPgVesselStore(this.tx); }
-  get magic() { return createPgMagicStore(this.tx); }
+  get vessels() { return createPgVesselStore(this.tx); } get magic() { return createPgMagicStore(this.tx); }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {
     const { rows } = await this.tx.query<ResourceRow>(`${RESOURCE_SELECT} WHERE rd.id = $1`, [resourceId]);
@@ -364,6 +363,7 @@ export class PgGameStore implements GameStore {
     return 0;
   }
 
+  setVitals = (id: string, vitals: Partial<Vitals>) => setVitalsRow(this.tx, id, vitals);
   setMeal = (id: string, meal: NonNullable<CharacterRecord['meal']>) => setMealRow(this.tx, id, meal);
   insertWar = (w: ClanWar) => pgWars.insertWar(this.tx, w);
   findWar = (id: string) => pgWars.findWar(this.tx, id);

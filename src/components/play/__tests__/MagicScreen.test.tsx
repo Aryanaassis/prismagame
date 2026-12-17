@@ -81,6 +81,8 @@ describe('magia na caçada (spec 060)', () => {
     fireEvent.change(screen.getByLabelText('Contramedida'), { target: { value: 'preservation-seal' } });
     expect(onCast).toHaveBeenLastCalledWith({ spellId: 'living-fortress', mitigationItemId: 'preservation-seal' });
     expect(spellPriceText(tome, seal)).toBe('Custa 17 de vida, 1 fragmento e 1 Selo de Preservação');
+    // a mana paga até metade, depois da contramedida (spec 073)
+    expect(spellPriceText(tome, seal, { current: 100, max: 100, share: 0.5 })).toBe('Custa 9 de vida, 8 de mana, 1 fragmento e 1 Selo de Preservação');
   });
 
   it('quem não conhece magia não vê a escolha', async () => {

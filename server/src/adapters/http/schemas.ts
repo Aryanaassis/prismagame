@@ -83,6 +83,8 @@ export const moveBody = {
     target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
     // 0 superfície, −1 caverna (spec 009 FR-001)
     level: { type: 'integer', enum: [0, -1] },
+    /** Correr enquanto houver vigor (spec 073). */
+    run: { type: 'boolean' },
   },
 } as const;
 

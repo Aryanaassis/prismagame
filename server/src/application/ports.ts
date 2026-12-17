@@ -19,6 +19,7 @@ import type { CityStore } from './city-ports';
 import type { LandStore } from './land-ports';
 import type { VesselStore } from './vessel-ports';
 import type { Vessel } from '../domain/vessel';
+import type { VitalSnapshot, Vitals } from '../domain/vitals';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChestStore } from './chest-ports';
 import type { ChatStore } from './chat-ports';
@@ -53,6 +54,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly lastPvpAt?: number;
   /** Última refeição e até quando está bem alimentado (spec 069); ausente, nunca comeu. */
   readonly meal?: Meal;
+  /** Vigor e mana gravados (spec 073); ausentes, cheios. */
+  readonly vitals?: Vitals;
 }
 
 /** Um hexágono lido para o caminho (spec 009 FR-002; spec 045): sem trava, nos dois níveis. */
@@ -178,8 +181,8 @@ export interface GameStore extends ClanStore {
   setSkillLock(characterId: string, skillId: string, isLocked: boolean): Promise<void>;
   /** Presença (Cap. II: "vivo e online?"): marca todos os personagens do jogador. */
   setPlayerOnline(playerId: string, isOnline: boolean): Promise<void>;
-  /** Põe o personagem no hexágono, no nível dado (padrão: superfície). */
-  moveCharacter(characterId: string, to: Axial, level?: Level): Promise<void>;
+  /** Põe o personagem no hexágono, no nível dado (padrão: superfície); correndo, grava junto o vigor (spec 073; DEC-80). */
+  moveCharacter(characterId: string, to: Axial, level?: Level, stamina?: VitalSnapshot): Promise<void>;
   /** Boot: nenhuma conexão sobrevive a um reinício; zera presença órfã. */
   markAllOffline(): Promise<void>;
   /**
@@ -208,6 +211,8 @@ export interface GameStore extends ClanStore {
   setLastPvpAt(characterId: string, at: number): Promise<void>;
   /** Grava a refeição (spec 069). */
   setMeal(characterId: string, meal: Meal): Promise<void>;
+  /** Grava vigor, mana ou os dois (spec 073). */
+  setVitals(characterId: string, vitals: Partial<Vitals>): Promise<void>;
   /** Liga ou desliga o estado de Santuário num hexágono (spec 029; Manifesto IV 1.4 Regra 3). */
   setTileSanctuary(coord: Axial, sanctuary: boolean, level?: Level): Promise<void>;
   /** Define ou limpa o dono de um hexágono na superfície (spec 030; Manifesto IV 4.1). */
@@ -360,6 +365,8 @@ export interface ActiveJobView {
   readonly arrivesAt: number | null;
   /** Passos restantes do A* (spec 041 FR-001); presente só em caminhadas. */
   readonly walkPath?: readonly Axial[];
+  /** Correndo (spec 073). */
+  readonly running?: true;
   /** Viagem longa (spec 071): o destino final, além do fim do trecho (`destination`). */
   readonly goal?: Place;
 }
@@ -380,6 +387,8 @@ export interface CharacterView extends CharacterSummary {
   readonly health: HealthSnapshot;
   /** Bem alimentado até esta hora (epoch ms); 0, nunca comeu (spec 069). */
   readonly fedUntil: number;
+  /** Retrato do vigor e da mana (spec 073); a leitura regenera com a hora. */
+  readonly vitals: Vitals;
   /** As embarcações do personagem (spec 070); a sem lugar é a em que ele está a bordo. */
   readonly vessels: readonly Omit<Vessel, 'ownerId'>[];
   readonly activeJob: ActiveJobView | null;

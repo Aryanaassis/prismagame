@@ -19,6 +19,7 @@ describe('desktop-shortcuts (spec 028; DEC-91)', () => {
     expect(resolveShortcut({ key: 'i', target: { tagName: 'INPUT' } })).toBeNull();
     expect(resolveShortcut({ key: 'j', target: { tagName: 'TEXTAREA' } })).toBeNull();
     expect(resolveShortcut({ key: 'g', target: { tagName: 'SELECT' } })).toBeNull();
+    expect(resolveShortcut({ key: 'R' })).toEqual({ kind: 'run' });
     expect(resolveShortcut({ key: 'k', target: { tagName: 'DIV', isContentEditable: true } })).toBeNull();
   });
 

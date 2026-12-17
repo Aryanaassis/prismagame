@@ -1,6 +1,7 @@
 /** Caso de uso: comer (spec 069 FR-001). Instantâneo, uma unidade por vez, e só parado: a caçada já levou a vida da hora. */
 import { healthAt } from '../domain/combat';
 import { type FoodValue, type MealRejection, haveMeal } from '../domain/nourishment';
+import { staminaAt, vitalsOf } from '../domain/vitals';
 import type { Quality } from '../domain/quality';
 import type { Clock, UnitOfWork } from './ports';
 
@@ -34,6 +35,9 @@ export async function eat(deps: EatDeps, input: EatInput): Promise<EatResult> {
     await store.changeInventory(ch.id, { remove: [{ ...stack, quantity: 1 }], add: [] });
     await store.setHealth(ch.id, meal.health, now);
     await store.setMeal(ch.id, meal.meal);
+    // o vigor descansado até aqui conta no ritmo de antes; daqui em diante, no de quem comeu (spec 073)
+    const { stamina } = vitalsOf(ch);
+    await store.setVitals(ch.id, { stamina: { ...stamina, current: staminaAt(stamina, now, ch.meal?.fedUntil), updatedAt: now } });
     return { ok: true, health: meal.health, fedUntil: meal.meal.fedUntil };
   });
 }

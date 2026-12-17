@@ -7,6 +7,7 @@ import { viewMarketQuotes } from '../../application/markets';
 import type { EconomyRules, TradeRequest } from '../../domain/trade';
 import type { TransportSpec } from '../../domain/transport';
 import type { VesselKind } from '../../domain/vessel';
+import { VITALS } from '../../domain/vitals';
 import type { Chart } from '../../domain/course';
 import { registerVesselRoutes } from './vessel-routes';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -123,7 +124,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const craftRules = { successChance: SUCCESS_CHANCE };
   const foods = deps.foods ?? new Map<string, FoodValue>();
   const nourishment = { speed: NOURISHMENT.speed, foods: Object.fromEntries(foods) };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], vessels: deps.vessels ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], vessels: deps.vessels ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, vitals: { runFactor: VITALS.runFactor, runCost: VITALS.runCost }, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
   const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;
@@ -333,15 +334,15 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
     return reply.send({ biome: result.biome, habitat: result.habitat, creatures: result.creatures, healthReadyAt: result.healthReadyAt });
   });
 
-  app.post<{ Params: CharacterParams; Body: { target: Axial; level?: Level } }>(
+  app.post<{ Params: CharacterParams; Body: { target: Axial; level?: Level; run?: boolean } }>(
     '/v1/characters/:characterId/actions/move',
     { schema: { params: characterParams, body: moveBody } },
     async (request, reply) => {
       const session = await requireSession(deps.accounts, request, reply);
       if (!session) return reply;
       const walk = { moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, biomes: rules, objects, ...(deps.transports ? { transports: deps.transports } : {}), ...(deps.chart ? { chart: deps.chart } : {}) };
-      const { target, level } = request.body;
-      const input = { playerId: session.playerId, characterId: request.params.characterId, target, ...(level === undefined ? {} : { level }) };
+      const { target, level, run } = request.body;
+      const input = { playerId: session.playerId, characterId: request.params.characterId, target, ...(level === undefined ? {} : { level }), ...(run ? { run } : {}) };
       const result = await startMove({ ...deps.game, ...walk }, input);
       if (!result.ok) return denied(reply, result.reason);
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt, arrivesAt: result.arrivesAt });

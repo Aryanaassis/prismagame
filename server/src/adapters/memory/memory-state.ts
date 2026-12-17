@@ -11,6 +11,7 @@ import { emptyCityState, type CityState } from './memory-cities';
 import { emptyLandState, type LandState } from './memory-land';
 import { emptyP2pMarketState, type P2pMarketState } from './memory-p2p-market';
 import type { ChestState } from './memory-chests';
+import type { Vitals } from '../../domain/vitals';
 import { emptyVesselState, type VesselState } from './memory-vessels';
 import { emptyChatState, type ChatState } from './memory-chat';
 import type { DungeonInstance } from '../../domain/dungeon';
@@ -73,6 +74,7 @@ export interface CharacterRow {
   /** Último golpe PvP em epoch ms (spec 029). */
   lastPvpAt?: number;
   meal?: Meal;
+  vitals?: Vitals;
 }
 
 /** Um lançamento do livro-razão em memória (spec 020 FR-002). */

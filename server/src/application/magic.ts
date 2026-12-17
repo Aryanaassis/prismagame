@@ -15,6 +15,7 @@ import {
   TOMES,
   tomeById,
 } from '../domain/magic';
+import { manaAt, VITALS, vitalsOf } from '../domain/vitals';
 import type { Rng } from '../domain/random';
 import type { ActiveStatDrain } from './magic-ports';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
@@ -29,6 +30,8 @@ export interface MagicDeps {
 
 export interface MagicScreenView {
   readonly health: { readonly current: number; readonly max: number };
+  /** A mana de agora e a parte do preço em vida que ela pode pagar (spec 073). */
+  readonly mana: { readonly current: number; readonly max: number; readonly share: number };
   readonly grimoires: readonly {
     readonly id: string;
     readonly name: string;
@@ -74,8 +77,7 @@ function itemCount(inventory: readonly { itemId: string; quantity: number }[], i
 }
 
 function buildMagicView(
-  hp: number,
-  maxHp: number,
+  body: Pick<MagicScreenView, 'health' | 'mana'>,
   inv: readonly { itemId: string; quantity: number }[],
   profile: { grimoires: readonly string[]; tomes: readonly string[]; spells: readonly string[]; spellSkills: Readonly<Record<string, number>>; drains: readonly ActiveStatDrain[] },
 ): MagicScreenView {
@@ -96,7 +98,7 @@ function buildMagicView(
     };
   });
   return {
-    health: { current: hp, max: maxHp },
+    ...body,
     grimoires: GRIMOIRES.map((g) => ({
       id: g.id, name: g.name, biomes: g.biomes, fragmentItemId: g.fragmentItemId,
       fragmentsHave: itemCount(inv, g.fragmentItemId), fragmentsRequired: g.fragmentsRequired,
@@ -125,7 +127,8 @@ export async function viewMagic(deps: MagicDeps, playerId: string, characterId: 
     if (ch.playerId !== playerId) return { ok: false, reason: 'FORBIDDEN' };
     const inv = await store.inventoryOf(ch.id);
     const profile = await store.magic.getProfile(ch.id, now);
-    return { ok: true, data: buildMagicView(healthAt(ch.health, now), ch.health.max, inv, profile) };
+    const { mana } = vitalsOf(ch);
+    return { ok: true, data: buildMagicView({ health: { current: healthAt(ch.health, now), max: ch.health.max }, mana: { current: manaAt(mana, now), max: mana.max, share: VITALS.manaShare } }, inv, profile) };
   });
 }
 
@@ -183,6 +186,7 @@ export interface CastResult {
   readonly power: number;
   readonly healthDrained: number;
   readonly healthRemaining: number;
+  readonly manaSpent: number;
   readonly statDrain: ActiveStatDrain | null;
   readonly skillGain: number;
 }
@@ -202,6 +206,6 @@ export async function castSpell(deps: MagicDeps, input: { playerId: string; char
     const healthRemaining = Math.max(1, health - outcome.healthDrained);
     await store.setHealth(ch.id, healthRemaining, now);
     const power = Math.round(spellPower(plan.spell.basePower, plan.skillValue, attributes));
-    return { ok: true, data: { spellId: plan.spell.id, power, healthDrained: outcome.healthDrained, healthRemaining, statDrain: drain, skillGain } };
+    return { ok: true, data: { spellId: plan.spell.id, power, healthDrained: outcome.healthDrained, healthRemaining, manaSpent: plan.manaSpent, statDrain: drain, skillGain } };
   });
 }

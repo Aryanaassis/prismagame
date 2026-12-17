@@ -57,7 +57,7 @@ export interface GameApi {
   /** Criação (spec 005): o servidor valida e retira os insumos. */
   craft(id: string, recipeId: string): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Andar até o destino (spec 009); sem nível, o do personagem. */
-  move(id: string, target: Axial, level?: Level): Promise<ApiResult<{ jobId: string; completesAt: number; arrivesAt?: number }>>;
+  move(id: string, target: Axial, level?: Level, run?: boolean): Promise<ApiResult<{ jobId: string; completesAt: number; arrivesAt?: number }>>;
   /** Caçada (spec 006): o servidor valida bioma, vida, peso e ocupação. */
   hunt(id: string, creatureId: string, cast?: HuntCast): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Explorar um portal vagante (spec 014 FR-006). */
@@ -144,7 +144,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     siegeStrike: (id, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/siege/strike`, body),
     siegeRepair: (id, body) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/siege/repair`, body),
     craft: (id, recipeId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/craft`, { recipeId }),
-    move: (id, target, level) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, level === undefined ? { target } : { target, level }),
+    move: (id, target, level, run) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/move`, { target, ...(level === undefined ? {} : { level }), ...(run ? { run } : {}) }),
     hunt: (id, creatureId, cast) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/hunt`, { creatureId, ...cast }),
     prospect: (id, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/prospect`, { target }),
     terraform: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/terraform`),

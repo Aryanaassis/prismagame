@@ -16,6 +16,8 @@ export interface HuntCast {
 
 export interface MagicScreenData {
   readonly health: { readonly current: number; readonly max: number };
+  /** A mana de agora e a parte do preço em vida que ela paga (spec 073); ausente em servidor anterior. */
+  readonly mana?: { readonly current: number; readonly max: number; readonly share: number };
   readonly grimoires: readonly {
     readonly id: string;
     readonly name: string;

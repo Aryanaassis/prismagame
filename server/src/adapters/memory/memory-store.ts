@@ -25,7 +25,7 @@ import { createMemoryVesselStore, pruneVessels } from './memory-vessels';
 import { createMemoryMagicStore } from './memory-magic';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import { createMemoryChatStore } from './memory-chat';
-import type { Level } from '../../domain/walk';
+import { type VitalSnapshot, type Vitals, vitalsOf } from '../../domain/vitals'; import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
 import type { CharacterSkill } from '../../domain/skills';
@@ -95,11 +95,11 @@ export class MemoryGameStore implements GameStore {
     return ids.length;
   }
 
-  async moveCharacter(characterId: string, to: Axial, level: Level = 0): Promise<void> {
+  async moveCharacter(characterId: string, to: Axial, level: Level = 0, stamina?: VitalSnapshot): Promise<void> {
     this.beforeCall('moveCharacter');
     const row = this.requireCharacter(characterId);
-    row.position = { q: to.q, r: to.r };
-    row.level = level;
+    row.position = { q: to.q, r: to.r }; row.level = level;
+    if (stamina) row.vitals = { ...vitalsOf(row), stamina };
   }
 
   async markAllOffline(): Promise<void> {
@@ -179,6 +179,7 @@ export class MemoryGameStore implements GameStore {
   }
 
   setLastPvpAt = async (id: string, at: number) => { this.beforeCall('setLastPvpAt'); this.requireCharacter(id).lastPvpAt = at; };
+  setVitals = async (id: string, vitals: Partial<Vitals>) => { this.beforeCall('setVitals'); const row = this.requireCharacter(id); row.vitals = { ...vitalsOf(row), ...vitals }; };
   setMeal = async (id: string, meal: Meal) => { this.beforeCall('setMeal'); this.requireCharacter(id).meal = meal; };
 
   async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
@@ -230,8 +231,7 @@ export class MemoryGameStore implements GameStore {
   get p2pMarket() { this.beforeCall('p2pMarket'); return createMemoryP2pMarketStore(this.state.p2pMarket); }
   get land() { this.beforeCall('land'); return createMemoryLandStore(this.state); }
   get vessels() { this.beforeCall('vessels'); return createMemoryVesselStore(this.state); }
-  get chests() { this.beforeCall('chests'); return createMemoryChestStore(this.state.chests); }
-  get magic() { this.beforeCall('magic'); return createMemoryMagicStore(this.state.magic); }
+  get chests() { this.beforeCall('chests'); return createMemoryChestStore(this.state.chests); } get magic() { this.beforeCall('magic'); return createMemoryMagicStore(this.state.magic); }
   get chat() { this.beforeCall('chat'); return createMemoryChatStore(this.state); }
   deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 

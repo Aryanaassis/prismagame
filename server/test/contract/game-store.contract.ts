@@ -1020,6 +1020,19 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await uow.run((s) => s.cities.insertCity({ id: uuid(739), name: 'qUADRO', center: { q: 9, r: 9 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 9, foundedAt: 1 }))).toBe('NAME_TAKEN');
     });
 
+    it('vigor e mana (spec 073): nascem cheios, gravam-se juntos ou separados, e o passo correndo leva o vigor', async () => {
+      const read = async () => (await tx((s) => s.lockCharacter(C1)))!.vitals;
+      const vital = (current: number, updatedAt: number) => ({ current, max: 100, updatedAt });
+      await tx((s) => s.setVitals(C1, { stamina: vital(100, 0), mana: vital(100, 0) }));
+      await tx((s) => s.setVitals(C1, { stamina: vital(40, 9_000_000_000_000) }));
+      expect(await read()).toEqual({ stamina: vital(40, 9_000_000_000_000), mana: vital(100, 0) });
+      await tx((s) => s.setVitals(C1, { mana: vital(7, 5) }));
+      await tx((s) => s.moveCharacter(C1, { q: 1, r: 0 }, 0, vital(39, 6)));
+      await tx((s) => s.moveCharacter(C1, { q: 0, r: 0 }, 0));
+      expect(await read()).toEqual({ stamina: vital(39, 6), mana: vital(7, 5) });
+      await expect(tx((s) => s.setVitals(uuid(999), { mana: vital(1, 1) }))).rejects.toThrow();
+    });
+
     it('a refeição fica no personagem (spec 069)', async () => {
       await tx((s) => s.setMeal(C1, { fedUntil: 9_000_000_000_000, lastMealAt: 5 }));
       expect((await tx((s) => s.lockCharacter(C1)))?.meal).toEqual({ fedUntil: 9_000_000_000_000, lastMealAt: 5 });
