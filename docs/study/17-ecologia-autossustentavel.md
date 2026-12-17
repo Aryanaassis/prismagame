@@ -71,12 +71,12 @@ Recomendo **(a) com descoberta**: veios esgotam, e novos veios surgem por prospe
 
 É a parte que entrega o "floresta desmatada vira fazenda" do Manifesto. Cada bioma pode declarar no conteúdo **transições por limiar**, com histerese:
 
-| De | Condição (exemplo) | Para | Volta quando |
-|----|--------------------|------|--------------|
-| FOREST | madeira < 10% de K por 3 dias | PLAINS (clareira) | sem coleta, madeira simulada > 60% de K |
-| JUNGLE | madeira < 10% por 3 dias | SAVANNA | idem |
-| PLAINS | cultivado (sistema de agricultura) | fazenda (estado do hex, não bioma) | abandono por N dias |
-| STEPPE | fruta < 5% por 7 dias | WASTELAND | recolonização vegetal |
+| De | Condição (exemplo) | Para | Volta quando | Hoje (2026-12-17) |
+|----|--------------------|------|--------------|---|
+| FOREST | madeira < 10% de K por 3 dias | PLAINS (clareira) | sem coleta, madeira simulada > 60% de K | ❌ Sucessão por uso não implementada; a árvore cortada vira toco e volta em 24 h. |
+| JUNGLE | madeira < 10% por 3 dias | SAVANNA | idem | ❌ Idem. |
+| PLAINS | cultivado (sistema de agricultura) | fazenda (estado do hex, não bioma) | abandono por N dias | ❌ Agricultura não existe. |
+| STEPPE | fruta < 5% por 7 dias | WASTELAND | recolonização vegetal | ❌ Não implementada; e o `WASTELAND` saiu do jogo (spec 043): o destino teria de ser outro bioma real (ex.: `SHRUBLAND`). |
 
 Regras propostas:
 
@@ -102,28 +102,28 @@ O `r` de cada recurso e a reprodução das espécies podem variar com a estaçã
 
 ## 4. Arquitetura (encaixe no servidor atual)
 
-| Peça | Onde | Observação |
-|------|------|-----------|
-| `regrow(stock, K, r, dtMs)` e `harvest` com piso | `server/src/domain/ecology.ts` | puro, sem relógio e sem RNG; testável por propriedades (monotonia, limite K, MSY) |
-| Estoque com carimbo de tempo | `hex_tiles.resources_updated_at` (migração) | `lockTile` aplica `regrow` antes da coleta; mesma transação, sem corrida |
-| Parâmetros `r`, `K`, piso, transições | `alpha.json` (bioma × recurso) | validados como as regras de bioma (spec 002) |
-| Sucessão | job periódico do worker + evento auditado | só para hexes com estoque abaixo de limiar (índice parcial), não varre o mundo |
-| Fauna | tabela `populations (region, species, count, updated_at)` + passo periódico | custo proporcional ao número de regiões × espécies, não de hexes |
-| Simulador offline | `server/scripts/ecology-report.mjs` | roda um ano de jogo com pressão de coleta sintética e mede colapsos, extinções e MSY, como o `world-report` fez para os biomas |
-| Observabilidade | painel de admin (Cap. V) | estoque médio por bioma, hexes degradados, populações por região |
+| Peça | Onde | Observação | Hoje (2026-12-17) |
+|------|------|-----------|---|
+| `regrow(stock, K, r, dtMs)` e `harvest` com piso | `server/src/domain/ecology.ts` | puro, sem relógio e sem RNG; testável por propriedades (monotonia, limite K, MSY) | 🔁 Feito de outro jeito: renascimento por objeto (`domain/object-life.ts`, spec 010) e passo logístico por objeto com T90 (spec 016, FR-002). |
+| Estoque com carimbo de tempo | `hex_tiles.resources_updated_at` (migração) | `lockTile` aplica `regrow` antes da coleta; mesma transação, sem corrida | 🔁 `hex_tiles.regrows_at` (migração 018) com índice parcial; o processo periódico renova pelo índice. |
+| Parâmetros `r`, `K`, piso, transições | `alpha.json` (bioma × recurso) | validados como as regras de bioma (spec 002) | ✅ Em `alpha.json`, por objeto (`stock`, `regrowth`, `renewal.t90Ms`). |
+| Sucessão | job periódico do worker + evento auditado | só para hexes com estoque abaixo de limiar (índice parcial), não varre o mundo | ❌ Não implementada (só a terraformação intencional, spec 017). |
+| Fauna | tabela `populations (region, species, count, updated_at)` + passo periódico | custo proporcional ao número de regiões × espécies, não de hexes | 🔁 Sem tabela `populations`: a fauna vive em memória por região ativa (spec 042, `DEC-105`). |
+| Simulador offline | `server/scripts/ecology-report.mjs` | roda um ano de jogo com pressão de coleta sintética e mede colapsos, extinções e MSY, como o `world-report` fez para os biomas | ✅ `server/scripts/simulate-flora.mjs` e `ecology-balance.mjs`. |
+| Observabilidade | painel de admin (Cap. V) | estoque médio por bioma, hexes degradados, populações por região | ❌ Não há painel de ecologia no `/editor`. |
 
 O que **não** muda: o Fluxo de Ação e as fórmulas de coleta da spec 001. A ecologia só altera o estoque que a coleta encontra.
 
 ## 5. Riscos
 
-| Risco | Mitigação |
-|-------|-----------|
-| Jogadores zeram tudo perto das cidades (lição UO) | piso ou recolonização; refúgios; posse de hexes com incentivo de manejo |
-| Oscilações ou extinção em cascata na fauna | Rosenzweig–MacArthur com parâmetros validados no simulador; dispersão entre regiões; alarme no painel |
-| Custo de CPU | flora por avaliação sob demanda (custo zero sem visita); fauna por região, em passos largos |
-| Parâmetros difíceis de calibrar | simulador offline e telemetria antes de valer em produção; tudo em conteúdo, sem código |
-| Mudança de bioma confunde o jogador | estado "degradado" visível antes; evento no log; previsão de recuperação na interface |
-| Bot de coleta | a renovação finita limita o ganho por hex; o bot precisa se espalhar, o que é detectável |
+| Risco | Mitigação | Hoje (2026-12-17) |
+|-------|-----------|---|
+| Jogadores zeram tudo perto das cidades (lição UO) | piso ou recolonização; refúgios; posse de hexes com incentivo de manejo | 🔁 Resolvido pelo renascimento com prazo fixo: o objeto sempre volta; não há extinção local. |
+| Oscilações ou extinção em cascata na fauna | Rosenzweig–MacArthur com parâmetros validados no simulador; dispersão entre regiões; alarme no painel | 🔁 A fauna em memória renasce por região; sem predação entre espécies. |
+| Custo de CPU | flora por avaliação sob demanda (custo zero sem visita); fauna por região, em passos largos | ✅ Renovação pelo índice parcial; fauna só nas regiões com jogadores (`DEC-80`). |
+| Parâmetros difíceis de calibrar | simulador offline e telemetria antes de valer em produção; tudo em conteúdo, sem código | 🟡 Parâmetros em conteúdo; telemetria ainda não existe (Estudo 18 §5). |
+| Mudança de bioma confunde o jogador | estado "degradado" visível antes; evento no log; previsão de recuperação na interface | — Não se aplica (sem sucessão por uso). |
+| Bot de coleta | a renovação finita limita o ganho por hex; o bot precisa se espalhar, o que é detectável | ✅ Estoque finito por objeto e prazo de renascimento. |
 
 ## 6. Recomendação e fatiamento
 
@@ -141,12 +141,12 @@ O que **não** muda: o Fluxo de Ação e as fórmulas de coleta da spec 001. A e
 
 ## 8. Respostas do PO (2026-12-07)
 
-| Pergunta | Resposta | Decisão | Efeito no desenho |
-|----------|----------|---------|-------------------|
-| Q1 — escala de tempo | estudar a fundo, inclusive se o tempo deve ser fixo ou dinâmico (jogadores online etc.) | — | estudo 18 (`docs/study/18-tempo-de-recuperacao.md`) |
-| Q2 — minério e pedra | prospecção cada vez mais rara até acabar; renovação extremamente lenta | DEC-31 | §3.2 opção (a) com renovação lenta: cada descoberta reduz a chance da próxima na região |
-| Q3 — estoque zerado | recolonização pelos vizinhos | DEC-32 | §3.1 opção (b); sem vizinho com estoque, o hex não volta |
-| Q4 — extinção global | permitida; contrapeso por criação (breed), preservação, zoológicos e agropecuária, como fazendas de espécies protegidas por um clã | DEC-33 | §3.4 ganha uma camada de **cativeiro**: populações mantidas por jogadores, fora da dinâmica selvagem, que podem reintroduzir espécies extintas na natureza |
-| Q5 — sucessão | sim; terraformar de propósito deve ser incrivelmente demorado e custoso | DEC-34 | §3.3 vale para a degradação por uso; a terraformação intencional vira projeto de construção de longo prazo (estudo 12), com custo alto em recursos e tempo |
+| Pergunta | Resposta | Decisão | Efeito no desenho | Hoje (2026-12-17) |
+|----------|----------|---------|-------------------|---|
+| Q1 — escala de tempo | estudar a fundo, inclusive se o tempo deve ser fixo ou dinâmico (jogadores online etc.) | — | estudo 18 (`docs/study/18-tempo-de-recuperacao.md`) | ✅ Estudo 18 feito. |
+| Q2 — minério e pedra | prospecção cada vez mais rara até acabar; renovação extremamente lenta | DEC-31 | §3.2 opção (a) com renovação lenta: cada descoberta reduz a chance da próxima na região | ✅ Prospecção decrescente e veio de 180 dias (spec 015, `DEC-74`). |
+| Q3 — estoque zerado | recolonização pelos vizinhos | DEC-32 | §3.1 opção (b); sem vizinho com estoque, o hex não volta | 🔁 Sem recolonização pelos vizinhos: o renascimento por objeto devolve o recurso sempre (o caso "sem vizinho, não volta" não existe). |
+| Q4 — extinção global | permitida; contrapeso por criação (breed), preservação, zoológicos e agropecuária, como fazendas de espécies protegidas por um clã | DEC-33 | §3.4 ganha uma camada de **cativeiro**: populações mantidas por jogadores, fora da dinâmica selvagem, que podem reintroduzir espécies extintas na natureza | ❌ Não há extinção (a fauna renasce); cativeiro e criação não existem. |
+| Q5 — sucessão | sim; terraformar de propósito deve ser incrivelmente demorado e custoso | DEC-34 | §3.3 vale para a degradação por uso; a terraformação intencional vira projeto de construção de longo prazo (estudo 12), com custo alto em recursos e tempo | 🟡 Terraformação intencional feita (spec 017, 1.000 passos); degradação por uso não. |
 
 **Consequência da DEC-33 para a ordem das specs:** a extinção só pode entrar no jogo junto com o contrapeso. A spec de fauna selvagem e a de criação e preservação devem ser liberadas juntas, senão a primeira extinção seria irreversível sem que exista o remédio.
