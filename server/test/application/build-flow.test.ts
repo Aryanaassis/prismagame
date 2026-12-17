@@ -24,6 +24,8 @@ const OBJECTS = [
   { id: 'WORKBENCH', blocks: false, stock: { wood: 2 } },
   { id: 'PASSAGE', blocks: false, stock: {}, linksLevels: true },
   { id: 'ROCK', blocks: true, stock: { stone: 3 } },
+  { id: 'TREE', blocks: true, stock: { wood: 5 }, depletedInto: 'STUMP' },
+  { id: 'STUMP', blocks: false, clearable: true, stock: {}, regrowth: { into: 'TREE', afterMs: 86_400_000 } },
   { id: 'STONE', blocks: true, stock: { stone: 5 }, depletedInto: 'STONE_SPENT' },
   { id: 'STONE_SPENT', blocks: false, clearable: true, stock: {}, regrowth: { into: 'STONE', afterMs: 180 * 86_400_000 } },
 ];
@@ -83,6 +85,57 @@ describe('cascalho da pedra (spec 063)', () => {
     w.clock.advance(YEAR);
     expect(await regrow(w)).toEqual({ regrown: 0, postponed: 0 });
     expect(w.uow.snapshot().tiles['1,0']?.object ?? null).toBe(object);
+  });
+});
+
+describe('clareira (spec 064)', () => {
+  const DAY = 86_400_000;
+  const stump = async (w: ReturnType<typeof world>) => w.uow.run((s) => s.writeTileObject({ q: 1, r: 0 }, 0, { object: 'STUMP', resources: {}, regrowsAt: w.clock.now() + DAY }));
+  const natural = (object: string | null, terrain = 'PLAINS') => (c: { q: number; r: number }) => (c.q === 1 && c.r === 0 ? { terrain, object } : null);
+  const objectAt = (w: ReturnType<typeof world>) => w.uow.snapshot().tiles['1,0']?.object ?? null;
+  const floor = async (w: ReturnType<typeof world>) => {
+    await stump(w);
+    expect(await startBuild(w.deps, build('wood-floor'))).toMatchObject({ ok: true });
+    w.clock.advance(60_000);
+    expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
+  };
+
+  it('constrói sobre o toco, e a árvore não volta enquanto o piso está de pé', async () => {
+    const w = world();
+    await floor(w);
+    expect(objectAt(w)).toBeNull();
+    w.clock.advance(30 * DAY);
+    expect(await regrowObjects({ uow: w.uow, clock: w.clock, objects: rules.book })).toEqual({ regrown: 0, postponed: 0 });
+  });
+
+  it.each([['TREE', 'STUMP', 'TREE'], ['ROCK', null, null], [null, null, null]])('desmontado o piso onde o mundo tem %s, fica %s e depois %s', async (native, left, later) => {
+    const w = world();
+    await floor(w);
+    expect(await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 63, dismantle: true }))).toMatchObject({ ok: true });
+    w.clock.advance(60_000);
+    expect(await resolveJob({ ...w.rdeps, natural: natural(native) }, 'job-2')).toBe('RESOLVED');
+    expect(objectAt(w)).toBe(left);
+    w.clock.advance(DAY);
+    await regrowObjects({ uow: w.uow, clock: w.clock, objects: rules.book });
+    expect(objectAt(w)).toBe(later);
+  });
+
+  it('chão terraformado não recebe de volta a planta do bioma antigo', async () => {
+    const w = world();
+    await floor(w);
+    await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 63, dismantle: true }));
+    w.clock.advance(60_000);
+    expect(await resolveJob({ ...w.rdeps, natural: natural('TREE', 'FOREST') }, 'job-2')).toBe('RESOLVED');
+    expect(objectAt(w)).toBeNull();
+  });
+
+  it('com parte do piso ainda de pé, a natureza não volta', async () => {
+    const w = world();
+    await floor(w);
+    await startBuild(w.deps, build('wood-floor', { q: 1, r: 0 }, { mask: 7, dismantle: true }));
+    w.clock.advance(60_000);
+    expect(await resolveJob({ ...w.rdeps, natural: natural('TREE') }, 'job-2')).toBe('RESOLVED');
+    expect(objectAt(w)).toBeNull();
   });
 });
 

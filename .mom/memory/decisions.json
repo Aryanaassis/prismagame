@@ -1030,6 +1030,13 @@
       "title": "A Pedra da superficie volta em 180 dias (spec 063)",
       "choice": "A Pedra esgotada vira Cascalho (STONE_SPENT), que nao bloqueia e volta a Pedra cheia em 180 dias, como o Veio. O Cascalho e um resto que a obra limpa (clearable): construir ali continua possivel, e a pedra nao renasce dentro da obra. A Rocha da caverna segue sem voltar (DEC-74).",
       "rationale": "PO aprovou a Q2 do estudo 26 em 2026-12-17: 'faca a pedra voltar em 180 dias'. O clearable preserva a regra de hoje, em que quebrar a pedra libera o chao para construir."
+    },
+    {
+      "id": "DEC-147",
+      "date": "2026-12-17",
+      "title": "Clareiras: a obra limpa o toco e a natureza retoma o chao (spec 064)",
+      "choice": "Toco e Arbusto colhido cedem a obra, como o Cascalho. Minerio e planta rara esgotados seguem guardando o lugar. Quando a ultima obra do hexagono sai, ele recebe de volta o resto do objeto que o mundo gerou ali, se o chao ainda e o original, e a planta renasce no prazo dela. Provisoria: revisavel pelo PO (estudo 27, Q1).",
+      "rationale": "Meta do PO (eliminar todas as incoerencias do jogo). O Manifesto Cap. I diz que uma floresta pode ser desmatada para dar lugar a uma fazenda; o jogo impedia, e em floresta nao havia terreno livre de 19 m2. O chao desmontado ficava vazio para sempre."
     }
   ]
 }

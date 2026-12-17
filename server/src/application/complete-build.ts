@@ -6,8 +6,10 @@
 import type { ActionJob, BuildJobData } from '../domain/action-job';
 import { type StructureContent, dismantleRefund, dismantledBits, effectiveMask, isModularGate, isModularWall, placementProblem, resolveBuild } from '../domain/build';
 import { FULL_MASK, popcount6 } from '../domain/modular-build';
-import { type ObjectBook, placed } from '../domain/object-life';
+import { type NaturalTile, type ObjectBook, placed, reclaimed } from '../domain/object-life';
+import type { Axial } from '../domain/hex';
 import type { Rng } from '../domain/random';
+import type { Level } from '../domain/walk';
 import { cancelJob } from './cancel-job';
 import type { CharacterRecord, GameStore } from './ports';
 import { type SiteContent, needsOwner, readSite, siteRules, territoryProblem } from './start-build';
@@ -20,7 +22,11 @@ export interface BuildCompletion {
   /** Sem ele, nenhum chão é de terra: o lugar não serve e a construção é devolvida. */
   readonly site?: SiteContent;
   readonly book: ObjectBook;
+  /** O hexágono como o mundo o gerou (spec 064 FR-002); sem ele, o chão desmontado fica vazio. */
+  readonly natural?: NaturalWorld;
 }
+
+export type NaturalWorld = (coord: Axial, level: Level) => NaturalTile | null;
 
 const NO_SITE: SiteContent = { biomes: new Map(), objects: new Map() };
 
@@ -92,6 +98,12 @@ async function completeDismantle(store: GameStore, input: BuildCompletion, struc
   } else {
     const left = (here.wallMask ?? 0) & ~removed & FULL_MASK;
     await store.writeTileModular(job.target, level, { wallType: left === 0 ? null : here.wallType ?? null, wallMask: left });
+  }
+  // era a última camada de pé: a natureza retoma o chão (spec 064 FR-002)
+  const standing = popcount6(here.floorMask ?? 0) + popcount6(here.wallMask ?? 0) + popcount6(here.gateMask ?? 0);
+  if (standing === popcount6(removed) && here.object === null) {
+    const back = reclaimed(input.natural?.(job.target, level), here.terrain, input.book, now);
+    if (back) await store.writeTileObject(job.target, level, back);
   }
   const refunded = dismantleRefund(structure.inputs, popcount6(removed));
   if (refunded.length > 0) await store.changeInventory(character.id, { remove: [], add: refunded });

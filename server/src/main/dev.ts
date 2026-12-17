@@ -14,6 +14,7 @@ import { grantRole, registerAccount, type AccountDeps } from '../application/acc
 import { createCharacter } from '../application/characters';
 import type { Clock, IdGenerator } from '../application/ports';
 import { validateContent } from '../domain/game-content';
+import { buildPlanetaryAtlas, isPlanetary } from '../domain/planetary-world';
 import { onShutdown, readContent, startRuntime } from './runtime';
 
 async function main(): Promise<void> {
@@ -29,7 +30,8 @@ async function main(): Promise<void> {
   if (violations.length > 0) throw new Error(`conteúdo inválido: ${violations.join('; ')}`);
 
   let scheduler: TimerScheduler | undefined;
-  const uow = new MemoryUnitOfWork(memorySeedFromContent(content));
+  const atlas = isPlanetary(content) ? buildPlanetaryAtlas(content) : undefined;
+  const uow = new MemoryUnitOfWork(memorySeedFromContent(content, atlas));
   const accounts: AccountDeps = { identity: new MemoryIdentityUnitOfWork(), hasher: scryptHasher(PRODUCTION_SCRYPT), tokens: sessionTokens, clock, ids };
   await seedDevAdmin(accounts);
   const devAutoLogin = await seedDevAutoLogin(accounts, uow, ids, content.characterTemplate);
@@ -42,6 +44,7 @@ async function main(): Promise<void> {
     ids,
     rng: cryptoRng,
     content,
+    ...(atlas ? { atlas } : {}),
     makeScheduler: (resolve) => {
       scheduler = timerScheduler(clock, resolve, (error) => console.error('[dev] resolução falhou', error));
       return scheduler;

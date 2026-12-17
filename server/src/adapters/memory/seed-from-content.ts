@@ -3,7 +3,7 @@
  * Quando `worldMacroScale > 1` (spec 048; DEC-113), usa `PlanetaryAtlas` + delta esparso em vez de pré-alocar bilhões de hexes.
  */
 import { type GameContent, generateContentLevels, objectStocks, validateWorld } from '../../domain/game-content';
-import { buildPlanetaryAtlas, validatePlanetarySpawn } from '../../domain/planetary-world';
+import { type PlanetaryAtlas, buildPlanetaryAtlas, validatePlanetarySpawn } from '../../domain/planetary-world';
 import { type ItemDefinition, type MemoryWorldSeed, combatFields } from './memory-state';
 
 function itemMap(content: GameContent): Record<string, ItemDefinition> {
@@ -21,7 +21,8 @@ function itemMap(content: GameContent): Record<string, ItemDefinition> {
   return items;
 }
 
-export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
+/** `planet`: o atlas já construído, para não montá-lo duas vezes. */
+export function memorySeedFromContent(content: GameContent, planet?: PlanetaryAtlas): MemoryWorldSeed {
   const items = itemMap(content);
   const base = {
     characters: [],
@@ -33,7 +34,7 @@ export function memorySeedFromContent(content: GameContent): MemoryWorldSeed {
   };
   if ((content.worldMacroScale ?? 1) > 1) {
     validatePlanetarySpawn(content);
-    const atlas = buildPlanetaryAtlas(content);
+    const atlas = planet ?? buildPlanetaryAtlas(content);
     return { ...base, tiles: [], tileFallback: (coord, level) => atlas.sampleTile(coord, level) };
   }
   const { surface, cave } = generateContentLevels(content);

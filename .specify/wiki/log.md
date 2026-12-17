@@ -841,3 +841,10 @@
 - Evidência: servidor 1.419 testes com PostgreSQL real (1 pulado), 98,58% linhas e 90,79% ramos; cliente 617; `tsc` 0; Gauntlet PASS.
 - Ao vivo, com conta de teste: Pedra (19, 16) quebrada em 10 golpes, Cascalho com volta em 180 dias, piso construído em cima, sem pedra por baixo. O hexágono foi devolvido ao estado original. O mundo não foi regenerado.
 - Dúvida aberta, sem estudo: não se constrói no lugar de árvores e arbustos, porque o resto deles ocupa o hexágono.
+
+## 2026-12-17 — Spec 064: clareiras
+
+- Incoerência com o Manifesto Cap. I: nunca se construía onde havia árvore ou arbusto. [Estudo 27](../../docs/study/27-clareiras-na-floresta.md): em floresta, a chance de 19 m² livres era 0,0%; do nascimento, o terreno mais próximo ficava a 95 m.
+- A obra limpa o Toco e o Arbusto colhido; desmontada a última obra, a natureza retoma o chão (DEC-147, provisória). A composição de desenvolvimento passa a montar o atlas uma vez só.
+- Evidência: servidor 1.426 testes com PostgreSQL real (1 pulado), 98,58% linhas e 90,86% ramos; cliente, 447 das áreas do jogo; `tsc` 0; Gauntlet PASS.
+- Ao vivo, com conta de teste: árvore (20, 15) derrubada em 10 golpes, piso sobre o toco, piso desmontado e toco de volta com 24 h. O hexágono foi devolvido ao estado original; o mundo não foi regenerado.

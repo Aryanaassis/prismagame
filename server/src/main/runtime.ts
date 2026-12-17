@@ -2,6 +2,8 @@
  * Montagem comum do servidor (HTTP + WebSocket + laços de reconciliação e outbox).
  * Produção (index.ts) e desenvolvimento (dev.ts) só diferem nos adaptadores injetados.
  */
+import type { Axial } from '../domain/hex';
+import type { Level } from '../domain/walk';
 import type { PlanetaryAtlas } from '../domain/planetary-world';
 import { readFileSync } from 'fs';
 import { BlockList, isIP } from 'net';
@@ -109,7 +111,8 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   });
   // os preços das commodities são a cotação regional de cada mercador (spec 023 FR-004; DEC-131)
   const economy = deps.content.economy ? regionalEconomy(deps.content.economy) : undefined;
-  const resolveDeps = { uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
+  const atlas = deps.atlas;
+  const resolveDeps = { ...(atlas ? { natural: (coord: Axial, level: Level) => atlas.sampleTile(coord, level) } : {}), uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
 

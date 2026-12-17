@@ -1,5 +1,5 @@
 {
-  "version": "alpha-18",
+  "version": "alpha-19",
   "skills": [
     {
       "id": "woodcutting",
@@ -2078,6 +2078,7 @@
       "id": "STUMP",
       "name": "Toco",
       "blocks": false,
+      "clearable": true,
       "stock": {},
       "regrowth": {
         "into": "TREE",
@@ -2088,6 +2089,7 @@
       "id": "BUSH_BARE",
       "name": "Arbusto colhido",
       "blocks": false,
+      "clearable": true,
       "stock": {},
       "regrowth": {
         "into": "BUSH",

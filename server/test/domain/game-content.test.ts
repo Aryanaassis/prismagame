@@ -147,6 +147,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       DUNGEON_EXIT: [undefined, undefined, undefined, undefined],
       DUNGEON_CHEST: ['Abrir', undefined, undefined, undefined],
     });
+    // só o resto da flora comum e da pedra cede à obra; minério e planta rara guardam o lugar (spec 064, DEC-147)
+    expect(ALPHA.objects.filter((o) => o.clearable).map((o) => o.id)).toEqual(['STUMP', 'BUSH_BARE', 'STONE_SPENT']);
     expect(ALPHA.objects.find((o) => o.id === 'STONE_SPENT')).toEqual({ id: 'STONE_SPENT', name: 'Cascalho', blocks: false, clearable: true, stock: {}, regrowth: { into: 'STONE', afterMs: 180 * 24 * h } });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([

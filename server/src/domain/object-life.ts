@@ -21,6 +21,8 @@ export interface ObjectLifeContent {
   readonly regrowth?: Regrowth;
   /** Renovação parcial (spec 016): o estoque abaixo do cheio volta uma unidade por vez, com esta T90. */
   readonly renewal?: { readonly t90Ms: number };
+  /** Resto que a obra limpa (spec 063 FR-002). */
+  readonly clearable?: boolean;
 }
 
 export type ObjectBook = ReadonlyMap<string, ObjectLifeContent>;
@@ -40,6 +42,22 @@ export function placed(objectId: string | null, book: ObjectBook, now: number): 
   if (objectId === null) return { object: null, resources: {}, regrowsAt: null };
   const life = book.get(objectId);
   return { object: objectId, resources: { ...(life?.stock ?? {}) }, regrowsAt: life?.regrowth ? now + life.regrowth.afterMs : null };
+}
+
+/** O hexágono como o mundo o gerou. */
+export interface NaturalTile {
+  readonly terrain: string;
+  readonly object: string | null;
+}
+
+/**
+ * A natureza retoma o chão (spec 064 FR-002): sem obra nenhuma, o hexágono volta ao resto do objeto que o mundo tem ali,
+ * e o renascimento cuida do resto. Só o que a obra pode ter limpado volta, e só se o chão ainda é o original
+ * (terraformado, não); null: nada a retomar.
+ */
+export function reclaimed(natural: NaturalTile | null | undefined, terrain: string | undefined, book: ObjectBook, now: number): TileObjectState | null {
+  const left = natural?.object && natural.terrain === terrain ? book.get(natural.object)?.depletedInto : undefined;
+  return left !== undefined && book.get(left)?.clearable ? placed(left, book, now) : null;
 }
 
 /** O hexágono depois de tirar `quantity` do recurso: o objeto esgotado vira `depletedInto` ou sai (FR-002). */

@@ -8,10 +8,10 @@ import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
 import { arrivalAt } from '../domain/movement';
-import { type ObjectBook, afterTaking } from '../domain/object-life';
+import { type ObjectBook, type TileObjectState, afterTaking, reclaimed } from '../domain/object-life';
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
 import { cancelJob } from './cancel-job';
-import { completeBuild } from './complete-build';
+import { type NaturalWorld, completeBuild } from './complete-build';
 import { type PortalWorld, completeExplore } from './explore';
 import { completeProspect } from './prospect';
 import { completeTerraform } from './terraform';
@@ -60,6 +60,8 @@ export interface ResolveJobDeps {
   readonly economy?: EconomyRules;
   /** Montarias e veículos (spec 027). */
   readonly transports?: ReadonlyMap<string, TransportSpec>;
+  /** O hexágono como o mundo o gerou (spec 064 FR-002). */
+  readonly natural?: NaturalWorld;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -83,14 +85,14 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
       return typeof step === 'number' ? 'RESOLVED' : step;
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
-    if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}) });
+    if (job.type === 'BUILD') return completeBuild(store, { job, character, now, rng: deps.rng, book: deps.objects ?? NO_OBJECTS, ...(deps.build ? { site: deps.build } : {}), ...(deps.natural ? { natural: deps.natural } : {}) });
     if (job.type === 'ENTER_DUNGEON' || job.type === 'LEAVE_DUNGEON') return completeDungeonJob(store, job, character, now, deps);
     if (job.type === 'TRADE') return completeTrade(store, { job, character, now, ...(deps.economy ? { rules: deps.economy } : {}), ...(deps.transports ? { transports: deps.transports } : {}) });
     if (job.type === 'TERRAFORM') return completeTerraform(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.terraforming ? { list: deps.terraforming } : {}) });
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
-    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps.transports);
+    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps.transports, deps.natural);
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
   return outcome;
@@ -139,7 +141,7 @@ interface CompletionInput {
   readonly rng: Rng;
 }
 
-async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook, transports?: ReadonlyMap<string, TransportSpec>): Promise<ResolveOutcome> {
+async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook, transports?: ReadonlyMap<string, TransportSpec>, natural?: NaturalWorld): Promise<ResolveOutcome> {
   const found = await loadContext(store, job, character);
   if (!found) return cancelJob(store, job, now, 'TARGET_GONE');
   // a capacidade efetiva só é lida quando a base não comporta o que há no hexágono (spec 055 FR-002; DEC-80)
@@ -156,7 +158,7 @@ async function complete(store: GameStore, { job, character, now, rng }: Completi
     characterId: character.id,
     tile: job.target,
     level: character.level,
-    after: afterTaking(context.tile, { resourceId: context.resource.id, quantity: outcome.quantity }, objects, now),
+    after: withNature(context.tile, afterTaking(context.tile, { resourceId: context.resource.id, quantity: outcome.quantity }, objects, now), () => reclaimed(natural?.(job.target, character.level), context.tile.terrain, objects, now)),
     resource: context.resource,
     quantity: outcome.quantity,
     weightAddedGrams: outcome.weightAddedGrams,
@@ -178,6 +180,12 @@ async function complete(store: GameStore, { job, character, now, rng }: Completi
     },
   });
   return 'RESOLVED';
+}
+
+/** O objeto saiu e não há obra no hexágono: a natureza retoma o chão, se há o que retomar (spec 064 FR-002). */
+function withNature(tile: GatherContext['tile'], after: TileObjectState, back: () => TileObjectState | null): TileObjectState {
+  const built = (tile.floorMask ?? 0) | (tile.wallMask ?? 0) | (tile.gateMask ?? 0);
+  return after.object === null && built === 0 ? (back() ?? after) : after;
 }
 
 async function loadContext(store: GameStore, job: ActionJob, character: CharacterRecord): Promise<GatherContext | null> {

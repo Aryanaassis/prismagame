@@ -10,7 +10,7 @@ const HOUR = 3_600_000;
 const STONE: ResourceDefinition = { ...WOOD, id: 'stone', itemId: 'stone', requiredSkillId: 'mining', requiredToolTag: null };
 const objects = objectBook([
   { id: 'TREE', blocks: true, stock: { wood: 5 }, verb: 'Cortar', depletedInto: 'STUMP' },
-  { id: 'STUMP', blocks: false, stock: {}, regrowth: { into: 'TREE', afterMs: 24 * HOUR } },
+  { id: 'STUMP', blocks: false, clearable: true, stock: {}, regrowth: { into: 'TREE', afterMs: 24 * HOUR } },
   { id: 'BUSH', blocks: false, stock: { fruit: 3 } },
   { id: 'BUSH_BARE', blocks: false, stock: {}, regrowth: { into: 'BUSH', afterMs: 8 * HOUR } },
   { id: 'ROCK', blocks: true, stock: { stone: 3 }, verb: 'Minerar' },
@@ -48,6 +48,17 @@ describe('coleta por objeto (spec 010 FR-001, FR-002)', () => {
     expect(snap.tiles['1,0@-1']).toMatchObject({ object: null, resources: {} });
     expect(snap.inventories.c1).toEqual({ stone: 1 });
     expect(snap.regrowing).toEqual({});
+  });
+
+  it('obra desmontada pela coleta: a natureza retoma o chão, salvo se ainda há piso (spec 064 FR-002)', async () => {
+    for (const [floorMask, left] of [[0, 'STUMP'], [63, null]] as const) {
+      const w = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, terrain: 'FOREST', object: 'BENCH', floorMask, resources: { wood: 1 } }] });
+      const deps = { ...w.deps, objects, natural: () => ({ terrain: 'FOREST', object: 'TREE' }) };
+      await startGather(deps, { playerId: 'player-of-c1', characterId: 'c1', resourceId: 'wood', target: { q: 0, r: 0 } });
+      w.clock.advance(60_000);
+      expect(await resolveJob(deps, 'job-1')).toBe('RESOLVED');
+      expect(w.uow.snapshot().tiles['0,0']?.object ?? null).toBe(left);
+    }
   });
 
   it('sem livro de objetos (composição antiga), o objeto esgotado sai, como na spec 008', async () => {
