@@ -379,6 +379,7 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
     dot(c, { x: p.x, y: p.y - 0.06 * s }, 0.14 * s, { fill: '#b08a5a', stroke: '#5b3a24' });
   },
   STONE: (c, p, s) => drawBoulder(c, p, 0.8 * s, '#8d8984'),
+  STONE_SPENT: (c, p, s) => drawBoulder(c, p, 0.35 * s, '#8d8984'),
   ROCK: (c, p, s) => drawBoulder(c, p, 1.2 * s, '#57514c'),
   VEIN: (c, p, s) => drawVein(c, p, s, false),
   VEIN_SPENT: (c, p, s) => drawVein(c, p, s, true),

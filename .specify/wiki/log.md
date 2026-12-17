@@ -833,3 +833,11 @@
 - **Correção:** a recomendação anterior ao PO (aplicar por região) estava errada, e a explicação dada invertia o sentido da DEC-40.
 - Achados: a Pedra da superfície nunca volta (contra DEC-31 e DEC-35); a renovação tem teto de 50 objetos por segundo, calculado e não medido.
 - Aberto, com o PO: Q1 (revogar DEC-37, 39 e 40) e Q2 (Pedra em 180 dias).
+
+## 2026-12-17 — Spec 063: a pedra que volta
+
+- O PO respondeu o estudo 26: calibração abandonada (DEC-145, revoga DEC-37, 39 e 40) e Pedra da superfície de volta em 180 dias (DEC-146).
+- A Pedra quebrada vira Cascalho, que a obra limpa (`clearable`). Sem isso, quebrar a pedra deixaria de liberar o chão para construir.
+- Evidência: servidor 1.419 testes com PostgreSQL real (1 pulado), 98,58% linhas e 90,79% ramos; cliente 617; `tsc` 0; Gauntlet PASS.
+- Ao vivo, com conta de teste: Pedra (19, 16) quebrada em 10 golpes, Cascalho com volta em 180 dias, piso construído em cima, sem pedra por baixo. O hexágono foi devolvido ao estado original. O mundo não foi regenerado.
+- Dúvida aberta, sem estudo: não se constrói no lugar de árvores e arbustos, porque o resto deles ocupa o hexágono.

@@ -43,6 +43,8 @@ export async function completeBuild(store: GameStore, input: BuildCompletion): P
   // portão e baú que perderam o dono durante a obra não teriam a quem obedecer (spec 052, spec 053)
   if (needsOwner(structure) && !tiles[0]?.owner) return cancelJob(store, job, now, 'NEEDS_TERRITORY');
 
+  // piso, parede e portão ficam em camadas: o resto que a obra limpa sai, ou renasceria dentro dela (spec 063 FR-002)
+  if (mask !== undefined && site.here?.object) await store.writeTileObject(job.target, level, placed(null, input.book, now));
   if ('floor' in structure.places) {
     // o piso, inteiro ou não, fica na camada de piso: o bioma de baixo não se perde (spec 049 FR-003)
     const prev = site.here?.floorType === structure.places.floor ? (site.here.floorMask ?? 0) : 0;

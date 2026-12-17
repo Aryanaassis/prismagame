@@ -7,6 +7,7 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   TREE: 'Árvore',
   BUSH: 'Arbusto',
   STONE: 'Pedra',
+  STONE_SPENT: 'Cascalho',
   ROCK: 'Rocha',
   VEIN: 'Veio',
   VEIN_SPENT: 'Veio esgotado',

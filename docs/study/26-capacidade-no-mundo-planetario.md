@@ -136,3 +136,10 @@ O servidor renova no máximo 500 objetos a cada 10 s, ou 50 por segundo. Pela si
 
 1. **Q1 — Calibração:** aprova revogar a `DEC-37`, a `DEC-39` e a `DEC-40`, e deixar a distância regular a terra?
 2. **Q2 — Pedra:** aprova que a Pedra da superfície volte em 180 dias, como o Veio?
+
+## 11. Respostas do PO (2026-12-17)
+
+| Pergunta | Resposta | Registro |
+|---|---|---|
+| Q1 — Calibração | "abandone o ajuste" | `DEC-145` |
+| Q2 — Pedra | "faça a pedra voltar em 180 dias" | `DEC-146`, [spec 063](../../.specify/specs/063-pedra-que-volta/spec.md) |

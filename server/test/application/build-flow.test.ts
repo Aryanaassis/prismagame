@@ -1,3 +1,4 @@
+import { regrowObjects } from '../../src/application/regrow-objects';
 import { resolveJob } from '../../src/application/resolve-job';
 import { startBuild } from '../../src/application/start-build';
 import { startCraft } from '../../src/application/start-craft';
@@ -23,6 +24,8 @@ const OBJECTS = [
   { id: 'WORKBENCH', blocks: false, stock: { wood: 2 } },
   { id: 'PASSAGE', blocks: false, stock: {}, linksLevels: true },
   { id: 'ROCK', blocks: true, stock: { stone: 3 } },
+  { id: 'STONE', blocks: true, stock: { stone: 5 }, depletedInto: 'STONE_SPENT' },
+  { id: 'STONE_SPENT', blocks: false, clearable: true, stock: {}, regrowth: { into: 'STONE', afterMs: 180 * 86_400_000 } },
 ];
 const BIOMES = [
   { id: 'PLAINS', traversal: 'LAND' as const, moveCost: 1 },
@@ -53,6 +56,35 @@ function world(tiles = [plain(0, 0), plain(1, 0), plain(2, 0), { ...plain(1, 0),
   return { ...w, deps, rdeps };
 }
 const build = (structureId: string, target = { q: 1, r: 0 }, extra: { mask?: number; dismantle?: boolean } = {}) => ({ playerId: 'player-of-c1', characterId: 'c1', structureId, target, ...extra });
+
+describe('cascalho da pedra (spec 063)', () => {
+  const YEAR = 365 * 86_400_000;
+  const rubble = async (w: ReturnType<typeof world>) => w.uow.run((s) => s.writeTileObject({ q: 1, r: 0 }, 0, { object: 'STONE_SPENT', resources: {}, regrowsAt: w.clock.now() + 180 * 86_400_000 }));
+  const regrow = (w: ReturnType<typeof world>) => regrowObjects({ uow: w.uow, clock: w.clock, objects: rules.book });
+
+  it('sem obra, a pedra volta cheia só depois de 180 dias', async () => {
+    const w = world();
+    await rubble(w);
+    w.clock.advance(179 * 86_400_000);
+    expect(await regrow(w)).toEqual({ regrown: 0, postponed: 0 });
+    w.clock.advance(86_400_000);
+    expect(await regrow(w)).toEqual({ regrown: 1, postponed: 0 });
+    expect(w.uow.snapshot().tiles['1,0']).toMatchObject({ object: 'STONE', resources: { stone: 5 } });
+  });
+
+  it.each(['wooden-wall', 'wood-floor', 'workbench'])('a obra %s limpa o cascalho, e a pedra não volta dentro dela', async (id) => {
+    const w = world();
+    await rubble(w);
+    expect(await startBuild(w.deps, build(id))).toMatchObject({ ok: true });
+    w.clock.advance(60_000);
+    expect(await resolveJob(w.rdeps, 'job-1')).toBe('RESOLVED');
+    const object = w.uow.snapshot().tiles['1,0']?.object ?? null;
+    expect(object).toBe(id === 'workbench' ? 'WORKBENCH' : null);
+    w.clock.advance(YEAR);
+    expect(await regrow(w)).toEqual({ regrown: 0, postponed: 0 });
+    expect(w.uow.snapshot().tiles['1,0']?.object ?? null).toBe(object);
+  });
+});
 
 describe('construir (spec 011 FR-002 a FR-004)', () => {
   it('a parede: material sai no início; na conclusão o hexágono tem a parede, que bloqueia o passo', async () => {

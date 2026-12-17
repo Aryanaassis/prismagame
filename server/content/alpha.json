@@ -1,5 +1,5 @@
 {
-  "version": "alpha-17",
+  "version": "alpha-18",
   "skills": [
     {
       "id": "woodcutting",
@@ -2041,7 +2041,8 @@
       "stock": {
         "stone": 5
       },
-      "verb": "Quebrar"
+      "verb": "Quebrar",
+      "depletedInto": "STONE_SPENT"
     },
     {
       "id": "ROCK",
@@ -2411,6 +2412,17 @@
       "regrowth": {
         "into": "SPICE_BUSH",
         "afterMs": 259200000
+      }
+    },
+    {
+      "id": "STONE_SPENT",
+      "name": "Cascalho",
+      "blocks": false,
+      "clearable": true,
+      "stock": {},
+      "regrowth": {
+        "into": "STONE",
+        "afterMs": 15552000000
       }
     }
   ],

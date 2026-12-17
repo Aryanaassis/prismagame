@@ -126,7 +126,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     moveTimeMs: deps.content.moveTimeMs,
     climbTimeMs: deps.content.climbTimeMs,
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
-    objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}) })),
+    objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb, clearable }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}), ...(clearable ? { clearable } : {}) })),
     structures: deps.content.structures,
     workbench: deps.content.workbench,
     ...(portals ? { portals } : {}),

@@ -40,6 +40,13 @@ const at = (q: number, r: number, over: Partial<Tile> = {}): Tile => ({ coord: {
 const byId = (tile: Tile, hero = HERO, catalog = CATALOG) => Object.fromEntries(buildOptions(tile, hero, catalog).map((o) => [o.structureId, o]));
 
 describe('menu Construir (spec 011 FR-007)', () => {
+  it('sobre o cascalho que a obra limpa, o menu é o do chão vazio (spec 063 FR-002)', () => {
+    const catalog = { ...CATALOG, objects: [...(CATALOG.objects ?? []), { id: 'STONE_SPENT', name: 'Cascalho', blocks: false, clearable: true }] };
+    const plain = (tile: Tile) => JSON.stringify(buildOptions(tile, HERO, catalog)); // as cotações são funções
+    expect(plain(at(1, 0, { object: 'STONE_SPENT' }))).toBe(plain(at(1, 0)));
+    expect(buildOptions(at(1, 0), HERO, catalog)).toHaveLength(3);
+  });
+
   it('ao lado, com martelo e madeira: parede e piso prontos, com materiais e tempo; a passagem pede picareta', () => {
     const options = byId(at(1, 0));
     expect(options['wooden-wall']).toMatchObject({

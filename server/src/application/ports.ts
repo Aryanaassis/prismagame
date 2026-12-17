@@ -438,6 +438,8 @@ export interface CatalogObject {
   readonly linksLevels?: boolean;
   /** Verbo da coleta no menu (spec 010 FR-005). */
   readonly verb?: string;
+  /** Resto que a obra limpa (spec 063 FR-002). */
+  readonly clearable?: boolean;
 }
 
 export interface CatalogBiome {

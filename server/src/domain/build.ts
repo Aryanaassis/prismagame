@@ -54,7 +54,12 @@ export interface BuildSite {
 export interface SiteRules {
   traversal(terrain: string): Traversal | undefined;
   blocks(object: string): boolean;
+  /** Resto que a obra limpa (spec 063 FR-002); ausente, nenhum. */
+  clearable?(object: string): boolean;
 }
+
+/** O objeto ocupa o lugar? O resto que a obra limpa não ocupa. */
+const taken = (object: string | null, rules: SiteRules): boolean => object !== null && !rules.clearable?.(object);
 
 /** Alcance: o próprio hexágono ou um vizinho, como a coleta (spec 008 FR-012). */
 export const BUILD_REACH = 1;
@@ -96,7 +101,7 @@ export function placementProblem(structure: StructureContent, site: BuildSite, r
   if (here.terrain === undefined || rules.traversal(here.terrain) !== 'LAND') return 'UNBUILDABLE';
   const m = effectiveMask(structure, mask);
   if (m !== undefined && (!isModular(structure) || !isValidMask(m))) return 'UNBUILDABLE';
-  if (here.object !== null) return 'TILE_TAKEN';
+  if (taken(here.object, rules)) return 'TILE_TAKEN';
   if (m !== undefined) {
     if ('floor' in structure.places && structure.places.floor === here.terrain) return 'TILE_TAKEN';
     const layer = modularLayer(structure, here);
@@ -112,7 +117,7 @@ export function placementProblem(structure: StructureContent, site: BuildSite, r
   if (object !== null && rules.blocks(object) && site.occupied) return 'TILE_OCCUPIED';
   if (!structure.bothLevels) return null;
   if (!site.other) return 'UNBUILDABLE';
-  if (site.other.object !== null && !(structure.clears ?? []).includes(site.other.object)) return 'TILE_TAKEN';
+  if (taken(site.other.object, rules) && !(structure.clears ?? []).includes(site.other.object!)) return 'TILE_TAKEN';
   return null;
 }
 

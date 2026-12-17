@@ -115,6 +115,8 @@ export interface ObjectContent {
   readonly regrowth?: Regrowth;
   /** Renovação parcial do estoque, com T90 (spec 016 FR-001). */
   readonly renewal?: { readonly t90Ms: number };
+  /** Resto que a obra limpa: não ocupa o lugar de uma construção (spec 063 FR-002). */
+  readonly clearable?: boolean;
 }
 
 export interface WorkbenchRule {
@@ -214,6 +216,7 @@ export function validateContent(c: GameContent): string[] {
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   errors.push(...regrowthErrors(c.objects));
   errors.push(...renewalErrors(c.objects));
+  errors.push(...c.objects.filter((o) => o.clearable && (o.blocks || Object.keys(o.stock).length > 0)).map((o) => `objeto ${o.id}: clearable exige objeto sem estoque e que não bloqueia`));
   errors.push(...buildErrors(c, { objects, items, skills, toolTags }));
   if (c.prospecting) errors.push(...prospectErrors(c.prospecting, { objects, skills, toolTags }));
   if (c.dungeons) {
@@ -552,11 +555,12 @@ export function validateWorld(c: GameContent, world: readonly LayeredHex[]): str
 export interface ObjectRule {
   readonly blocks: boolean;
   readonly linksLevels: boolean;
+  readonly clearable?: boolean;
 }
 
 /** O que cada objeto impede (spec 008 FR-008). */
-export function objectRules(objects: readonly Pick<ObjectContent, 'id' | 'blocks' | 'linksLevels'>[]): ReadonlyMap<string, ObjectRule> {
-  return new Map(objects.map((o) => [o.id, { blocks: o.blocks, linksLevels: o.linksLevels ?? false }]));
+export function objectRules(objects: readonly Pick<ObjectContent, 'id' | 'blocks' | 'linksLevels' | 'clearable'>[]): ReadonlyMap<string, ObjectRule> {
+  return new Map(objects.map((o) => [o.id, { blocks: o.blocks, linksLevels: o.linksLevels ?? false, ...(o.clearable ? { clearable: true } : {}) }]));
 }
 
 export interface MovementRule {

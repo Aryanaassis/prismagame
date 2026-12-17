@@ -1016,6 +1016,20 @@
       "title": "Toda duvida gera um estudo profundo",
       "choice": "Nenhuma duvida de projeto e respondida por palpite nem levada crua ao PO. Cada uma vira um estudo em docs/study com as decisoes e o codigo relidos, numeros medidos ou simulados, referencias externas, opcoes comparadas, recomendacao, limites e perguntas. A pergunta ao PO sai do estudo. O primeiro e o estudo 26 (calibracao da capacidade).",
       "rationale": "Diretriz do PO em 2026-12-17: 'toda duvida deve gerar um estudo profundo'."
+    },
+    {
+      "id": "DEC-145",
+      "date": "2026-12-17",
+      "title": "Sem calibracao da riqueza da terra (revoga DEC-37, DEC-39 e DEC-40)",
+      "choice": "A capacidade dos recursos fica fixa no conteudo. O servidor nao ajusta a riqueza da terra nem a velocidade de renovacao pela demanda, seja no planeta todo, seja por regiao. A escassez perto de quem coleta, a distancia, o transporte, as cidades e o comercio regulam o uso. A DEC-41 segue valendo na parte das terras novas.",
+      "rationale": "PO aprovou a Q1 do estudo 26 em 2026-12-17: 'abandone o ajuste'."
+    },
+    {
+      "id": "DEC-146",
+      "date": "2026-12-17",
+      "title": "A Pedra da superficie volta em 180 dias (spec 063)",
+      "choice": "A Pedra esgotada vira Cascalho (STONE_SPENT), que nao bloqueia e volta a Pedra cheia em 180 dias, como o Veio. O Cascalho e um resto que a obra limpa (clearable): construir ali continua possivel, e a pedra nao renasce dentro da obra. A Rocha da caverna segue sem voltar (DEC-74).",
+      "rationale": "PO aprovou a Q2 do estudo 26 em 2026-12-17: 'faca a pedra voltar em 180 dias'. O clearable preserva a regra de hoje, em que quebrar a pedra libera o chao para construir."
     }
   ]
 }

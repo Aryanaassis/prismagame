@@ -300,6 +300,8 @@ export interface CatalogObject {
   readonly linksLevels?: boolean;
   /** Verbo da coleta no menu, no infinitivo: Cortar, Colher, Quebrar, Minerar (spec 010 FR-005). */
   readonly verb?: string;
+  /** Resto que a obra limpa: não impede construir (spec 063 FR-002). */
+  readonly clearable?: boolean;
 }
 
 /** O que se constrói (spec 011 FR-001): um objeto sobre o chão ou um chão novo (piso). */

@@ -44,6 +44,17 @@ describe('onde se constrói (spec 011 FR-003)', () => {
   });
 });
 
+describe('resto que a obra limpa (spec 063 FR-002)', () => {
+  const withRubble = { ...rules, clearable: (object: string) => object === 'STONE_SPENT' };
+
+  it('o cascalho não ocupa o lugar, nem no outro nível da passagem; os outros restos ocupam', () => {
+    const on = (object: string) => land({ here: { terrain: 'PLAINS', object } });
+    for (const s of [WALL, FLOOR, BENCH]) expect(placementProblem(s, on('STONE_SPENT'), withRubble)).toBeNull();
+    expect(placementProblem(WALL, on('STUMP'), withRubble)).toBe('TILE_TAKEN');
+    expect(placementProblem(PASSAGE, land({ other: { terrain: 'PLAINS', object: 'STONE_SPENT' } }), withRubble)).toBeNull();
+  });
+});
+
 describe('início da construção (FR-002)', () => {
   const character = {
     busyJobId: null,

@@ -52,6 +52,8 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
     </>
   ),
   STONE: (s) => <polygon points={boulder(0.8 * s)} fill={STONE} stroke={STONE_DARK} strokeWidth={1.5} />,
+  // cascalho da pedra quebrada (spec 063): baixo, dá para pisar e construir
+  STONE_SPENT: (s) => <polygon points={boulder(0.35 * s)} fill={STONE} stroke={STONE_DARK} strokeWidth={1} />,
   ROCK: (s) => <polygon points={boulder(1.25 * s)} fill={ROCK} stroke="#2f2b28" strokeWidth={1.5} />,
   VEIN: (s) => (
     <>

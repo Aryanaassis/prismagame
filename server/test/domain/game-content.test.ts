@@ -126,7 +126,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(life).toEqual({
       TREE: ['Cortar', 'STUMP', undefined, undefined],
       BUSH: ['Colher', 'BUSH_BARE', undefined, undefined],
-      STONE: ['Quebrar', undefined, undefined, undefined],
+      // spec 063 (DEC-146): a pedra quebrada vira cascalho e volta em 180 dias
+      STONE: ['Quebrar', 'STONE_SPENT', undefined, undefined],
       ROCK: ['Minerar', undefined, undefined, undefined],
       // spec 015 (DEC-74): o veio esgotado volta em 180 dias
       VEIN: ['Minerar', 'VEIN_SPENT', undefined, undefined],
@@ -146,6 +147,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       DUNGEON_EXIT: [undefined, undefined, undefined, undefined],
       DUNGEON_CHEST: ['Abrir', undefined, undefined, undefined],
     });
+    expect(ALPHA.objects.find((o) => o.id === 'STONE_SPENT')).toEqual({ id: 'STONE_SPENT', name: 'Cascalho', blocks: false, clearable: true, stock: {}, regrowth: { into: 'STONE', afterMs: 180 * 24 * h } });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
       // as fontes de commodities (spec 059) ficam no fim: o sorteio do objeto de antes não muda de lugar
@@ -156,6 +158,12 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       { SALT_CRUST: 0.006 },
     ]);
     expect(Object.keys(density.FOREST!)).toEqual(['TREE', 'BUSH', 'HARDWOOD_TREE', 'SILK_COCOON']);
+  });
+
+  it('clearable só em resto sem estoque que não bloqueia (spec 063 FR-002)', () => {
+    const bad = { ...ALPHA, objects: ALPHA.objects.map((o) => (o.id === 'STONE' || o.id === 'WORKBENCH' ? { ...o, clearable: true } : o)) };
+    expect(validateContent(ALPHA)).toEqual([]);
+    expect(validateContent(bad).filter((e) => e.includes('clearable'))).toHaveLength(2);
   });
 
   // A Alfa em miniatura (raio 42, frequências reescaladas): o mesmo mapa com hexágonos maiores.

@@ -93,11 +93,14 @@ interface BuildContext {
   readonly tools: ReadonlySet<string>;
 }
 
+/** Há algo no hexágono que a obra não limpa? */
+const occupied = (tile: Tile, catalog: Catalog) => Boolean(tile.object) && !catalog.objects?.find((o) => o.id === tile.object)?.clearable;
+
 export function buildOptions(tile: Tile, character: CharacterState, catalog: Catalog): BuildOption[] {
   const distance = hexDistance(tile.coord, character.position);
   if (distance > BUILD_REACH || !catalog.structures) return [];
   // o lugar não aceita nada (achado da prova): sem grupo, em vez de uma linha desabilitada por construção
-  if (catalog.biomes.find((b) => b.id === tile.terrain)?.traversal !== 'LAND' || tile.object) return [];
+  if (catalog.biomes.find((b) => b.id === tile.terrain)?.traversal !== 'LAND' || occupied(tile, catalog)) return [];
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   const ctx = { tile, character, catalog, distance, tools };
   // numa masmorra o servidor recusa piso e passagem (spec 018): o menu nem os oferece (spec 051 FR-004)

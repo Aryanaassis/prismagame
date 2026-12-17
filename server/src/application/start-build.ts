@@ -51,6 +51,7 @@ export function siteRules(content: SiteContent): SiteRules {
       return rule.requiresVessel ? 'WATER' : 'LAND';
     },
     blocks: (object) => content.objects.get(object)?.blocks ?? false,
+    clearable: (object) => content.objects.get(object)?.clearable ?? false,
   };
 }
 

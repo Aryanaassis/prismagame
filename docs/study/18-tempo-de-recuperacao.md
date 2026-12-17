@@ -4,7 +4,7 @@
 > **Estatuto:** estudo (DEC-04). Recomenda; não decide. Os números de conteúdo citados são os provisórios das specs 001–003.
 > **Método:** conta analítica + simulador determinístico [`server/scripts/ecology-balance.mjs`](../../server/scripts/ecology-balance.mjs), reproduzível (`npm run build`, depois o comando de cada tabela). Decisões relacionadas: DEC-28, DEC-31 a DEC-34.
 
-> **Continuação (2026-12-17):** a calibração do §9 foi reavaliada no mundo planetário pelo [estudo 26](26-capacidade-no-mundo-planetario.md), que recomenda não aplicá-la.
+> **Continuação (2026-12-17):** a calibração do §9 foi reavaliada no mundo planetário pelo [estudo 26](26-capacidade-no-mundo-planetario.md), e o PO a abandonou (`DEC-145`).
 
 ---
 
@@ -137,7 +137,7 @@ O tempo deve ser previsível, para o jogador planejar ("recupera em ~22 h") e pa
 | Madeira comum | ≈ 24 h | o ciclo diário: a floresta que você explorou hoje volta amanhã | ✅ Toco volta a árvore em 24 h (`STUMP` = 86.400.000). |
 | Madeiras nobres, fibras | 48–72 h | escassez visível e motivo para ir longe ou comprar | ✅ Madeira de lei, seda e resina em 72 h (spec 059). |
 | Ervas raras | ≈ 7 dias | raridade real; valor de mercado alto | ✅ Erva glacial e âmbar em 7 dias (spec 059). |
-| Pedra e minério | renovação geológica (meses) + prospecção decrescente | DEC-31; nas simulações, a pedra some em dias com 200 jogadores | ✅ Veio esgotado volta em 180 dias, com prospecção cada vez mais rara (spec 015, `DEC-74`). |
+| Pedra e minério | renovação geológica (meses) + prospecção decrescente | DEC-31; nas simulações, a pedra some em dias com 200 jogadores | ✅ Veio esgotado e Pedra da superfície (`DEC-146`) voltam em 180 dias, com prospecção cada vez mais rara (spec 015, `DEC-74`). |
 
 São valores iniciais para o PO aprovar e para a telemetria corrigir (§4.5).
 
@@ -202,9 +202,9 @@ Fica um único modificador global, como válvula de segurança e nunca como regr
 |----------|----------|----------|---|
 | Q1 — Tempos | Sim: os T90 do §4.1 são o ponto de partida | DEC-35 | ✅ Aplicado no conteúdo (fruta 8 h, madeira 24 h). |
 | Q2 — Densidade | Sim: a coleta rende menos num hex esgotado (altera a fórmula da spec 001; forma exata na spec de flora) | DEC-36 | ✅ Aplicado (spec 016, `DEC-75`). |
-| Q3 — População de projeto | Não há número fixo: "o servidor deve se calibrar automaticamente e dinamicamente" | DEC-37 → §9 | ❌ A calibração automática não está implementada. |
+| Q3 — População de projeto | Não há número fixo: "o servidor deve se calibrar automaticamente e dinamicamente" | DEC-37 → §9 | 🚫 Abandonada pelo PO em 2026-12-17 (`DEC-145`, estudo 26). |
 | Q4 — Cidades iniciais | Nenhuma: todas as cidades são criadas pelos jogadores | DEC-38 (conflita com Manifesto Cap. IV §1.4 Regra 3; emenda pendente) | ✅ Aplicado: o mundo nasce sem cidades (spec 032). |
-| Q5 — Modificador global | Sim: válvula lenta, limitada e anunciada (§4.5) | DEC-39 | ❌ A válvula não está implementada. |
+| Q5 — Modificador global | Sim: válvula lenta, limitada e anunciada (§4.5) | DEC-39 | 🚫 Abandonada pelo PO em 2026-12-17 (`DEC-145`, estudo 26). |
 
 **Conflito com o Manifesto (DEC-38).** A Regra 3 ativa o Santuário "por padrão em cidades iniciais". Sem elas, até a primeira cidade de jogadores eleger um Prefeito, não existe zona segura nem leilão de terras (4.1). A emenda precisa definir o que protege os novatos; opções levadas ao PO: proteção temporária de personagens novos; Santuário nos hexes de nascimento até a primeira cidade; ou mundo sem lei desde o primeiro dia.
 
@@ -274,6 +274,6 @@ A calibração muda o tamanho do mundo produtivo; a válvula corrige o ritmo. O 
 
 | Pergunta | Resposta | Registro | Hoje (2026-12-17) |
 |----------|----------|----------|---|
-| Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 | ❌ Não implementado. |
+| Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 | 🚫 Abandonado pelo PO em 2026-12-17 (`DEC-145`, estudo 26). |
 | Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 | ❌ Não implementado (depende do estudo de embarcações, `DEC-22`). |
 | Q8 — Santuário | Mundo sem lei até que jogadores criem cidades e leis. Emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada na tabela de divergências do `AGENTS.md` | DEC-42 | ✅ Aplicado: Santuário só pelo Prefeito (spec 032). |

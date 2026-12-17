@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 062 (imposto de importação, DEC-143). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 063 (a pedra que volta, DEC-146). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -144,6 +144,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [060 Magia e terra do clã](../specs/060-magia-e-terra-jogaveis/spec.md) | ✅ concluída (DEC-141: magia na caçada pela tela, drenos que valem, terra para o clã) |
 | [061 Mercado vivo](../specs/061-mercado-vivo/spec.md) | ✅ concluída (DEC-142: o preço da commodity reage ao volume) |
 | [062 Imposto de importação](../specs/062-imposto-de-importacao/spec.md) | ✅ concluída (DEC-143: taxa do Prefeito sobre commodity de fora) |
+| [063 A pedra que volta](../specs/063-pedra-que-volta/spec.md) | ✅ concluída (DEC-146: Pedra da superfície volta em 180 dias; a obra limpa o cascalho) |
 
 ---
 
@@ -379,7 +380,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-145**.
+  - A próxima decisão é a **DEC-147**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
@@ -468,7 +469,8 @@ O push direto na `main` está autorizado pelo PO.
 ### 6.6 Pendências conhecidas do mundo (spec 025)
 
 Nenhuma é urgente:
-- **Calibração da capacidade (DEC-37/39/40):** 🟥 não implementada. O [estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md) recomenda revogar e fazer a Pedra voltar em 180 dias; esperam o PO a Q1 e a Q2.
+- **Calibração da capacidade (DEC-37/39/40):** abandonada pelo PO (DEC-145, [estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md)). Não implemente.
+- **Dúvida aberta, sem estudo (DEC-144):** no hexágono de uma Árvore ou de um Arbusto nunca se constrói: o Toco e o Arbusto colhido ocupam o lugar e viram planta de novo. O `clearable` da spec 063 resolveria, mas abrir a floresta para obras é regra nova.
 - **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
 - **Lagos:** não existem como bioma próprio.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.
