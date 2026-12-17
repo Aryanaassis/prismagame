@@ -374,7 +374,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-136**.
+  - A próxima decisão é a **DEC-137**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
