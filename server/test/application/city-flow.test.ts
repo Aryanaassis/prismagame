@@ -53,6 +53,7 @@ describe('cidades, Prefeito, eleições e Santuário (spec 032; Manifesto IV 3.2
 
     // c2 vota em si mesmo; c2b (mesma conta p2) é recusado com ALREADY_VOTED (Manifesto IV 4.2)
     expect(await voteMayor(w.cityDeps, { playerId: 'p2', characterId: 'c2', cityId: founded.city.id, candidateId: 'c2' })).toEqual({ ok: true });
+    await w.uow.run((s) => s.moveCharacter('c2b', { q: 31, r: 0 }, 0)); // o voto é na Câmara Municipal (spec 066)
     expect(await voteMayor(w.cityDeps, { playerId: 'p2', characterId: 'c2b', cityId: founded.city.id, candidateId: 'c2' })).toEqual({ ok: false, reason: 'ALREADY_VOTED' });
 
     // Antes do fim do mês não apura

@@ -6,6 +6,7 @@ import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
 import { ChestPanel, type ChestActions } from './ChestPanel';
 import type { Catalog, CharacterState, HuntCast, HuntOptions, MagicScreenData, Level, Tile, TradeRequest, VisibleCharacterData } from '@/lib/game-client/protocol';
+import { LandAuction, type AuctionActions } from './LandAuction';
 import { SpellChoice } from './SpellChoice';
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { huntActions, huntAreaText } from '@/lib/game-client/hunt-view';
@@ -313,18 +314,20 @@ function SiegeCommands({ options, onSiege }: { options: readonly SiegeOption[]; 
 }
 
 /** Reivindicar a terra livre; abandonar a sua ou a do clã (spec 030 FR-005; o servidor confere a permissão). */
-function TerritoryCommands({ here, level, ownership, hasClan, onClaim, onAbandon }: { here: boolean; level: Level; ownership: Ownership | null; hasClan: boolean; onClaim(forClan: boolean): void; onAbandon(): void }) {
+function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, onAbandon }: { here: boolean; level: Level; ownership: Ownership | null; hasClan: boolean; auction: AuctionActions | null; onClaim(forClan: boolean): void; onAbandon(): void }) {
   if (!here || level !== 0 || ownership === 'OTHER') return null;
+  // em zona segura não se reivindica: a terra vai a leilão (spec 067)
+  if (ownership === null && auction) return <Group title="Território"><LandAuction actions={auction} /></Group>;
   return (
     <Group title="Território">
-      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas)`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={() => onClaim(false)} /> : null}
+      {ownership === null ? <Command action={{ label: `Reivindicar terra (${formatCoins(gameCost('landClaim'))} moedas; imposto semanal a partir de ${formatCoins(gameCost('landTax'))})`, target: 'Reivindicar terra', enabled: true }} icon={Flag} onRun={() => onClaim(false)} /> : null}
       {ownership === null && hasClan ? <Command action={{ label: `Reivindicar para o clã (${formatCoins(gameCost('landClaim'))} da tesouraria)`, target: 'Reivindicar para o clã (tesouraria)', enabled: true }} icon={Flag} onRun={() => onClaim(true)} /> : null}
       {ownership !== null ? <Command action={{ label: 'Abandonar terra', target: 'Abandonar terra', enabled: true }} icon={Flag} onRun={onAbandon} /> : null}
     </Group>
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, trade = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = null, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -359,6 +362,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   /** Reivindicar ou abandonar o hexágono atual (spec 030 FR-005). */
   onClaim?(forClan: boolean): void;
   onAbandon?(): void;
+  /** Leilão da terra, só em zona segura (spec 067). */
+  auction?: AuctionActions | null;
   /** Baú ao alcance neste hexágono (spec 053 FR-006); null sem baú. */
   chest?: ChestActions | null;
   /** Hexágonos do viewport, para achar a face do próprio hexágono no cerco (spec 057). */
@@ -409,7 +414,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
       <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
-      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} onClaim={onClaim} onAbandon={onAbandon} /> : null}
+      {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );
 }

@@ -4,6 +4,8 @@
  */
 export interface GameCosts {
   readonly landClaim: number;
+  /** Base do imposto semanal da terra (Manifesto IV 3.2). */
+  readonly landTax: number;
   readonly controlTower: number;
   readonly cityFound: number;
   readonly mayorFee: number;
@@ -11,7 +13,7 @@ export interface GameCosts {
   readonly clanFound: number;
 }
 
-const FALLBACK: GameCosts = { landClaim: 200, controlTower: 500, cityFound: 10_000, mayorFee: 10_000, warDeclare: 50_000, clanFound: 100 };
+const FALLBACK: GameCosts = { landClaim: 200, landTax: 50, controlTower: 500, cityFound: 10_000, mayorFee: 10_000, warDeclare: 50_000, clanFound: 100 };
 let current: GameCosts = FALLBACK;
 
 export function setGameCosts(costs: Partial<GameCosts> | undefined): void {

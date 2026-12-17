@@ -177,6 +177,8 @@ export interface Tile {
   /** Dano de cerco da parede e do portão (spec 057); ausente, 0. */
   readonly wallDamage?: number;
   readonly gateDamage?: number;
+  /** Zona segura (spec 029); só vem quando é. */
+  readonly sanctuary?: boolean;
   /** Dono da terra (spec 030 FR-005; DEC-129): nome do personagem ou `[TAG]` do clã. */
   readonly owner?: { readonly characterId: string | null; readonly clanId: string | null; readonly name: string };
   /** Torre de Controle (spec 031; DEC-130): o clã e a vida. */
@@ -366,7 +368,7 @@ export interface Catalog {
   /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
   readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
   /** Custos que o servidor cobra (DEC-132). */
-  readonly costs?: { readonly landClaim: number; readonly controlTower: number; readonly cityFound: number; readonly mayorFee: number; readonly warDeclare: number; readonly clanFound: number };
+  readonly costs?: { readonly landClaim: number; readonly landTax?: number; readonly controlTower: number; readonly cityFound: number; readonly mayorFee: number; readonly warDeclare: number; readonly clanFound: number };
   /** Cerco (spec 057; DEC-126): vida de uma face por material e dano por ferramenta, como o servidor usa. */
   readonly siege?: { readonly faceHealth: Readonly<Record<string, number>>; readonly toolDamage: Readonly<Record<string, number>> };
   /** Moeda e mercadores (spec 020): a taxa sobre toda transação, a duração, o período do estoque e os mercadores. */
@@ -424,6 +426,8 @@ export interface CityData {
   readonly mayorId: string | null;
   /** Nome do Prefeito e candidatos da eleição em curso; ausentes em servidor anterior. */
   readonly mayorName?: string | null;
+  /** O Prefeito venceu uma eleição? Só assim liga o Santuário (spec 066). */
+  readonly mayorElected?: boolean;
   readonly candidates?: readonly { readonly characterId: string; readonly name: string }[];
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
@@ -433,6 +437,14 @@ export interface CityData {
   readonly electionCycle: number;
   readonly electionEndsAt: number;
   readonly foundedAt: number;
+}
+
+/** Leilão da terra em que o personagem está (spec 067); `amount` nulo: ninguém deu lance. */
+export interface LandAuctionData {
+  readonly amount: number | null;
+  readonly endsAt: number | null;
+  readonly minimum: number;
+  readonly leading: boolean;
 }
 
 export interface CityPolicyInput {

@@ -23,5 +23,5 @@ export interface CityStore {
   setPolicy(cityId: string, policy: CityPolicy, center: Axial, radius: number): Promise<void>;
   /** Cidades cuja eleição já venceu (spec 058 FR-001). */
   listCitiesDueElection(now: number, limit: number): Promise<string[]>;
-  advanceElection(cityId: string, mayorId: string | null, nextCycle: number, nextEndsAt: number): Promise<void>;
+  advanceElection(cityId: string, mayor: { readonly mayorId: string | null; readonly elected: boolean }, nextCycle: number, nextEndsAt: number): Promise<void>;
 }

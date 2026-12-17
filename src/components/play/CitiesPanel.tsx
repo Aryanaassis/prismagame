@@ -30,7 +30,7 @@ function PolicyForm({ city, save }: { city: CityData; save(policy: CityPolicyInp
       <label className="flex items-center gap-1">Terra %<input type="number" min={0} max={25} aria-label="Imposto de terra" value={land} onChange={(e) => setLand(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
       <label className="flex items-center gap-1">Mercado %<input type="number" min={0} max={25} aria-label="Taxa de mercado" value={market} onChange={(e) => setMarket(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
       <label className="flex items-center gap-1">Importação %<input type="number" min={0} max={25} aria-label="Imposto de importação" value={imported} onChange={(e) => setImported(Number(e.target.value))} className={`${inputClass} w-14`} /></label>
-      <label className="flex items-center gap-1"><input type="checkbox" aria-label="Santuário" checked={sanctuary} onChange={(e) => setSanctuary(e.target.checked)} />Santuário</label>
+      <label className="flex items-center gap-1"><input type="checkbox" aria-label="Santuário" checked={sanctuary} disabled={city.mayorElected === false} onChange={(e) => setSanctuary(e.target.checked)} />{city.mayorElected === false ? 'Santuário (só depois de eleito)' : 'Santuário'}</label>
       <Button type="submit" size="sm">Salvar política</Button>
     </form>
   );
@@ -56,6 +56,7 @@ function CityRow({ city, me, act }: { city: CityData; me: string; act: Omit<Citi
               {candidates.map((c) => <option key={c.characterId} value={c.characterId}>{c.name}</option>)}
             </select>
             <Button size="sm" variant="outline" disabled={candidate === ''} onClick={() => void act.vote(city.id, candidate)}>Votar</Button>
+            <span className="self-center text-xs text-muted-foreground">Vota-se na Câmara Municipal, no centro da cidade.</span>
           </>
         ) : null}
       </div>

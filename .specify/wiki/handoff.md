@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 064 (clareiras, DEC-147). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 067 (leilão de terra, DEC-150). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -145,7 +145,10 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [061 Mercado vivo](../specs/061-mercado-vivo/spec.md) | ✅ concluída (DEC-142: o preço da commodity reage ao volume) |
 | [062 Imposto de importação](../specs/062-imposto-de-importacao/spec.md) | ✅ concluída (DEC-143: taxa do Prefeito sobre commodity de fora) |
 | [063 A pedra que volta](../specs/063-pedra-que-volta/spec.md) | ✅ concluída (DEC-146: Pedra da superfície volta em 180 dias; a obra limpa o cascalho) |
-| [064 Clareiras](../specs/064-clareiras/spec.md) | ✅ concluída (DEC-147, provisória: a obra limpa o toco; a natureza retoma o chão desmontado) |
+| [064 Clareiras](../specs/064-clareiras/spec.md) | ✅ concluída (DEC-147: a obra limpa o toco; a natureza retoma o chão desmontado) |
+| [065 Imposto justo](../specs/065-imposto-justo/spec.md) | ✅ concluída (DEC-148: valor real de recursos e melhorias) |
+| [066 Ritos da cidade e da guerra](../specs/066-ritos-da-cidade-e-da-guerra/spec.md) | ✅ concluída (DEC-149: Câmara Municipal, Prefeito eleito, despojos, auditoria) |
+| [067 Leilão de terra](../specs/067-leilao-de-terra/spec.md) | ✅ concluída (DEC-150: leilão de 24 h em zona segura) |
 
 ---
 
@@ -381,7 +384,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-148**.
+  - A próxima decisão é a **DEC-151**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
@@ -471,9 +474,8 @@ O push direto na `main` está autorizado pelo PO.
 
 Nenhuma é urgente:
 - **Calibração da capacidade (DEC-37/39/40):** abandonada pelo PO (DEC-145, [estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md)). Não implemente.
-- **Clareiras (DEC-147):** provisória, aplicada pelo Manifesto Cap. I; o PO confirma ou não a Q1 do [estudo 27](../../docs/study/27-clareiras-na-floresta.md).
+- **Auditoria do Manifesto:** o [estudo 28](../../docs/study/28-auditoria-do-manifesto.md) lista o que foi corrigido, o que confere e o que ainda falta construir. Q1 (chat) e Q2 (primeira eleição) com o PO.
 - **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
-- **Lagos:** não existem como bioma próprio.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.
 - **Geração do mundo inteiro:** leva ~25 s, uma vez por mundo.
 
@@ -489,8 +491,8 @@ Nenhuma é urgente:
 | Fase (Manifesto VI) | Estado |
 |---|---|
 | **I. Alfa Interna**: ciclo de ação confiável, editores de mapa e item, cobertura acima de 80%, loop coletar → skill → coletar mais rápido | ✅ portão fechado (spec 001, concluída em 2026-12-08) |
-| **II. Beta Fechado**: forja, caçadas PvE, mercadores, clãs básicos | **em andamento**: forja ✅ (005), caçadas ✅ (006), mercador ✅ (020), clãs básicos ✅ (021); falta o que está em 7.2 |
-| **III. Beta Aberto**: PvP em zonas, posse de hexágono, escala para milhares, Jornada Inaugural | não começou (7.3) |
+| **II. Beta Fechado**: forja, caçadas PvE, mercadores, clãs básicos | funcionalidades ✅ (005, 006, 020 a 028); faltam os critérios que dependem de pessoas (II-7 a II-10) |
+| **III. Beta Aberto**: PvP em zonas, posse de hexágono, escala para milhares, Jornada Inaugural | funcionalidades ✅ (029 a 039); faltam a medição com milhares de jogadores e os critérios que dependem de pessoas (7.3) |
 | **IV. Lançamento** | não começou (7.4) |
 
 ### 7.2 Fechar a Fase II (Beta Fechado)
@@ -499,12 +501,12 @@ Nenhuma é urgente:
 
 | # | Item | Spec | Como provar que terminou |
 |---|---|---|---|
-| II-1 | Clãs como alianças, I2 a I6 | 022 (existe) | os SC-001 a SC-006 da spec 022 marcados; prova ao vivo |
-| II-2 | Commodities regionais e mercados locais | 023 (DRAFT) | 🟥 o PO responde Q2 a Q4; depois, os SC da spec |
-| II-3 | Transporte: veículos e montarias (a única forma de levar carga longe, DEC-84) | **nova** (7.5) | carga levada entre dois mercados por montaria, medida em tempo e peso |
-| II-4 | 200 jogadores simultâneos estáveis | 019 (existe, pausada) | `server/scripts/load.mjs` com 200 jogadores: os orçamentos de latência da spec 019 cumpridos e medidos |
+| II-1 | Clãs como alianças, I2 a I6 | ✅ spec 022 | os SC-001 a SC-006 da spec 022 marcados; prova ao vivo |
+| II-2 | Commodities regionais e mercados locais | ✅ specs 023, 059 e 061 | 🟥 o PO responde Q2 a Q4; depois, os SC da spec |
+| II-3 | Transporte: veículos e montarias (a única forma de levar carga longe, DEC-84) | ✅ spec 027 | carga levada entre dois mercados por montaria, medida em tempo e peso |
+| II-4 | 200 jogadores simultâneos estáveis | ✅ specs 019 e 037 | `server/scripts/load.mjs` com 200 jogadores: os orçamentos de latência da spec 019 cumpridos e medidos |
 | II-5 | Dívida declarada (`AGENTS.md`, seção 6) | sem spec: tarefas | ratchet de tipos de 64 a **0**; `genkit` e `firebase` removidos se não usados; o conteúdo duplicado `lib/data.ts` × `lib/game-catalog.ts` unificado; `next.config.ts` sem ignorar erros de build |
-| II-6 | Lagos como bioma (pendência da spec 025) | nova, pequena | lagos aparecem nas depressões e os rios entram e saem deles |
+| II-6 | Lagos como bioma (pendência da spec 025) | ✅ spec 026 | lagos aparecem nas depressões e os rios entram e saem deles |
 
 **Critérios de saída que dependem de pessoas** (o agente prepara; o PO conduz 🟥):
 
@@ -521,15 +523,15 @@ Nenhuma é urgente:
 
 | # | Item | Spec | 🟥 O PO decide antes |
 |---|---|---|---|
-| III-1 | PvP em tempo real em zonas designadas (Manifesto IV, Lei da Espada) | nova | quais zonas, perda ao morrer, proteção do novato |
-| III-2 | Posse de hexágono por jogador ou clã (sistema político) | nova | o custo de reivindicar, o limite por clã, o que a posse dá |
-| III-3 | Guerra de clãs com Torres de Controle, trégua e território (fora do escopo da 022; Manifesto IV 4.3) | nova, depois de III-1 e III-2 | regras de declaração, trégua e vitória |
-| III-4 | Cidades, prefeito e imposto (Manifesto IV 3.2; Q4 da 023) | nova | se o imposto existe e quem o fixa |
-| III-5 | Mercado entre jogadores (ordens de compra e venda) por povoado (Q3 da 023) | nova | se é local por povoado |
-| III-6 | Social: chat e fórum do clã | nova | moderação e o que fica guardado |
-| III-7 | Jornada Inaugural fluida (a experiência do novo jogador) | nova | o roteiro dos primeiros 30 minutos |
-| III-8 | Polimento da UI (Manifesto III), incluindo a arte pintada do mapa (pendência da 025) | uma por tela | o estilo visual (as referências dele, sem copiar) |
-| III-9 | Escala para milhares de jogadores | 019, continuação | o orçamento de custo do servidor |
+| III-1 | PvP em tempo real em zonas designadas (Manifesto IV, Lei da Espada) | ✅ spec 029 | quais zonas, perda ao morrer, proteção do novato |
+| III-2 | Posse de hexágono por jogador ou clã (sistema político) | ✅ specs 030, 065 e 067 | o custo de reivindicar, o limite por clã, o que a posse dá |
+| III-3 | Guerra de clãs com Torres de Controle, trégua e território (fora do escopo da 022; Manifesto IV 4.3) | ✅ specs 031, 057 e 066 | regras de declaração, trégua e vitória |
+| III-4 | Cidades, prefeito e imposto (Manifesto IV 3.2; Q4 da 023) | ✅ specs 032, 062 e 066 | se o imposto existe e quem o fixa |
+| III-5 | Mercado entre jogadores (ordens de compra e venda) por povoado (Q3 da 023) | ✅ spec 033 | se é local por povoado |
+| III-6 | Social: chat e fórum do clã | ✅ spec 034 (chat; fórum não) | moderação e o que fica guardado |
+| III-7 | Jornada Inaugural fluida (a experiência do novo jogador) | ✅ spec 035 | o roteiro dos primeiros 30 minutos |
+| III-8 | Polimento da UI (Manifesto III), incluindo a arte pintada do mapa (pendência da 025) | ✅ specs 028, 036 e 039 | o estilo visual (as referências dele, sem copiar) |
+| III-9 | Escala para milhares de jogadores | 🟡 specs 037 e 038; falta medir com milhares | o orçamento de custo do servidor |
 
 **Critérios de saída da Fase III:**
 - **milhares de jogadores simultâneos sem degradação crítica:** medido com `load.mjs` ampliado;

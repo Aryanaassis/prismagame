@@ -3,7 +3,7 @@
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
 import type { ChestContents, ChestStack } from '@/components/play/ChestPanel';
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntCast, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, CreatureEdit, HuntCast, HuntOptions, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -80,6 +80,8 @@ export interface GameApi {
   pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
   claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
   abandonHex(id: string): Promise<ApiResult<undefined>>;
+  landAuction(id: string): Promise<ApiResult<{ auction: LandAuctionData | null }>>;
+  bidLand(id: string, amount: number): Promise<ApiResult<{ amount: number; endsAt: number }>>;
   listWars(id: string): Promise<ApiResult<{ wars: readonly ClanWarData[] }>>;
   declareWar(id: string, targetClanId: string): Promise<ApiResult<ClanWarData>>;
   buildControlTower(id: string): Promise<ApiResult<ControlTowerData>>;
@@ -153,6 +155,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     marketQuotes: (id, merchantId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/markets/${c(merchantId)}`),
     pvpAttack: (id, targetCharacterId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/pvp/attack`, { targetCharacterId }),
     claimHex: (id, forClan) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/claim`, forClan ? { forClan: true } : {}),
+    landAuction: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/territory/auction`),
+    bidLand: (id, amount) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/bid`, { amount }),
     abandonHex: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/abandon`),
     listWars: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/war`),
     declareWar: (id, targetClanId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/declare`, { targetClanId }),

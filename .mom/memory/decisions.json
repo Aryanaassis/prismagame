@@ -1037,6 +1037,27 @@
       "title": "Clareiras: a obra limpa o toco e a natureza retoma o chao (spec 064)",
       "choice": "Toco e Arbusto colhido cedem a obra, como o Cascalho. Minerio e planta rara esgotados seguem guardando o lugar. Quando a ultima obra do hexagono sai, ele recebe de volta o resto do objeto que o mundo gerou ali, se o chao ainda e o original, e a planta renasce no prazo dela. Provisoria: revisavel pelo PO (estudo 27, Q1).",
       "rationale": "Meta do PO (eliminar todas as incoerencias do jogo). O Manifesto Cap. I diz que uma floresta pode ser desmatada para dar lugar a uma fazenda; o jogo impedia, e em floresta nao havia terreno livre de 19 m2. O chao desmontado ficava vazio para sempre."
+    },
+    {
+      "id": "DEC-148",
+      "date": "2026-12-17",
+      "title": "Imposto da terra pelo valor real (spec 065)",
+      "choice": "ValorRecursos soma o valor base de cada recurso (conteudo, commodity ou preco de mercador); ValorMelhorias soma o custo de construcao do que se ergueu, com parede, piso e portao pelas faces, mais a Torre de Controle. Objeto da natureza nunca e melhoria. Valores base provisorios: madeira 2, pedra 3, fruta 1, minerio de cobre 12.",
+      "rationale": "Meta do PO (eliminar as incoerencias). Manifesto IV 3.2; antes a arvore nativa valia 100 de melhoria e a casa de paredes, 0. Estudo 28."
+    },
+    {
+      "id": "DEC-149",
+      "date": "2026-12-17",
+      "title": "Ritos da cidade e da guerra (spec 066)",
+      "choice": "Fundar ergue a Camara Municipal no centro; vota-se e declara-se guerra nela (guerra: na de qualquer cidade; sem cidades, de qualquer lugar). So Prefeito eleito liga o Santuario. A terra da torre derrubada fica em disputa ate a guerra acabar e depois, por 7 dias, so o vencedor que a derrubou a reivindica. Troca de dono de terra, derrota em PvP e venda no mercado entram na trilha de auditoria. Provisoria: revisavel pelo PO.",
+      "rationale": "Meta do PO. Manifesto IV 1.4, 4.2 e 4.3 e V 1.2; DEC-42; a DEC-94 so dispensava a capital ate existirem cidades. Estudo 28."
+    },
+    {
+      "id": "DEC-150",
+      "date": "2026-12-17",
+      "title": "Leilao de terra em zona segura (spec 067)",
+      "choice": "Em Santuario nao se reivindica: leilao de 24 h, lance inicial de 200, aumento minimo de 5% (10 moedas), prazo estendido a 10 min do ultimo lance. O lance sai na hora e volta inteiro ao superado. So personagem da lance; o lance a frente conta no limite de terras. Provisoria: revisavel pelo PO.",
+      "rationale": "Meta do PO. Manifesto IV 4.1: posse via leiloes em zonas seguras. Estudo 28."
     }
   ]
 }

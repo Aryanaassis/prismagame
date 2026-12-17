@@ -76,3 +76,5 @@ São poucas fontes, lidas pelo resumo da busca. Elas ilustram o padrão; quem de
 ## 8. Pergunta ao PO (não bloqueia)
 
 1. **Q1:** confirma a opção B? Para desfazer, basta tirar `clearable` do Toco e do Arbusto colhido no conteúdo.
+
+**Resposta do PO (2026-12-17):** "sim, confirmo". A `DEC-147` deixa de ser provisória.

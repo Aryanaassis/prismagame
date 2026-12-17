@@ -128,6 +128,7 @@ export async function buyOrder(
     }
     await store.changeInventory(buyer.id, { remove: [], add: [{ itemId: order.itemId, quality: order.quality, quantity: input.quantity }] });
     await store.p2pMarket.updateOrder(order.id, fill.remainingAfter, fill.filled ? 'FILLED' : 'OPEN');
+    await store.appendAudit({ actorPlayerId: buyer.playerId, action: 'MARKET_TRADE', target: order.id, before: { remaining: order.remaining }, after: { cityId: city.id, buyerId: buyer.id, sellerId: seller.id, itemId: order.itemId, quality: order.quality, quantity: input.quantity, gross: fill.gross, fee: fill.fee }, occurredAt: now });
     return { ok: true, gross: fill.gross, fee: fill.fee, sellerNet: fill.sellerNet, remaining: fill.remainingAfter };
   });
 }

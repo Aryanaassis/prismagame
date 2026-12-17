@@ -1,4 +1,4 @@
-import { regrowObjects } from '../../src/application/regrow-objects';
+import { regrowDue, regrowObjects } from '../../src/application/regrow-objects';
 import { resolveJob } from '../../src/application/resolve-job';
 import { startGather } from '../../src/application/start-gather';
 import type { ResourceDefinition } from '../../src/domain/content';
@@ -67,6 +67,18 @@ describe('coleta por objeto (spec 010 FR-001, FR-002)', () => {
     w.clock.advance(60_000);
     await resolveJob(w.deps, 'job-1');
     expect(w.uow.snapshot().tiles['0,0']).toMatchObject({ object: null, resources: {} });
+  });
+});
+
+describe('renascimento em vários lotes (estudo 26 §8)', () => {
+  it('a passada esvazia o que venceu, até o limite de lotes', async () => {
+    const tiles = Array.from({ length: 7 }, (_, q) => ({ coord: { q: q + 1, r: 0 }, object: 'STUMP', resources: {} }));
+    const w = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, resources: {} }, ...tiles] });
+    await w.uow.run(async (s) => { for (const t of tiles) await s.writeTileObject(t.coord, 0, { object: 'STUMP', resources: {}, regrowsAt: 1 }); });
+    const deps = { uow: w.uow, clock: w.clock, objects, batchSize: 2 };
+    expect(await regrowDue(deps, 2)).toEqual({ regrown: 4, postponed: 0 });
+    expect(await regrowDue(deps)).toEqual({ regrown: 3, postponed: 0 });
+    expect(await regrowDue(deps)).toEqual({ regrown: 0, postponed: 0 });
   });
 });
 

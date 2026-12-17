@@ -848,3 +848,16 @@
 - A obra limpa o Toco e o Arbusto colhido; desmontada a última obra, a natureza retoma o chão (DEC-147, provisória). A composição de desenvolvimento passa a montar o atlas uma vez só.
 - Evidência: servidor 1.426 testes com PostgreSQL real (1 pulado), 98,58% linhas e 90,86% ramos; cliente, 447 das áreas do jogo; `tsc` 0; Gauntlet PASS.
 - Ao vivo, com conta de teste: árvore (20, 15) derrubada em 10 golpes, piso sobre o toco, piso desmontado e toco de volta com 24 h. O hexágono foi devolvido ao estado original; o mundo não foi regenerado.
+
+## 2026-12-17 — O jogo contra o Manifesto (specs 065 a 067)
+
+- O PO confirmou as clareiras (DEC-147). Varredura dos seis capítulos do Manifesto contra o código: [estudo 28](../../docs/study/28-auditoria-do-manifesto.md), com 9 incoerências corrigidas.
+- **065 (DEC-148):** o imposto da terra cobra o valor real; árvore nativa deixou de ser melhoria, e parede, piso e portão passaram a contar.
+- **066 (DEC-149):** Câmara Municipal, voto e declaração de guerra presenciais, Santuário só com Prefeito eleito, despojos de guerra do vencedor, trilha de auditoria para posse, PvP e mercado. Migração 052.
+- **067 (DEC-150):** leilão de terra em zona segura.
+- Renascimento: até 20 lotes por passada (eram 500 objetos a cada 10 s no total). Nome de cidade único sem diferenciar maiúsculas também no PostgreSQL.
+- Handoff §7: o roteiro dizia que fases já entregues não tinham começado; corrigido.
+- Evidência: suíte completa do servidor com PostgreSQL real, 1.441 testes verdes e 7 falhas, com 98,40% de linhas e 90,67% de ramos. Três falhas eram um erro do teste novo do contrato e quatro eram tempo esgotado com a máquina carregada; os arquivos passaram isolados (259 testes). Depois da última correção (migração 053), só os testes afetados rodaram de novo. Cliente: 622.
+- **A prova ao vivo pegou o que a memória não mostrou:** cobrir um lance dava erro 500, porque `LAND_REFUND` não cabia nos 10 caracteres da coluna. Migração 053 e um contrato que grava todos os motivos do livro-razão nos dois bancos.
+- Ao vivo, com contas de teste: cidade fundada com Câmara, Santuário recusado sem eleição, voto recusado longe da Câmara, eleição, Santuário, leilão aberto, coberto e encerrado. A cidade e os hexágonos da prova foram apagados. Cópia do banco antes da migração: `prismma_live-antes-052.dump`, na pasta de rascunho.
+- Aberto, com o PO: Q1 (guardar toda conversa de chat?) e Q2 (prazo da primeira eleição).

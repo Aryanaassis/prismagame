@@ -81,6 +81,7 @@ export function WarPanel(props: WarPanelProps) {
         )}
         <Button type="submit" size="sm" variant="destructive" disabled={target.trim() === ''}>{`Declarar · ${formatCoins(gameCost('warDeclare'))}`}</Button>
       </form>
+      <p className="text-xs text-muted-foreground">Havendo cidades, a guerra se declara na Câmara Municipal de uma delas.</p>
       <Button size="sm" variant="outline" onClick={() => void buildTower().then(reload)}>{`Erguer Torre de Controle (${formatCoins(gameCost('controlTower'))} moedas)`}</Button>
     </section>
   );

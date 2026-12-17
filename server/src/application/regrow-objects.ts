@@ -17,6 +17,20 @@ export interface RegrowDeps {
 
 export const REGROW_RETRY_MS = 60_000;
 export const REGROW_BATCH = 500;
+/** Lotes por passada: sem isto, o teto era de 50 renascimentos por segundo e o atraso só crescia (estudo 26 §8). */
+export const REGROW_MAX_BATCHES = 20;
+
+/** Esvazia o que venceu, lote a lote, cada um na sua transação; lote incompleto quer dizer que acabou. */
+export async function regrowDue(deps: RegrowDeps, maxBatches = REGROW_MAX_BATCHES): Promise<{ regrown: number; postponed: number }> {
+  const total = { regrown: 0, postponed: 0 };
+  for (let i = 0; i < maxBatches; i++) {
+    const { regrown, postponed } = await regrowObjects(deps);
+    total.regrown += regrown;
+    total.postponed += postponed;
+    if (regrown + postponed < (deps.batchSize ?? REGROW_BATCH)) break;
+  }
+  return total;
+}
 
 export async function regrowObjects(deps: RegrowDeps): Promise<{ regrown: number; postponed: number }> {
   return deps.uow.run(async (store) => {

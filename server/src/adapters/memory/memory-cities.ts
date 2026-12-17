@@ -56,7 +56,7 @@ export function createMemoryCityStore(state: MemoryState, beforeCall: (op: strin
       beforeCall('insertCity');
       const taken = Object.values(cs().cities).some((c) => c.name.toLowerCase() === city.name.toLowerCase());
       if (taken) return 'NAME_TAKEN';
-      cs().cities[city.id] = city;
+      cs().cities[city.id] = { ...city, mayorElected: city.mayorElected ?? false };
       return 'OK';
     },
     async lockCity(cityId) {
@@ -119,11 +119,11 @@ export function createMemoryCityStore(state: MemoryState, beforeCall: (op: strin
       cs().cities[cityId] = { ...city, ...policy };
       applySanctuary(state, center, radius, policy.sanctuary);
     },
-    async advanceElection(cityId, mayorId, nextCycle, nextEndsAt) {
+    async advanceElection(cityId, { mayorId, elected }, nextCycle, nextEndsAt) {
       beforeCall('advanceElection');
       const city = cs().cities[cityId];
       if (!city) throw new Error(`cidade inexistente: ${cityId}`);
-      cs().cities[cityId] = { ...city, mayorId, electionCycle: nextCycle, electionEndsAt: nextEndsAt };
+      cs().cities[cityId] = { ...city, mayorId, mayorElected: elected, electionCycle: nextCycle, electionEndsAt: nextEndsAt };
     },
   };
 }

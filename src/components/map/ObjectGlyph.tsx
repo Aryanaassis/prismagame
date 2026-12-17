@@ -99,6 +99,13 @@ const DRAW: Readonly<Record<string, (s: number) => ReactNode>> = {
       <rect x={-0.5 * s} y={-0.12 * s} width={s} height={0.1 * s} fill={PLANK_DARK} />
     </>
   ),
+  // Câmara Municipal (spec 066): salão de pedra clara com o estandarte
+  TOWN_HALL: (s) => (
+    <>
+      <rect x={-0.55 * s} y={-0.4 * s} width={1.1 * s} height={0.85 * s} fill="#c9bfa6" stroke="#4a4030" strokeWidth={1.5} />
+      <circle r={0.14 * s} cy={-0.1 * s} fill="#b3312a" stroke="#5e1713" strokeWidth={1} />
+    </>
+  ),
   WORKBENCH: (s) => (
     <>
       <rect x={-0.4 * s} y={-0.2 * s} width={0.8 * s} height={0.18 * s} fill={PLANK} stroke={PLANK_DARK} strokeWidth={1} />

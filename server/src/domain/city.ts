@@ -18,7 +18,14 @@ export const CITY = {
   maxTaxPct: 25, // canônico Manifesto IV 3.2
   nameMin: 3,
   nameMax: 32,
+  /** Alcance da Câmara Municipal, no centro da cidade (spec 066): votar e declarar guerra são atos presenciais. */
+  townHallReach: 1,
 } as const;
+
+/** O edifício que a fundação ergue no centro da cidade (Manifesto IV 4.2). */
+export const TOWN_HALL = 'TOWN_HALL';
+
+export const atTownHall = (position: Axial, level: Level, center: Axial): boolean => level === 0 && hexDistance(position, center) <= CITY.townHallReach;
 
 export interface CityRecord {
   readonly id: string;
@@ -26,6 +33,8 @@ export interface CityRecord {
   readonly center: Axial;
   readonly radius: number;
   readonly mayorId: string | null;
+  /** O Prefeito saiu de uma eleição? O fundador governa sem ter sido eleito (spec 066); ausente, não. */
+  readonly mayorElected?: boolean;
   readonly landTaxPct: number;
   readonly marketTaxPct: number;
   /** Imposto sobre commodity de fora (spec 062); ausente, 0 (na política, não muda). */
@@ -50,12 +59,14 @@ export function validateCityName(raw: string): string | null {
   return clean;
 }
 
-export type CityFoundRejection = 'INVALID_NAME' | 'NOT_OWNER' | 'TOO_CLOSE_TO_CITY' | 'NOT_ENOUGH_COINS';
+export type CityFoundRejection = 'INVALID_NAME' | 'NOT_OWNER' | 'TOO_CLOSE_TO_CITY' | 'NOT_ENOUGH_COINS' | 'TILE_TAKEN';
 
 export interface CityFoundInput {
   readonly name: string;
   readonly level: Level;
   readonly ownsCenterTile: boolean;
+  /** O centro está livre para a Câmara Municipal? */
+  readonly centerFree: boolean;
   readonly center: Axial;
   readonly existingCenters: readonly Axial[];
   readonly coins: number;
@@ -68,6 +79,7 @@ export function validateCityFounding(input: CityFoundInput): { ok: true; name: s
   if (input.existingCenters.some((c) => hexDistance(c, input.center) < CITY.minDistanceBetweenCities)) {
     return { ok: false, reason: 'TOO_CLOSE_TO_CITY' };
   }
+  if (!input.centerFree) return { ok: false, reason: 'TILE_TAKEN' };
   if (input.coins < CITY.foundCost) return { ok: false, reason: 'NOT_ENOUGH_COINS' };
   return { ok: true, name, cost: CITY.foundCost };
 }
@@ -78,11 +90,11 @@ export function validatePolicyUpdate(policy: CityPolicy): { ok: true } | { ok: f
   return { ok: true };
 }
 
-export function tallyElection(tallies: readonly { readonly candidateId: string; readonly votes: number }[], currentMayorId: string | null): string | null {
-  if (tallies.length === 0) return currentMayorId;
-  const sorted = [...tallies].sort((a, b) => b.votes - a.votes);
-  const top = sorted[0];
-  if (!top || top.votes <= 0) return currentMayorId;
-  if (sorted.length > 1 && sorted[1] && sorted[1].votes === top.votes) return currentMayorId;
+/** O eleito: o mais votado, sem empate; null mantém quem governa. */
+export function electionWinner(tallies: readonly { readonly candidateId: string; readonly votes: number }[]): string | null {
+  const [top, second] = [...tallies].sort((a, b) => b.votes - a.votes);
+  if (!top || top.votes <= 0 || second?.votes === top.votes) return null;
   return top.candidateId;
 }
+
+export const tallyElection = (tallies: readonly { readonly candidateId: string; readonly votes: number }[], currentMayorId: string | null): string | null => electionWinner(tallies) ?? currentMayorId;

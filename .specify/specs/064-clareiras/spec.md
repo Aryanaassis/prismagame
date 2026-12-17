@@ -1,6 +1,6 @@
 # 064 — Clareiras — Spec
 
-> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-17 · **Status:** concluída em 2026-12-17 — meta do PO: "eliminar todas as incoerências do jogo"; decisão provisória `DEC-147`
+> **Protocolo:** SDD · **Dono:** PO · **Revisão:** 2026-12-17 · **Status:** concluída em 2026-12-17 — meta do PO: "eliminar todas as incoerências do jogo"; `DEC-147`, confirmada pelo PO em 2026-12-17
 > **Fontes:** Manifesto Cap. I ("Uma floresta pode ser desmatada para dar lugar a uma fazenda"); [estudo 27](../../../docs/study/27-clareiras-na-floresta.md); [spec 063](../063-pedra-que-volta/spec.md), [spec 010](../010-coleta-por-objeto/spec.md), [spec 011](../011-construir/spec.md).
 
 ## Contexto (a incoerência)

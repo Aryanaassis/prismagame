@@ -166,6 +166,7 @@ function TileActions({ session, character, current, now, onDone }: { session: Ga
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}
       onClaim={(forClan) => run(() => session.claimHex(forClan))}
       onAbandon={() => run(() => session.abandonHex())}
+      auction={current.sanctuary ? { load: session.loadAuction, bid: async (amount) => run(() => session.bidLand(amount)) } : null}
       viewTiles={session.viewport?.tiles ?? []}
       viewerClanId={session.viewport?.viewerClanId ?? null}
       onSiege={(option) => run(() => session.siege(option))}

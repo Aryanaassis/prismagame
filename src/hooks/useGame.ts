@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, GameEvent, HuntCast, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, GameEvent, HuntCast, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, LandAuctionData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
@@ -395,6 +395,7 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     browseClans: useBrowseClans(api, check),
     ...useRankings(api, check),
     loadQuotes: useLoadQuotes(api, selected),
+    loadAuction: useLoadAuction(api, selected),
     loadChat: useLoadChat(api, check, selected),
     sendChat: useSendChat(api, check, selected),
     ...useWorldLoaders(api, check, selected),
@@ -454,6 +455,15 @@ function useRankings(api: GameApi, check: (result: ApiResult<unknown>) => boolea
     return check(result) && result.ok ? result.data : null;
   }, [api, check]);
   return { loadClanRankings, loadCharacterRankings, loadPublicClan };
+}
+
+/** O leilão da terra onde o personagem está (spec 067); falha vira null. */
+function useLoadAuction(api: GameApi, selected: { readonly current: string | null }) {
+  return useCallback(async (): Promise<LandAuctionData | null> => {
+    const id = selected.current;
+    const result = id ? await api.landAuction(id) : null;
+    return result?.ok ? result.data.auction : null;
+  }, [api, selected]);
 }
 
 /** Cotação viva de um Relicário ao lado (spec 061). Falha vira null, sem mensagem: o menu cai no preço do catálogo. */
@@ -522,6 +532,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     pvpAttack: (targetCharacterId: string) => command((id) => api.pvpAttack(id, targetCharacterId)),
     claimHex: (forClan?: boolean) => command((id) => api.claimHex(id, forClan)),
     abandonHex: () => command((id) => api.abandonHex(id)),
+    bidLand: (amount: number) => command((id) => api.bidLand(id, amount)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),

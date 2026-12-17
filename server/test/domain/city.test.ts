@@ -17,23 +17,25 @@ describe('city domain (spec 032; Manifesto IV 3.2 e 4.2)', () => {
     const ok = validateCityFounding({
       name: 'Porto Alvo',
       level: 0,
-      ownsCenterTile: true,
+      ownsCenterTile: true, centerFree: true,
       center: { q: 30, r: 0 },
       existingCenters: [{ q: 0, r: 0 }],
       coins: 12_000,
     });
     expect(ok).toEqual({ ok: true, name: 'Porto Alvo', cost: CITY.foundCost });
 
-    expect(validateCityFounding({ name: 'Ab', level: 0, ownsCenterTile: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
+    expect(validateCityFounding({ name: 'Ab', level: 0, ownsCenterTile: true, centerFree: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
       .toEqual({ ok: false, reason: 'INVALID_NAME' });
-    expect(validateCityFounding({ name: 'Porto', level: -1, ownsCenterTile: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
+    expect(validateCityFounding({ name: 'Porto', level: -1, ownsCenterTile: true, centerFree: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
       .toEqual({ ok: false, reason: 'NOT_OWNER' });
-    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: false, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
+    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: false, centerFree: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
       .toEqual({ ok: false, reason: 'NOT_OWNER' });
-    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: true, center: { q: 10, r: 0 }, existingCenters: [{ q: 0, r: 0 }], coins: 12_000 }))
+    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: true, centerFree: true, center: { q: 10, r: 0 }, existingCenters: [{ q: 0, r: 0 }], coins: 12_000 }))
       .toEqual({ ok: false, reason: 'TOO_CLOSE_TO_CITY' });
-    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 9999 }))
+    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: true, centerFree: true, center: { q: 30, r: 0 }, existingCenters: [], coins: 9999 }))
       .toEqual({ ok: false, reason: 'NOT_ENOUGH_COINS' });
+    expect(validateCityFounding({ name: 'Porto', level: 0, ownsCenterTile: true, centerFree: false, center: { q: 30, r: 0 }, existingCenters: [], coins: 12_000 }))
+      .toEqual({ ok: false, reason: 'TILE_TAKEN' });
   });
 
   it('valida política do Prefeito: taxas inteiras de 0% a 25% (Manifesto IV 3.2)', () => {

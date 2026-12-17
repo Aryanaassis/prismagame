@@ -22,6 +22,7 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   FORGE: 'Forja',
   FIREPIT: 'Fogueira',
   PASSAGE: 'Passagem',
+  TOWN_HALL: 'Câmara Municipal',
   // spec 018: a masmorra
   DUNGEON_WALL: 'Parede da masmorra',
   DUNGEON_EXIT: 'Saída da masmorra',

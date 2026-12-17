@@ -12,6 +12,7 @@ interface CityRow {
   center_r: number;
   radius: number;
   mayor_id: string | null;
+  mayor_elected: boolean;
   land_tax_pct: number;
   market_tax_pct: number;
   import_tax_pct: number;
@@ -27,6 +28,7 @@ const toCity = (r: CityRow): CityRecord => ({
   center: { q: r.center_q, r: r.center_r },
   radius: r.radius,
   mayorId: r.mayor_id,
+  mayorElected: r.mayor_elected,
   landTaxPct: r.land_tax_pct,
   marketTaxPct: r.market_tax_pct,
   importTaxPct: r.import_tax_pct,
@@ -55,10 +57,10 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
   return {
     async insertCity(c) {
       const { rows } = await tx.query<{ id: string }>(
-        `INSERT INTO cities (id, name, center_q, center_r, radius, mayor_id, land_tax_pct, market_tax_pct, sanctuary, election_cycle, election_ends_at, founded_at, import_tax_pct)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-         ON CONFLICT (name) DO NOTHING RETURNING id`,
-        [c.id, c.name, c.center.q, c.center.r, c.radius, c.mayorId, c.landTaxPct, c.marketTaxPct, c.sanctuary, c.electionCycle, c.electionEndsAt, c.foundedAt, c.importTaxPct ?? 0],
+        `INSERT INTO cities (id, name, center_q, center_r, radius, mayor_id, land_tax_pct, market_tax_pct, sanctuary, election_cycle, election_ends_at, founded_at, import_tax_pct, mayor_elected)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [c.id, c.name, c.center.q, c.center.r, c.radius, c.mayorId, c.landTaxPct, c.marketTaxPct, c.sanctuary, c.electionCycle, c.electionEndsAt, c.foundedAt, c.importTaxPct ?? 0, c.mayorElected ?? false],
       );
       return rows.length > 0 ? 'OK' : 'NAME_TAKEN';
     },
@@ -146,10 +148,10 @@ export function createPgCityStore(tx: SqlTx, atlas?: TileAtlas): CityStore {
         [center.q, center.r, radius, policy.sanctuary],
       );
     },
-    async advanceElection(cityId, mayorId, nextCycle, nextEndsAt) {
+    async advanceElection(cityId, mayor, nextCycle, nextEndsAt) {
       const { rows } = await tx.query(
-        'UPDATE cities SET mayor_id = $2, election_cycle = $3, election_ends_at = $4 WHERE id = $1 RETURNING id',
-        [cityId, mayorId, nextCycle, nextEndsAt],
+        'UPDATE cities SET mayor_id = $2, election_cycle = $3, election_ends_at = $4, mayor_elected = $5 WHERE id = $1 RETURNING id',
+        [cityId, mayor.mayorId, nextCycle, nextEndsAt, mayor.elected],
       );
       if (rows.length === 0) throw new Error(`cidade inexistente: ${cityId}`);
     },

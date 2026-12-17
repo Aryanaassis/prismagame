@@ -8,6 +8,7 @@ import type { GameStore, UnitOfWork } from '../../src/application/ports';
 import type { MemoryWorldSeed } from '../../src/adapters/memory/memory-state';
 import { characterNameKey, characterNameSkeleton } from '../../src/domain/identity';
 import { BOAR, characterSeed, ROUGH_AXE, WOOD } from '../support/world';
+import { LEDGER_REASONS } from '../../src/domain/trade';
 
 /** Nome com chave e esqueleto calculados como a aplicação calcula. */
 const named = (name: string) => ({ name, nameKey: characterNameKey(name), nameSkeleton: characterNameSkeleton(name) });
@@ -1013,8 +1014,50 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await uow.run((s) => s.cities.setPolicy(id, { landTaxPct: 1, marketTaxPct: 5, importTaxPct: 15, sanctuary: false }, { q: 0, r: 0 }, 2));
       await uow.run((s) => s.cities.setPolicy(id, { landTaxPct: 2, marketTaxPct: 5, sanctuary: false }, { q: 0, r: 0 }, 2));
       expect((await boards())[0]).toMatchObject({ landTaxPct: 2, importTaxPct: 15 });
-      await uow.run((s) => s.cities.advanceElection(id, null, 2, 99));
-      expect((await boards())[0]).toMatchObject({ mayorName: null, candidates: [] });
+      await uow.run((s) => s.cities.advanceElection(id, { mayorId: null, elected: true }, 2, 99));
+      expect((await boards())[0]).toMatchObject({ mayorName: null, mayorElected: true, candidates: [] });
+      // o nome é o mesmo com outra caixa, nos dois adaptadores
+      expect(await uow.run((s) => s.cities.insertCity({ id: uuid(739), name: 'qUADRO', center: { q: 9, r: 9 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 9, foundedAt: 1 }))).toBe('NAME_TAKEN');
+    });
+
+    it('o banco aceita todo motivo do livro-razão e todo ato de registro obrigatório (specs 066 e 067)', async () => {
+      const before = (await tx((s) => s.lockCharacter(C1)))!.coins;
+      for (const reason of LEDGER_REASONS) await tx((s) => s.postLedger(C1, [{ delta: 1, source: 'teste', sink: 'character', reason }], uuid(744), 1000));
+      expect((await tx((s) => s.lockCharacter(C1)))!.coins).toBe(before + LEDGER_REASONS.length);
+      for (const action of ['TILE_OWNER', 'PVP_DEFEAT', 'MARKET_TRADE'] as const) await tx((s) => s.appendAudit({ actorPlayerId: P1, action, target: '1,0', before: null, after: { ok: true }, occurredAt: 1000 }));
+    });
+
+    it('despojos de guerra e leilões (specs 066 e 067): um por hexágono, vencidos em ordem, lances liderados e quem responde pelo clã', async () => {
+      const K1 = uuid(742);
+      const K2 = uuid(743);
+      const W = uuid(741);
+      await tx(async (s) => {
+        await s.insertClan({ id: K1, name: 'Despojo', tag: 'DSP', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'despojo', nameSkeleton: 'despojo' });
+        await s.insertClan({ id: K2, name: 'Vencido', tag: 'VNC', founderId: C2, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'vencido', nameSkeleton: 'vencido' });
+        await s.putMember(K1, { characterId: C2, rankId: 2, joinedAt: 500 });
+        await s.putMember(K1, { characterId: C1, rankId: 0, joinedAt: 1000 });
+        await s.insertWar({ id: W, attackerClanId: K1, defenderClanId: K2, declaredAt: 1, startsAt: 2, endsAt: 3000, scoreAttacker: 0, scoreDefender: 0, status: 'WARMUP', winnerClanId: null, truceUntil: 0 });
+        await s.land.putSpoil({ q: 4, r: 0 }, W, K2, 5);
+        await s.land.putSpoil({ q: 4, r: 0 }, W, K1, 6);
+      });
+      expect(await tx((s) => s.land.spoilAt({ q: 4, r: 0 }))).toEqual({ clanId: K1, war: { status: 'WARMUP', winnerClanId: null, endsAt: 3000 } });
+      expect(await tx((s) => s.land.spoilAt({ q: 5, r: 0 }))).toBeNull();
+      expect(await tx((s) => s.land.clanActor(K1))).toBe(P1);
+      expect(await tx((s) => s.land.clanActor(uuid(749)))).toBeNull();
+      const bid = (q: number, bidderId: string, amount: number, endsAt: number) => ({ coord: { q, r: 0 }, bidderId, amount, endsAt });
+      await tx(async (s) => {
+        await s.land.putAuction(bid(1, C1, 200, 50));
+        await s.land.putAuction(bid(1, C2, 300, 60));
+        await s.land.putAuction(bid(2, C2, 200, 40));
+      });
+      expect(await tx((s) => s.land.auctionAt({ q: 1, r: 0 }))).toEqual(bid(1, C2, 300, 60));
+      expect(await tx((s) => s.land.auctionAt({ q: 9, r: 0 }))).toBeNull();
+      expect(await tx((s) => s.land.countLeading(C2))).toBe(2);
+      expect(await tx((s) => s.land.countLeading(C1))).toBe(0);
+      expect(await tx((s) => s.land.listAuctionsDue(60, 10))).toEqual([{ q: 2, r: 0 }, { q: 1, r: 0 }]);
+      expect(await tx((s) => s.land.listAuctionsDue(45, 10))).toEqual([{ q: 2, r: 0 }]);
+      await tx((s) => s.land.deleteAuction({ q: 2, r: 0 }));
+      expect(await tx((s) => s.land.countLeading(C2))).toBe(1);
     });
 
     it('Cidades e Eleições (spec 032): persiste cidade, 1 voto por conta Player e Santuário por raio', async () => {

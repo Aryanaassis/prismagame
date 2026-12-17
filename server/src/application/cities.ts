@@ -7,7 +7,9 @@ import {
   type CityFoundRejection,
   type CityPolicy,
   type CityRecord,
-  tallyElection,
+  TOWN_HALL,
+  atTownHall,
+  electionWinner,
   validateCityFounding,
   validatePolicyUpdate,
 } from '../domain/city';
@@ -19,6 +21,8 @@ export interface CityDeps {
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** Objetos do conteúdo: o resto que a obra limpa não impede a Câmara (spec 063). */
+  readonly objects?: ReadonlyMap<string, { readonly clearable?: boolean }>;
 }
 
 export type FoundCityResult =
@@ -37,6 +41,7 @@ export async function foundCity(deps: CityDeps, input: { playerId: string; chara
       name: input.name,
       level: ch.level,
       ownsCenterTile,
+      centerFree: !tile?.object || (deps.objects?.get(tile.object)?.clearable ?? false),
       center: ch.position,
       existingCenters: existing.map((c) => c.center),
       coins: ch.coins,
@@ -59,6 +64,7 @@ export async function foundCity(deps: CityDeps, input: { playerId: string; chara
     };
     const inserted = await store.cities.insertCity(city);
     if (inserted === 'NAME_TAKEN') return { ok: false, reason: 'NAME_TAKEN' };
+    await store.writeTileObject(ch.position, 0, { object: TOWN_HALL, resources: {}, regrowsAt: null });
     await store.postLedger(ch.id, [{ delta: -check.cost, source: CHARACTER, sink: TAX_SINK, reason: 'CITY_FOUND' }], deps.ids.newId(), now);
     return { ok: true, city };
   });
@@ -89,7 +95,7 @@ export async function runForMayor(
 export async function voteMayor(
   deps: CityDeps,
   input: { playerId: string; characterId: string; cityId: string; candidateId: string },
-): Promise<{ ok: true } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NO_PROPERTY_IN_CITY' | 'NOT_A_CANDIDATE' | 'ALREADY_VOTED' }> {
+): Promise<{ ok: true } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NO_PROPERTY_IN_CITY' | 'NOT_A_CANDIDATE' | 'ALREADY_VOTED' | 'NOT_AT_TOWN_HALL' }> {
   return deps.uow.run(async (store) => {
     const ch = await store.lockCharacter(input.characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
@@ -102,6 +108,8 @@ export async function voteMayor(
     if (!(await store.cities.isCandidate(city.id, city.electionCycle, input.candidateId))) {
       return { ok: false, reason: 'NOT_A_CANDIDATE' };
     }
+    // o voto é presencial, na Câmara Municipal (Manifesto IV 4.2; spec 066)
+    if (!atTownHall(ch.position, ch.level, city.center)) return { ok: false, reason: 'NOT_AT_TOWN_HALL' };
     const cast = await store.cities.castVote(city.id, city.electionCycle, input.playerId, input.candidateId, deps.clock.now());
     if (cast === 'ALREADY_VOTED') return { ok: false, reason: 'ALREADY_VOTED' };
     return { ok: true };
@@ -118,9 +126,10 @@ export async function concludeElection(
     const now = deps.clock.now();
     if (now < city.electionEndsAt) return { ok: false, reason: 'ELECTION_NOT_ENDED' };
     const tallies = await store.cities.tallyVotes(city.id, city.electionCycle);
-    const mayorId = tallyElection(tallies, city.mayorId);
+    const winner = electionWinner(tallies);
+    const mayorId = winner ?? city.mayorId;
     const nextCycle = city.electionCycle + 1;
-    await store.cities.advanceElection(city.id, mayorId, nextCycle, now + CITY.electionCycleMs);
+    await store.cities.advanceElection(city.id, { mayorId, elected: winner !== null || Boolean(city.mayorElected) }, nextCycle, now + CITY.electionCycleMs);
     return { ok: true, mayorId, nextCycle };
   });
 }
@@ -128,7 +137,7 @@ export async function concludeElection(
 export async function setCityPolicy(
   deps: CityDeps,
   input: { playerId: string; characterId: string; cityId: string; policy: CityPolicy },
-): Promise<{ ok: true } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NOT_MAYOR' | 'INVALID_TAX' }> {
+): Promise<{ ok: true } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'CITY_NOT_FOUND' | 'NOT_MAYOR' | 'INVALID_TAX' | 'MAYOR_NOT_ELECTED' }> {
   return deps.uow.run(async (store) => {
     const ch = await store.lockCharacter(input.characterId);
     if (!ch) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
@@ -138,6 +147,8 @@ export async function setCityPolicy(
     if (city.mayorId !== ch.id) return { ok: false, reason: 'NOT_MAYOR' };
     const valid = validatePolicyUpdate(input.policy);
     if (!valid.ok) return valid;
+    // o Santuário é poder de Prefeito eleito (Manifesto IV 1.4 Regra 3; DEC-42): o fundador ainda não o tem
+    if (input.policy.sanctuary && !city.mayorElected) return { ok: false, reason: 'MAYOR_NOT_ELECTED' };
     await store.cities.setPolicy(city.id, input.policy, city.center, city.radius);
     return { ok: true };
   });

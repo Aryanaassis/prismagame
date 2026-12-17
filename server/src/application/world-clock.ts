@@ -6,6 +6,8 @@
 import { upkeepWeekOf } from '../domain/clan';
 import { concludeElection } from './cities';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
+import type { LandAppraiser } from '../domain/land-value';
+import { concludeAuction } from './land-auction';
 import { collectLandTax } from './territory';
 import { concludeWar } from './war';
 
@@ -13,6 +15,8 @@ export interface WorldClockDeps {
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** Valor dos recursos e das melhorias para o imposto (spec 065); sem ele, só a base. */
+  readonly appraiser?: LandAppraiser;
 }
 
 export interface WorldClockReport {
@@ -20,6 +24,7 @@ export interface WorldClockReport {
   readonly elections: number;
   readonly taxPaid: number;
   readonly taxReleased: number;
+  readonly auctions: number;
 }
 
 export async function runWorldClock(deps: WorldClockDeps, limit = 100): Promise<WorldClockReport> {
@@ -38,9 +43,13 @@ export async function runWorldClock(deps: WorldClockDeps, limit = 100): Promise<
   let taxPaid = 0;
   let taxReleased = 0;
   for (const { coord } of due) {
-    const outcome = await collectLandTax(deps, coord, week, cities);
+    const outcome = await collectLandTax(deps, coord, week, cities, deps.appraiser);
     if (outcome.status === 'PAID') taxPaid++;
     else if (outcome.status === 'RELEASED') taxReleased++;
   }
-  return { wars, elections, taxPaid, taxReleased };
+
+  const closing = await deps.uow.run((s) => s.land.listAuctionsDue(now, limit));
+  let auctions = 0;
+  for (const coord of closing) if ((await concludeAuction(deps, coord)) !== 'SKIPPED') auctions++;
+  return { wars, elections, taxPaid, taxReleased, auctions };
 }

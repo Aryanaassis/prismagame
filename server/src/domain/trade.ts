@@ -42,6 +42,8 @@ export interface EconomyRules {
   readonly merchants: readonly Merchant[];
   /** Commodities regionais por bioma (spec 023, DEC-89). */
   readonly commodities?: readonly CommodityDef[];
+  /** Valor base do item que ninguém compra nem vende, para o imposto da terra (spec 065). */
+  readonly baseValues?: Readonly<Record<string, number>>;
 }
 
 export type TradeSide = 'sell' | 'buy';
@@ -57,12 +59,15 @@ export interface TradeJobData {
   readonly fee: number;
 }
 
+/** Todo motivo do livro-razão. O contrato dos adaptadores grava cada um: o banco precisa aceitar todos. */
+export const LEDGER_REASONS = ['SELL', 'BUY', 'FEE', 'CLAN', 'DEV_GRANT', 'PVP_LOOT', 'LAND_CLAIM', 'LAND_TAX', 'CITY_FOUND', 'MAYOR_FEE', 'P2P_TRADE', 'LAND_BID', 'LAND_REFUND'] as const;
+
 /** Um lançamento do livro-razão: o saldo do personagem muda por `delta`; a moeda vem de `source` e vai para `sink`. */
 export interface LedgerEntry {
   readonly delta: number;
   readonly source: string;
   readonly sink: string;
-  readonly reason: 'SELL' | 'BUY' | 'FEE' | 'CLAN' | 'DEV_GRANT' | 'PVP_LOOT' | 'LAND_CLAIM' | 'LAND_TAX' | 'CITY_FOUND' | 'MAYOR_FEE' | 'P2P_TRADE';
+  readonly reason: (typeof LEDGER_REASONS)[number];
 }
 
 export const TAX_SINK = 'tax';
@@ -168,6 +173,10 @@ export function economyErrors(rules: EconomyRules, items: ReadonlySet<string>): 
   const errors: string[] = [];
   if (!(rules.feeRate >= 0 && rules.feeRate < 1)) errors.push('economia: feeRate fora de [0, 1)');
   if (!(rules.tradeMs > 0 && rules.restockMs > 0)) errors.push('economia: tradeMs e restockMs devem ser positivos');
+  for (const [id, value] of Object.entries(rules.baseValues ?? {})) {
+    if (!items.has(id)) errors.push(`economia: valor base de item inexistente ${id}`);
+    if (!(Number.isInteger(value) && value > 0)) errors.push(`economia: valor base inválido de ${id}`);
+  }
   const ids = new Set<string>();
   for (const m of rules.merchants) {
     if (ids.has(m.id)) errors.push(`mercador ${m.id}: id repetido`);

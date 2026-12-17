@@ -45,6 +45,20 @@ describe('CitiesPanel', () => {
   });
 });
 
+describe('ritos da cidade e da guerra (spec 066)', () => {
+  it('o fundador ainda não eleito não liga o Santuário; o voto diz onde é', async () => {
+    const p = { me: 'c1', load: async () => [{ ...CITY, mayorElected: false }], found: done(), run: done(), vote: done(), setPolicy: done() };
+    render(<CitiesPanel {...p} />);
+    expect(await screen.findByLabelText('Santuário')).toBeDisabled();
+    expect(screen.getByText('Vota-se na Câmara Municipal, no centro da cidade.')).toBeInTheDocument();
+  });
+
+  it('a guerra diz onde se declara', async () => {
+    render(<WarPanel load={async () => []} declare={done()} buildTower={done()} />);
+    expect(await screen.findByText(/declara na Câmara Municipal/)).toBeInTheDocument();
+  });
+});
+
 describe('P2pMarketPanel', () => {
   it('lista ordens, compra a dos outros, cancela a própria e vende', async () => {
     const p = { me: 'c1', loadCities: jest.fn(async () => [CITY]), loadOrders: jest.fn(async () => [ORDER('o1', 'c2'), ORDER('o2', 'c1')]), post: done(), buy: done(), cancel: done() };

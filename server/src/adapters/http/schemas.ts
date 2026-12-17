@@ -122,6 +122,14 @@ export const claimTerritoryBody = {
   properties: { forClan: { type: 'boolean' } },
 } as const;
 
+/** Lance no leilão da terra em que o personagem está (spec 067). */
+export const landBidBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['amount'],
+  properties: { amount: { type: 'integer', minimum: 1, maximum: 1_000_000_000 } },
+} as const;
+
 /** Declarar guerra a outro clã (spec 031 FR-004). */
 export const declareWarBody = {
   type: 'object',

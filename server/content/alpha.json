@@ -1,5 +1,5 @@
 {
-  "version": "alpha-19",
+  "version": "alpha-20",
   "skills": [
     {
       "id": "woodcutting",
@@ -2426,6 +2426,12 @@
         "into": "STONE",
         "afterMs": 15552000000
       }
+    },
+    {
+      "id": "TOWN_HALL",
+      "name": "Câmara Municipal",
+      "blocks": false,
+      "stock": {}
     }
   ],
   "structures": [
@@ -3158,6 +3164,12 @@
     "healthMax": 100
   },
   "economy": {
+    "baseValues": {
+      "wood": 2,
+      "stone": 3,
+      "fruit": 1,
+      "copper-ore": 12
+    },
     "feeRate": 0.05,
     "tradeMs": 2000,
     "restockMs": 3600000,

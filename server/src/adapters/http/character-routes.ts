@@ -26,6 +26,7 @@ import { withCarryCapacity } from '../../application/carry';
 import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
+import { auctionHere, bidLand } from '../../application/land-auction';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import { repairStructure, strikeStructure } from '../../application/siege';
@@ -42,7 +43,7 @@ import type { Axial } from '../../domain/hex';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { attackTowerBody, buildBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { attackTowerBody, buildBody, landBidBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -94,6 +95,7 @@ type CharacterParams = { characterId: string };
 function gameCosts() {
   return {
     landClaim: TERRITORY.claimCost,
+    landTax: TERRITORY.taxBase,
     controlTower: WAR.towerBuildCost,
     cityFound: CITY.foundCost,
     mayorFee: CITY.mayorFee,
@@ -416,6 +418,19 @@ function registerTerritoryRoutes(app: FastifyInstance, deps: CharacterRouteDeps)
       return reply.send({ owner: result.owner, cost: result.cost });
     },
   );
+  // leilão da terra em zona segura (spec 067; Manifesto IV 4.1)
+  app.get<{ Params: CharacterParams }>('/v1/characters/:characterId/territory/auction', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await auctionHere(tDeps(), { playerId: session.playerId, characterId: request.params.characterId });
+    return result.ok ? reply.send({ auction: result.auction }) : denied(reply, result.reason);
+  });
+  app.post<{ Params: CharacterParams; Body: { amount: number } }>('/v1/characters/:characterId/territory/bid', { schema: { params: characterParams, body: landBidBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await bidLand(tDeps(), { playerId: session.playerId, characterId: request.params.characterId, amount: request.body.amount });
+    return result.ok ? reply.send({ amount: result.amount, endsAt: result.endsAt }) : denied(reply, result.reason);
+  });
   app.post<{ Params: CharacterParams }>(
     '/v1/characters/:characterId/territory/abandon',
     { schema: { params: characterParams } },

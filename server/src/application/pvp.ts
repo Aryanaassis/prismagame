@@ -147,7 +147,10 @@ async function executeAttack(store: GameStore, deps: AttackCharacterDeps, input:
 
   await store.setLastPvpAt(attacker.id, now);
   if (strike.hit) await store.setHealth(defender.id, strike.defenderHealthAfter, now);
-  if (strike.defeated) await applyDefeat(store, attacker.id, defender.id, deps.spawn, strike.coinLoot, eventId, now);
+  if (strike.defeated) {
+    await applyDefeat(store, attacker.id, defender.id, deps.spawn, strike.coinLoot, eventId, now);
+    await store.appendAudit({ actorPlayerId: attacker.playerId, action: 'PVP_DEFEAT', target: defender.id, before: { position: defender.position, level: defender.level }, after: { attackerId: attacker.id, coinLoot: strike.coinLoot }, occurredAt: now });
+  }
 
   const payload = { attackerId: attacker.id, defenderId: defender.id, ...strike, interrupted };
   await store.appendEvent({ type: 'PVP_HIT', characterId: attacker.id, jobId: eventId, occurredAt: now, payload });

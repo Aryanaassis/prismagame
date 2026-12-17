@@ -19,6 +19,8 @@ export const WAR = {
   towerValue: 1000,
   towerAttackCooldownMs: 2000,
   towerAttackRange: 1,
+  /** Por quanto tempo, depois da guerra, só o vencedor reivindica a terra das torres que derrubou (DEC-149). */
+  spoilsMs: 7 * DAY,
 } as const;
 
 export type WarStatus = 'WARMUP' | 'ACTIVE' | 'ENDED';
@@ -110,6 +112,23 @@ export function applyTowerStrike(towerHealth: number, rawDamage: number): { read
   const damage = Math.max(1, Math.floor(rawDamage));
   const healthAfter = Math.max(0, towerHealth - damage);
   return { damage, healthAfter, destroyed: healthAfter === 0 };
+}
+
+/**
+ * A terra de uma torre derrubada (Manifesto IV 4.3, Consequências; spec 066): disputada até a guerra acabar; depois, do
+ * vencedor que a derrubou, pelo prazo; se quem a derrubou não venceu, ou passou o prazo, livre.
+ */
+export type SpoilState = 'FREE' | 'CONTESTED' | 'RESERVED' | 'MINE';
+
+export function spoilState(
+  spoil: { readonly clanId: string; readonly war: Pick<ClanWar, 'status' | 'winnerClanId' | 'endsAt'> } | null,
+  claimantClanId: string | null,
+  now: number,
+): SpoilState {
+  if (!spoil) return 'FREE';
+  if (spoil.war.status !== 'ENDED') return 'CONTESTED';
+  if (spoil.war.winnerClanId !== spoil.clanId || now >= spoil.war.endsAt + WAR.spoilsMs) return 'FREE';
+  return claimantClanId === spoil.clanId ? 'MINE' : 'RESERVED';
 }
 
 export function resolveWarWinner(war: Pick<ClanWar, 'attackerClanId' | 'defenderClanId' | 'scoreAttacker' | 'scoreDefender'>): {

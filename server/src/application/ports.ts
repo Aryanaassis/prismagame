@@ -15,6 +15,7 @@ import type { TileOwner } from '../domain/territory';
 import type { ClanWar, ControlTower } from '../domain/war';
 import type { ClanQueries, ClanStore, VisibleCharacter } from './clan-ports';
 import type { CityStore } from './city-ports';
+import type { LandStore } from './land-ports';
 import type { P2pMarketStore } from './p2p-market-ports';
 import type { ChestStore } from './chest-ports';
 import type { ChatStore } from './chat-ports';
@@ -226,6 +227,8 @@ export interface GameStore extends ClanStore {
   deleteControlTower(coord: Axial): Promise<void>;
   /** Cidades, eleições e políticas do Prefeito (spec 032; Manifesto IV 4.2). */
   readonly cities: CityStore;
+  /** Despojos de guerra e leilões de terra (specs 066 e 067). */
+  readonly land: LandStore;
   /** Mercado entre jogadores local por cidade (spec 033; DEC-89, DEC-96). */
   readonly p2pMarket: P2pMarketStore;
   readonly chests: ChestStore;

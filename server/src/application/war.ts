@@ -2,9 +2,11 @@
  * Casos de uso das Doutrinas da Guerra: declarar guerra, erguer/atacar Torre de Controle e concluir guerra
  * (spec 031; Manifesto IV 4.3; DEC-94).
  */
+import { atTownHall } from '../domain/city';
 import { bitsOf, permsOf } from '../domain/clan';
 import { bestWeapon } from '../domain/combat';
 import type { Axial } from '../domain/hex';
+import type { Level } from '../domain/walk';
 import {
   WAR,
   type ClanWar,
@@ -18,6 +20,7 @@ import {
 } from '../domain/war';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
 import { attributesOf } from './spellcraft';
+import { auditOwner } from './territory';
 
 export interface WarDeps {
   readonly uow: UnitOfWork;
@@ -38,7 +41,13 @@ async function memberClan(store: GameStore, characterId: string, permBit: number
 
 export type DeclareWarResult =
   | { readonly ok: true; readonly war: ClanWar }
-  | { readonly ok: false; readonly reason: WarDeclareRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'NOT_IN_CLAN' | 'CLAN_NOT_FOUND' };
+  | { readonly ok: false; readonly reason: WarDeclareRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'NOT_IN_CLAN' | 'CLAN_NOT_FOUND' | 'NOT_AT_TOWN_HALL' };
+
+/** Existindo cidades, a guerra se declara na Câmara Municipal de uma delas (Manifesto IV 4.3; DEC-94 (1); spec 066). */
+async function canDeclareHere(store: GameStore, at: { readonly position: Axial; readonly level: Level }): Promise<boolean> {
+  const cities = await store.cities.listCities();
+  return cities.length === 0 || cities.some((c) => atTownHall(at.position, at.level, c.center));
+}
 
 export async function declareWar(deps: WarDeps, input: { playerId: string; characterId: string; targetClanId: string }): Promise<DeclareWarResult> {
   return deps.uow.run(async (store) => {
@@ -67,6 +76,7 @@ export async function declareWar(deps: WarDeps, input: { playerId: string; chara
       defenderInTruce: defTruce,
     });
     if (!check.ok) return check;
+    if (!(await canDeclareHere(store, ch))) return { ok: false, reason: 'NOT_AT_TOWN_HALL' };
 
     await store.updateTreasury(
       ctx.clan.id,
@@ -162,6 +172,8 @@ export async function attackControlTower(deps: WarDeps, input: { playerId: strin
     if (strike.destroyed) {
       await store.deleteControlTower(tower.coord);
       await store.setTileOwner(tower.coord, null, 0, 0);
+      await store.land.putSpoil(tower.coord, war.id, m.clanId, now);
+      await auditOwner(store, { actorPlayerId: ch.playerId, coord: tower.coord, before: { characterId: null, clanId: tower.clanId }, after: null, why: 'TOWER_DESTROYED', at: now });
       const side = war.attackerClanId === m.clanId ? 'attacker' : 'defender';
       await store.addWarScore(war.id, side, tower.value);
       return { ok: true, ...strike, pointsAwarded: tower.value };

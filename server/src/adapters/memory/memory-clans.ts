@@ -6,6 +6,7 @@ import { CLAN_PAGE_SIZE, type CharacterRankingEntry, type ClanApplication, type 
 import { CIRCULAR_LIMIT, type ClanRanks, FOUNDER_RANK, type RelationKind, type RelationStatus, TREASURY_LOG_LIMIT, characterPoints, clanPair, mapRelationOf, rankPosition, upkeepWeekOf } from '../../domain/clan';
 import { type Axial, hexDistance } from '../../domain/hex';
 import type { Level } from '../../domain/walk';
+import { pruneLand } from './memory-land';
 import { characterNameKey } from '../../domain/identity';
 import type { MemoryState } from './memory-state';
 
@@ -114,6 +115,7 @@ export function deleteClan(state: MemoryState, clanId: string): void {
     if (war.attackerClanId === clanId || war.defenderClanId === clanId) delete state.wars.wars[id];
     else if (war.winnerClanId === clanId) state.wars.wars[id] = { ...war, winnerClanId: null };
   }
+  pruneLand(state);
   state.clanRankings = state.clanRankings.filter((r) => r.clanId !== clanId);
 }
 

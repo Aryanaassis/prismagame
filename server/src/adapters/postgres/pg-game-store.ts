@@ -23,6 +23,7 @@ import type { TileOwner } from '../../domain/territory';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as pgWars from './pg-war-store';
 import { createPgCityStore } from './pg-city-store';
+import { createPgLandStore } from './pg-land-store';
 import { createPgP2pMarketStore } from './pg-p2p-market-store';
 import { createPgChestStore } from './pg-chest-store';
 import type { TileModularPatch } from '../../application/ports';
@@ -161,6 +162,7 @@ export class PgGameStore implements GameStore {
   }
 
   get chests() { return createPgChestStore(this.tx); }
+  get land() { return createPgLandStore(this.tx); }
   get magic() { return createPgMagicStore(this.tx); }
 
   async getResource(resourceId: string): Promise<ResourceDefinition | null> {

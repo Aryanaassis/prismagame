@@ -56,7 +56,7 @@ describe('relógio do mundo (spec 058)', () => {
     await claimHex({ ...w.cDeps, biomes: BIOMES, spawn: SPAWN }, as('c1'));
     const city = await foundCity(w.cDeps, { ...as('c1'), name: 'Porto Relógio' });
     if (!city.ok) throw new Error('cidade');
-    await w.uow.run((s) => s.cities.advanceElection(city.city.id, null, 1, T0 + CITY.electionCycleMs));
+    await w.uow.run((s) => s.cities.advanceElection(city.city.id, { mayorId: null, elected: false }, 1, T0 + CITY.electionCycleMs));
     expect(await runForMayor(w.cDeps, { ...as('c1'), cityId: city.city.id })).toMatchObject({ ok: true });
     expect(await voteMayor(w.cDeps, { ...as('c1'), cityId: city.city.id, candidateId: 'c1' })).toMatchObject({ ok: true });
     expect(await runWorldClock(w.cDeps)).toMatchObject({ elections: 0 });

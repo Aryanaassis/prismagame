@@ -3,6 +3,7 @@ import { depositToTreasury } from '../../src/application/clan-treasury';
 import { abandonHex, claimHex, collectLandTax, type TerritoryDeps } from '../../src/application/territory';
 import { upkeepWeekOf } from '../../src/domain/clan';
 import { movementRules } from '../../src/domain/game-content';
+import { landAppraiser } from '../../src/domain/land-value';
 import { buildWorld, characterSeed } from '../support/world';
 
 const SPAWN = { q: 0, r: 0 };
@@ -127,7 +128,9 @@ describe('territory (spec 030; Manifesto IV 3.2 e 4.1)', () => {
 });
 
 describe('território: recusas (spec 030)', () => {
-  it('reivindicar e abandonar: personagem, dono, hexágono inexistente, caverna; terra com objeto paga mais imposto', async () => {
+  const appraiser = landAppraiser({ resources: [{ id: 'wood', itemId: 'wood' }], economy: { feeRate: 0.05, tradeMs: 1, restockMs: 1, merchants: [], baseValues: { wood: 40 } } });
+
+  it('reivindicar e abandonar: personagem, dono, hexágono inexistente, caverna; a melhoria e o recurso entram no imposto', async () => {
     const w = world(5000);
     expect(await claimHex(w.tDeps, { playerId: 'x', characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
     expect(await claimHex(w.tDeps, { playerId: 'player-of-c2', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
@@ -138,10 +141,10 @@ describe('território: recusas (spec 030)', () => {
     expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: false, reason: 'TILE_NOT_FOUND' });
     await w.uow.run((s) => s.moveCharacter('c1', { q: 10, r: 0 }, -1));
     expect(await abandonHex(w.tDeps, as('c1'))).toEqual({ ok: false, reason: 'NOT_OWNER' });
-    // imposto com objeto e estoque: (50 + 30 × 10 / 1000 + 100 × 0,1) → ceil(60,3) = 61
+    // a árvore é recurso, nunca melhoria (spec 065): 50 + 30 × 40 / 1000 = 51,2 → 52
     await w.uow.run((s) => s.moveCharacter('c1', { q: 10, r: 0 }, 0));
     await claimHex(w.tDeps, as('c1'));
     await w.uow.run((s) => s.writeTileObject({ q: 10, r: 0 }, 0, { object: 'TREE', resources: { wood: 30 }, regrowsAt: null }));
-    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, upkeepWeekOf(1_700_000_000_000) + 1)).toEqual({ status: 'PAID', tax: 61 });
+    expect(await collectLandTax(w.tDeps, { q: 10, r: 0 }, upkeepWeekOf(1_700_000_000_000) + 1, [], appraiser)).toEqual({ status: 'PAID', tax: 52 });
   });
 });

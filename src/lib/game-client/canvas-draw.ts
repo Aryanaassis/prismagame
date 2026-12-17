@@ -387,6 +387,11 @@ const OBJECTS: Readonly<Record<string, ObjectDrawer>> = {
   PASSAGE: (c, p, s) => drawBox(c, p, s, '#121010', '#9a6b3f'),
   WALL_WOOD: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),
   WALL_STONE: (c, p, s) => drawBox(c, p, s, '#8d8f94', '#2f3033'),
+  // Câmara Municipal (spec 066): salão de pedra clara com a porta e o estandarte
+  TOWN_HALL: (c, p, s) => {
+    drawBox(c, p, s * 1.1, '#c9bfa6', '#4a4030');
+    dot(c, { x: p.x, y: p.y - 0.12 * s }, 0.14 * s, { fill: '#b3312a', stroke: '#5e1713' });
+  },
   // baú (spec 053): caixa pequena de madeira com aro escuro
   CHEST_WOOD: (c, p, s) => drawBox(c, p, s * 0.6, '#a8763e', '#3b2412'),
   WORKBENCH: (c, p, s) => drawBox(c, p, s, '#9a6b3f', '#4a2f1a'),

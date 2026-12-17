@@ -23,7 +23,11 @@ export type AuditAction =
   | 'CLAN_RANKS'
   | 'CLAN_TREASURY'
   | 'CLAN_DIPLOMACY'
-  | 'DEV_GRANT';
+  | 'DEV_GRANT'
+  // atos de jogador com registro obrigatório (Manifesto V 1.2; spec 066)
+  | 'TILE_OWNER'
+  | 'PVP_DEFEAT'
+  | 'MARKET_TRADE';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;

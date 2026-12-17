@@ -22,7 +22,8 @@ const cityParams = {
 } as const;
 
 export function registerCityRoutes(app: FastifyInstance, deps: CharacterRouteDeps): void {
-  const cDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids });
+  const objects = new Map(deps.objects.map((o) => [o.id, o]));
+  const cDeps = () => ({ uow: deps.game.uow, clock: deps.game.clock, ids: deps.game.ids, objects });
 
   app.get('/v1/cities', async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);

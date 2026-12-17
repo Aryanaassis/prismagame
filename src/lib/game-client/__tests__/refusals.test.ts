@@ -14,7 +14,7 @@ const INTERNAL = new Set([
   // processos internos e linha de comando do operador
   'ELECTION_NOT_ENDED', 'WAR_NOT_ENDED', 'INVALID_OPERATOR',
   // `reason` do livro-razão de moedas, não recusa
-  'BUY', 'SELL', 'FEE', 'CLAN', 'CITY_FOUND', 'DEV_GRANT', 'LAND_CLAIM', 'LAND_TAX', 'MAYOR_FEE', 'PVP_LOOT',
+  'BUY', 'SELL', 'FEE', 'CLAN', 'CITY_FOUND', 'DEV_GRANT', 'LAND_CLAIM', 'LAND_TAX', 'MAYOR_FEE', 'PVP_LOOT', 'LAND_BID', 'LAND_REFUND',
   // motivo de ação cancelada: o texto é do diário
   'WORLD_REGENERATED',
 ]);

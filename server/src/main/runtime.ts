@@ -25,9 +25,10 @@ import { resetPresence, setPresence } from '../application/presence';
 import type { AdminUnitOfWork } from '../application/admin-ports';
 import type { Clock, GameQueries, IdGenerator, JobScheduler, UnitOfWork } from '../application/ports';
 import { reconcileJobs } from '../application/reconcile-jobs';
-import { regrowObjects } from '../application/regrow-objects';
+import { regrowDue } from '../application/regrow-objects';
 import { closeExpiredDungeons } from '../application/dungeon';
 import { runWorldClock } from '../application/world-clock';
+import { landAppraiser } from '../domain/land-value';
 import { regionalEconomy } from '../domain/commodities';
 import { chargeClanUpkeep } from '../application/clan-treasury';
 import { objectBook } from '../domain/object-life';
@@ -103,6 +104,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const objects = objectBook(deps.content.objects);
   const portals = portalWorld(deps.content);
   const transports = transportCatalog(deps.content.transports);
+  const appraiser = landAppraiser(deps.content);
   const fauna = createFaunaWorld({
     creatures: deps.content.creatures,
     landBiomes: new Set(deps.content.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id)),
@@ -232,15 +234,15 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const stopRegrowth = runLoops
     ? startPeriodic(
         guarded(LEADER_LOCK.REGROWTH, async () => {
-          const report = await regrowObjects({ uow, clock, objects });
+          const report = await regrowDue({ uow, clock, objects });
           if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
           const dungeons = await closeExpiredDungeons({ uow, clock, ids });
           if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');
           const upkeep = await chargeClanUpkeep({ uow, clock, ids });
           if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
           // guerras vencidas, eleições vencidas e imposto da terra (spec 058): nenhum processo os rodava
-          const worldClock = await runWorldClock({ uow, clock, ids });
-          if (worldClock.wars + worldClock.elections + worldClock.taxPaid + worldClock.taxReleased > 0) log.info({ worldClock }, 'relógio do mundo');
+          const worldClock = await runWorldClock({ uow, clock, ids, appraiser });
+          if (Object.values(worldClock).some((n) => n > 0)) log.info({ worldClock }, 'relógio do mundo');
         }),
         deps.regrowIntervalMs ?? 10_000,
         (error) => log.error({ err: error }, 'renascimento de objetos falhou'),

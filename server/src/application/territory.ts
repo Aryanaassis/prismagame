@@ -5,7 +5,9 @@ import { bitsOf, permsOf, upkeepWeekOf } from '../domain/clan';
 import type { CityRecord } from '../domain/city';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type ClaimRejection, type TileOwner, validateClaim, weeklyLandTax } from '../domain/territory';
+import type { LandAppraiser } from '../domain/land-value';
 import { CHARACTER, TAX_SINK } from '../domain/trade';
+import { spoilState } from '../domain/war';
 import type { Clock, GameStore, IdGenerator, UnitOfWork } from './ports';
 
 export interface TerritoryDeps {
@@ -16,13 +18,21 @@ export interface TerritoryDeps {
   readonly spawn: Axial;
 }
 
+/** Todo ato que muda o dono de um hexágono fica na trilha de auditoria (Manifesto V 1.2; spec 066). */
+export async function auditOwner(
+  store: GameStore,
+  act: { readonly actorPlayerId: string; readonly coord: Axial; readonly before: TileOwner | null; readonly after: TileOwner | null; readonly why: string; readonly at: number },
+): Promise<void> {
+  await store.appendAudit({ actorPlayerId: act.actorPlayerId, action: 'TILE_OWNER', target: `${act.coord.q},${act.coord.r}`, before: { owner: act.before }, after: { owner: act.after, why: act.why }, occurredAt: act.at });
+}
+
 export interface ClaimHexInput {
   readonly playerId: string;
   readonly characterId: string;
   readonly forClan?: boolean;
 }
 
-export type ClaimHexRejection = ClaimRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'TILE_NOT_FOUND';
+export type ClaimHexRejection = ClaimRejection | 'AUCTION_REQUIRED' | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'TILE_NOT_FOUND';
 export type ClaimHexResult = { readonly ok: true; readonly owner: TileOwner; readonly cost: number } | { readonly ok: false; readonly reason: ClaimHexRejection };
 
 export interface AbandonHexInput {
@@ -62,7 +72,10 @@ export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promi
     const isLand = tile.terrain ? !(deps.biomes.get(tile.terrain)?.requiresVessel ?? false) : true;
     const ownedCount = forClan
       ? (clanCheck ? await store.countOwnedTiles({ clanId: clanCheck.clanId }) : 0)
-      : await store.countOwnedTiles({ characterId: character.id });
+      // o maior lance num leilão já conta como terra a caminho (spec 067)
+      : (await store.countOwnedTiles({ characterId: character.id })) + (await store.land.countLeading(character.id));
+    const now = deps.clock.now();
+    const spoils = tile.owner ? 'FREE' : spoilState(await store.land.spoilAt(character.position), forClan ? clanCheck?.clanId ?? null : null, now);
 
     const check = validateClaim({
       level: character.level,
@@ -75,10 +88,12 @@ export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promi
       ownedCount,
       // a terra do clã sai da tesouraria, como a torre e o imposto do clã (DEC-134)
       coins: forClan ? clanCheck?.treasury ?? 0 : character.coins,
+      spoils,
     });
     if (!check.ok) return check;
+    // em zona segura a posse sai por leilão (Manifesto IV 4.1; spec 067); o despojo do vencedor não
+    if (spoils !== 'MINE' && (tile.sanctuary || (await store.land.auctionAt(character.position)))) return { ok: false, reason: 'AUCTION_REQUIRED' };
 
-    const now = deps.clock.now();
     const owner: TileOwner = forClan && clanCheck
       ? { characterId: null, clanId: clanCheck.clanId }
       : { characterId: character.id, clanId: null };
@@ -88,6 +103,7 @@ export async function claimHex(deps: TerritoryDeps, input: ClaimHexInput): Promi
       await store.postLedger(character.id, [{ delta: -check.cost, source: CHARACTER, sink: TAX_SINK, reason: 'LAND_CLAIM' }], deps.ids.newId(), now);
     }
     await store.setTileOwner(character.position, owner, now, upkeepWeekOf(now));
+    await auditOwner(store, { actorPlayerId: character.playerId, coord: character.position, before: null, after: owner, why: 'CLAIM', at: now });
     return { ok: true, owner, cost: check.cost };
   });
 }
@@ -111,6 +127,7 @@ export async function abandonHex(deps: TerritoryDeps, input: AbandonHexInput): P
     if (!isPersonalOwner && !isClanManager) return { ok: false, reason: 'NOT_OWNER' };
 
     await store.setTileOwner(character.position, null, 0, 0);
+    await auditOwner(store, { actorPlayerId: character.playerId, coord: character.position, before: tile.owner, after: null, why: 'ABANDON', at: deps.clock.now() });
     return { ok: true };
   });
 }
@@ -129,20 +146,23 @@ export async function collectLandTax(
   coord: Axial,
   week: number,
   cities: readonly CityRecord[] = [],
+  appraiser?: LandAppraiser,
 ): Promise<TaxOutcome> {
   return deps.uow.run(async (store) => {
     const tile = await store.lockTile(coord, 0);
     if (!tile?.owner || (!tile.owner.characterId && !tile.owner.clanId)) return { status: 'UNOWNED' };
     if ((tile.taxWeek ?? 0) >= week) return { status: 'SKIP' };
-    const resourceValue = Object.values(tile.resources).reduce((sum, n) => sum + n, 0) * 10;
-    const improvementValue = tile.object ? 100 : 0;
-    const tax = weeklyLandTax(resourceValue, improvementValue, landTaxPctAt(coord, cities));
+    // só terra de clã tem Torre de Controle
+    const hasTower = tile.owner.clanId ? (await store.lockControlTower(coord)) !== null : false;
+    const tax = weeklyLandTax(appraiser?.resources(tile) ?? 0, appraiser?.improvements(tile, hasTower) ?? 0, landTaxPctAt(coord, cities));
     const now = deps.clock.now();
     const paid = tile.owner.characterId
       ? await payFromCharacter(store, tile.owner.characterId, tax, deps.ids.newId(), now)
       : await payFromClan(store, tile.owner.clanId!, tax, now);
     if (!paid) {
       await store.setTileOwner(coord, null, 0, 0);
+      const actor = tile.owner.characterId ? (await store.lockCharacter(tile.owner.characterId))?.playerId : await store.land.clanActor(tile.owner.clanId!);
+      if (actor) await auditOwner(store, { actorPlayerId: actor, coord, before: tile.owner, after: null, why: 'TAX_UNPAID', at: now });
       return { status: 'RELEASED', tax };
     }
     await store.setTileTaxWeek(coord, week);

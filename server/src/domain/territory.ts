@@ -5,6 +5,7 @@
 import { ceilMoney } from './money';
 import { type Axial, hexDistance } from './hex';
 import type { Level } from './walk';
+import type { SpoilState } from './war';
 
 export const TERRITORY = {
   claimCost: 200,
@@ -28,7 +29,9 @@ export type ClaimRejection =
   | 'ALREADY_CLAIMED'
   | 'NOT_ALLOWED'
   | 'TERRITORY_LIMIT'
-  | 'NOT_ENOUGH_COINS';
+  | 'NOT_ENOUGH_COINS'
+  | 'WAR_CONTESTED'
+  | 'WAR_SPOILS';
 
 export interface ClaimValidationInput {
   readonly level: Level;
@@ -40,6 +43,8 @@ export interface ClaimValidationInput {
   readonly hasClanPermission: boolean;
   readonly ownedCount: number;
   readonly coins: number;
+  /** A terra é despojo de guerra? (spec 066); ausente, livre. */
+  readonly spoils?: SpoilState;
 }
 
 export type ClaimValidation = { readonly ok: true; readonly cost: number } | { readonly ok: false; readonly reason: ClaimRejection };
@@ -61,6 +66,8 @@ export function validateClaim(input: ClaimValidationInput): ClaimValidation {
   if (input.level !== 0 || !input.isLand) return { ok: false, reason: 'NOT_CLAIMABLE' };
   if (hexDistance(input.position, input.spawn) <= TERRITORY.spawnSafeRadius) return { ok: false, reason: 'TOO_CLOSE_TO_SPAWN' };
   if (input.alreadyOwned) return { ok: false, reason: 'ALREADY_CLAIMED' };
+  if (input.spoils === 'CONTESTED') return { ok: false, reason: 'WAR_CONTESTED' };
+  if (input.spoils === 'RESERVED') return { ok: false, reason: 'WAR_SPOILS' };
   if (input.forClan && !input.hasClanPermission) return { ok: false, reason: 'NOT_ALLOWED' };
   const limit = input.forClan ? TERRITORY.maxPerClan : TERRITORY.maxPerCharacter;
   if (input.ownedCount >= limit) return { ok: false, reason: 'TERRITORY_LIMIT' };
