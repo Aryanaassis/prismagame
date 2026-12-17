@@ -20,6 +20,7 @@ export interface CraftInputView {
 export interface CraftRow {
   readonly id: string;
   readonly name: string;
+  readonly outputItemId: string;
   readonly outputName: string;
   readonly outputQuantity: number;
   readonly skillId: string;
@@ -89,6 +90,7 @@ function craftRow(recipe: CatalogRecipe, ctx: Context): CraftRow {
   return {
     id: recipe.id,
     name: recipe.name,
+    outputItemId: recipe.outputItemId,
     outputName: itemOf(catalog, recipe.outputItemId)?.name ?? recipe.outputItemId,
     outputQuantity: recipe.outputQuantity,
     skillId: recipe.skillId,

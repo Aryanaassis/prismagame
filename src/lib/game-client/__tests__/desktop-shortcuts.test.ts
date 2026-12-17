@@ -1,4 +1,4 @@
-import { formatWeightKg, hexDistance, resolveShortcut, transportSummary } from '../desktop-shortcuts';
+import { formatWeightKg, hexDistance, resolveShortcut } from '../desktop-shortcuts';
 
 describe('desktop-shortcuts (spec 028; DEC-91)', () => {
   it('mapeia teclas de tela, Escape e ajuda', () => {
@@ -27,9 +27,6 @@ describe('desktop-shortcuts (spec 028; DEC-91)', () => {
     expect(hexDistance({ q: 20, r: 16 }, { q: 20, r: 16 })).toBe(0);
     expect(hexDistance({ q: 20, r: 16 }, { q: 20, r: 18 })).toBe(2);
     expect(hexDistance({ q: 20, r: 16 }, { q: 22, r: 15 })).toBe(2);
-    expect(transportSummary({})).toEqual({ label: null, bonusGrams: 0 });
-    expect(transportSummary({ 'riding-horse': 1 })).toEqual({ label: 'Cavalo', bonusGrams: 20_000 });
-    expect(transportSummary({ 'pack-mule': 2, 'wooden-cart': 1 })).toEqual({ label: 'Mula + Carroça', bonusGrams: 170_000 });
     expect(formatWeightKg(2000, 30_000)).toBe('2,0 / 30 kg');
   });
 });

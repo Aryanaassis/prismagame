@@ -1,4 +1,5 @@
 import { runBlocked, splitPrice, subscribeRun, toggleRun, vitalTexts, wantsRun } from '../vitals-view';
+import type { Catalog, CharacterState } from '../protocol';
 
 const NOW = 1_000_000;
 
@@ -27,8 +28,11 @@ describe('vigor e mana no cliente (spec 073)', () => {
     stop();
     toggleRun();
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(runBlocked({ inventory: {} })).toBeNull();
-    expect(runBlocked({ inventory: { 'riding-horse': 1 } })).toContain('montaria');
-    expect(runBlocked({ inventory: {}, vessels: [{ id: 'b', kind: 'RAFT', at: null, refits: {} }] })).toContain('barco');
+    const walker = { inventory: {} } as CharacterState;
+    const riding = { inventory: { 'riding-horse': 1 } } as unknown as CharacterState;
+    const RIDES = { items: [], resources: [], biomes: [], moveTimeMs: 1, transports: [{ id: 'riding-horse', kind: 'MOUNT', speedFactor: 0.6, carryBonusGrams: 20_000 }] } as unknown as Catalog;
+    expect(runBlocked(walker, RIDES)).toBeNull();
+    expect(runBlocked(riding, RIDES)).toContain('montaria');
+    expect(runBlocked({ ...walker, vessels: [{ id: 'b', kind: 'RAFT', at: null, refits: {} }] }, RIDES)).toContain('barco');
   });
 });

@@ -3,8 +3,8 @@
  * Os números vêm do servidor; aqui só se mostra.
  */
 import { formatWait } from './hunt-view';
-import type { CharacterState, Health } from './protocol';
-import { transportSummary } from './desktop-shortcuts';
+import type { Catalog, CharacterState, Health } from './protocol';
+import { rideOf } from './worn';
 
 export interface VitalText {
   readonly label: string;
@@ -56,9 +56,10 @@ export function subscribeRun(onChange: () => void): () => void {
 }
 
 /** Por que correr não adianta agora; null se adianta. */
-export function runBlocked(character: Pick<CharacterState, 'inventory' | 'vessels'>): string | null {
+export function runBlocked(character: CharacterState, catalog: Catalog | null): string | null {
   if (character.vessels?.some((v) => v.at === null)) return 'No barco não se corre.';
-  return transportSummary(character.inventory).label ? 'Com montaria ou carroça não se corre.' : null;
+  // o que está em uso, não o que se carrega: quem desmonta corre (spec 075)
+  return rideOf(character, catalog).paced ? 'Com montaria ou carroça não se corre: desmonte no Inventário.' : null;
 }
 
 /** O preço em vida dividido: a mana paga até a parte dela, o corpo paga o resto. */

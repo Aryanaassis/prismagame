@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { spellPriceText } from '@/lib/game-client/magic-view';
 import { MagicScreen } from '../MagicScreen';
 import { SpellChoice } from '../SpellChoice';
@@ -78,7 +78,7 @@ describe('magia na caçada (spec 060)', () => {
     expect(screen.getByRole('option', { name: /Sem fragmento/ })).toBeDisabled();
     rerender(<SpellChoice load={async () => data} cast={{ spellId: 'living-fortress' }} onCast={onCast} />);
     expect(screen.getByText('Custa 22 de vida, 1 fragmento e 1 de Constituição por 5 min')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Contramedida'), { target: { value: 'preservation-seal' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Contramedida' })).getByRole('button', { name: /^Selo de Preservação/ }));
     expect(onCast).toHaveBeenLastCalledWith({ spellId: 'living-fortress', mitigationItemId: 'preservation-seal' });
     expect(spellPriceText(tome, seal)).toBe('Custa 17 de vida, 1 fragmento e 1 Selo de Preservação');
     // a mana paga até metade, depois da contramedida (spec 073)

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CitiesPanel } from '../CitiesPanel';
 import { P2pMarketPanel } from '../P2pMarketPanel';
 import { RankingPanel } from '../RankingPanel';
@@ -72,6 +72,17 @@ describe('P2pMarketPanel', () => {
     fireEvent.change(screen.getByLabelText('Preço unitário'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Vender' }));
     await waitFor(() => expect(p.post).toHaveBeenCalledWith('ct1', { itemId: 'wood', quality: 'COMMON', quantity: 2, unitPrice: 7 }));
+  });
+
+  it('escolhe o que vender pelo desenho, com a qualidade da pilha (spec 075)', async () => {
+    const p = { me: 'c1', loadCities: jest.fn(async () => [CITY]), loadOrders: jest.fn(async () => [ORDER('o1', 'c2')]), post: done(), buy: done(), cancel: done() };
+    const stacks = [{ itemId: 'wood', quality: 'COMMON' as const, quantity: 3, key: 'wood' }, { itemId: 'wood', quality: 'EXCELLENT' as const, quantity: 1, key: 'wood#EXCELLENT' }];
+    render(<P2pMarketPanel {...p} inventory={{ wood: 4 }} stacks={stacks} />);
+    const picker = await screen.findByRole('list', { name: 'Item' });
+    fireEvent.click(within(picker).getByRole('button', { name: 'wood Excelente ×1' }));
+    fireEvent.change(screen.getByLabelText('Preço unitário'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vender' }));
+    await waitFor(() => expect(p.post).toHaveBeenCalledWith('ct1', { itemId: 'wood', quality: 'EXCELLENT', quantity: 1, unitPrice: 9 }));
   });
 });
 

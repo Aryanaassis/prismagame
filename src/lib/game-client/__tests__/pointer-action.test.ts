@@ -1,7 +1,8 @@
 import { pointerAction, standBeside } from '../pointer-action';
 import type { Catalog, CharacterState, Tile } from '../protocol';
 import { toggleRun, wantsRun } from '../vitals-view';
-import { slotFor, toolsInUse, transportsInUse, wornItems } from '../worn';
+import { rideOf, slotFor, toolsInUse, wornItems } from '../worn';
+import { runBlocked } from '../vitals-view';
 
 const catalog = {
   items: [
@@ -22,7 +23,7 @@ const catalog = {
     { id: 'CHEST_WOOD', name: 'Baú', blocks: true },
     { id: 'ENTRANCE', name: 'Entrada', blocks: false, linksLevels: true },
   ],
-  transports: [{ id: 'pack-mule', kind: 'MOUNT', speedFactor: 1, carryBonusGrams: 50_000 }, { id: 'wooden-cart', kind: 'VEHICLE', speedFactor: 0.85, carryBonusGrams: 120_000 }],
+  transports: [{ id: 'pack-mule', kind: 'MOUNT', speedFactor: 0.9, carryBonusGrams: 50_000 }, { id: 'wooden-cart', kind: 'VEHICLE', speedFactor: 0.85, carryBonusGrams: 120_000 }],
   gearQuality: { COMMON: 1, EXCELLENT: 1.15, MASTERWORK: 1.3 },
   moveTimeMs: 1000,
 } as unknown as Catalog;
@@ -96,9 +97,14 @@ describe('o que está em uso (spec 075 FR-003)', () => {
     expect(toolsInUse(owner, catalog).map((t) => [t.tag, t.item?.itemId ?? null])).toEqual([['axe', 'iron-axe'], ['pickaxe', null]]);
   });
 
-  it('a barra só conta os transportes em uso', () => {
-    expect(transportsInUse(owner)).toEqual(owner.inventory);
-    expect(Object.keys(transportsInUse({ ...owner, loadout: { mount: null } }))).not.toContain('pack-mule');
-    expect(Object.keys(transportsInUse({ ...owner, loadout: { mount: { itemId: 'sumiu', quality: 'COMMON' } } }))).toContain('pack-mule');
+  it('o transporte em uso dá o nome da barra e decide se dá para correr, como no servidor', () => {
+    const named = { ...catalog, items: [...catalog.items, { id: 'pack-mule', name: 'Mula de Carga', type: 'EQUIPMENT', weightGrams: 0, toolTag: null }, { id: 'wooden-cart', name: 'Carroça de Madeira', type: 'EQUIPMENT', weightGrams: 0, toolTag: null }] } as Catalog;
+    expect(rideOf(owner, named)).toEqual({ label: 'Mula + Carroça', paced: true });
+    expect(rideOf({ ...owner, loadout: { vehicle: null } }, catalog)).toEqual({ label: 'pack-mule', paced: true });
+    expect(rideOf({ ...owner, loadout: { mount: null, vehicle: null } }, catalog)).toEqual({ label: null, paced: false });
+    expect(rideOf(owner, null)).toEqual({ label: null, paced: false });
+    expect(runBlocked(owner, catalog)).toContain('desmonte');
+    // desmontado, corre mesmo carregando a mula (spec 075)
+    expect(runBlocked({ ...owner, loadout: { mount: null, vehicle: null } }, catalog)).toBeNull();
   });
 });

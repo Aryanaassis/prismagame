@@ -4,6 +4,7 @@
  * motivo quando não dá. É só dica: o servidor valida, retira os insumos e sorteia.
  */
 import { Button } from '@/components/ui/button';
+import { ItemIcon } from './ItemIcon';
 import { type CraftRow, craftRows, formatChance } from '@/lib/game-client/craft-view';
 import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { errorMessage, formatSeconds } from '@/lib/game-client/view-model';
@@ -15,17 +16,18 @@ function RecipeCard({ row, onCraft }: { row: CraftRow; onCraft(recipeId: string)
   return (
     <li aria-label={row.name} className="space-y-1 rounded-md border px-2 py-1.5">
       <div className="flex items-center gap-2">
+        <ItemIcon itemId={row.outputItemId} className="h-8 w-8 shrink-0 rounded-sm bg-[#17110c] p-0.5" />
         <span className="flex-1 truncate font-medium">{row.outputQuantity > 1 ? `${row.name} ×${row.outputQuantity}` : row.name}</span>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{`${formatSeconds(row.durationMs)} · chance ${formatChance(row.chance)}${row.stationName ? ` · na ${row.stationName}` : ''}`}</span>
       </div>
       <p className="flex flex-wrap gap-x-3 text-xs tabular-nums">
         {row.inputs.map((i) => (
-          <span key={i.itemId} className={i.have < i.need ? 'text-destructive' : 'text-muted-foreground'}>{`${i.name} ${i.have}/${i.need}`}</span>
+          <span key={i.itemId} className={`inline-flex items-center gap-1 ${i.have < i.need ? 'text-destructive' : 'text-muted-foreground'}`}><ItemIcon itemId={i.itemId} className="h-4 w-4" />{`${i.name} ${i.have}/${i.need}`}</span>
         ))}
       </p>
       <div className="flex items-center gap-2">
         <span className="flex-1 text-xs text-muted-foreground">{blockText(row)}</span>
-        <Button type="button" size="sm" className="h-7" disabled={row.blocked !== null} aria-label={`Criar ${row.name}`} onClick={() => onCraft(row.id)}>
+        <Button type="button" size="sm" className="h-7" variant={row.blocked ? 'secondary' : 'default'} disabled={row.blocked !== null} aria-label={`Criar ${row.name}`} onClick={() => onCraft(row.id)}>
           Criar
         </Button>
       </div>

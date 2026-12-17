@@ -47,6 +47,18 @@ describe('admin-mode (DEC-109)', () => {
     expect(activeIds.has(created.characterId)).toBe(false);
   });
 
+  it('a pé de propósito (spec 075): montaria e carroça voltam ao automático, e o reforço cabe na capacidade', async () => {
+    const uow = new MemoryUnitOfWork(memorySeedFromContent(MINI_ALPHA));
+    const ids = { newId: (() => { let n = 0; return () => `id-${++n}`; })() };
+    const created = await createCharacter({ uow, ids, template: MINI_ALPHA.characterTemplate }, { playerId: 'p1', name: 'Andarilho' });
+    if (!created.ok) throw new Error('sem personagem');
+    await uow.run((s) => s.setLoadout(created.characterId, { mount: null, vehicle: null }));
+    await toggleAdminMode({ uow, clock: { now: () => 1_000 }, ids, content: MINI_ALPHA, activeIds: new Set() }, { playerId: 'p1', characterId: created.characterId, enabled: true });
+    const view = await uow.queries().getCharacter(created.characterId);
+    expect(view!.loadout).toEqual({});
+    expect(view!.inventoryWeightCurrent).toBeLessThanOrEqual(withCarryCapacity(view!, transportCatalog(MINI_ALPHA.transports)).inventoryWeightMax);
+  });
+
   it('recusa ativação para personagem de outro jogador', async () => {
     const uow = new MemoryUnitOfWork(memorySeedFromContent(MINI_ALPHA));
     const clock = { now: () => 1_000 };

@@ -6,7 +6,9 @@
 import type { InventoryStack } from '../domain/craft';
 import type { GameContent } from '../domain/game-content';
 import { type CharacterSkill, SKILL_TOTAL_CAP } from '../domain/skills';
-import { effectiveCarryCapacity, effectiveTransport, transportCatalog } from '../domain/transport';
+import { effectiveCarryCapacity, transportCatalog } from '../domain/transport';
+import type { Loadout } from '../domain/equipment';
+import { transportInUse } from './carry';
 import type { Clock, IdGenerator, UnitOfWork } from './ports';
 
 export const ADMIN_TARGET_COINS = 999_999_999;
@@ -42,7 +44,7 @@ const isGear = (type: string) => type === 'TOOL' || type === 'WEAPON' || type ==
  * Equipamento e transportes primeiro (1 de cada, Obra-Prima); depois os recursos, até ADMIN_RESOURCE_STOCK de cada,
  * só enquanto couberem na capacidade com os transportes (spec 055 FR-005). O equipamento entra mesmo acima dela.
  */
-function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[], character: { inventoryWeightCurrent: number; inventoryWeightMax: number }): InventoryStack[] {
+function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[], character: { inventoryWeightCurrent: number; inventoryWeightMax: number; loadout?: Loadout }): InventoryStack[] {
   const owned = new Map<string, number>();
   for (const s of current) owned.set(s.itemId, (owned.get(s.itemId) ?? 0) + s.quantity);
   const add: InventoryStack[] = [];
@@ -54,7 +56,7 @@ function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[
     weight += item.weightGrams;
   }
   const carried = [...owned].map(([itemId, quantity]) => ({ itemId, quantity }));
-  const capacity = effectiveCarryCapacity(character.inventoryWeightMax, effectiveTransport(carried, transportCatalog(content.transports)));
+  const capacity = effectiveCarryCapacity(character.inventoryWeightMax, transportInUse(carried, character.loadout, transportCatalog(content.transports)));
   // a mesma quantidade de cada recurso, a maior que caiba (até ADMIN_RESOURCE_STOCK): encher 50 de cada em ordem deixava
   // os últimos de fora (os fragmentos de grimório ou a madeira, conforme a ordem) e o sandbox não testava tudo
   const resources = content.items.filter((i) => !isGear(i.type));
@@ -68,6 +70,13 @@ function buildAdminTopUp(content: GameContent, current: readonly InventoryStack[
     if (quantity > 0) add.push({ itemId: item.id, quality: 'COMMON', quantity });
   }
   return add;
+}
+
+/** O mesmo equipamento, com montaria e veículo de volta ao automático. */
+function mounted(loadout: Loadout | undefined): Loadout {
+  if (!loadout || (loadout.mount === undefined && loadout.vehicle === undefined)) return loadout ?? {};
+  const { mount: _mount, vehicle: _vehicle, ...rest } = loadout;
+  return rest;
 }
 
 export async function toggleAdminMode(deps: AdminModeDeps, input: ToggleAdminModeInput): Promise<ToggleAdminModeResult> {
@@ -88,7 +97,10 @@ export async function toggleAdminMode(deps: AdminModeDeps, input: ToggleAdminMod
     }
     await store.saveSkills(character.id, buildAdminSkills(deps.content));
     const inventory = await store.inventoryOf(character.id);
-    const toAdd = buildAdminTopUp(deps.content, inventory, character);
+    // a montaria e a carroça que o modo dá entram em uso: a pé, só o equipamento já passa da carga (spec 075)
+    const loadout = mounted(character.loadout);
+    if (loadout !== character.loadout) await store.setLoadout(character.id, loadout);
+    const toAdd = buildAdminTopUp(deps.content, inventory, { ...character, loadout });
     if (toAdd.length > 0) await store.changeInventory(character.id, { remove: [], add: toAdd });
     await store.appendAudit({
       actorPlayerId: input.playerId,

@@ -908,3 +908,11 @@
 - Corrigido no caminho: o baú lia o total por item e misturava as qualidades da mochila.
 - Evidência: servidor 1.539 testes com PostgreSQL real (1 pulado), 98,61% linhas e 91% ramos; cliente 664; `tsc` 0; Gauntlet PASS.
 - Ao vivo, com conta de teste: migração aplicada (19 personagens no automático); lança equipada pelo clique direito e gravada; cursor e rótulo sobre árvore, chão e arbusto; um clique numa árvore a 2 m andou até ao lado e cortou; menu de ícones no clique direito. Telas conferidas por foto; os itens da prova foram retirados e o personagem voltou ao lugar.
+
+## 2026-12-17 — Incoerências depois do equipamento
+
+- Varredura do conteúdo (origem e uso de cada item, ferramentas, estações, habilidades): coerente; as peles que só se vendem são mercadoria.
+- Corrigido: a tela dizia "com montaria não se corre" olhando a mochila, mesmo desmontado, enquanto o servidor já deixava correr; a barra de cima lia nomes e valores fixos de montaria. Agora as duas usam o que está em uso e o catálogo, com a mesma conta do servidor.
+- Corrigido: o modo admin enchia a mochila contando a mula de quem estava a pé; agora montaria e carroça voltam ao automático ao ligá-lo, e o reforço cabe na carga.
+- Itens ainda em texto viraram desenho: receitas do Criar (produto e insumos), ordens e escolha do item no mercado entre jogadores (com a qualidade da pilha), contrapesos da magia e contramedida da caçada. Botão Criar bloqueado fica cinza.
+- Evidência: cliente 665 testes, servidor (admin, equipamento, carga) verdes, `tsc` 0, Gauntlet PASS; aba Criar conferida por foto.

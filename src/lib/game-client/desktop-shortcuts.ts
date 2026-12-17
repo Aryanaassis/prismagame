@@ -72,19 +72,6 @@ export function formatHexDistance(hexes: number): string {
   return `${m} m`;
 }
 
-/** Resumo visual da montaria/veículo no inventário (espelha spec 027 / DEC-90 só para exibição). */
-export function transportSummary(inventory: Readonly<Record<string, number>>): { label: string | null; bonusGrams: number } {
-  const hasCart = (inventory['wooden-cart'] ?? 0) > 0;
-  const hasMule = (inventory['pack-mule'] ?? 0) > 0;
-  const hasHorse = (inventory['riding-horse'] ?? 0) > 0;
-  const mountBonus = hasMule ? 50_000 : hasHorse ? 20_000 : 0;
-  const mountName = hasMule ? 'Mula' : hasHorse ? 'Cavalo' : null;
-  const bonusGrams = mountBonus + (hasCart ? 120_000 : 0);
-  if (hasCart && mountName) return { label: `${mountName} + Carroça`, bonusGrams };
-  if (hasCart) return { label: 'Carroça', bonusGrams };
-  return { label: mountName, bonusGrams };
-}
-
 /** Formata peso em quilos de forma compacta ("2,0 / 30 kg"). */
 export function formatWeightKg(currentGrams: number, maxGrams: number): string {
   const cur = (currentGrams / 1000).toFixed(1).replace('.', ',');

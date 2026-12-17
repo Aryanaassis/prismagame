@@ -52,6 +52,7 @@ describe('tela de criação (spec 005 FR-013)', () => {
     expect(rows[0]).toEqual({
       id: 'stone-hammer',
       name: 'Martelo de Pedra',
+      outputItemId: 'stone-hammer',
       outputName: 'Martelo de Pedra',
       outputQuantity: 1,
       skillId: 'crafting',

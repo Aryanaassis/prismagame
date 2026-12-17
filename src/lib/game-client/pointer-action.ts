@@ -101,7 +101,7 @@ function movePointer({ tile, character, catalog }: PointerScene): PointerAction 
   if (water && VESSEL_OBJECTS.has(tile.object ?? '')) return { ...base, cursor: 'blocked', label: ERROR_MESSAGES.TILE_TAKEN ?? '', intent: null };
   if (water) return { ...base, cursor: 'sail', label: 'Navegar para cá', intent: { kind: 'move' } };
   if (object?.blocks) return { ...base, cursor: 'blocked', label: objectName(object.id), intent: null };
-  const run = wantsRun() && runBlocked(character) === null;
+  const run = wantsRun() && runBlocked(character, catalog) === null;
   return { ...base, cursor: run ? 'run' : 'walk', label: run ? 'Correr para cá' : 'Ir para cá', intent: { kind: 'move' } };
 }
 

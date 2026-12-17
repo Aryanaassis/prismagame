@@ -22,6 +22,7 @@ import { TileMenu } from './SidePanels';
 import { hexDistance } from '@/lib/game-client/hex-layout';
 import { objectsNear } from '@/lib/game-client/craft-view';
 import { InventoryScreen, type InventoryTab } from './InventoryScreen';
+import { stacksOf } from '@/lib/game-client/item-grid';
 import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
 import { useJourney } from '@/hooks/useJourney';
@@ -259,7 +260,7 @@ function worldPanels(session: GameSession, character: CharacterState) {
   const me = character.id;
   return {
     cities: { me, load: session.loadCities, found: session.foundCity, run: session.runForMayor, vote: session.voteMayor, setPolicy: session.setCityPolicy },
-    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory, at: { position: character.position, level: character.level ?? 0 } },
+    market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory, stacks: stacksOf(character), at: { position: character.position, level: character.level ?? 0 } },
     ranking: { loadClans: session.loadClanRankings, loadCharacters: session.loadCharacterRankings, loadClan: session.loadPublicClan },
   };
 }
@@ -316,7 +317,7 @@ function World(props: WorldProps) {
       ) : !surface && overview.scale !== 'local' ? (
         <p className="m-auto text-sm text-muted-foreground">Carregando o mapa…</p>
       ) : (
-        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} actionAt={actions.actionAt} onAct={actions.run} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} runBlocked={runBlocked(character)} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
+        <HexMap tiles={tiles} position={character.position} selected={selected} onSelect={onSelect} actionAt={actions.actionAt} onAct={actions.run} onQuickMove={onQuickMove} onSelectFar={onSelectFar} homeKey={homeKey} journey={intro ? { target: introTarget(tiles, character.position) } : null} destination={destination} walkStep={walkStep} walkPath={walkPath} portals={wisps} merchants={merchants} characters={characters} fauna={fauna} vessel={vessel} runBlocked={runBlocked(character, catalog)} showRaster={surface} lodMap={overview.map} selectedCell={overview.cell} onSelectCell={overview.setCell} catalog={catalog} scale={overview.scale} scaleRequest={scaleReq} onScaleChange={overview.setScale} />
       )}
     </section>
   );
@@ -367,10 +368,11 @@ function CockpitBars(props: {
   onToggle(s: Screen): void;
   onOpenHelp(): void;
   adminMode?: GameSession['adminMode'];
+  catalog: GameSession['catalog'];
 }) {
-  const { desktop, character, location, connected, health, progress, now, screen, onToggle, onOpenHelp, adminMode } = props;
+  const { desktop, character, location, connected, health, progress, now, screen, onToggle, onOpenHelp, adminMode, catalog } = props;
   if (desktop) {
-    return <DesktopTopBar character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} adminMode={adminMode} />;
+    return <DesktopTopBar catalog={catalog} character={character} location={location} connected={connected} health={health} progress={progress} now={now} screen={screen} onToggle={onToggle} onOpenHelp={onOpenHelp} adminMode={adminMode} />;
   }
   return <StatusBar name={character.name} location={location} connected={connected} health={health} vitals={vitalTexts(character, now)} coins={character.coins} progress={progress} screen={screen} onToggle={onToggle} />;
 }
@@ -454,7 +456,7 @@ function GameView({ session }: { session: GameSession }) {
   const css = layoutClasses(desktop);
   return (
     <div className={css.root}>
-      <CockpitBars desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
+      <CockpitBars catalog={catalog} desktop={desktop} character={character} location={location} connected={session.connected} health={health} progress={progress} now={now} screen={screen} onToggle={toggleScreen} onOpenHelp={() => setHelpOpen(true)} adminMode={session.adminMode} />
       <div className={css.body}>
         <World onMap={screen === 'map'} character={character} tiles={viewport.tiles} selected={current?.coord ?? null} onSelect={menu.select} actions={actions} onQuickMove={quickMove} onSelectFar={far.open} intro={journey.intro} overview={overview} catalog={catalog} portals={viewport.portals} characters={viewport.characters} fauna={viewport.fauna} />
         <SidePanes screen={screen} session={session} character={character} current={current} journal={journal} now={now} overview={overview} menuAt={menu.at} onCloseMenu={menu.close} desktop={desktop} onCloseDrawer={() => setScreen('map')} actions={actions} openTab={openTab} />

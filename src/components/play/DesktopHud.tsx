@@ -8,13 +8,13 @@ import { Button } from '@/components/ui/button';
 import { VitalBars, type Screen } from './Cockpit';
 import { type VitalText, vitalTexts } from '@/lib/game-client/vitals-view';
 import { objectName } from '@/lib/game-client/objects';
-import { transportsInUse } from '@/lib/game-client/worn';
+import { rideOf } from '@/lib/game-client/worn';
 import { vesselAboard } from '@/lib/game-client/vessel-view';
-import { formatHexDistance, hexDistance, SHORTCUT_HELP, formatWeightKg, transportSummary } from '@/lib/game-client/desktop-shortcuts';
+import { formatHexDistance, hexDistance, SHORTCUT_HELP, formatWeightKg } from '@/lib/game-client/desktop-shortcuts';
 import type { HealthText } from '@/lib/game-client/hunt-view';
 import type { JournalEntry } from '@/lib/game-client/journal';
 import type { JourneyStep } from '@/lib/game-client/journey';
-import type { CharacterState } from '@/lib/game-client/protocol';
+import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { jobEndsAt } from '@/lib/game-client/view-model';
 import { jobActionLabel } from '@/lib/game-client/vfx';
 
@@ -27,6 +27,8 @@ function formatCountdown(ms: number): string {
 const SURFACE = 'border border-amber-500/35 bg-[#1b1612]/92 shadow-[0_8px_28px_rgba(0,0,0,0.55)] backdrop-blur-sm';
 
 interface DesktopTopBarProps {
+  /** Para o nome do transporte em uso (spec 075). */
+  catalog?: Catalog | null;
   character: CharacterState;
   location: string;
   connected: boolean;
@@ -67,9 +69,9 @@ function moveLabel(character: CharacterState): string | null {
 }
 
 /** Peso e como se viaja: a pé, de montaria, de carroça ou no barco. */
-function Burden({ character }: { character: CharacterState }) {
+function Burden({ character, catalog }: { character: CharacterState; catalog: Catalog | null }) {
   const boat = vesselAboard(character);
-  const ride = boat ? objectName(boat.kind) : transportSummary(transportsInUse(character)).label;
+  const ride = boat ? objectName(boat.kind) : rideOf(character, catalog).label;
   return (
     <div className="flex items-center gap-1.5 text-xs text-amber-100/90" title={boat ? `A bordo: ${ride}` : ride ? `Transporte: ${ride}` : 'A pé'}>
       <Weight className="h-3.5 w-3.5 text-amber-400/80" aria-hidden="true" />
@@ -101,7 +103,7 @@ export function DesktopTopBar(props: DesktopTopBarProps) {
         </div>
         <div className="h-7 w-px bg-amber-500/25" aria-hidden="true" />
         {health ? <DesktopHealth health={health} vitals={vitalTexts(character, now)} /> : null}
-        <Burden character={character} />
+        <Burden character={character} catalog={props.catalog ?? null} />
         {character.coins !== undefined ? (
           <div aria-label={`${character.coins} moedas`} className="text-right" title={`${character.coins} moedas`}>
             <div aria-hidden="true" className="text-[10px] uppercase tracking-wider text-amber-200/60">Moedas</div>

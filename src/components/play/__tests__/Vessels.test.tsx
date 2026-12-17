@@ -39,7 +39,7 @@ describe('embarcações na tela (spec 070 FR-007)', () => {
   });
 
   it('a barra de cima mostra a capacidade do servidor, sem somar a carroça de novo, e o barco em que se está', () => {
-    const bar = (character: CharacterState) => <DesktopTopBar character={character} location="" connected health={null} progress={null} now={0} screen="map" onToggle={jest.fn()} onOpenHelp={jest.fn()} />;
+    const bar = (character: CharacterState) => <DesktopTopBar catalog={catalog} character={character} location="" connected health={null} progress={null} now={0} screen="map" onToggle={jest.fn()} onOpenHelp={jest.fn()} />;
     const { rerender } = render(bar(me({ inventory: { 'wooden-cart': 1 } })));
     expect(screen.getByText('2,0 / 150 kg')).toBeInTheDocument();
     expect(screen.getByText('Carroça')).toBeInTheDocument();

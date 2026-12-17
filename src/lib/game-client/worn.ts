@@ -58,19 +58,19 @@ export function toolsInUse(character: CharacterState, catalog: Catalog): { reado
   return tags.map((tag) => ({ tag, item: stacks.filter((s) => itemOf(catalog, s.itemId)?.toolTag === tag).reduce<GridItem | null>((top, s) => (!top || speed(s) > speed(top) ? s : top), null) }));
 }
 
-const MOUNTS = ['pack-mule', 'riding-horse'];
-const VEHICLES = ['wooden-cart'];
-
-/** O inventário sem os transportes que não estão em uso, para os resumos da barra. */
-export function transportsInUse(character: Pick<CharacterState, 'inventory' | 'loadout'>): Readonly<Record<string, number>> {
-  const drop = new Set<string>();
-  const keep = (choice: { readonly itemId: string } | null | undefined, ids: readonly string[]) => {
-    if (choice === undefined || (choice && !character.inventory[choice.itemId])) return;
-    for (const id of ids) if (id !== choice?.itemId) drop.add(id);
-  };
-  keep(character.loadout?.mount, MOUNTS);
-  keep(character.loadout?.vehicle, VEHICLES);
-  return Object.fromEntries(Object.entries(character.inventory).filter(([id]) => !drop.has(id)));
+/**
+ * Como se viaja com o que está em uso: o nome curto ("Mula + Carroça") e se o passo é o do transporte. A mesma conta do
+ * servidor (`effectiveTransport`): com veículo, o passo é o maior dos dois; sem ele, o da montaria; abaixo de 1, não se corre.
+ */
+export function rideOf(character: CharacterState, catalog: Catalog | null): { readonly label: string | null; readonly paced: boolean } {
+  if (!catalog?.transports) return { label: null, paced: false };
+  const { mount, vehicle } = wornItems(character, catalog);
+  const factor = (w: Worn | null) => (w ? transportOf(catalog, w.itemId)?.speedFactor ?? 1 : null);
+  const [m, v] = [factor(mount), factor(vehicle)];
+  const speed = v !== null ? Math.max(v, m ?? 0) : (m ?? 1);
+  const short = (w: Worn | null) => (w ? (itemOf(catalog, w.itemId)?.name ?? w.itemId).split(' ')[0] : null);
+  const names = [short(mount), short(vehicle)].filter((n): n is string => n !== null);
+  return { label: names.length > 0 ? names.join(' + ') : null, paced: speed < 1 };
 }
 
 export const qualityRank: Readonly<Record<Quality, number>> = { COMMON: 0, EXCELLENT: 1, MASTERWORK: 2 };

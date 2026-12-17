@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { hexDistance } from '@/lib/game-client/hex-layout';
 import type { Axial, Catalog, CityData, MarketOrderData, Quality } from '@/lib/game-client/protocol';
+import { QUALITY_RING } from '@/lib/game-client/item-art';
+import { stackKeyOf, type GridItem } from '@/lib/game-client/item-grid';
+import { ItemButton } from './ItemGrid';
+import { ItemIcon } from './ItemIcon';
 
 export interface SellOrderInput { itemId: string; quality: Quality; quantity: number; unitPrice: number }
 
@@ -17,6 +21,8 @@ export interface P2pMarketPanelProps {
   /** QoL (spec 039 FR-004): nomes amigáveis e itens do inventário para escolher sem digitar ID cru. */
   catalog?: Catalog | null;
   inventory?: Readonly<Record<string, number>>;
+  /** As pilhas com qualidade, para escolher pelo desenho (spec 075). */
+  stacks?: readonly GridItem[];
   /** Onde o personagem está: o mercado é local, só se vê e negocia dentro da cidade (DEC-84). Sem ela, o servidor decide. */
   at?: { readonly position: Axial; readonly level: number };
 }
@@ -33,13 +39,27 @@ const labelOf = (catalog: Catalog | null | undefined, id: string) => catalog?.it
 function OrderRow({ order, label, mine, onBuy, onCancel }: { order: MarketOrderData; label: string; mine: boolean; onBuy(): void; onCancel(): void }) {
   return (
     <li className="flex items-center gap-2 rounded border px-2 py-1 text-sm">
+      <ItemIcon itemId={order.itemId} className={`h-7 w-7 shrink-0 rounded-sm bg-[#17110c] p-0.5 ring-1 ring-inset ${QUALITY_RING[order.quality] ?? ''}`} />
       <span className="flex-1 truncate">{`${label}${QUALITY_SUFFIX[order.quality]} · ${order.remaining} × ${order.unitPrice}`}</span>
       {mine ? <Button size="sm" variant="ghost" onClick={onCancel}>Cancelar</Button> : <Button size="sm" onClick={onBuy}>Comprar</Button>}
     </li>
   );
 }
 
-function SellForm({ onPost, catalog, inventory }: { onPost(order: SellOrderInput): Promise<void>; catalog?: Catalog | null; inventory?: Readonly<Record<string, number>> }) {
+/** O que vender, escolhido pelo desenho (spec 075): cada pilha com a qualidade dela. */
+function ItemPicker({ stacks, catalog, chosen, onChoose }: { stacks: readonly GridItem[]; catalog?: Catalog | null; chosen: string; onChoose(item: GridItem): void }) {
+  return (
+    <ul aria-label="Item" className="flex w-full flex-wrap gap-1">
+      {stacks.map((s) => (
+        <li key={s.key} className="h-10 w-10">
+          <ItemButton item={s} name={labelOf(catalog, s.itemId)} selected={chosen === s.key} className="h-full w-full" onSelect={() => onChoose(s)} onQuick={() => onChoose(s)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SellForm({ onPost, catalog, inventory, stacks = [] }: { onPost(order: SellOrderInput): Promise<void>; catalog?: Catalog | null; inventory?: Readonly<Record<string, number>>; stacks?: readonly GridItem[] }) {
   const owned = Object.entries(inventory ?? {}).filter(([, n]) => n > 0);
   const [itemId, setItemId] = useState('');
   const [quality, setQuality] = useState<Quality>('COMMON');
@@ -51,7 +71,9 @@ function SellForm({ onPost, catalog, inventory }: { onPost(order: SellOrderInput
   };
   return (
     <form aria-label="Nova ordem de venda" onSubmit={submit} className="flex flex-wrap gap-1.5">
-      {owned.length > 0 ? (
+      {stacks.length > 0 ? (
+        <ItemPicker stacks={stacks} catalog={catalog} chosen={stackKeyOf({ itemId, quality })} onChoose={(s) => { setItemId(s.itemId); setQuality(s.quality); setQuantity(s.quantity); }} />
+      ) : owned.length > 0 ? (
         <select aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)} className={`${inputClass} w-28 flex-1`}>
           <option value="">Escolher item…</option>
           {owned.map(([id, n]) => <option key={id} value={id}>{`${labelOf(catalog, id)} (${n})`}</option>)}
@@ -125,7 +147,7 @@ export function P2pMarketPanel(props: P2pMarketPanelProps) {
         <OrderList {...props} cityId={cityId} orders={filterOrders(orders, filter, catalog)} after={(p) => void p.then(reload)} />
       )}
       {city && !away ? <p className="text-xs text-muted-foreground">{`Quem vende paga ${city.marketTaxPct}% à cidade${city.importTaxPct ? ` e mais ${city.importTaxPct}% se a commodity vier de outra região` : ''}.`}</p> : null}
-      {city && !away ? <SellForm onPost={(order) => props.post(cityId, order).then(reload)} catalog={catalog} inventory={props.inventory} /> : null}
+      {city && !away ? <SellForm onPost={(order) => props.post(cityId, order).then(reload)} catalog={catalog} inventory={props.inventory} stacks={props.stacks} /> : null}
     </section>
   );
 }

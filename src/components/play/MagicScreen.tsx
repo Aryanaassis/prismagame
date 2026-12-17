@@ -4,6 +4,7 @@
  * Abas: Conjurar (magias aprendidas, mitigação e drenos ativos), Grimórios (por bioma) e Tomos & Supremo.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { ItemIcon } from './ItemIcon';
 import { BookOpen, Crown, Flame, ShieldAlert, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { STAT_LABEL, castPrice, type SpellRow } from '@/lib/game-client/magic-view';
@@ -71,8 +72,9 @@ function MitigationBar({
             disabled={m.quantity <= 0}
             onClick={() => onSelect(m.itemId)}
             title={`${Math.round(m.healthReduction * 100)}% menos dreno de vida${m.blocksStatDrain ? ' + bloqueia dreno de atributo' : ''}`}
-            className={`rounded border px-2 py-1 text-[11px] transition disabled:opacity-40 ${selected === m.itemId ? 'border-amber-400/60 bg-amber-500/20 text-amber-100' : 'border-border/50 bg-black/25 text-amber-100/80'}`}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition disabled:opacity-40 ${selected === m.itemId ? 'border-amber-400/60 bg-amber-500/20 text-amber-100' : 'border-border/50 bg-black/25 text-amber-100/80'}`}
           >
+            <ItemIcon itemId={m.itemId} className="h-5 w-5" />
             {`${m.name} (${m.quantity})`}
           </button>
         ))}
