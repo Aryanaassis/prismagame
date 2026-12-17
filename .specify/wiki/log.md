@@ -795,3 +795,8 @@
 - Incoerência: reivindicar terra para o clã exigia a permissão de tesouraria, mas cobrava os 200 das moedas do personagem; a torre e o imposto do clã já saem da tesouraria. Agora a terra do clã também sai dela (extrato `LAND_CLAIM`, migração 050).
 - Teste novo: o runtime inteiro em memória, pela HTTP, cobre as rotas que só ele registra (magia, modo admin, mapa rasterizado), que estavam com 8% a 19% de cobertura.
 - Clã desfeito (DEC-135): na memória, a terra ficava no nome de um clã inexistente e as torres e guerras dele continuavam; o PostgreSQL soltava e apagava em cascata. A memória agora faz o mesmo; a sucessão do líder apagado ganhou contrato nos dois adaptadores. Também: testes de recusa da guerra e do cerco.
+
+## 2026-12-16 — Portão de cobertura do servidor
+
+- Testes novos sobre regras sem teste (runtime pela HTTP, rotas de ação, cidade e mercado, guerra, cerco, território, baú, chat, PvP, magia, obra, caminhada com transporte e piso parcial, conteúdo quebrado, fauna, masmorra com nível reaproveitado, contratos de ordem e de chaves do portão). Cobertura subiu de 93,5/84,4 para ~96,8/90 (linhas/ramos).
+- Pendência menor (ferramenta de desenvolvimento): o modo admin enche a carga com recursos pesados antes de chegar aos fragmentos de grimório, então não serve para testar magia.

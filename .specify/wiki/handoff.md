@@ -63,7 +63,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 ## 2. Onde estamos
 
 - **Commits mais recentes:**
-  - o commit deste handoff: clã desfeito igual nos adaptadores (DEC-135);
+  - o commit deste handoff: portão de cobertura do servidor fechado (90,04% de ramos);
+  - `6d7fbbc`: clã desfeito igual nos adaptadores (DEC-135);
   - `7f9a445`: terra do clã pela tesouraria (DEC-134) e teste do runtime;
   - `d35e36b`: pirâmide do mapa sem congelar o servidor (DEC-133);
   - `db23634`: custos e números do servidor no catálogo (DEC-132);
@@ -85,7 +86,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
   - `696f466`: magia na caçada (DEC-115), scripts de carga e medição, auditoria;
   - `b889bd0`: nascimento validado no mundo planetário (DEC-114);
   - `7b2fbdd`/`cf93169`: mundo planetário, 1 m/hex com proporções ×400 (spec 048, DEC-113).
-- **Portões atuais (2026-12-14):**
+- **Portões atuais (2026-12-16):** cobertura do servidor de volta ao portão: linhas 96,8%, ramos 90,04%, funções 96,6% (com o PostgreSQL real; estava 93,5/84,4 e o CI vermelho); servidor 1.306 testes, cliente 606, Gauntlet PASS.
+- **Portões anteriores (2026-12-14):**
   - suíte do servidor (spec 052): 1.242 testes verdes e 1 pulado **com** PostgreSQL real (com o jogo ao vivo no ar, rode `real-postgres.test.ts` à parte: em paralelo ele estoura o tempo e dá impasse); tsc 0 erros. Rode sempre por `npm test` (o `--experimental-vm-modules` é obrigatório para o PGlite; `npx jest` direto derruba as suítes de adaptador);
   - PostgreSQL real (2026-12-14): rodado com `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/prismma_test` e **`--testTimeout=60000`** (sem ele, o preparo de cada teste passa dos 5 s nesta máquina e os impasses viram cascata);
   - suíte do cliente: 575/575 testes verdes, tsc 0 erros (2026-12-16);
@@ -136,7 +138,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [055 Carga coerente](../specs/055-carga-coerente/spec.md) | ✅ concluída (DEC-124: base mais transporte em toda ação) |
 | [056 Mundo planetário no PostgreSQL](../specs/056-mundo-planetario-pg/spec.md) | ✅ concluída (DEC-125: atlas mais delta esparso nos dois adaptadores; `prismma_live` regenerado) |
 | [057 Cerco](../specs/057-cerco/spec.md) | ✅ concluída (DEC-126: paredes e portões com vida, golpe só em guerra ativa, reparo pelo dono; Q1 e Q2 com o PO) |
-| [058 Relógio do mundo](../specs/058-relogio-do-mundo/spec.md) | ✅ concluída (DEC-127: guerras, eleições e imposto da terra rodam sozinhos; próximo: cobertura do servidor de volta a 95/90, auditando as regras sem teste) |
+| [058 Relógio do mundo](../specs/058-relogio-do-mundo/spec.md) | ✅ concluída (DEC-127: guerras, eleições e imposto da terra rodam sozinhos) |
 
 ---
 
