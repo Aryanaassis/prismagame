@@ -126,14 +126,14 @@ function pickSurfaceObject(
   rules: readonly (readonly [string, number])[],
   spawn: Axial,
   seed: number,
-  entranceObj: string,
+  entranceObj: string | null,
 ): string | null {
   if (q === spawn.q && r === spawn.r) return null;
   if (q === spawn.q + 1 && r === spawn.r) return 'TREE';
   if (q === spawn.q && r === spawn.r + 1) return 'BUSH';
   if (q === spawn.q - 1 && r === spawn.r) return 'STONE';
   if (rules.length === 0) return null;
-  if (hashUnit(seed, q, r, 97) < 0.0003) return entranceObj;
+  if (entranceObj !== null && hashUnit(seed, q, r, 97) < 0.0003) return entranceObj;
   let roll = hashUnit(seed, q, r, 41);
   for (const [obj, chance] of rules) {
     if (roll < chance) return obj;
@@ -149,21 +149,21 @@ function pickCaveObject(q: number, r: number, seed: number, content: GameContent
   return hashUnit(seed, q, r, 83) < content.cave.veinFraction ? content.cave.veinObject : content.cave.rockObject;
 }
 
-/** Chance de cada objeto por bioma de terra; bioma de água não está aqui (não tem objeto). */
-type LandRules = ReadonlyMap<string, readonly (readonly [string, number])[]>;
+/** Chance de cada objeto por bioma. `cave`: pode ter entrada de caverna; a água, não (spec 072). */
+type SurfaceRules = ReadonlyMap<string, { readonly cave: boolean; readonly objects: readonly (readonly [string, number])[] }>;
 
 function makeSampledTile(
   coord: Axial,
   level: Level,
   biome: string,
   content: GameContent,
-  landRules: LandRules,
+  surfaceRules: SurfaceRules,
   stock: (obj: string | null) => Record<string, number>,
 ): SampledTile {
   const spawn = content.characterTemplate.spawn;
   const seed = content.world.seed;
-  const rules = landRules.get(biome);
-  const surfObj = rules ? pickSurfaceObject(coord.q, coord.r, rules, spawn, seed, content.cave.entranceObject) : null;
+  const rules = surfaceRules.get(biome);
+  const surfObj = rules ? pickSurfaceObject(coord.q, coord.r, rules.objects, spawn, seed, rules.cave ? content.cave.entranceObject : null) : null;
   if (level === 0) {
     return { coord: { q: coord.q, r: coord.r }, level: 0, terrain: biome, object: surfObj, resources: stock(surfObj) };
   }
@@ -204,13 +204,13 @@ interface DiscSource {
   readonly index: WorldRasterIndex;
   readonly macroScale: number;
   readonly playableRadius: number;
-  readonly landRules: LandRules;
+  readonly surfaceRules: SurfaceRules;
 }
 
 function countDisc(source: DiscSource, center: Axial, radius: number, level: Level): Map<string, number> {
-  const { content, index, macroScale, playableRadius: R, landRules } = source;
+  const { content, index, macroScale, playableRadius: R, surfaceRules } = source;
   const { cave, characterTemplate: { spawn }, world: { seed } } = content;
-  const rulesOf = BIOME_KEYS.map((biome) => landRules.get(biome));
+  const rulesOf = BIOME_KEYS.map((biome) => surfaceRules.get(biome));
   const terrains = new Uint32Array(BIOME_KEYS.length);
   const counts = new Map<string, number>();
   const add = (key: string, n: number) => counts.set(key, (counts.get(key) ?? 0) + n);
@@ -227,7 +227,7 @@ function countDisc(source: DiscSource, center: Axial, radius: number, level: Lev
       const biome = index.biomeIdx[cell]!;
       terrains[biome] = terrains[biome]! + 1;
       const rules = rulesOf[biome];
-      const surface = rules ? pickSurfaceObject(q, r, rules, spawn, seed, cave.entranceObject) : null;
+      const surface = rules ? pickSurfaceObject(q, r, rules.objects, spawn, seed, rules.cave ? cave.entranceObject : null) : null;
       const object = level === 0 ? surface : pickCaveObject(q, r, seed, content, surface === cave.entranceObject, openAt(r * CAVE_OPEN_FREQ));
       if (object) objects.set(object, (objects.get(object) ?? 0) + 1);
     }
@@ -250,7 +250,7 @@ export function buildPlanetaryAtlas(content: GameContent, existingFields?: World
   const spawn = content.characterTemplate.spawn;
   const seed = content.world.seed;
   const stock = objectStocks(content);
-  const landRules: LandRules = new Map(content.biomes.filter((b) => b.traversal === 'LAND').map((b) => [b.id, Object.entries(b.objects ?? {})]));
+  const surfaceRules: SurfaceRules = new Map(content.biomes.map((b) => [b.id, { cave: b.traversal === 'LAND', objects: Object.entries(b.objects ?? {}) }]));
   const toMacroCoord = (q: number, r: number): readonly [number, number] => macroCellOf(q, r, spawn, macroScale, seed);
   const lookupIndex = (q: number, r: number): number => (hexDistance({ q, r }, ORIGIN) > playableRadius ? -1 : index.at(...toMacroCoord(q, r)));
   const sampleBiome = (q: number, r: number): string | null => {
@@ -260,9 +260,9 @@ export function buildPlanetaryAtlas(content: GameContent, existingFields?: World
   const sampleTile = (coord: Axial, level: Level): SampledTile | null => {
     if (level !== 0 && level !== -1) return null;
     const biome = sampleBiome(coord.q, coord.r);
-    return biome ? makeSampledTile(coord, level, biome, content, landRules, stock) : null;
+    return biome ? makeSampledTile(coord, level, biome, content, surfaceRules, stock) : null;
   };
-  const source: DiscSource = { content, index, macroScale, playableRadius, landRules };
+  const source: DiscSource = { content, index, macroScale, playableRadius, surfaceRules };
   return { macroRadius, macroScale, playableRadius, hexMeters, fields, index, toMacroCoord, sampleBiome, sampleTile, countDisc: (center, radius, level) => countDisc(source, center, radius, level) };
 }
 

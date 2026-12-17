@@ -194,6 +194,7 @@ export function validateContent(c: GameContent): string[] {
   const resources = new Set(c.resources.map((r) => r.id));
   const toolTags = new Set(c.items.flatMap((i) => (i.toolTag ? [i.toolTag] : [])));
   const objects = new Set(c.objects.map((o) => o.id));
+  const solid = new Set(c.objects.filter((o) => o.blocks).map((o) => o.id));
 
   const kinds = [['skill', c.skills.map((s) => s.id)], ['item', c.items.map((i) => i.id)], ['resource', c.resources.map((r) => r.id)], ['biome', c.biomes.map((b) => b.id)], ['receita', c.recipes.map((r) => r.id)], ['criatura', c.creatures.map((x) => x.id)], ['objeto', c.objects.map((o) => o.id)]] as const;
   for (const [kind, ids] of kinds) {
@@ -217,7 +218,7 @@ export function validateContent(c: GameContent): string[] {
     if (!(Number.isFinite(b.moveCost) && b.moveCost >= MOVE_COST_MIN && b.moveCost <= MOVE_COST_MAX)) {
       errors.push(`bioma ${b.id}: custo de movimento deve estar em [${MOVE_COST_MIN}, ${MOVE_COST_MAX}]`);
     }
-    errors.push(...biomeObjectErrors(b, objects));
+    errors.push(...biomeObjectErrors(b, objects, solid));
   }
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
   errors.push(...foodErrors(c.items));
@@ -268,15 +269,16 @@ function buildErrors(c: GameContent, refs: { objects: ReadonlySet<string>; items
 const isFraction = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1;
 const surfaceBiomes = (c: GameContent) => c.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE');
 
-/** Densidades de objeto de um bioma (spec 008 FR-004): objetos existentes, frações que somam até 1, nada na água. */
-function biomeObjectErrors(b: BiomeContent, objects: ReadonlySet<string>): string[] {
+/** Densidades de objeto de um bioma (spec 008 FR-004): objetos existentes, frações que somam até 1; na água, nada sólido. */
+function biomeObjectErrors(b: BiomeContent, objects: ReadonlySet<string>, solid: ReadonlySet<string>): string[] {
   const entries = Object.entries(b.objects ?? {});
   const errors = entries.flatMap(([id, density]) => [
     ...(objects.has(id) ? [] : [`bioma ${b.id}: objeto inexistente ${id}`]),
     ...(isFraction(density) ? [] : [`bioma ${b.id}: densidade inválida de ${id}`]),
   ]);
   if (entries.reduce((sum, [, d]) => sum + d, 0) > 1 + 1e-9) errors.push(`bioma ${b.id}: densidades somam mais que 1`);
-  if (b.traversal === 'WATER' && entries.length > 0) errors.push(`bioma ${b.id}: água não tem objeto`);
+  // cardume e recife não fecham o mar (spec 072 FR-001)
+  if (b.traversal === 'WATER') errors.push(...entries.filter(([id]) => solid.has(id)).map(([id]) => `bioma ${b.id}: objeto sólido na água ${id}`));
   if (b.layer !== undefined && !LAYERS.includes(b.layer)) errors.push(`bioma ${b.id}: camada desconhecida ${String(b.layer)}`);
   return errors;
 }

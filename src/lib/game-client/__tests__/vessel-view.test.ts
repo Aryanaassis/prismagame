@@ -21,6 +21,7 @@ describe('embarcações no cliente (spec 070)', () => {
     const aboard = person({ vessels: [boat({ at: null })] });
     expect(move(water(3), aboard)).toMatchObject({ target: 'Navegar para cá', enabled: true });
     expect(move(water(3, 'RAFT'), aboard)).toMatchObject({ enabled: false, hint: 'Já há algo neste hexágono.' });
+    expect(move(water(3, 'FISH_SHOAL'), aboard)).toMatchObject({ target: 'Navegar para cá', enabled: true });
     const busy = { type: 'CRAFT' } as CharacterState['activeJob'];
     expect(move(water(3), { ...aboard, activeJob: busy })).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
   });

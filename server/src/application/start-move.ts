@@ -10,7 +10,7 @@ import { type MoveRejection, type MoverState, arrivalAt, planned, validateWalkSt
 import { type Level, type Place, WALK_RADIUS, type WalkStep } from '../domain/walk';
 import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { moverKeyOf } from './keys';
-import { type WalkRules, type Walker, closedEdgesOfTile, isWater, shortestPath } from './route';
+import { type WalkRules, type Walker, closedEdgesOfTile, isVessel, isWater, shortestPath } from './route';
 import { scheduleSafely } from './scheduling';
 import { nextLeg, pacedRules, walkerOf } from './voyage';
 
@@ -99,7 +99,7 @@ async function nearRoute(store: GameStore, deps: StartMoveDeps, characterId: str
       exists: tile !== null,
       requiresVessel: sea !== null && sea.stepMs === null && !boards,
       // fechado pelas 6 faces: recusa na hora, sem o A* ler a área inteira (spec 050 FR-006; DEC-80)
-      blocked: (tile?.object ? (sea ? !boards : deps.objects.get(tile.object)?.blocks ?? false) : false) || (tile ? (await closedEdgesOfTile(store, tile, who.moverOf)) === FULL_MASK : false),
+      blocked: (tile?.object ? (sea ? !boards && isVessel(deps, tile) : deps.objects.get(tile.object)?.blocks ?? false) : false) || (tile ? (await closedEdgesOfTile(store, tile, who.moverOf)) === FULL_MASK : false),
     },
   });
   if (!validation.ok) return validation;

@@ -9,7 +9,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(31);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
     // 4 coletáveis, os 2 dos baús da masmorra (spec 018) e as 10 commodities de objeto (spec 059)
-    expect(ALPHA.resources).toHaveLength(19); // 16 e as três lavouras (spec 068)
+    expect(ALPHA.resources).toHaveLength(20); // 16, as três lavouras (spec 068) e o peixe (spec 072)
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
 
@@ -26,6 +26,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['iron-pickaxe', 'pickaxe', 1.35],
       // spec 068: a enxada planta; a colheita é à mão
       ['stone-hoe', 'hoe', 1],
+      ['fishing-rod', 'rod', 1],
     ]);
     // as três da Forja; a spec 006 acrescenta Lança e Gibão (teste da Lei da Espada)
     const summary = ALPHA.recipes.slice(0, 3).map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
@@ -35,9 +36,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-pickaxe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
     ]);
     expect(ALPHA.recipes.every((r) => r.skillId === 'crafting')).toBe(true);
-    // só as segundas receitas das contramedidas (spec 059) têm id diferente do item, e só a Carne Temperada e o Ensopado (spec 069) rendem 2
+    // só as segundas receitas das contramedidas (spec 059) têm id diferente do item, e só a Carne Temperada, o Ensopado (spec 069) e o Peixe ao Sal (spec 072) rendem 2
     expect(ALPHA.recipes.filter((r) => r.outputItemId !== r.id || r.outputQuantity !== 1).map((r) => [r.id, r.outputItemId, r.outputQuantity])).toEqual([
-      ['spiced-meat', 'spiced-meat', 2], ['siphon-elixir-frost', 'siphon-elixir', 1], ['amber-chalice-swamp', 'amber-chalice', 1], ['preservation-seal-resin', 'preservation-seal', 1], ['hearty-stew', 'hearty-stew', 2],
+      ['spiced-meat', 'spiced-meat', 2], ['siphon-elixir-frost', 'siphon-elixir', 1], ['amber-chalice-swamp', 'amber-chalice', 1], ['preservation-seal-resin', 'preservation-seal', 1], ['hearty-stew', 'hearty-stew', 2], ['salted-fish', 'salted-fish', 2],
     ]);
     // Q10: a pedra segue sem exigir ferramenta; a picareta só acelera (FR-008)
     expect(ALPHA.resources.find((r) => r.id === 'stone')).toMatchObject({ requiredToolTag: null, speedToolTag: 'pickaxe' });
@@ -158,8 +159,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       { TREE: 0.35, BUSH: 0.1, HARDWOOD_TREE: 0.012, SILK_COCOON: 0.006 },
       { TREE: 0.5, BUSH: 0.15, HARDWOOD_TREE: 0.02, SPICE_BUSH: 0.01 },
       { STONE: 0.3, TREE: 0.03, IRON_OUTCROP: 0.015 },
-      undefined,
-      { SALT_CRUST: 0.006 },
+      { FISH_SHOAL: 0.008 },
+      { SALT_CRUST: 0.006, FISH_SHOAL: 0.01 },
     ]);
     expect(Object.keys(density.FOREST!)).toEqual(['TREE', 'BUSH', 'HARDWOOD_TREE', 'SILK_COCOON']);
   });
@@ -196,9 +197,11 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(around.filter((h) => h.object === 'STONE').length).toBeGreaterThanOrEqual(3);
   }, 120_000);
 
-  it('nenhum objeto na água; o estoque inicial vem do objeto', () => {
+  it('na água, só cardume e recife de sal (spec 072); o estoque inicial vem do objeto', () => {
     const water = new Set(ALPHA.biomes.filter((b) => b.traversal === 'WATER').map((b) => b.id));
-    expect(WORLD.filter((h) => water.has(h.biome)).every((h) => h.object === null)).toBe(true);
+    const found = new Set(WORLD.filter((h) => water.has(h.biome)).map((h) => h.object));
+    expect([...found].every((o) => o === null || o === 'FISH_SHOAL' || o === 'SALT_CRUST')).toBe(true);
+    expect(found.has('FISH_SHOAL')).toBe(true);
     const stock = objectStocks(ALPHA);
     expect(stock('TREE')).toEqual({ wood: 5 });
     expect(stock(null)).toEqual({});
@@ -237,7 +240,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(renewing.slice(0, 2)).toEqual([['TREE', 24 * 3_600_000], ['BUSH', 8 * 3_600_000]]);
     // spec 059: fibras, resina, sal, especiarias e madeira de lei em 72 h; âmbar e erva rara em 7 dias (DEC-35)
     const DAY = 24 * 3_600_000;
-    expect(renewing.slice(2)).toEqual([['HARDWOOD_TREE', 3 * DAY], ['SILK_COCOON', 3 * DAY], ['AMBER_DEPOSIT', 7 * DAY], ['FROST_HERB', 7 * DAY], ['RESIN_SHRUB', 3 * DAY], ['SALT_CRUST', 3 * DAY], ['SPICE_BUSH', 3 * DAY]]);
+    expect(renewing.slice(2)).toEqual([['HARDWOOD_TREE', 3 * DAY], ['SILK_COCOON', 3 * DAY], ['AMBER_DEPOSIT', 7 * DAY], ['FROST_HERB', 7 * DAY], ['RESIN_SHRUB', 3 * DAY], ['SALT_CRUST', 3 * DAY], ['SPICE_BUSH', 3 * DAY], ['FISH_SHOAL', DAY / 3]]);
     const broken = ALPHA.objects.map((o) => (o.id === 'TREE' ? { ...o, renewal: { t90Ms: -1 } } : o));
     expect(validateContent({ ...ALPHA, objects: broken })).toEqual(['objeto TREE: renewal.t90Ms deve ser inteiro > 0']);
   });
@@ -286,6 +289,19 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
 });
 
 describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
+  it('nada prometido e vazio (spec 072): toda origem de commodity tem a fonte dela e toda terra tem caça', () => {
+    const stockOf = new Map(ALPHA.objects.map((o) => [o.id, Object.keys(o.stock)]));
+    const itemOf = new Map(ALPHA.resources.map((r) => [r.id, r.itemId]));
+    const yields = (biome: string) => new Set([
+      ...Object.keys(ALPHA.biomes.find((b) => b.id === biome)?.objects ?? {}).flatMap((o) => (stockOf.get(o) ?? []).map((r) => itemOf.get(r))),
+      ...ALPHA.creatures.filter((x) => x.biomes.includes(biome)).flatMap((x) => x.loot.map((l) => l.itemId)),
+    ]);
+    const empty = ALPHA.economy!.commodities!.flatMap((c) => c.originBiomes.filter((b) => !yields(b).has(c.id)).map((b) => `${c.id}@${b}`));
+    expect(empty).toEqual([]);
+    const land = ALPHA.biomes.filter((b) => b.traversal === 'LAND' && (b.layer ?? 'SURFACE') === 'SURFACE').map((b) => b.id);
+    expect(land.filter((b) => !ALPHA.creatures.some((x) => x.biomes.includes(b)))).toEqual(['RIVER']);
+  });
+
   it('parede, bancada, piso e passagem com o custo da DEC-70 Q1', () => {
     expect(ALPHA.structures.map((x) => [x.id, x.places, x.inputs, x.requiredToolTag, x.skillId, x.baseTimeMs])).toEqual([
       ['wooden-wall', { object: 'WALL_WOOD' }, { wood: 3 }, 'hammer', 'crafting', 6000],
@@ -350,7 +366,7 @@ describe('validateContent detecta violações', () => {
     ['bioma com objeto inexistente', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { NADA: 0.1 } } : b)) }, /bioma FOREST: objeto inexistente NADA/],
     ['densidade fora de [0, 1]', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { TREE: 1.5 } } : b)) }, /bioma FOREST: densidade inválida de TREE/],
     ['densidades somando mais que 1', { biomes: ALPHA.biomes.map((b) => (b.id === 'FOREST' ? { ...b, objects: { TREE: 0.7, BUSH: 0.4 } } : b)) }, /bioma FOREST: densidades somam mais que 1/],
-    ['objeto na água', { biomes: firstBiome({ objects: { BUSH: 0.1 } }) }, /bioma WATER: água não tem objeto/],
+    ['objeto sólido na água', { biomes: firstBiome({ objects: { STONE: 0.1 } }) }, /bioma WATER: objeto sólido na água STONE/],
     ['camada desconhecida', { biomes: firstBiome({ layer: 'SKY' }) }, /camada desconhecida SKY/],
     ['objeto duplicado', { objects: [...ALPHA.objects, ALPHA.objects[0]!] }, /objeto duplicado: TREE/],
     ['objeto com recurso inexistente', { objects: [{ ...ALPHA.objects[0]!, stock: { nada: 1 } }] }, /objeto TREE: recurso inexistente nada/],
@@ -570,11 +586,10 @@ describe('commodities com fonte e uso (spec 059; DEC-89, DEC-140)', () => {
   const huntBiomes = (itemId: string) => ALPHA.creatures.filter((c) => c.loot.some((l) => l.itemId === itemId)).flatMap((c) => c.biomes);
 
   it('todo bioma de origem em terra dá a commodity, e ela não nasce fora deles', () => {
-    const land = new Set(ALPHA.biomes.filter((b) => b.traversal === 'LAND').map((b) => b.id));
     expect(commodities).toHaveLength(12);
     for (const c of commodities) {
       const found = [...new Set([...nodeBiomes(c.id), ...huntBiomes(c.id)])].sort();
-      expect([c.id, found]).toEqual([c.id, c.originBiomes.filter((b) => land.has(b)).sort()]);
+      expect([c.id, found]).toEqual([c.id, [...c.originBiomes].sort()]);
     }
   });
 

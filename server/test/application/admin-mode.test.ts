@@ -28,7 +28,8 @@ describe('admin-mode (DEC-109)', () => {
 
     const view = await uow.queries().getCharacter(created.characterId);
     expect(view?.coins).toBe(ADMIN_TARGET_COINS);
-    expect(view?.skills.every((s) => s.value === 1000)).toBe(true);
+    // oito habilidades e teto de 7000 (IMM-003): o modo reparte por igual
+    expect(view?.skills.every((s) => s.value === 875)).toBe(true);
     expect(view?.inventory['stone-hammer']).toBe(1);
     expect(view?.inventory['wood']).toBeGreaterThan(0);
     // os leves entram primeiro: os fragmentos de grimório cabem, e a magia se testa no sandbox

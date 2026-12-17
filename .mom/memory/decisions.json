@@ -1100,6 +1100,13 @@
       "title": "Viagem longa (spec 071)",
       "choice": "Na superficie, o destino pode ficar a qualquer distancia: o servidor traca a rota no mapa natural, anda em trechos com o tempo inteiro de cada passo e para onde nada mais aproxima. O barco nao desembarca sozinho no caminho. O jogador tem 20 s para reconectar antes de ser dado por ausente. Provisoria: revisavel pelo PO.",
       "rationale": "A travessia mais curta tem 4 km e um clique levava 40 m. Mantem a DEC-84: nada e instantaneo. Estudo 30."
+    },
+    {
+      "id": "DEC-157",
+      "date": "2026-12-17",
+      "title": "Pesca, sal e caca nos biomas vazios (spec 072)",
+      "choice": "Cardume na agua e no rio (4 peixes, volta em 8 h), pescado com vara do barco, da margem ou a pe no rio; habilidade Pesca; Peixe Assado e Peixe ao Sal; sal no Arquipelago e no Salar; animais existentes nos 7 biomas de terra que nao tinham caca. No mundo planetario, objeto novo e nao solido, depois dos que ja existiam, entra sem regenerar; qualquer outra mudanca segue exigindo a regeneracao explicita. Provisoria: revisavel pelo PO.",
+      "rationale": "Meta do PO: eliminar incoerencias. O conteudo prometia sal onde nao havia e o mar nao dava nada. Estudo 31."
     }
   ]
 }

@@ -15,7 +15,7 @@ export function formatSkill(value: number): string {
   return (value / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', farming: 'Agricultura', crafting: 'Artesania', combat: 'Combate', defense: 'Defesa' };
+const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', farming: 'Agricultura', fishing: 'Pesca', crafting: 'Artesania', combat: 'Combate', defense: 'Defesa' };
 
 /** Nome da skill para o jogador; id desconhecido aparece cru (nunca some). */
 export function skillLabel(skillId: string): string {
@@ -266,7 +266,7 @@ function sailAction(tile: Tile, ctx: MoveContext, base: { readonly kind: 'move';
   const boards = ctx.mine && !ctx.afloat;
   const action = boards ? { ...base, label: `Embarcar · ${base.time}`, target: 'Embarcar' } : { ...base, label: `Navegar para cá · ${base.time}`, target: 'Navegar para cá' };
   if (!boards && !ctx.afloat) return { ...base, enabled: false, hint: ERROR_MESSAGES.REQUIRES_VESSEL };
-  if (!boards && tile.object) return { ...action, enabled: false, hint: ERROR_MESSAGES.TILE_TAKEN };
+  if (!boards && VESSEL_OBJECTS.has(tile.object ?? '')) return { ...action, enabled: false, hint: ERROR_MESSAGES.TILE_TAKEN };
   return ctx.busy ? { ...action, enabled: false, hint: ERROR_MESSAGES.BUSY } : { ...action, enabled: true };
 }
 

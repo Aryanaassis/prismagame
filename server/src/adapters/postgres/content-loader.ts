@@ -220,6 +220,24 @@ function generateLevels(content: GameContent): Levels {
   return levels;
 }
 
+/**
+ * O conteúdo só acrescenta ao mundo planetário (spec 072 FR-002)? O atlas é amostrado na hora e a tabela guarda cada
+ * hexágono mudado por inteiro: um objeto novo, com a densidade depois das que já existiam, só aparece onde não havia
+ * nada. Nenhum hexágono conhecido muda, então não há o que regenerar. Objeto sólido não entra: prenderia alguém.
+ */
+function enriches(content: GameContent, stored: object, next: ReturnType<typeof worldParams>): boolean {
+  if (!isPlanetary(content)) return false;
+  const before = (stored as { objects?: Record<string, Record<string, number>> }).objects ?? {};
+  if (worldIdentity({ ...stored, objects: null }) !== worldIdentity({ ...next, objects: null }) || worldIdentity(before) === worldIdentity(next.objects)) return false;
+  const solid = new Set(content.objects.filter((o) => o.blocks).map((o) => o.id));
+  if (Object.keys(before).some((biome) => !next.objects[biome])) return false;
+  return Object.entries(next.objects).every(([biome, now]) => {
+    const old = before[biome] ?? {};
+    const kept = Object.keys(old).length;
+    return Object.keys(now).length >= kept && Object.entries(now).every(([id, share], i) => (i < kept ? old[id] === share : !(id in old) && !solid.has(id)));
+  });
+}
+
 async function ensureWorld(tx: SqlTx, content: GameContent): Promise<number> {
   const params = worldParams(content);
   const { rows } = await tx.query<{ generator_version: string; params: object; tile_count: number }>('SELECT generator_version, params, tile_count FROM world_meta');
@@ -228,6 +246,9 @@ async function ensureWorld(tx: SqlTx, content: GameContent): Promise<number> {
   const present = existing[0]?.n ?? 0;
   if (!stored) {
     if (present > 0) throw new WorldMismatchError('há hexes sem metadados (mundo anterior ao gerador procedural)');
+  } else if (stored.generator_version === GENERATOR_VERSION && enriches(content, stored.params, params)) {
+    await tx.query('UPDATE world_meta SET params = $1', [JSON.stringify(params)]);
+    return 0;
   } else if (stored.generator_version !== GENERATOR_VERSION || worldIdentity(stored.params) !== worldIdentity(params)) {
     throw new WorldMismatchError(`gerador ${stored.generator_version} com outros parâmetros`);
   } else if (present >= stored.tile_count || isPlanetary(content)) {

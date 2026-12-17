@@ -1,6 +1,7 @@
 import { attackCharacter } from '../../src/application/pvp';
 import { regrowDue } from '../../src/application/regrow-objects';
 import { resolveJob } from '../../src/application/resolve-job';
+import { startGather } from '../../src/application/start-gather';
 import { startBuild } from '../../src/application/start-build';
 import { startMove } from '../../src/application/start-move';
 import { depositToHold, openHold, withdrawFromHold } from '../../src/application/vessel-hold';
@@ -16,10 +17,11 @@ const DAY = 86_400_000;
 const vessels = vesselBook(ALPHA);
 const objects = objectBook(ALPHA.objects);
 const items = Object.fromEntries(ALPHA.items.map((i) => [i.id, { weightGrams: i.weightGrams, ...(i.toolTag ? { toolTag: i.toolTag } : {}) }]));
+const resources = ALPHA.resources.map((r) => ({ ...r, itemWeightGrams: items[r.itemId]!.weightGrams }));
 const rules = { biomes: movementRules(ALPHA.biomes), objects: objectRules(ALPHA.objects) };
 const STEP = 1000;
 /** Fora da proteção de novato (spec 029). */
-const VETERAN = [{ skillId: 'combat', value: 1000, isLocked: false }];
+const VETERAN = [{ skillId: 'combat', value: 1000, isLocked: false }, { skillId: 'fishing', value: 0, isLocked: false }];
 const at = (q: number, r = 0): Axial => ({ q, r });
 
 /** Terra a oeste de q = 1, mar de 1 a 9, e terra de novo; com `isle`, só mar além dela. */
@@ -28,6 +30,7 @@ function world(options: { radius?: number; terrain?: (c: Axial) => string; inven
   const inventory = options.inventory ?? { 'stone-hammer': 1, wood: 24, 'fine-silk': 3, hardwood: 1 };
   const w = buildWorld({
     items,
+    resources,
     characters: [characterSeed('c1', { skills: VETERAN, inventory, inventoryWeightMax: 200_000 }), characterSeed('c2', { skills: VETERAN, position: at(0, 1), inventory, inventoryWeightMax: 200_000 })],
     tiles: hexesInRadius(at(0), options.radius ?? 14).filter((c) => Math.abs(c.r) <= 14).map((coord) => ({ coord, terrain: terrain(coord), resources: {} })),
   });
@@ -152,6 +155,25 @@ describe('embarcações (spec 070)', () => {
     noBook.clock.advance(60_000);
     const { vessels: _out, ...without } = noBook.resolveDeps;
     expect(await resolveJob(without, 'job-1')).toBe('CANCELLED');
+  });
+
+  it('cardume não fecha o mar, mas ali não se atraca; pesca-se da margem e do barco (spec 072)', async () => {
+    const w = world({ inventory: { 'stone-hammer': 1, wood: 24, 'fishing-rod': 1 } });
+    const shoal = (c: Axial) => w.uow.run((s) => s.writeTileObject(c, 0, { object: 'FISH_SHOAL', resources: { fish: 4 }, regrowsAt: null }));
+    await shoal(at(1));
+    expect(await w.go(at(1))).toEqual({ ok: false, reason: 'REQUIRES_VESSEL' });
+    const fish = async () => { const r = await startGather(w.deps, { ...w.as('c1'), resourceId: 'fish', target: at(1) }); await w.finish(); return r; };
+    expect(await fish()).toMatchObject({ ok: true });
+    expect(w.state().inventories.c1?.fish).toBeGreaterThan(0);
+    await w.launch(at(1, -1));
+    await w.go(at(1, -1));
+    for (let r = -14; r <= 9; r++) await shoal(at(5, r));
+    expect(await w.go(at(8))).toMatchObject({ ok: true });
+    expect(w.me().position).toEqual(at(8));
+    expect(w.tile(at(5))).toBe('FISH_SHOAL');
+    // toda a beira leste tomada por cardume: sem lugar para o barco, não se desembarca
+    for (let r = -14; r <= 5; r++) await shoal(at(9, r));
+    expect(await w.go(at(10))).toEqual({ ok: false, reason: 'NO_PATH' });
   });
 
   it('o porão viaja com o barco; só o dono abre, a bordo ou ao lado', async () => {

@@ -1,5 +1,5 @@
 {
-  "version": "alpha-22",
+  "version": "alpha-23",
   "skills": [
     {
       "id": "woodcutting",
@@ -35,6 +35,11 @@
       "id": "farming",
       "description": "Plantar e colher lavouras.",
       "primaryAttribute": "constitution"
+    },
+    {
+      "id": "fishing",
+      "description": "Pescar em rios, lagos e no mar.",
+      "primaryAttribute": "dexterity"
     }
   ],
   "items": [
@@ -521,6 +526,39 @@
         "heals": 25,
         "fedMs": 21600000
       }
+    },
+    {
+      "id": "fishing-rod",
+      "name": "Vara de Pesca",
+      "type": "TOOL",
+      "weightGrams": 900,
+      "toolTag": "rod"
+    },
+    {
+      "id": "fish",
+      "name": "Peixe",
+      "type": "RESOURCE",
+      "weightGrams": 500
+    },
+    {
+      "id": "grilled-fish",
+      "name": "Peixe Assado",
+      "type": "RESOURCE",
+      "weightGrams": 400,
+      "food": {
+        "heals": 10,
+        "fedMs": 9000000
+      }
+    },
+    {
+      "id": "salted-fish",
+      "name": "Peixe ao Sal",
+      "type": "RESOURCE",
+      "weightGrams": 400,
+      "food": {
+        "heals": 18,
+        "fedMs": 16200000
+      }
     }
   ],
   "resources": [
@@ -733,6 +771,17 @@
       "yieldBase": 3,
       "yieldPerSkillPoint": 0.03,
       "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "fish",
+      "itemId": "fish",
+      "requiredSkillId": "fishing",
+      "requiredToolTag": "rod",
+      "baseTimeMs": 8000,
+      "yieldBase": 1,
+      "yieldPerSkillPoint": 0.02,
+      "gainChance": 0.35,
       "gainAmount": 1
     }
   ],
@@ -1260,6 +1309,59 @@
       "gainChance": 0.3,
       "gainAmount": 1,
       "station": "FIREPIT"
+    },
+    {
+      "id": "fishing-rod",
+      "name": "Vara de Pesca",
+      "skillId": "crafting",
+      "difficulty": 30,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 2,
+        "fine-silk": 1
+      },
+      "outputItemId": "fishing-rod",
+      "outputQuantity": 1,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "grilled-fish",
+      "name": "Peixe Assado",
+      "skillId": "crafting",
+      "difficulty": 20,
+      "minSkill": 0,
+      "inputs": {
+        "fish": 1,
+        "wood": 1
+      },
+      "outputItemId": "grilled-fish",
+      "outputQuantity": 1,
+      "baseTimeMs": 6000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
+    },
+    {
+      "id": "salted-fish",
+      "name": "Peixe ao Sal",
+      "skillId": "crafting",
+      "difficulty": 80,
+      "minSkill": 0,
+      "inputs": {
+        "fish": 2,
+        "sea-salt": 1
+      },
+      "outputItemId": "salted-fish",
+      "outputQuantity": 2,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
     }
   ],
   "creatures": [
@@ -1269,7 +1371,9 @@
       "biomes": [
         "FOREST",
         "PLAINS",
-        "STEPPE"
+        "STEPPE",
+        "MOORLAND",
+        "CHAPARRAL"
       ],
       "tier": 1,
       "behavior": "NEUTRAL",
@@ -1314,7 +1418,8 @@
       "biomes": [
         "PLAINS",
         "HILLS",
-        "STEPPE"
+        "STEPPE",
+        "CHAPARRAL"
       ],
       "tier": 1,
       "behavior": "AGGRESSIVE",
@@ -1613,7 +1718,10 @@
         "MOUNTAIN",
         "CANYON",
         "BADLANDS",
-        "HILLS"
+        "HILLS",
+        "VOLCANIC",
+        "BASALT_PLAINS",
+        "KARST"
       ],
       "tier": 4,
       "behavior": "TERRITORIAL",
@@ -1653,7 +1761,9 @@
       "biomes": [
         "MOUNTAIN",
         "HILLS",
-        "BADLANDS"
+        "BADLANDS",
+        "KARST",
+        "ALPINE_MEADOW"
       ],
       "tier": 4,
       "behavior": "AGGRESSIVE",
@@ -1722,7 +1832,9 @@
       "biomes": [
         "DESERT",
         "MESA",
-        "SHRUBLAND"
+        "SHRUBLAND",
+        "VOLCANIC",
+        "SALT_FLATS"
       ],
       "tier": 5,
       "behavior": "AGGRESSIVE",
@@ -1830,7 +1942,9 @@
       "name": "Carneiro das Colinas",
       "biomes": [
         "HILLS",
-        "SAVANNA"
+        "SAVANNA",
+        "ALPINE_MEADOW",
+        "MOORLAND"
       ],
       "tier": 1,
       "behavior": "NEUTRAL",
@@ -1869,13 +1983,20 @@
       "id": "WATER",
       "name": "Mar",
       "traversal": "WATER",
-      "moveCost": 1
+      "moveCost": 1,
+      "objects": {
+        "FISH_SHOAL": 0.008
+      }
     },
     {
       "id": "ARCHIPELAGO",
       "name": "Arquipélago",
       "traversal": "WATER",
-      "moveCost": 1
+      "moveCost": 1,
+      "objects": {
+        "FISH_SHOAL": 0.02,
+        "SALT_CRUST": 0.006
+      }
     },
     {
       "id": "SWAMP",
@@ -1908,14 +2029,18 @@
       "traversal": "LAND",
       "moveCost": 2,
       "objects": {
-        "SALT_CRUST": 0.006
+        "SALT_CRUST": 0.006,
+        "FISH_SHOAL": 0.01
       }
     },
     {
       "id": "LAKE",
       "name": "Lago",
       "traversal": "WATER",
-      "moveCost": 1.2
+      "moveCost": 1.2,
+      "objects": {
+        "FISH_SHOAL": 0.02
+      }
     },
     {
       "id": "GLACIER",
@@ -1991,7 +2116,10 @@
       "id": "SALT_FLATS",
       "name": "Salar",
       "traversal": "LAND",
-      "moveCost": 1.1
+      "moveCost": 1.1,
+      "objects": {
+        "SALT_CRUST": 0.03
+      }
     },
     {
       "id": "REDWOOD_FOREST",
@@ -2746,6 +2874,29 @@
       "stock": {},
       "regrowth": {
         "afterMs": 2592000000
+      }
+    },
+    {
+      "id": "FISH_SHOAL",
+      "name": "Cardume",
+      "blocks": false,
+      "stock": {
+        "fish": 4
+      },
+      "verb": "Pescar",
+      "depletedInto": "FISH_SPENT",
+      "renewal": {
+        "t90Ms": 28800000
+      }
+    },
+    {
+      "id": "FISH_SPENT",
+      "name": "Cardume disperso",
+      "blocks": false,
+      "stock": {},
+      "regrowth": {
+        "into": "FISH_SHOAL",
+        "afterMs": 28800000
       }
     }
   ],
@@ -3650,6 +3801,11 @@
         "skillId": "farming",
         "value": 0,
         "isLocked": false
+      },
+      {
+        "skillId": "fishing",
+        "value": 0,
+        "isLocked": false
       }
     ],
     "startingItems": {
@@ -3666,7 +3822,8 @@
       "copper-ore": 12,
       "wheat": 3,
       "potato": 3,
-      "rice": 3
+      "rice": 3,
+      "fish": 2
     },
     "feeRate": 0.05,
     "tradeMs": 2000,
@@ -4016,7 +4173,9 @@
         "category": "ARMOR",
         "originBiomes": [
           "HILLS",
-          "SAVANNA"
+          "SAVANNA",
+          "ALPINE_MEADOW",
+          "MOORLAND"
         ],
         "basePrice": 15,
         "rarity": 0.6
@@ -4063,7 +4222,8 @@
         "originBiomes": [
           "ARCHIPELAGO",
           "RIVER",
-          "MANGROVE"
+          "MANGROVE",
+          "SALT_FLATS"
         ],
         "basePrice": 10,
         "rarity": 0.7

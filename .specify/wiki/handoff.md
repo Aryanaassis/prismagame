@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois das specs 070 (embarcações) e 071 (viagem longa), DEC-155 e DEC-156. Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 072 (pesca, sal e biomas vazios), DEC-157. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -153,6 +153,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [069 Comer](../specs/069-comer/spec.md) | ✅ concluída (DEC-154: comida cura e acelera o trabalho) |
 | [070 Embarcações](../specs/070-embarcacoes/spec.md) | ✅ concluída (DEC-155: barco com dono, porão e melhorias; migração 055) |
 | [071 Viagem longa](../specs/071-viagem-longa/spec.md) | ✅ concluída (DEC-156: destino a qualquer distância, em trechos; 20 s para reconectar) |
+| [072 Pesca e biomas vazios](../specs/072-pesca-e-biomas-vazios/spec.md) | ✅ concluída (DEC-157: cardumes, sal, caça em toda terra; conteúdo que só acrescenta entra sem regenerar o mundo) |
 
 ---
 

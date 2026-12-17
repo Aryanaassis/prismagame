@@ -8,6 +8,7 @@ import { PgUnitOfWork } from '../../src/adapters/postgres/pg-unit-of-work';
 import type { SqlDatabase } from '../../src/adapters/postgres/sql';
 import { createCharacter } from '../../src/application/characters';
 import { buildPlanetaryAtlas } from '../../src/domain/planetary-world';
+import type { GameContent } from '../../src/domain/game-content';
 import { hexesInRadius } from '../../src/domain/hex';
 import { freshDatabase } from '../support/pg-world';
 import { CLASSIC_ALPHA, MINI_ALPHA } from '../support/alpha';
@@ -51,6 +52,38 @@ describe('mundo planetário no PostgreSQL (spec 056 FR-005)', () => {
       await expect(loadContent(old.db, MINI_ALPHA)).rejects.toBeInstanceOf(WorldMismatchError);
     } finally {
       await old.close();
+    }
+  });
+
+  it('acréscimo ao mundo (spec 072 FR-002): objeto novo depois dos antigos entra sem regenerar; mudar o que havia, não', async () => {
+    // o mundo de antes da pesca: cada bioma até onde o cardume entrou
+    const upTo = (objects: Readonly<Record<string, number>>) => { const list = Object.entries(objects); const cut = list.findIndex(([o]) => o === 'FISH_SHOAL'); return Object.fromEntries(cut < 0 ? list : list.slice(0, cut)); };
+    const old: GameContent = { ...MINI_ALPHA, biomes: MINI_ALPHA.biomes.map((b) => (b.objects ? { ...b, objects: upTo(b.objects) } : b)) };
+    const { db, close } = await freshDatabase();
+    try {
+      await loadContent(db, old);
+      await loadContent(db, MINI_ALPHA);
+      await loadContent(db, MINI_ALPHA);
+      // tirar, mudar a densidade ou acrescentar algo sólido muda hexágonos conhecidos
+      await expect(loadContent(db, old)).rejects.toBeInstanceOf(WorldMismatchError);
+      const tweak = (objects: Record<string, number>): GameContent => ({ ...MINI_ALPHA, biomes: MINI_ALPHA.biomes.map((b) => (b.id === 'PLAINS' ? { ...b, objects } : b)) });
+      const plains = MINI_ALPHA.biomes.find((b) => b.id === 'PLAINS')!.objects!;
+      await expect(loadContent(db, tweak({ ...plains, BUSH: 0.2 }))).rejects.toBeInstanceOf(WorldMismatchError);
+      await expect(loadContent(db, tweak({ ...plains, TREE: 0.01 }))).rejects.toBeInstanceOf(WorldMismatchError);
+      await expect(loadContent(db, tweak({ SALT_CRUST: 0.01, ...plains }))).rejects.toBeInstanceOf(WorldMismatchError);
+      // e o que já existia segue igual, hexágono a hexágono
+      const before = buildPlanetaryAtlas(old);
+      for (const c of [...hexesInRadius(spawn, 25), ...hexesInRadius(wet, 25)]) {
+        const was = before.sampleTile(c, 0)!;
+        const now = atlas.sampleTile(c, 0)!;
+        expect(now.terrain).toBe(was.terrain);
+        if (was.object) expect(now.object).toBe(was.object);
+        else expect([null, 'FISH_SHOAL', 'SALT_CRUST']).toContain(now.object);
+      }
+      expect(hexesInRadius(wet, 25).some((c) => atlas.sampleTile(c, 0)?.object === 'FISH_SHOAL')).toBe(true);
+      expect(hexesInRadius(wet, 60).some((c) => atlas.sampleTile(c, 0)?.object === 'ENTRANCE' && water.has(atlas.sampleBiome(c.q, c.r)!))).toBe(false);
+    } finally {
+      await close();
     }
   });
 

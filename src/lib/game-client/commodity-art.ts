@@ -3,7 +3,7 @@
  * reconhecer a fonte no mapa; o que sobra depois da coleta é a mesma forma, menor e apagada. A mesma tabela serve ao
  * mapa (Canvas) e ao mapa agregado (SVG).
  */
-export type CommodityShape = 'ore' | 'tree' | 'plant' | 'deposit' | 'crop';
+export type CommodityShape = 'ore' | 'tree' | 'plant' | 'deposit' | 'crop' | 'fish';
 
 export interface CommodityArt {
   readonly shape: CommodityShape;
@@ -22,6 +22,7 @@ const SOURCES: readonly (readonly [source: string, spent: string, shape: Commodi
   ['SPICE_BUSH', 'SPICE_BUSH_BARE', 'plant', '#e0452f'],
   ['AMBER_DEPOSIT', 'AMBER_SPENT', 'deposit', '#f0a52a'],
   ['SALT_CRUST', 'SALT_SPENT', 'deposit', '#f2f5f7'],
+  ['FISH_SHOAL', 'FISH_SPENT', 'fish', '#dfe9ef'],
 ];
 
 /** Lavoura (spec 068): terra revolvida com brotos verdes ou com a cor da colheita. */
@@ -46,13 +47,14 @@ export interface ArtDot {
   readonly fill: string;
 }
 
-const GROUND: Readonly<Record<CommodityShape, string>> = { ore: '#57514c', tree: '#234a2c', plant: '#4f7d45', deposit: '#6f665a', crop: '#6b4a2b' };
+const GROUND: Readonly<Record<CommodityShape, string>> = { ore: '#57514c', tree: '#234a2c', plant: '#4f7d45', deposit: '#6f665a', crop: '#6b4a2b', fish: '#3f86ad' };
 const BASE: Readonly<Record<CommodityShape, readonly (readonly [number, number, number])[]>> = {
   ore: [[-0.18, 0.08, 0.36], [0.2, 0.1, 0.34], [0.02, -0.18, 0.34]],
   tree: [[0, -0.12, 0.5]],
   plant: [[-0.18, 0.12, 0.2], [0.18, 0.12, 0.2], [0, -0.1, 0.22]],
   deposit: [[-0.2, 0.14, 0.2], [0.18, 0.14, 0.22], [0, 0, 0.2]],
   crop: [[-0.26, 0.04, 0.24], [0.26, 0.04, 0.24], [0, 0.04, 0.28]],
+  fish: [[0, 0, 0.34]],
 };
 const MARKS: readonly (readonly [number, number])[] = [[-0.16, -0.02], [0.16, 0.04], [0.02, -0.2]];
 

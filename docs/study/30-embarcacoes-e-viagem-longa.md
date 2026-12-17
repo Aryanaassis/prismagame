@@ -83,7 +83,7 @@ Nenhuma nasceu dos barcos; a prova só as mostrou.
 
 - Uma pessoa por barco: passageiros e tripulação ficam para depois.
 - Não há vento, tempestade nem dano no mar; combate no mar é o PvP comum, de hexágono vizinho.
-- O mar ainda não dá nada: pesca é o próximo passo natural, e o arquipélago, origem do sal marinho no conteúdo, não tem onde coletá-lo.
+- Nesta entrega o mar não dava nada; a pesca e o sal vieram logo depois ([estudo 31](31-pesca-sal-e-biomas-vazios.md)).
 - A rota usa o mapa natural. Uma muralha construída no caminho é contornada só de perto; se fechar a passagem, a viagem para e avisa.
 - Quem viaja precisa ficar conectado, como em toda ação.
 - Uma poça do litoral pode estar isolada do mar: o barco lançado nela não sai. O mapa da Região mostra a diferença.
@@ -92,4 +92,3 @@ Nenhuma nasceu dos barcos; a prova só as mostrou.
 
 - **Q1:** o clã deve poder usar o barco do membro?
 - **Q2:** os prazos e velocidades agradam? São números do conteúdo.
-- **Q3:** a pesca entra em seguida?

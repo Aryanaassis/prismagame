@@ -884,3 +884,10 @@
 - `resolve-job` e `start-move` foram divididos: `route` (caminho), `complete-step` (passo), `voyage` (trechos), `sailing` (margem).
 - Evidência: servidor 1.501 testes com PostgreSQL real (1 pulado), 98,57% linhas e 90,89% ramos; cliente 641; `tsc` 0; Gauntlet PASS. A folga de reconexão entrou depois, com o teste dela e os do gateway e do runtime (39).
 - Ao vivo, com contas de teste: jangada construída, porão, embarque, viagem longa, mudança de rumo, desembarque e desmanche; passo de 794 ms para 785 da regra. Telas conferidas por foto; tudo que a prova pôs no mundo foi retirado.
+
+## 2026-12-17 — Pesca, sal e biomas vazios (spec 072)
+
+- [Estudo 31](../../docs/study/31-pesca-sal-e-biomas-vazios.md): varredura do conteúdo cruzando promessa e realidade. Sal sem fonte no Arquipélago e no Salar, 7 biomas de terra sem animal, e nada a coletar na água. Um teste passa a conferir tudo isso.
+- O carregador aceita o acréscimo puro ao mundo planetário sem regenerar, e recusa qualquer outra mudança; o teste compara os dois mundos hexágono a hexágono.
+- Evidência: servidor 1.504 testes com PostgreSQL real (1 pulado), 98,57% linhas e 90,85% ramos; cliente 641; `tsc` 0; Gauntlet PASS.
+- Ao vivo: os 8 hexágonos gravados em `prismma_live` ficaram idênticos (mesma soma) e os personagens antigos receberam a Pesca em 0. Com conta de teste, 3 peixes pescados da margem e um assado. Tudo que a prova pôs no mundo foi retirado.

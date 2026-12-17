@@ -43,17 +43,20 @@ type FromTile = { readonly terrain?: string; readonly object?: string | null; re
 
 export const isWater = (rules: Pick<WalkRules, 'biomes'>, tile: { readonly terrain?: string } | null | undefined): boolean => rules.biomes.get(tile?.terrain ?? '')?.requiresVessel ?? false;
 
+/** Há um barco atracado no hexágono? Cardume e recife não fecham o mar (spec 072). */
+export const isVessel = (rules: Pick<WalkRules, 'vessels'>, tile: { readonly object?: string | null }): boolean => (tile.object ? rules.vessels?.kinds.has(tile.object) ?? false : false);
+
 /** Entrar na água: do mar, a bordo e sem outro barco no lugar; da terra, só no próprio barco (spec 070 FR-003). */
-function enterWaterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes'>, tile: EnterTile, from: FromTile | null | undefined, sea: Sea): number | null {
-  if (isWater(rules, from)) return sea.stepMs === null || tile.object ? null : Math.round(sea.stepMs * (rules.biomes.get(tile.terrain ?? '')?.moveCost ?? 1));
+function enterWaterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'vessels'>, tile: EnterTile, from: FromTile | null | undefined, sea: Sea): number | null {
+  if (isWater(rules, from)) return sea.stepMs === null || isVessel(rules, tile) ? null : Math.round(sea.stepMs * (rules.biomes.get(tile.terrain ?? '')?.moveCost ?? 1));
   return from && sea.boardAt && tile.q === sea.boardAt.q && tile.r === sea.boardAt.r ? rules.moveTimeMs : null;
 }
 
-/** Não se pisa em terra vindo da água se outro barco já atracou no lugar em que o meu ficaria. */
+/** Não se pisa em terra vindo da água se o lugar em que o barco ficaria já está tomado (outro barco, cardume ou recife). */
 const cannotLand = (rules: Pick<WalkRules, 'biomes'>, from: FromTile | null | undefined): boolean => isWater(rules, from) && Boolean(from?.object);
 
 /** Passável e quanto custa entrar: água sem barco, objeto sólido e paredes na face bloqueiam (FR-002; spec 045). */
-export function enterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects'>, tile: EnterTile | null | undefined, fromTile?: FromTile | null, sea: Sea = NO_SEA): number | null {
+export function enterMs(rules: Pick<WalkRules, 'moveTimeMs' | 'biomes' | 'objects' | 'vessels'>, tile: EnterTile | null | undefined, fromTile?: FromTile | null, sea: Sea = NO_SEA): number | null {
   if (!tile) return null;
   const biome = rules.biomes.get(tile.terrain ?? '');
   if (biome?.requiresVessel) return enterWaterMs(rules, tile, fromTile, sea);
