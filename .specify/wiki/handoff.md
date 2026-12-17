@@ -379,7 +379,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-144**.
+  - A próxima decisão é a **DEC-145**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.
@@ -468,7 +468,7 @@ O push direto na `main` está autorizado pelo PO.
 ### 6.6 Pendências conhecidas do mundo (spec 025)
 
 Nenhuma é urgente:
-- **Calibração da capacidade (DEC-37/39/40):** 🟥 não implementada; a regra global não serve ao mundo planetário (diário de 2026-12-17). Espera o PO.
+- **Calibração da capacidade (DEC-37/39/40):** 🟥 não implementada. O [estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md) recomenda revogar e fazer a Pedra voltar em 180 dias; esperam o PO a Q1 e a Q2.
 - **Semente 42:** gera um continente só. A spec aceita 5 de 6 sementes com vários continentes.
 - **Lagos:** não existem como bioma próprio.
 - **Arte pintada do mapa no cliente:** é um esforço à parte. As imagens de referência do PO são só inspiração.

@@ -825,3 +825,11 @@
 - Mercado: a troca de commodity ignorava o volume (o Relicário era moeda sem fim depois da spec 059). Preço unidade a unidade, com meia-vida de 1 h, e a cotação viva no menu.
 - Cidade: imposto de importação do Prefeito (migração 051). Mercado entre jogadores: de fora da cidade, a tela diz para onde ir. Guerra: prazo, nomes e só clãs alheios como alvo.
 - Evidência: servidor 1.407 verdes com PostgreSQL real e cobertura 98,4/90,5 antes da spec 062; depois dela, os testes afetados. Cliente 616. Provas ao vivo nas specs 060 e 061.
+
+## 2026-12-17 — Diretriz do estudo profundo e estudo 26
+
+- Diretriz do PO registrada (DEC-144): toda dúvida gera um estudo profundo. Regra 7 do `AGENTS.md` §0.
+- [Estudo 26](../../docs/study/26-capacidade-no-mundo-planetario.md): a calibração da capacidade no mundo planetário, com o simulador `simulate-regional-capacity.mjs`. Global: planeta a ×0,25 em 27 dias. Por região: cidade a ×5 a ×25, selvagem a ×0,25. Sem calibração: nada colapsa com 5.000 jogadores numa cidade.
+- **Correção:** a recomendação anterior ao PO (aplicar por região) estava errada, e a explicação dada invertia o sentido da DEC-40.
+- Achados: a Pedra da superfície nunca volta (contra DEC-31 e DEC-35); a renovação tem teto de 50 objetos por segundo, calculado e não medido.
+- Aberto, com o PO: Q1 (revogar DEC-37, 39 e 40) e Q2 (Pedra em 180 dias).

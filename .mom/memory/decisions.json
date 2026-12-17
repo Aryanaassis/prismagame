@@ -1009,6 +1009,13 @@
       "title": "Imposto de importacao ajustavel pelo Prefeito (spec 062)",
       "choice": "A politica da cidade ganha importTaxPct, de 0 a 25%, comecando em 0. No mercado da cidade, a commodity que nao nasce em nenhum bioma do raio paga esse imposto somado a taxa de mercado, descontado do vendedor e destruido no sumidouro tax. Os Relicarios seguem com a taxa do conteudo.",
       "rationale": "Meta do PO em 2026-12-17 (eliminar todas as incoerencias do jogo): a resposta do PO a Q4 da spec 023 (DEC-89) pedia o imposto ajustavel pelo prefeito, e a politica da cidade nunca o teve."
+    },
+    {
+      "id": "DEC-144",
+      "date": "2026-12-17",
+      "title": "Toda duvida gera um estudo profundo",
+      "choice": "Nenhuma duvida de projeto e respondida por palpite nem levada crua ao PO. Cada uma vira um estudo em docs/study com as decisoes e o codigo relidos, numeros medidos ou simulados, referencias externas, opcoes comparadas, recomendacao, limites e perguntas. A pergunta ao PO sai do estudo. O primeiro e o estudo 26 (calibracao da capacidade).",
+      "rationale": "Diretriz do PO em 2026-12-17: 'toda duvida deve gerar um estudo profundo'."
     }
   ]
 }

@@ -4,6 +4,8 @@
 > **Estatuto:** estudo (DEC-04). Recomenda; não decide. Os números de conteúdo citados são os provisórios das specs 001–003.
 > **Método:** conta analítica + simulador determinístico [`server/scripts/ecology-balance.mjs`](../../server/scripts/ecology-balance.mjs), reproduzível (`npm run build`, depois o comando de cada tabela). Decisões relacionadas: DEC-28, DEC-31 a DEC-34.
 
+> **Continuação (2026-12-17):** a calibração do §9 foi reavaliada no mundo planetário pelo [estudo 26](26-capacidade-no-mundo-planetario.md), que recomenda não aplicá-la.
+
 ---
 
 ## 1. Resposta curta

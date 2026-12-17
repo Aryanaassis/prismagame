@@ -39,6 +39,7 @@
    - **Banco enxuto:** uma ida e volta por ação sempre que der, `INSERT`/`UPDATE` em lote, colunas mínimas no `SELECT`, índices que cubram a consulta.
    - **Memória tem orçamento:** o processo do servidor e cada estrutura grande (mundo, viewport, filas) têm um teto em MB declarado e conferido; vazamento é defeito.
    - **Ordem da DEC-79:** medir → otimizar em TypeScript → portar para Rust (WASM ou N-API) só o trecho quente que a medição provar → reescrita só se um orçamento continuar estourado por CPU.
+7. **Toda dúvida gera um estudo profundo** (DEC-144, ordem do PO em 2026-12-17). Dúvida de projeto não se resolve por palpite nem vai crua ao PO. Antes da pergunta vem um estudo em `docs/study/`, com decisões e código relidos, números medidos ou simulados, referências externas, opções comparadas, recomendação e limites. Modelo: [estudo 26](docs/study/26-capacidade-no-mundo-planetario.md).
 
 ---
 
