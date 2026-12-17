@@ -165,3 +165,34 @@ describe('attackCharacter (spec 029; Manifesto IV Art. 1)', () => {
     expect(r2.ok).toBe(true);
   });
 });
+
+describe('PvP: casos de borda (spec 029)', () => {
+  it('personagem e alvo inexistentes, dono errado; atacar de trás para frente trava na mesma ordem', async () => {
+    const w = world();
+    expect(await attackCharacter(w.pvpDeps, { playerId: 'x', characterId: 'ninguem', targetCharacterId: 'c2' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await attackCharacter(w.pvpDeps, { playerId: 'player-of-c2', characterId: 'c1', targetCharacterId: 'c2' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await attackCharacter(w.pvpDeps, { ...as('c1'), targetCharacterId: 'ninguem' })).toEqual({ ok: false, reason: 'TARGET_NOT_FOUND' });
+    // c2 ataca c1: o alvo vem antes na ordem das coordenadas
+    expect(await attackCharacter(w.pvpDeps, { ...as('c2'), targetCharacterId: 'c1' })).toMatchObject({ ok: true });
+  });
+
+  it('no mesmo hexágono o Santuário vale para os dois; alvo sem moedas cai sem saque', async () => {
+    const w = world({ c2Health: 1, c2Coins: 0 });
+    await w.uow.run((s) => s.moveCharacter('c2', { q: 10, r: 0 }, 0));
+    const res = await attackCharacter(w.pvpDeps, { ...as('c1'), targetCharacterId: 'c2' });
+    expect(res).toMatchObject({ ok: true, defeated: true, coinLoot: 0 });
+    expect(w.uow.snapshot().characters.c2?.position).toEqual(SPAWN);
+    const safe = world({ sanctuary: true });
+    await safe.uow.run((s) => s.moveCharacter('c2', { q: 10, r: 0 }, 0));
+    expect(await attackCharacter(safe.pvpDeps, { ...as('c1'), targetCharacterId: 'c2' })).toMatchObject({ ok: false });
+  });
+
+  it('o job do alvo que já acabou não é interrompido', async () => {
+    const w = world();
+    await w.uow.run(async (s) => {
+      await s.insertJob({ id: 'jx', characterId: 'c2', type: 'GATHER', resourceId: 'wood', target: { q: 11, r: 0 }, status: 'DONE', createdAt: 0, completesAt: 1 });
+      await s.setCharacterBusy('c2', 'jx');
+    });
+    expect(await attackCharacter(w.pvpDeps, { ...as('c1'), targetCharacterId: 'c2' })).toMatchObject({ ok: true, interrupted: false });
+  });
+});

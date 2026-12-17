@@ -66,5 +66,17 @@ describe('magic flow (spec 046)', () => {
     expect(cast3.ok).toBe(true);
     if (!cast3.ok) return;
     expect(cast3.data.statDrain).toBeNull();
+
+    // 8. O que já foi desbloqueado não se desbloqueia de novo; outro jogador e personagem inexistente são recusados
+    expect(await assembleGrimoire(deps, 'p1', cid, GRIMOIRES[0]!.id)).toEqual({ ok: false, reason: 'ALREADY_UNLOCKED' });
+    expect(await bindTome(deps, 'p1', cid, 'tome-wilds')).toEqual({ ok: false, reason: 'ALREADY_UNLOCKED' });
+    expect(await awakenSupreme(deps, 'p1', cid)).toEqual({ ok: false, reason: 'ALREADY_UNLOCKED' });
+    for (const [player, id, reason] of [['p2', cid, 'FORBIDDEN'], ['p1', 'ninguem', 'CHARACTER_NOT_FOUND']] as const) {
+      expect(await viewMagic(deps, player, id)).toEqual({ ok: false, reason });
+      expect(await assembleGrimoire(deps, player, id, GRIMOIRES[0]!.id)).toEqual({ ok: false, reason });
+      expect(await bindTome(deps, player, id, 'tome-wilds')).toEqual({ ok: false, reason });
+      expect(await awakenSupreme(deps, player, id)).toEqual({ ok: false, reason });
+      expect(await castSpell(deps, { playerId: player, characterId: id, spellId: 'thorn-bind' })).toEqual({ ok: false, reason });
+    }
   });
 });

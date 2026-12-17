@@ -310,3 +310,27 @@ describe('portão na caminhada (spec 052 FR-003)', () => {
   });
 });
 
+
+describe('andar: transporte e piso parcial (specs 027 e 045)', () => {
+  const HORSE = { id: 'riding-horse', name: 'Cavalo', kind: 'MOUNT' as const, speedFactor: 0.6, carryBonusGrams: 0 };
+  it('o cavalo encurta todos os passos da caminhada, não só o primeiro', async () => {
+    const w = buildWorld({ tiles: TILES, characters: [characterSeed('c1', { inventory: { 'riding-horse': 1 } })], items: { 'riding-horse': { weightGrams: 0 } } });
+    const deps = { ...w.deps, ...RULES, transports: new Map([[HORSE.id, HORSE]]) };
+    const started = await startMove(deps, input);
+    expect(started).toMatchObject({ ok: true });
+    if (!started.ok) return;
+    expect(started.completesAt - w.clock.now()).toBe(600);
+    // a árvore em (1, 0) obriga o desvio: 4 passos, todos de 600 ms
+    expect((started as { arrivesAt?: number }).arrivesAt! - w.clock.now()).toBe(2400);
+  });
+
+  it('o piso parcial deixa o passo mais barato na proporção dos setores', async () => {
+    const floored = TILES.map((t) => (t.coord.q === 1 && t.coord.r === -1 && !('level' in t) ? { ...t, floorType: 'FLOOR_WOOD', floorMask: 0b000111 } : t));
+    const w = buildWorld({ tiles: floored, characters: [characterSeed('c1')] });
+    const rules = { ...RULES, biomes: new Map([...BIOMES, ['FLOOR_WOOD', { requiresVessel: false, moveCost: 0.5 }]]) };
+    const started = await startMove({ ...w.deps, ...rules }, { ...input, target: { q: 1, r: -1 } });
+    // metade dos setores com piso de custo 0,5: 1 × 0,5 + 0,5 × 0,5 = 0,75
+    expect(started).toMatchObject({ ok: true });
+    if (started.ok) expect(started.completesAt - w.clock.now()).toBe(750);
+  });
+});
