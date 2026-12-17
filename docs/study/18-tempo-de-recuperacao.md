@@ -26,7 +26,7 @@ coletores sustentados = ln(81) · ΣK / (4 · T90 · h)
 - `T90`: o tempo de recuperação, que o jogador sente.
 - `h`: quanto um coletor tira por hora (fórmulas da spec 001: duração e rendimento pela skill, carga máxima, caminhada).
 
-**Com o conteúdo atual** (madeira: ΣK = 132.160 em 3.360 hexes de terra; coletor de skill 50 tira até 1.573/h):
+**Com o conteúdo da época** (raio 42; madeira: ΣK = 132.160 em 3.360 hexes de terra; coletor de skill 50 tira até 1.573/h):
 
 | T90 da madeira | renovação máxima do mundo | coletores de madeira sustentados |
 |----------------|---------------------------|----------------------------------|
@@ -36,6 +36,8 @@ coletores sustentados = ln(81) · ΣK / (4 · T90 · h)
 | 7 dias | 864/h | 0,5 |
 
 Um servidor com 200 jogadores no pico tem, em média, ~32 coletores de madeira (65% online em média, 60% deles coletando, 40% deles em madeira). **Para sustentar isso com o conteúdo atual, a madeira teria de se recuperar em menos de 1 h**, o que apaga a consequência que o Manifesto pede. Os estoques provisórios da spec 002 (Q3) foram pensados para um mundo que só esgota, não para um que se renova.
+
+> **Conferido em 2026-12-17:** a tabela acima foi recalculada pela equação (`ln(81) · ΣK / (4 · T90)`) e confere em todas as linhas. O mundo de hoje é planetário (spec 048), então ΣK é outro; a conclusão (renovação fixa não sustenta coleta gulosa) continua valendo.
 
 ## 3. O simulador
 
@@ -51,6 +53,8 @@ Modelo, com as simplificações declaradas:
 **Correção durante o estudo:** a primeira versão recolonizava a partir de 2% de K a cada leitura de um hex vazio e, com isso, criava estoque do nada a cada esvaziamento (balanço de massa: 13,7 milhões extraídos com o estoque quase intacto). Todos os números abaixo são da versão corrigida, cujo balanço fecha (ex.: estoque × 20, coleta gulosa: 2,64 milhões de estoque, 2,71 milhões extraídos, estoque final perto de zero).
 
 Legenda das colunas: **madeira/h** = rendimento por hora de coletor; **dist.** = distância média (em hexes) entre a cidade e onde a madeira foi coletada; **pico÷vale** = rendimento no pico dividido pelo do vale (abaixo de ~0,6 indica superlotação); **estoque** = estoque médio da madeira no fim.
+
+> **Nota de 2026-12-17:** as tabelas do §3 e do §9 são resultados do simulador do estudo no mundo de raio 42 (2026-12-07). Elas servem como comparação entre políticas, não como números do jogo de hoje (mundo planetário, spec 048).
 
 ### 3.1 Coleta gulosa: colapso com qualquer tempo
 
@@ -125,13 +129,13 @@ Leitura:
 
 O tempo deve ser previsível, para o jogador planejar ("recupera em ~22 h") e para a escassez ser legível. A escolha segue o ritmo de jogo:
 
-| Recurso | T90 proposto | Por quê |
-|---------|--------------|---------|
-| Frutas e coleta básica | ≈ 8 h | o que se colheu numa sessão volta na mesma data de jogo; recurso de quem está começando |
-| Madeira comum | ≈ 24 h | o ciclo diário: a floresta que você explorou hoje volta amanhã |
-| Madeiras nobres, fibras | 48–72 h | escassez visível e motivo para ir longe ou comprar |
-| Ervas raras | ≈ 7 dias | raridade real; valor de mercado alto |
-| Pedra e minério | renovação geológica (meses) + prospecção decrescente | DEC-31; nas simulações, a pedra some em dias com 200 jogadores |
+| Recurso | T90 proposto | Por quê | Hoje (2026-12-17) |
+|---------|--------------|---------|---|
+| Frutas e coleta básica | ≈ 8 h | o que se colheu numa sessão volta na mesma data de jogo; recurso de quem está começando | ✅ Arbusto colhido volta em 8 h (`BUSH_BARE.regrowth.afterMs` = 28.800.000). |
+| Madeira comum | ≈ 24 h | o ciclo diário: a floresta que você explorou hoje volta amanhã | ✅ Toco volta a árvore em 24 h (`STUMP` = 86.400.000). |
+| Madeiras nobres, fibras | 48–72 h | escassez visível e motivo para ir longe ou comprar | ❌ Não há nó coletável: as commodities só circulam pelos Relicários. |
+| Ervas raras | ≈ 7 dias | raridade real; valor de mercado alto | ❌ Idem. |
+| Pedra e minério | renovação geológica (meses) + prospecção decrescente | DEC-31; nas simulações, a pedra some em dias com 200 jogadores | ✅ Veio esgotado volta em 180 dias, com prospecção cada vez mais rara (spec 015, `DEC-74`). |
 
 São valores iniciais para o PO aprovar e para a telemetria corrigir (§4.5).
 
@@ -167,13 +171,13 @@ Fica um único modificador global, como válvula de segurança e nunca como regr
 
 ## 5. Telemetria para calibrar com jogadores reais
 
-| Métrica | Alarme |
-|---------|--------|
-| Distância média até o recurso, por cidade | sobe sem parar por uma semana |
-| Rendimento pico ÷ vale | abaixo de 0,6 por 3 dias |
-| Estoque médio no raio 15 das cidades | abaixo de 50% de K |
-| Hexes sem estoque e sem vizinho para recolonizar | qualquer aumento contínuo (risco de extinção local permanente) |
-| Veios ativos de minério por região | queda mais rápida que a prospecção repõe |
+| Métrica | Alarme | Hoje (2026-12-17) |
+|---------|--------|---|
+| Distância média até o recurso, por cidade | sobe sem parar por uma semana | ❌ Não medida. |
+| Rendimento pico ÷ vale | abaixo de 0,6 por 3 dias | ❌ Não medido. |
+| Estoque médio no raio 15 das cidades | abaixo de 50% de K | ❌ Não medido. |
+| Hexes sem estoque e sem vizinho para recolonizar | qualquer aumento contínuo (risco de extinção local permanente) | ❌ Não medido. |
+| Veios ativos de minério por região | queda mais rápida que a prospecção repõe | ❌ Não medido (a telemetria é o item IV-4 do roteiro). |
 
 ## 6. Limites deste estudo
 
@@ -192,13 +196,13 @@ Fica um único modificador global, como válvula de segurança e nunca como regr
 
 ## 8. Respostas do PO (2026-12-07)
 
-| Pergunta | Resposta | Registro |
-|----------|----------|----------|
-| Q1 — Tempos | Sim: os T90 do §4.1 são o ponto de partida | DEC-35 |
-| Q2 — Densidade | Sim: a coleta rende menos num hex esgotado (altera a fórmula da spec 001; forma exata na spec de flora) | DEC-36 |
-| Q3 — População de projeto | Não há número fixo: "o servidor deve se calibrar automaticamente e dinamicamente" | DEC-37 → §9 |
-| Q4 — Cidades iniciais | Nenhuma: todas as cidades são criadas pelos jogadores | DEC-38 (conflita com Manifesto Cap. IV §1.4 Regra 3; emenda pendente) |
-| Q5 — Modificador global | Sim: válvula lenta, limitada e anunciada (§4.5) | DEC-39 |
+| Pergunta | Resposta | Registro | Hoje (2026-12-17) |
+|----------|----------|----------|---|
+| Q1 — Tempos | Sim: os T90 do §4.1 são o ponto de partida | DEC-35 | ✅ Aplicado no conteúdo (fruta 8 h, madeira 24 h). |
+| Q2 — Densidade | Sim: a coleta rende menos num hex esgotado (altera a fórmula da spec 001; forma exata na spec de flora) | DEC-36 | ✅ Aplicado (spec 016, `DEC-75`). |
+| Q3 — População de projeto | Não há número fixo: "o servidor deve se calibrar automaticamente e dinamicamente" | DEC-37 → §9 | ❌ A calibração automática não está implementada. |
+| Q4 — Cidades iniciais | Nenhuma: todas as cidades são criadas pelos jogadores | DEC-38 (conflita com Manifesto Cap. IV §1.4 Regra 3; emenda pendente) | ✅ Aplicado: o mundo nasce sem cidades (spec 032). |
+| Q5 — Modificador global | Sim: válvula lenta, limitada e anunciada (§4.5) | DEC-39 | ❌ A válvula não está implementada. |
 
 **Conflito com o Manifesto (DEC-38).** A Regra 3 ativa o Santuário "por padrão em cidades iniciais". Sem elas, até a primeira cidade de jogadores eleger um Prefeito, não existe zona segura nem leilão de terras (4.1). A emenda precisa definir o que protege os novatos; opções levadas ao PO: proteção temporária de personagens novos; Santuário nos hexes de nascimento até a primeira cidade; ou mundo sem lei desde o primeiro dia.
 
@@ -266,8 +270,8 @@ A calibração muda o tamanho do mundo produtivo; a válvula corrige o ritmo. O 
 
 ### 9.6 Respostas do PO (2026-12-07)
 
-| Pergunta | Resposta | Registro |
-|----------|----------|----------|
-| Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 |
-| Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 |
-| Q8 — Santuário | Mundo sem lei até que jogadores criem cidades e leis. Emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada na tabela de divergências do `AGENTS.md` | DEC-42 |
+| Pergunta | Resposta | Registro | Hoje (2026-12-17) |
+|----------|----------|----------|---|
+| Q6 — Controlador | Sim: calibração pela demanda medida, pressão-alvo 0,6, +25% / −5% por dia | DEC-40 | ❌ Não implementado. |
+| Q7 — Forma visível | Ambos: hexes mais ricos e terras novas que se abrem; a divisão entre os dois sai de estudo próprio, junto com embarcações (DEC-22) | DEC-41 | ❌ Não implementado (depende do estudo de embarcações, `DEC-22`). |
+| Q8 — Santuário | Mundo sem lei até que jogadores criem cidades e leis. Emenda ao Manifesto Cap. IV 1.4 Regra 3, registrada na tabela de divergências do `AGENTS.md` | DEC-42 | ✅ Aplicado: Santuário só pelo Prefeito (spec 032). |
