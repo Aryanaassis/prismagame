@@ -2,13 +2,18 @@
  * Caso de uso: renascimento dos objetos (spec 010 FR-003, FR-004; DEC-48 regra 3, mundo vivo). Roda periodicamente no
  * servidor: troca os objetos vencidos pelo `into` do conteúdo, cheio, numa transação por lote.
  */
-import { type ObjectBook, type TileObjectState, placed, renewOne } from '../domain/object-life';
-import type { Clock, DueRegrowth, UnitOfWork } from './ports';
+import type { Axial } from '../domain/hex';
+import { type ObjectBook, type TileObjectState, placed, reclaimed, renewOne } from '../domain/object-life';
+import type { Level } from '../domain/walk';
+import type { NaturalWorld } from './complete-build';
+import type { Clock, DueRegrowth, GameStore, UnitOfWork } from './ports';
 
 export interface RegrowDeps {
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly objects: ObjectBook;
+  /** O hexágono como o mundo o gerou (spec 064); sem ele, o campo abandonado fica vazio. */
+  readonly natural?: NaturalWorld;
   /** Adiamento quando o objeto que volta bloquearia um personagem no hexágono (DEC-68 Q5). */
   readonly retryMs?: number;
   /** Hexágonos por lote (DEC-68 Q6). */
@@ -36,10 +41,23 @@ export async function regrowObjects(deps: RegrowDeps): Promise<{ regrown: number
   return deps.uow.run(async (store) => {
     const now = deps.clock.now();
     const due = await store.lockDueRegrowths(now, deps.batchSize ?? REGROW_BATCH);
-    const writes = due.map((d) => ({ coord: d.coord, level: d.level, ...nextState(d, deps, now) }));
+    const writes: { coord: Axial; level: Level; state: TileObjectState; outcome: 'regrown' | 'postponed' | 'cleared' }[] = [];
+    for (const d of due) writes.push({ coord: d.coord, level: d.level, ...(fades(d, deps) ? await faded(store, d, deps, now) : nextState(d, deps, now)) });
     await store.writeTileObjects(writes.map(({ coord, level, state }) => ({ coord, level, state })));
     return { regrown: writes.filter((w) => w.outcome === 'regrown').length, postponed: writes.filter((w) => w.outcome === 'postponed').length };
   });
+}
+
+/** O objeto passou do prazo e não vira nada: a lavoura que ninguém colheu (spec 068 FR-004). */
+const fades = (due: DueRegrowth, deps: RegrowDeps): boolean => {
+  const life = due.object === null ? undefined : deps.objects.get(due.object);
+  return life?.regrowth !== undefined && life.regrowth.into === undefined;
+};
+
+/** A natureza retoma o chão da lavoura abandonada; raro, por isso a leitura do hexágono só aqui. */
+async function faded(store: GameStore, due: DueRegrowth, deps: RegrowDeps, now: number): Promise<{ state: TileObjectState; outcome: 'regrown' }> {
+  const tile = await store.lockTile(due.coord, due.level);
+  return { state: reclaimed(deps.natural?.(due.coord, due.level), tile?.terrain, deps.objects, now) ?? placed(null, deps.objects, now), outcome: 'regrown' };
 }
 
 /** O que acontece com um hexágono vencido: renasce, é adiado (alguém ficaria preso) ou só perde a hora. */

@@ -46,7 +46,7 @@ export function tilesSignature(tiles: readonly Tile[]): string {
   let h = tiles.length;
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i]!;
-    h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? t.object.charCodeAt(0) * 7 : 0) + (t.floorMask ?? 0) * 17 + (t.wallMask ?? 0) * 53) | 0;
+    h = (Math.imul(h, 31) + t.coord.q * 73 + t.coord.r * 151 + t.terrain.charCodeAt(0) + (t.object ? Math.imul(idHash(t.object), 7) : 0) + (t.floorMask ?? 0) * 17 + (t.wallMask ?? 0) * 53) | 0;
     if (t.floorMask) h = (h + Math.imul(idHash(t.floorType), 3)) | 0;
     if (t.wallMask) h = (h + Math.imul(idHash(t.wallType), 5)) | 0;
     if (t.gateMask) h = (h + t.gateMask * 97 + Math.imul(idHash(t.gateType), 11)) | 0;

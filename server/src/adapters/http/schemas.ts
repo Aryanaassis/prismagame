@@ -40,6 +40,14 @@ export const gatherBody = {
   },
 } as const;
 
+/** Comer uma unidade (spec 069). */
+export const eatBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['itemId', 'quality'],
+  properties: { itemId: ID, quality: { type: 'string', enum: ['COMMON', 'EXCELLENT', 'MASTERWORK'] } },
+} as const;
+
 export const buildBody = {
   type: 'object',
   additionalProperties: false,

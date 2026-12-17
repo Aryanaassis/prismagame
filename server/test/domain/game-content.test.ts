@@ -9,7 +9,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     expect(ALPHA.biomes.filter((b) => (b.layer ?? 'SURFACE') === 'SURFACE')).toHaveLength(31);
     expect(ALPHA.biomes.filter((b) => b.layer === 'CAVE').map((b) => b.id)).toEqual(['CAVE_STONE', 'CAVE_ICE', 'CAVE_CRYSTAL', 'CAVE_FUNGUS']);
     // 4 coletáveis, os 2 dos baús da masmorra (spec 018) e as 10 commodities de objeto (spec 059)
-    expect(ALPHA.resources).toHaveLength(16);
+    expect(ALPHA.resources).toHaveLength(19); // 16 e as três lavouras (spec 068)
     expect(ALPHA.characterTemplate.startingItems).toEqual({ 'primitive-axe': 1 });
   });
 
@@ -24,6 +24,8 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       // spec 059: ferro da serra com madeira de lei
       ['iron-axe', 'axe', 1.35],
       ['iron-pickaxe', 'pickaxe', 1.35],
+      // spec 068: a enxada planta; a colheita é à mão
+      ['stone-hoe', 'hoe', 1],
     ]);
     // as três da Forja; a spec 006 acrescenta Lança e Gibão (teste da Lei da Espada)
     const summary = ALPHA.recipes.slice(0, 3).map((r) => [r.id, r.inputs, r.difficulty, r.minSkill, r.baseTimeMs, r.requiredToolTag]);
@@ -33,9 +35,9 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       ['stone-pickaxe', { wood: 2, stone: 3 }, 50, 0, 10_000, 'hammer'],
     ]);
     expect(ALPHA.recipes.every((r) => r.skillId === 'crafting')).toBe(true);
-    // só as segundas receitas das contramedidas (spec 059) têm id diferente do item, e só a Carne Temperada rende 2
+    // só as segundas receitas das contramedidas (spec 059) têm id diferente do item, e só a Carne Temperada e o Ensopado (spec 069) rendem 2
     expect(ALPHA.recipes.filter((r) => r.outputItemId !== r.id || r.outputQuantity !== 1).map((r) => [r.id, r.outputItemId, r.outputQuantity])).toEqual([
-      ['spiced-meat', 'spiced-meat', 2], ['siphon-elixir-frost', 'siphon-elixir', 1], ['amber-chalice-swamp', 'amber-chalice', 1], ['preservation-seal-resin', 'preservation-seal', 1],
+      ['spiced-meat', 'spiced-meat', 2], ['siphon-elixir-frost', 'siphon-elixir', 1], ['amber-chalice-swamp', 'amber-chalice', 1], ['preservation-seal-resin', 'preservation-seal', 1], ['hearty-stew', 'hearty-stew', 2],
     ]);
     // Q10: a pedra segue sem exigir ferramenta; a picareta só acelera (FR-008)
     expect(ALPHA.resources.find((r) => r.id === 'stone')).toMatchObject({ requiredToolTag: null, speedToolTag: 'pickaxe' });
@@ -69,7 +71,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
     // spec 042/047: bestiário de 15 espécies (Tiers 1–6) mantendo as 4 canônicas da Lei da Espada e Caverna; a 059 acrescenta duas
     expect(ALPHA.creatures).toHaveLength(17);
     expect(ALPHA.creatures.map((c) => [c.id, c.skill, c.health, c.damage, c.armor, c.loot.map((l) => l.itemId)])).toEqual(expect.arrayContaining([
-      ['wild-boar', 50, 40, 6, 0, ['boar-hide', 'raw-meat']],
+      ['wild-boar', 50, 40, 6, 0, ['boar-hide', 'raw-meat', 'potato', 'wheat']],
       ['wolf-pup', 150, 60, 9, 20, ['wolf-pelt']],
       ['cave-bat', 30, 25, 4, 0, ['raw-meat']],
       ['cave-spider', 120, 50, 8, 10, ['spider-silk']],
@@ -148,7 +150,7 @@ describe('conteúdo da Alfa (spec 001 FR-014; spec 002)', () => {
       DUNGEON_CHEST: ['Abrir', undefined, undefined, undefined],
     });
     // só o resto da flora comum e da pedra cede à obra; minério e planta rara guardam o lugar (spec 064, DEC-147)
-    expect(ALPHA.objects.filter((o) => o.clearable).map((o) => o.id)).toEqual(['STUMP', 'BUSH_BARE', 'STONE_SPENT']);
+    expect(ALPHA.objects.filter((o) => o.clearable).map((o) => o.id)).toEqual(['STUMP', 'BUSH_BARE', 'STONE_SPENT', 'WHEAT_SPROUT', 'POTATO_SPROUT', 'RICE_SPROUT']);
     expect(ALPHA.objects.find((o) => o.id === 'STONE_SPENT')).toEqual({ id: 'STONE_SPENT', name: 'Cascalho', blocks: false, clearable: true, stock: {}, regrowth: { into: 'STONE', afterMs: 180 * 24 * h } });
     const density = Object.fromEntries(ALPHA.biomes.map((b) => [b.id, b.objects]));
     expect([density.FOREST, density.JUNGLE, density.MOUNTAIN, density.WATER, density.RIVER]).toEqual([
@@ -299,6 +301,10 @@ describe('construções da Alfa (spec 011 FR-001, DEC-70)', () => {
       ['wooden-gate', { object: 'GATE_WOOD' }, { wood: 4 }, 'hammer', 'crafting', 8000],
       // baú (spec 053; DEC-122, provisório)
       ['wooden-chest', { object: 'CHEST_WOOD' }, { wood: 6 }, 'hammer', 'crafting', 10_000],
+      // lavoura (spec 068; DEC-153, provisório)
+      ['plant-wheat', { object: 'WHEAT_SPROUT' }, { wheat: 1 }, 'hoe', 'farming', 8000],
+      ['plant-potato', { object: 'POTATO_SPROUT' }, { potato: 1 }, 'hoe', 'farming', 8000],
+      ['plant-rice', { object: 'RICE_SPROUT' }, { rice: 1 }, 'hoe', 'farming', 8000],
     ]);
     expect(ALPHA.objects.find((o) => o.id === 'WALL_STONE')).toMatchObject({ blocks: true, stock: { stone: 4 } });
     const passage = ALPHA.structures.find((x) => x.id === 'passage')!;

@@ -14,7 +14,7 @@ export function formatSkill(value: number): string {
   return (value / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', crafting: 'Artesania', combat: 'Combate', defense: 'Defesa' };
+const SKILL_LABEL: Readonly<Record<string, string>> = { woodcutting: 'Lenhador', mining: 'Mineração', foraging: 'Coleta', farming: 'Agricultura', crafting: 'Artesania', combat: 'Combate', defense: 'Defesa' };
 
 /** Nome da skill para o jogador; id desconhecido aparece cru (nunca some). */
 export function skillLabel(skillId: string): string {
@@ -61,6 +61,10 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   UNKNOWN_STRUCTURE: 'Esta construção não existe mais.',
   UNBUILDABLE: 'Não se constrói aqui.',
   TILE_TAKEN: 'Já há algo neste hexágono.',
+  WRONG_SOIL: 'Esta cultura não nasce neste solo.',
+  NOT_FOOD: 'Isto não se come.',
+  JUST_ATE: 'Você acabou de comer. Espere um minuto.',
+  NOT_HUNGRY: 'Você está satisfeito: comer agora seria desperdício.',
   NOTHING_TO_DISMANTLE: 'Não há nada deste tipo para desmontar aqui.',
   UNKNOWN_RECIPE: 'Esta receita não existe mais.',
   TOO_WOUNDED: 'Você está ferido demais para caçar.',
@@ -94,7 +98,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ALREADY_CLAIMED: 'Este hexágono já tem dono.',
   TERRITORY_LIMIT: 'Você atingiu o limite de hexágonos possuídos.',
   NOT_OWNER: 'Você não é o dono deste hexágono.',
-  TERRITORY_PROTECTED: 'Apenas o dono (ou o clã dono) pode construir aqui.',
+  TERRITORY_PROTECTED: 'Só o dono (ou o clã dono) constrói e colhe o que é dele aqui.',
   NEEDS_TERRITORY: 'Só se constrói isso em hexágono seu ou do seu clã.',
   NEEDS_STATION: 'Precisa da estação (forja ou fogueira) ao lado.',
   WAR_ALREADY_ACTIVE: 'Já existe uma guerra em andamento entre estes clãs.',
@@ -282,12 +286,19 @@ function gatherAction(
 
 const HOUR_MS = 3_600_000;
 
+/** O que o prazo do objeto quer dizer: a lavoura amadurece e, depois, passa do ponto (spec 068). */
+function growthVerb(tile: Tile): string {
+  if (tile.object?.endsWith('_SPROUT')) return 'Pronto para colher';
+  if (tile.object?.endsWith('_RIPE')) return 'Passa do ponto';
+  return Object.values(tile.resources).some((n) => n > 0) ? 'Cresce +1' : 'Rebrota';
+}
+
 /** "Rebrota em ~24 h" no toco e no arbusto colhido (spec 010 FR-008); null se o objeto não espera renascer. */
 export function regrowText(tile: Tile, now: number): string | null {
   if (tile.regrowsAt === undefined) return null;
   const left = tile.regrowsAt - now;
   // com estoque, é a renovação parcial (spec 016 FR-006): cresce uma unidade; sem, o objeto todo rebrota
-  const what = Object.values(tile.resources).some((n) => n > 0) ? 'Cresce +1' : 'Rebrota';
+  const what = growthVerb(tile);
   // a renovação geológica (spec 015) leva meses: em dias passa de 3 dias
   if (left > 72 * HOUR_MS) return `${what} em ~${Math.round(left / (24 * HOUR_MS))} dias`;
   if (left >= HOUR_MS) return `${what} em ~${Math.round(left / HOUR_MS)} h`;

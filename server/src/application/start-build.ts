@@ -3,6 +3,7 @@
  * Os materiais saem na mesma transação que cria o job (Cap. IV Art. 1 Regra 2), e o job guarda a construção da hora
  * do início, o nível do alvo e o que saiu: a conclusão confere o lugar de novo e, se não serve, devolve aquilo.
  */
+import { laborMs } from '../domain/nourishment';
 import { isChestObject } from '../domain/chest';
 import { isDungeonLevel } from '../domain/dungeon';
 import { canModifyTile } from '../domain/territory';
@@ -131,7 +132,7 @@ async function createBuildJob(store: GameStore, deps: StartBuildDeps, input: Sta
     target: input.target,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
     build: { structure, level: character.level, consumed: validation.consumed, ...(input.mask !== undefined ? { mask: input.mask } : {}) },
   };
   await store.insertJob(job);
@@ -176,7 +177,7 @@ async function createDismantleJob(
     target: input.target,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
     build: { structure, level: character.level, consumed: [], mask: validation.removedMask, dismantle: true },
   };
   await store.insertJob(job);

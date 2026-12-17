@@ -31,7 +31,7 @@ import { runWorldClock } from '../application/world-clock';
 import { landAppraiser } from '../domain/land-value';
 import { regionalEconomy } from '../domain/commodities';
 import { chargeClanUpkeep } from '../application/clan-treasury';
-import { objectBook } from '../domain/object-life';
+import { madeObjects, objectBook } from '../domain/object-life';
 import { relayOutbox } from '../application/relay-outbox';
 import { resolveJob } from '../application/resolve-job';
 import type { PortalWorld } from '../application/explore';
@@ -114,9 +114,11 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   // os preços das commodities são a cotação regional de cada mercador (spec 023 FR-004; DEC-131)
   const economy = deps.content.economy ? regionalEconomy(deps.content.economy) : undefined;
   const atlas = deps.atlas;
-  const resolveDeps = { ...(atlas ? { natural: (coord: Axial, level: Level) => atlas.sampleTile(coord, level) } : {}), uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
+  const natural = atlas ? { natural: (coord: Axial, level: Level) => atlas.sampleTile(coord, level) } : {};
+  const made = madeObjects(deps.content.structures ?? [], objects);
+  const resolveDeps = { ...natural, made, uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
-  const game = { uow, clock, ids, rng, scheduler: deps.makeScheduler(resolve) };
+  const game = { uow, clock, ids, rng, made, scheduler: deps.makeScheduler(resolve) };
 
   // Ligação tardia: o gateway se acopla ao servidor HTTP, que precisa consultar a presença.
   let isConnected: (playerId: string) => boolean = () => false;
@@ -133,6 +135,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     biomes: deps.content.biomes.map(({ id, name, traversal, moveCost }) => ({ id, name, traversal, moveCost })),
     objects: deps.content.objects.map(({ id, name, blocks, linksLevels, verb, clearable }) => ({ id, name, blocks, linksLevels: linksLevels ?? false, ...(verb ? { verb } : {}), ...(clearable ? { clearable } : {}) })),
     structures: deps.content.structures,
+    foods: new Map(deps.content.items.flatMap((i) => (i.food ? [[i.id, i.food] as const] : []))),
     workbench: deps.content.workbench,
     ...(portals ? { portals } : {}),
     ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}),
@@ -234,7 +237,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const stopRegrowth = runLoops
     ? startPeriodic(
         guarded(LEADER_LOCK.REGROWTH, async () => {
-          const report = await regrowDue({ uow, clock, objects });
+          const report = await regrowDue({ uow, clock, objects, ...natural });
           if (report.regrown + report.postponed > 0) log.info({ report }, 'renascimento de objetos');
           const dungeons = await closeExpiredDungeons({ uow, clock, ids });
           if (dungeons.closed > 0) log.info({ dungeons }, 'masmorras vencidas fechadas');

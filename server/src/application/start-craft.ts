@@ -3,6 +3,7 @@
  * Os insumos saem na mesma transação que cria o job (Cap. IV Art. 1 Regra 2: recursos comprometidos ao iniciar), e o
  * job guarda a receita do início e o que saiu: termina com aquela receita e devolve exatamente aquilo (FR-010, FR-015).
  */
+import { laborMs } from '../domain/nourishment';
 import type { Level } from '../domain/walk';
 import type { ActionJob } from '../domain/action-job';
 import { workbenchDuration } from '../domain/build';
@@ -68,7 +69,7 @@ async function createCraftJob(store: GameStore, deps: StartCraftDeps, input: Sta
     target: character.position,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + durationMs,
+    completesAt: now + laborMs(durationMs, character.meal?.fedUntil, now),
     craft: { recipe, consumed: validation.consumed },
   };
   await store.insertJob(job);

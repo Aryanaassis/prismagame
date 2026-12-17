@@ -33,7 +33,7 @@ import type { Level } from '../../domain/walk';
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AreaTile, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -364,6 +364,7 @@ export class PgGameStore implements GameStore {
     return 0;
   }
 
+  setMeal = (id: string, meal: NonNullable<CharacterRecord['meal']>) => setMealRow(this.tx, id, meal);
   insertWar = (w: ClanWar) => pgWars.insertWar(this.tx, w);
   findWar = (id: string) => pgWars.findWar(this.tx, id);
   findActiveWarBetween = (a: string, b: string) => pgWars.findActiveWarBetween(this.tx, a, b);

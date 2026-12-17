@@ -3,7 +3,7 @@
  * reconhecer a fonte no mapa; o que sobra depois da coleta é a mesma forma, menor e apagada. A mesma tabela serve ao
  * mapa (Canvas) e ao mapa agregado (SVG).
  */
-export type CommodityShape = 'ore' | 'tree' | 'plant' | 'deposit';
+export type CommodityShape = 'ore' | 'tree' | 'plant' | 'deposit' | 'crop';
 
 export interface CommodityArt {
   readonly shape: CommodityShape;
@@ -24,12 +24,20 @@ const SOURCES: readonly (readonly [source: string, spent: string, shape: Commodi
   ['SALT_CRUST', 'SALT_SPENT', 'deposit', '#f2f5f7'],
 ];
 
-export const COMMODITY_ART: Readonly<Record<string, CommodityArt>> = Object.fromEntries(
-  SOURCES.flatMap(([source, spent, shape, color]) => [
+/** Lavoura (spec 068): terra revolvida com brotos verdes ou com a cor da colheita. */
+const SPROUT = '#7fae4a';
+const CROPS: readonly (readonly [id: string, color: string])[] = [['WHEAT', '#e2bd4a'], ['POTATO', '#b98a55'], ['RICE', '#dfe3b0']];
+
+export const COMMODITY_ART: Readonly<Record<string, CommodityArt>> = Object.fromEntries([
+  ...SOURCES.flatMap(([source, spent, shape, color]): [string, CommodityArt][] => [
     [source, { shape, color, spent: false }],
     [spent, { shape, color, spent: true }],
   ]),
-);
+  ...CROPS.flatMap(([id, color]): [string, CommodityArt][] => [
+    [`${id}_SPROUT`, { shape: 'crop', color: SPROUT, spent: false }],
+    [`${id}_RIPE`, { shape: 'crop', color, spent: false }],
+  ]),
+]);
 
 export interface ArtDot {
   readonly x: number;
@@ -38,12 +46,13 @@ export interface ArtDot {
   readonly fill: string;
 }
 
-const GROUND: Readonly<Record<CommodityShape, string>> = { ore: '#57514c', tree: '#234a2c', plant: '#4f7d45', deposit: '#6f665a' };
+const GROUND: Readonly<Record<CommodityShape, string>> = { ore: '#57514c', tree: '#234a2c', plant: '#4f7d45', deposit: '#6f665a', crop: '#6b4a2b' };
 const BASE: Readonly<Record<CommodityShape, readonly (readonly [number, number, number])[]>> = {
   ore: [[-0.18, 0.08, 0.36], [0.2, 0.1, 0.34], [0.02, -0.18, 0.34]],
   tree: [[0, -0.12, 0.5]],
   plant: [[-0.18, 0.12, 0.2], [0.18, 0.12, 0.2], [0, -0.1, 0.22]],
   deposit: [[-0.2, 0.14, 0.2], [0.18, 0.14, 0.22], [0, 0, 0.2]],
+  crop: [[-0.26, 0.04, 0.24], [0.26, 0.04, 0.24], [0, 0.04, 0.28]],
 };
 const MARKS: readonly (readonly [number, number])[] = [[-0.16, -0.02], [0.16, 0.04], [0.02, -0.2]];
 

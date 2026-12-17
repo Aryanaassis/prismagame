@@ -126,6 +126,23 @@ export function loadCatalog(db: SqlDatabase, content: GameContent): Promise<void
   return db.transaction((tx) => upsertCatalog(tx, content));
 }
 
+/**
+ * A skill que uma coleta exige nasce com o personagem novo; quem já existia recebe a que o conteúdo passou a exigir
+ * (spec 068: Agricultura), com o valor do modelo. As outras nascem no primeiro ganho.
+ */
+async function backfillGatherSkills(tx: SqlTx, content: GameContent): Promise<void> {
+  const needed = new Set(content.resources.map((r) => r.requiredSkillId));
+  for (const s of content.characterTemplate.skills) {
+    if (!needed.has(s.skillId)) continue;
+    await tx.query(
+      `INSERT INTO character_skills (character_id, skill_id, value, is_locked)
+       SELECT c.id, k.id, $2, FALSE FROM characters c JOIN skills k ON k.skill_name = $1
+        WHERE NOT EXISTS (SELECT 1 FROM character_skills cs WHERE cs.character_id = c.id AND cs.skill_id = k.id)`,
+      [s.skillId, s.value],
+    );
+  }
+}
+
 async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
   for (const s of content.skills) {
     await tx.query(
@@ -134,6 +151,7 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
       [s.id, s.description, s.primaryAttribute],
     );
   }
+  await backfillGatherSkills(tx, content);
   for (const i of content.items) {
     await tx.query(
       `INSERT INTO items (item_key, item_name, item_type, weight, is_stackable, effects) VALUES ($1, $2, $3, $4, TRUE, $5)

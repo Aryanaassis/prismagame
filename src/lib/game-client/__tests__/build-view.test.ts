@@ -40,6 +40,14 @@ const at = (q: number, r: number, over: Partial<Tile> = {}): Tile => ({ coord: {
 const byId = (tile: Tile, hero = HERO, catalog = CATALOG) => Object.fromEntries(buildOptions(tile, hero, catalog).map((o) => [o.structureId, o]));
 
 describe('menu Construir (spec 011 FR-007)', () => {
+  it('a lavoura aparece só no solo dela, como Plantar (spec 068)', () => {
+    const wheat: CatalogStructure = { ...common, skillId: 'farming', id: 'plant-wheat', name: 'Trigo', places: { object: 'WHEAT_SPROUT' }, soil: ['PLAINS'], inputs: { wood: 1 }, requiredToolTag: null, baseTimeMs: 8000 };
+    const catalog = { ...CATALOG, structures: [wheat] };
+    expect(byId(at(1, 0), HERO, catalog)['plant-wheat']).toMatchObject({ label: 'Plantar Trigo', crop: true, enabled: true });
+    expect(buildOptions(at(1, 0, { terrain: 'FLOOR_WOOD' }), HERO, catalog)).toEqual([]);
+    expect(buildOptions(at(1, 0, { floorType: 'FLOOR_WOOD', floorMask: 1 }), HERO, catalog)).toEqual([]);
+  });
+
   it('sobre o cascalho que a obra limpa, o menu é o do chão vazio (spec 063 FR-002)', () => {
     const catalog = { ...CATALOG, objects: [...(CATALOG.objects ?? []), { id: 'STONE_SPENT', name: 'Cascalho', blocks: false, clearable: true }] };
     const plain = (tile: Tile) => JSON.stringify(buildOptions(tile, HERO, catalog)); // as cotações são funções

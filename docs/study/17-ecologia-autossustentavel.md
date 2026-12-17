@@ -75,7 +75,7 @@ Recomendo **(a) com descoberta**: veios esgotam, e novos veios surgem por prospe
 |----|--------------------|------|--------------|---|
 | FOREST | madeira < 10% de K por 3 dias | PLAINS (clareira) | sem coleta, madeira simulada > 60% de K | ❌ Sucessão por uso não implementada; a árvore cortada vira toco e volta em 24 h. |
 | JUNGLE | madeira < 10% por 3 dias | SAVANNA | idem | ❌ Idem. |
-| PLAINS | cultivado (sistema de agricultura) | fazenda (estado do hex, não bioma) | abandono por N dias | ❌ Agricultura não existe. |
+| PLAINS | cultivado (sistema de agricultura) | fazenda (estado do hex, não bioma) | abandono por N dias | ✅ Lavoura por hexágono, que volta à natureza em 7 dias sem colheita (spec 068). |
 | STEPPE | fruta < 5% por 7 dias | WASTELAND | recolonização vegetal | ❌ Não implementada; e o `WASTELAND` saiu do jogo (spec 043): o destino teria de ser outro bioma real (ex.: `SHRUBLAND`). |
 
 Regras propostas:

@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 067 (leilão de terra, DEC-150). Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 069 (comer, DEC-154). Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -149,6 +149,8 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [065 Imposto justo](../specs/065-imposto-justo/spec.md) | ✅ concluída (DEC-148: valor real de recursos e melhorias) |
 | [066 Ritos da cidade e da guerra](../specs/066-ritos-da-cidade-e-da-guerra/spec.md) | ✅ concluída (DEC-149: Câmara Municipal, Prefeito eleito, despojos, auditoria) |
 | [067 Leilão de terra](../specs/067-leilao-de-terra/spec.md) | ✅ concluída (DEC-150: leilão de 24 h em zona segura) |
+| [068 Lavoura](../specs/068-lavoura/spec.md) | ✅ concluída (DEC-153: trigo, batata e arroz por solo) |
+| [069 Comer](../specs/069-comer/spec.md) | ✅ concluída (DEC-154: comida cura e acelera o trabalho) |
 
 ---
 
@@ -384,7 +386,7 @@ Registre sempre as medidas de antes e de depois.
 ## 5. Registrar decisões e o diário
 
 - **Decisão:** acrescente uma entrada **no fim** de `.mom/memory/decisions.json`. O arquivo só recebe acréscimos (append-only).
-  - A próxima decisão é a **DEC-153**.
+  - A próxima decisão é a **DEC-155**.
   - Campos: `id`, `date` (AAAA-MM-DD), `title`, `choice` e `rationale`, em português e sem acentos, como as anteriores.
   - Use uma decisão para tudo o que você decidir no lugar do PO.
 - **Diário:** acrescente no fim de `.specify/wiki/log.md` uma seção `## AAAA-MM-DD — <assunto>`, com 2 a 4 tópicos: o que mudou, o que foi medido e o que ficou pendente.

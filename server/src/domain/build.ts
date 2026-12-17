@@ -22,6 +22,8 @@ export interface StructureContent {
   readonly bothLevels?: boolean;
   /** Objetos do outro nível que a passagem cava (rocha, veio). */
   readonly clears?: readonly string[];
+  /** Lavoura (spec 068): só nestes biomas, em chão sem piso. */
+  readonly soil?: readonly string[];
   readonly inputs: Readonly<Record<string, number>>;
   readonly requiredToolTag: string | null;
   readonly skillId: string;
@@ -30,7 +32,7 @@ export interface StructureContent {
   readonly gainAmount: number;
 }
 
-export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE' | 'NEEDS_TERRITORY';
+export type BuildRejection = 'BUSY' | 'NOT_AT_LOCATION' | 'MISSING_TOOL' | 'MISSING_INPUTS' | 'TILE_TAKEN' | 'UNBUILDABLE' | 'TILE_OCCUPIED' | 'NOTHING_TO_DISMANTLE' | 'NEEDS_TERRITORY' | 'WRONG_SOIL';
 
 interface SiteTile {
   /** Hexágono sem chão conhecido não serve. */
@@ -99,6 +101,7 @@ export function placementProblem(structure: StructureContent, site: BuildSite, r
   const { here } = site;
   if (!here) return 'NOT_AT_LOCATION';
   if (here.terrain === undefined || rules.traversal(here.terrain) !== 'LAND') return 'UNBUILDABLE';
+  if (structure.soil && (!structure.soil.includes(here.terrain) || (here.floorMask ?? 0) !== 0)) return 'WRONG_SOIL';
   const m = effectiveMask(structure, mask);
   if (m !== undefined && (!isModular(structure) || !isValidMask(m))) return 'UNBUILDABLE';
   if (taken(here.object, rules)) return 'TILE_TAKEN';
@@ -218,6 +221,7 @@ export function workbenchDuration(durationMs: number, nearWorkbench: boolean, sp
 export interface StructureRefs {
   readonly objects: ReadonlySet<string>;
   readonly builtFloors: ReadonlySet<string>;
+  readonly biomes?: ReadonlySet<string>;
   readonly items: ReadonlySet<string>;
   readonly skills: ReadonlySet<string>;
   readonly toolTags: ReadonlySet<string>;
@@ -241,6 +245,7 @@ function oneStructureErrors(s: StructureContent, refs: StructureRefs): string[] 
   if ('object' in s.places && !refs.objects.has(s.places.object)) errors.push(`objeto inexistente ${s.places.object}`);
   if ('floor' in s.places && !refs.builtFloors.has(s.places.floor)) errors.push(`chão ${s.places.floor} não é bioma de camada BUILT`);
   if (s.bothLevels && !('object' in s.places)) errors.push('só objeto vai nos dois níveis');
+  for (const b of s.soil ?? []) if (!refs.biomes?.has(b)) errors.push(`solo inexistente ${b}`);
   for (const c of s.clears ?? []) if (!refs.objects.has(c)) errors.push(`clears inexistente ${c}`);
   const inputs = Object.entries(s.inputs ?? {});
   if (inputs.length === 0) errors.push('sem insumos');

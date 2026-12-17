@@ -80,6 +80,7 @@ export interface GameApi {
   pvpAttack(id: string, targetCharacterId: string): Promise<ApiResult<PvpAttackResult>>;
   claimHex(id: string, forClan?: boolean): Promise<ApiResult<{ owner: { characterId: string | null; clanId: string | null }; cost: number }>>;
   abandonHex(id: string): Promise<ApiResult<undefined>>;
+  eat(id: string, itemId: string, quality: Quality): Promise<ApiResult<{ health: number; fedUntil: number }>>;
   landAuction(id: string): Promise<ApiResult<{ auction: LandAuctionData | null }>>;
   bidLand(id: string, amount: number): Promise<ApiResult<{ amount: number; endsAt: number }>>;
   listWars(id: string): Promise<ApiResult<{ wars: readonly ClanWarData[] }>>;
@@ -157,6 +158,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     claimHex: (id, forClan) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/claim`, forClan ? { forClan: true } : {}),
     landAuction: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/territory/auction`),
     bidLand: (id, amount) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/bid`, { amount }),
+    eat: (id, itemId, quality) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/eat`, { itemId, quality }),
     abandonHex: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/territory/abandon`),
     listWars: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/war`),
     declareWar: (id, targetClanId) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/war/declare`, { targetClanId }),

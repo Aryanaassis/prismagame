@@ -866,3 +866,12 @@
 
 - Primeira eleição da cidade em 3 dias, as seguintes em 30 (DEC-151).
 - O chat segue com as 100 últimas mensagens por canal: emenda ao Manifesto V 1.2 (DEC-152).
+
+## 2026-12-17 — Agricultura e alimentação (specs 068 e 069)
+
+- [Estudo 29](../../docs/study/29-agricultura.md), com a conta em `simulate-farming.mjs`: comida não servia para nada; um hexágono de trigo sustenta cerca de 3,6 pessoas.
+- Plantar, crescer, colher e abandonar usam os motores que já existiam (obra, renascimento, coleta e retomada pela natureza). Comer é novo: migração 054.
+- Incoerências corrigidas no caminho: qualquer um desmontava pela coleta a bancada alheia em terra com dono; o mapa não redesenhava quando um objeto virava outro com a mesma inicial (Pedra e Cascalho).
+- Quem já tinha personagem recebe a skill que uma coleta passou a exigir (Agricultura), na carga do conteúdo.
+- Evidência: servidor 1.471 testes com PostgreSQL real (1 pulado), 98,53% linhas e 90,91% ramos; cliente 630; `tsc` 0; Gauntlet PASS.
+- Ao vivo, com conta de teste: comer (50 → 62 de vida), árvore derrubada, trigo plantado sobre o toco em 7,4 s, maduro, colhido (+5) e toco de volta. A tentativa de assar pão falhou no sorteio da Artesania 0, como manda a Lei da Forja. O amadurecimento foi adiantado no banco. Tela conferida por foto; tudo que a prova pôs no mundo foi retirado.

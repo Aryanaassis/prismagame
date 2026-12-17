@@ -2,7 +2,9 @@
 import { useMemo, useState } from 'react';
 import { Boxes, CircleHelp, FlaskConical, Shield, Shirt, Sword, Wrench, type LucideIcon } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
-import type { Catalog, CharacterState } from '@/lib/game-client/protocol';
+import { Button } from '@/components/ui/button';
+import { fedText, foodOf, foodText } from '@/lib/game-client/nourishment';
+import type { Catalog, CharacterState, Quality } from '@/lib/game-client/protocol';
 import { INVENTORY_SORTS, filterRows, inventoryRows, itemTypeLabel, sortRows, typesPresent, type InventoryRow, type InventorySort } from '@/lib/game-client/inventory-view';
 import { formatKg } from '@/lib/game-client/view-model';
 import { qualityLabel } from '@/lib/game-client/craft-view';
@@ -73,8 +75,26 @@ function ItemList({ rows, selected, onSelect }: { rows: readonly InventoryRow[];
   );
 }
 
-/** Detalhe do item. Sem botões: o servidor ainda não aceita usar, equipar nem destruir (FR-014). */
-function ItemDetail({ row }: { row: InventoryRow }) {
+/** Comer uma unidade da pilha (spec 069); some no que não é comida. */
+function EatCommand({ row, busy, onEat }: { row: InventoryRow; busy: boolean; onEat(itemId: string, quality: Quality): void }) {
+  const food = foodOf(row.itemId);
+  if (!food) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <Button size="sm" disabled={busy} onClick={() => onEat(row.itemId, row.quality as Quality)}>Comer</Button>
+      <span className="text-xs text-muted-foreground">{busy ? 'Termine a ação atual primeiro.' : foodText(food)}</span>
+    </div>
+  );
+}
+
+/** O efeito da última refeição, enquanto dura. */
+function FedLine({ until, now }: { until: number | undefined; now: number }) {
+  const text = fedText(until, now);
+  return text ? <p className="text-xs text-accent">{text}</p> : null;
+}
+
+/** Detalhe do item. O único botão é Comer (spec 069): o servidor ainda não aceita equipar nem destruir (FR-014). */
+function ItemDetail({ row, busy, onEat }: { row: InventoryRow; busy: boolean; onEat?(itemId: string, quality: Quality): void }) {
   const weight = row.unitGrams === null || row.totalGrams === null ? '—' : `${formatKg(row.unitGrams)} cada · ${formatKg(row.totalGrams)} no total`;
   const facts: [string, string][] = [
     ['Tipo', itemTypeLabel(row.type)],
@@ -95,11 +115,12 @@ function ItemDetail({ row }: { row: InventoryRow }) {
           </div>
         ))}
       </dl>
+      {onEat ? <EatCommand row={row} busy={busy} onEat={onEat} /> : null}
     </section>
   );
 }
 
-function ItemsTab({ character, catalog }: { character: CharacterState; catalog: Catalog | null }) {
+function ItemsTab({ character, catalog, onEat }: { character: CharacterState; catalog: Catalog | null; onEat?(itemId: string, quality: Quality): void }) {
   const [filter, setFilter] = useState('ALL');
   const [sort, setSort] = useState<InventorySort>('name');
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,7 +133,7 @@ function ItemsTab({ character, catalog }: { character: CharacterState; catalog: 
     <>
       <Toolbar types={types} filter={filter} sort={sort} onFilter={setFilter} onSort={setSort} />
       <ItemList rows={rows} selected={current?.id ?? null} onSelect={setSelected} />
-      {current ? <ItemDetail row={current} /> : <p className="shrink-0 text-xs text-muted-foreground">Toque num item para ver os detalhes.</p>}
+      {current ? <ItemDetail row={current} busy={character.activeJob !== null} onEat={onEat} /> : <p className="shrink-0 text-xs text-muted-foreground">Toque num item para ver os detalhes.</p>}
     </>
   );
 }
@@ -150,13 +171,15 @@ interface InventoryScreenProps {
   /** Objetos a até 1 hexágono (bancada, forja, fogueira; spec 054). */
   nearby?: ReadonlySet<string>;
   onCraft(recipeId: string): void;
+  onEat?(itemId: string, quality: Quality): void;
 }
 
 /**
  * Tela de Inventário (Manifesto Cap. III 2.2; spec 004 FR-014): carga, filtro, ordenação e detalhe. A aba "Criar"
  * mora aqui porque é daqui que saem os insumos (spec 005, DEC-56 Q8).
  */
-export function InventoryScreen({ character, catalog, now: clock, nearby, onCraft }: InventoryScreenProps) {
+export function InventoryScreen(props: InventoryScreenProps) {
+  const { character, catalog, now: clock, nearby, onCraft, onEat } = props;
   const [tab, setTab] = useState<InventoryTab>('items');
   const { inventoryWeightCurrent: now, inventoryWeightMax: max } = character;
   return (
@@ -169,8 +192,9 @@ export function InventoryScreen({ character, catalog, now: clock, nearby, onCraf
       <Progress value={Math.min(100, (now / max) * 100)} aria-label="Peso do inventário" className="h-1" />
       {/* quem cria por aqui vê o andamento sem voltar ao Mapa (achado ao vivo, spec 005 T-503) */}
       {character.activeJob ? <ActiveActions character={character} catalog={catalog} now={clock} /> : null}
+      <FedLine until={character.fedUntil} now={clock} />
       <Tabs tab={tab} onTab={setTab} />
-      {tab === 'items' ? <ItemsTab character={character} catalog={catalog} /> : <CraftPanel character={character} catalog={catalog} nearby={nearby} onCraft={onCraft} />}
+      {tab === 'items' ? <ItemsTab character={character} catalog={catalog} onEat={onEat} /> : <CraftPanel character={character} catalog={catalog} nearby={nearby} onCraft={onCraft} />}
     </section>
   );
 }

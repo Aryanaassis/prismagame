@@ -165,6 +165,22 @@ function BuildCommands({ coord, options, onBuild, onDismantle }: { coord: Tile['
   );
 }
 
+function PlantRow({ option, onPlant }: { option: BuildOption; onPlant(structureId: string): void }) {
+  const { materials, time, structureId } = option;
+  const meta = <><span>{materials}</span><Time value={time} /></>;
+  return <Command action={option} icon={Sprout} meta={meta} onRun={() => onPlant(structureId)} />;
+}
+
+/** Lavoura (spec 068 FR-005): só as culturas que nascem neste chão. */
+function PlantCommands({ options, onPlant }: { options: readonly BuildOption[]; onPlant(structureId: string): void }) {
+  if (options.length === 0) return null;
+  return (
+    <Group title="Plantar">
+      {options.map((b) => <PlantRow key={b.structureId} option={b} onPlant={onPlant} />)}
+    </Group>
+  );
+}
+
 /** Rocha da caverna (spec 015 FR-005): uma linha só; o servidor diz se ainda há veios a achar. */
 function ProspectCommand({ option, onProspect }: { option: ProspectOption | null; onProspect(): void }) {
   if (!option) return null;
@@ -413,7 +429,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {chest ? <ChestPanel key={`chest-${tile.coord.q},${tile.coord.r}`} chest={chest} inventory={character.inventory} catalog={catalog} /> : null}
       <TileCommands actions={actions} onGather={onGather} onMove={(level) => onMove(tile, level)} />
       <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
-      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds} onBuild={onBuild} onDismantle={onDismantle} />
+      <PlantCommands options={builds.filter((b) => b.crop)} onPlant={onBuild} />
+      <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
       {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
     </section>
   );

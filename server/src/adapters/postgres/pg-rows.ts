@@ -1,4 +1,6 @@
 /** Mapeamento linha SQL → tipos do domínio (sem lógica de negócio). */
+import type { Meal } from '../../domain/nourishment';
+import type { SqlTx } from './sql';
 import type { TradeJobData } from '../../domain/trade';
 import type { ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
 import type { Level } from '../../domain/walk';
@@ -24,11 +26,19 @@ export interface CharacterRow {
   /** Epoch ms (bigint chega como texto). */
   health_updated_ms: string | number;
   last_pvp_at?: string | number;
+  fed_until: string | number;
+  last_meal_at: string | number;
 }
 
 /** Colunas da vida (spec 006 FR-006), com a hora em milissegundos; `p` é o prefixo da tabela (ex.: 'c.'). */
 export const healthColumns = (p = '') =>
-  `${p}health_current, ${p}health_max, ROUND(EXTRACT(EPOCH FROM ${p}health_updated_at) * 1000)::bigint AS health_updated_ms`;
+  `${p}health_current, ${p}health_max, ROUND(EXTRACT(EPOCH FROM ${p}health_updated_at) * 1000)::bigint AS health_updated_ms, ${p}fed_until, ${p}last_meal_at`;
+
+/** Refeição (spec 069). */
+export async function setMealRow(tx: SqlTx, characterId: string, meal: Meal): Promise<void> {
+  const { rows } = await tx.query('UPDATE characters SET fed_until = $2, last_meal_at = $3 WHERE id = $1 RETURNING id', [characterId, meal.fedUntil, meal.lastMealAt]);
+  if (rows.length === 0) throw new Error(`personagem inexistente: ${characterId}`);
+}
 
 export function toHealth(row: Pick<CharacterRow, 'health_current' | 'health_max' | 'health_updated_ms'>): CharacterRecord['health'] {
   return { current: row.health_current, max: row.health_max, updatedAt: Number(row.health_updated_ms) };
@@ -164,6 +174,7 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
     coins: Number(row.coins),
     health: toHealth(row),
     lastPvpAt: Number(row.last_pvp_at ?? 0),
+    meal: { fedUntil: Number(row.fed_until), lastMealAt: Number(row.last_meal_at) },
   };
 }
 

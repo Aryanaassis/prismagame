@@ -43,6 +43,7 @@ interface CharacterViewRow {
   health_current: number;
   health_max: number;
   health_updated_ms: string | number;
+  fed_until: string | number;
   job_id: string | null;
   creature_id: string | null;
   structure_id: string | null;
@@ -144,7 +145,7 @@ export class PgGameQueries implements GameQueries {
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
-        'get_char_view_v1',
+        'get_char_view_v2',
       );
       const c = rows[0];
       if (!c) return null;
@@ -464,6 +465,7 @@ function toView(
     inventoryWeightMax: c.inventory_weight_max,
     coins: Number(c.coins),
     health: toHealth(c),
+    fedUntil: Number(c.fed_until),
     activeJob,
   };
 }

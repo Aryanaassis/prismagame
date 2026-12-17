@@ -1072,6 +1072,20 @@
       "title": "Chat: so as 100 ultimas mensagens por canal",
       "choice": "O jogo nao guarda toda conversa: ficam as 100 ultimas por canal (DEC-97). Emenda ao Manifesto Cap. V 1.2, que pede o registro de toda conversa de chat.",
       "rationale": "PO respondeu a Q1 do estudo 28 em 2026-12-17: 'mantenha o chat assim'. Motivo levado ao PO: privacidade (LGPD)."
+    },
+    {
+      "id": "DEC-153",
+      "date": "2026-12-17",
+      "title": "Lavoura (spec 068)",
+      "choice": "Tres culturas por solo: trigo (12 h, rende 5), batata e arroz (20 h, rendem 8); planta-se com enxada gastando 1 da propria colheita; a primeira semente vem do Javali ou do Relicario da Orla. Em terra com dono, so ele e o cla colhem ou desmontam o que foi posto ali; em terra livre, quem chegar. Madura ha 7 dias sem colheita, a natureza retoma o chao. Os Relicarios nao compram colheita. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17 (agricultura). Manifesto I: a floresta da lugar a fazenda. Estudo 29."
+    },
+    {
+      "id": "DEC-154",
+      "date": "2026-12-17",
+      "title": "Comer: bem alimentado, o trabalho rende mais (spec 069)",
+      "choice": "Comer cura e deixa bem alimentado: coletar, criar, construir, plantar, prospectar e terraformar saem 10% mais rapido, por ate 12 h acumuladas. Nao ha fome nem castigo. Uma refeicao por minuto, nunca durante uma acao. Provisoria: revisavel pelo PO.",
+      "rationale": "Comida nao servia para nada. Manifesto I: o minerador precisa do fazendeiro para se alimentar. Estudo 29."
     }
   ]
 }

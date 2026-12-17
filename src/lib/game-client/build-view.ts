@@ -9,6 +9,8 @@ import type { Catalog, CatalogStructure, CharacterState, Tile } from './protocol
 import { ERROR_MESSAGES, formatSeconds } from './view-model';
 
 export interface BuildOption {
+  /** Lavoura (spec 068): vai no grupo Plantar. */
+  readonly crop?: true;
   readonly structureId: string;
   /** Nome acessível completo: "Construir Parede de madeira". */
   readonly label: string;
@@ -105,7 +107,9 @@ export function buildOptions(tile: Tile, character: CharacterState, catalog: Cat
   const ctx = { tile, character, catalog, distance, tools };
   // numa masmorra o servidor recusa piso e passagem (spec 018): o menu nem os oferece (spec 051 FR-004)
   const below = isDungeonLevel(character.level);
-  return catalog.structures.filter((s) => !below || !('floor' in s.places || s.bothLevels)).map((s) => option(s, ctx));
+  // lavoura só aparece onde nasce (spec 068): sem linha desabilitada por cultura
+  const grows = (s: CatalogStructure) => !s.soil || (s.soil.includes(tile.terrain) && !(tile.floorMask ?? 0));
+  return catalog.structures.filter((s) => grows(s) && (!below || !('floor' in s.places || s.bothLevels))).map((s) => option(s, ctx));
 }
 
 function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
@@ -114,7 +118,8 @@ function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
   const skill = skillOf(structure, ctx);
   const base = {
     structureId: structure.id,
-    label: `Construir ${structure.name}`,
+    label: `${structure.soil ? 'Plantar' : 'Construir'} ${structure.name}`,
+    ...(structure.soil ? { crop: true as const } : {}),
     target: structure.name,
     materials: materialsText(structure.inputs, ctx.catalog),
     time: formatSeconds(craftDuration(structure.baseTimeMs, skill)),

@@ -27,6 +27,7 @@ import { huntOptions, startHunt } from '../../application/start-hunt';
 import { startMove } from '../../application/start-move';
 import { attackCharacter } from '../../application/pvp';
 import { auctionHere, bidLand } from '../../application/land-auction';
+import { eat } from '../../application/eat';
 import { abandonHex, claimHex } from '../../application/territory';
 import { attackControlTower, buildControlTower, declareWar, listClanWars } from '../../application/war';
 import { repairStructure, strikeStructure } from '../../application/siege';
@@ -39,11 +40,13 @@ import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
 import { type CombatContent, movementRules, objectRules, type WorkbenchRule } from '../../domain/game-content';
+import type { Quality } from '../../domain/quality';
 import type { Axial } from '../../domain/hex';
+import { type FoodValue, NOURISHMENT } from '../../domain/nourishment';
 import type { LodScale } from '../../domain/lod';
 import type { Level } from '../../domain/walk';
 import { statusForReason } from './errors';
-import { attackTowerBody, buildBody, landBidBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
+import { attackTowerBody, buildBody, eatBody, landBidBody, characterParams, claimTerritoryBody, craftBody, createCharacterBody, declareWarBody, gatherBody, exploreBody, huntBody, lodMapQuery, marketParams, prospectBody, pvpAttackBody, moveBody, siegeRepairBody, siegeStrikeBody, skillLockBody, skillParams, tradeBody, viewportQuery } from './schemas';
 import { requireSession } from './session';
 
 /**
@@ -56,6 +59,8 @@ function denied(reply: FastifyReply, reason: string): FastifyReply {
 }
 
 export interface CharacterRouteDeps {
+  /** O que se come e o que cada comida faz (spec 069). */
+  readonly foods?: ReadonlyMap<string, FoodValue>;
   readonly game: StartGatherDeps & ResolveJobDeps;
   readonly accounts: AccountDeps;
   readonly template: CharacterTemplate;
@@ -109,7 +114,9 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   const objects = objectRules(deps.objects);
   // Catálogo é público (nomes, regras de coleta, movimento e criação), sem dados de jogadores.
   const craftRules = { successChance: SUCCESS_CHANCE };
-  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
+  const foods = deps.foods ?? new Map<string, FoodValue>();
+  const nourishment = { speed: NOURISHMENT.speed, foods: Object.fromEntries(foods) };
+  app.get('/v1/catalog', async (_request, reply) => reply.send({ ...(await deps.queries.catalog()), biomes: deps.biomes, objects: deps.objects, moveTimeMs: deps.moveTimeMs, climbTimeMs: deps.climbTimeMs, craftRules, structures: deps.structures ?? [], siege: { faceHealth: SIEGE.faceHealth, toolDamage: SIEGE.toolDamage }, costs: gameCosts(), nourishment, ...(deps.workbench ? { workbench: deps.workbench } : {}), ...portalCatalog(deps.portals), ...(deps.prospecting ? { prospecting: prospectCatalog(deps.prospecting) } : {}), ...(deps.terraforming ? { terraforming: terraformCatalog(deps.terraforming) } : {}), ...(deps.dungeons ? { dungeons: { kinds: deps.dungeons.kinds, enterMs: deps.dungeons.enterMs, ttlMs: deps.dungeons.ttlMs, exitObject: deps.dungeons.exitObject } } : {}), ...(deps.economy ? { economy: deps.economy } : {}) }));
   const structures = new Map((deps.structures ?? []).map((x) => [x.id, x]));
   // a capacidade soma o transporte em toda ação que acrescenta itens (spec 055 FR-002)
   const carryGame = deps.transports ? { ...deps.game, transports: deps.transports } : deps.game;
@@ -188,6 +195,13 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
+
+  app.post<{ Params: CharacterParams; Body: { itemId: string; quality: Quality } }>('/v1/characters/:characterId/eat', { schema: { params: characterParams, body: eatBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await eat({ uow: deps.game.uow, clock: deps.game.clock, foods }, { playerId: session.playerId, characterId: request.params.characterId, ...request.body });
+    return result.ok ? reply.send({ health: result.health, fedUntil: result.fedUntil }) : denied(reply, result.reason);
+  });
 
   app.post<{ Params: CharacterParams; Body: { recipeId: string } }>(
     '/v1/characters/:characterId/actions/craft',

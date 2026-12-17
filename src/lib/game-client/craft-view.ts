@@ -3,6 +3,7 @@
  * jogador: quem valida, retira os insumos e sorteia é o servidor. A chance usa os parâmetros que o servidor publica
  * (`craftRules`); sem eles, fica desconhecida em vez de inventada.
  */
+import { laborMs } from './nourishment';
 import { hexDistance } from './hex-layout';
 import type { Axial, Catalog, CatalogRecipe, CharacterState, CraftRules, Tile } from './protocol';
 
@@ -41,7 +42,7 @@ export function qualityLabel(quality: string): string {
 
 /** IMM-004: `base / (1 + skill × 0,01)`, com a skill em pontos (o valor armazenado é ×10). */
 export function craftDuration(baseTimeMs: number, skillStored: number): number {
-  return Math.round(baseTimeMs / (1 + (skillStored / 10) * 0.01));
+  return laborMs(Math.round(baseTimeMs / (1 + (skillStored / 10) * 0.01)));
 }
 
 /** Chance pelo Delta de Skill (pontos), com os parâmetros do servidor. */

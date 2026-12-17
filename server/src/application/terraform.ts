@@ -2,6 +2,7 @@
  * Caso de uso: terraformar o próprio hexágono (spec 017 FR-002, FR-003; DEC-34). Cada ação é um passo; o progresso é
  * do hexágono, no contador do mundo, e a conclusão relê o chão e o inventário com trava antes de gastar.
  */
+import { laborMs } from '../domain/nourishment';
 import type { ActionJob } from '../domain/action-job';
 import { pickInputs } from '../domain/craft';
 import type { Rng } from '../domain/random';
@@ -50,7 +51,7 @@ async function createTerraformJob(store: GameStore, deps: StartTerraformDeps, in
     target: character.position,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
   };
   await store.insertJob(job);
   await store.setCharacterBusy(character.id, job.id);

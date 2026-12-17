@@ -1020,6 +1020,12 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await uow.run((s) => s.cities.insertCity({ id: uuid(739), name: 'qUADRO', center: { q: 9, r: 9 }, radius: 2, mayorId: C1, landTaxPct: 0, marketTaxPct: 5, sanctuary: false, electionCycle: 1, electionEndsAt: 9, foundedAt: 1 }))).toBe('NAME_TAKEN');
     });
 
+    it('a refeição fica no personagem (spec 069)', async () => {
+      await tx((s) => s.setMeal(C1, { fedUntil: 9_000_000_000_000, lastMealAt: 5 }));
+      expect((await tx((s) => s.lockCharacter(C1)))?.meal).toEqual({ fedUntil: 9_000_000_000_000, lastMealAt: 5 });
+      await expect(tx((s) => s.setMeal(uuid(999), { fedUntil: 1, lastMealAt: 1 }))).rejects.toThrow();
+    });
+
     it('o banco aceita todo motivo do livro-razão e todo ato de registro obrigatório (specs 066 e 067)', async () => {
       const before = (await tx((s) => s.lockCharacter(C1)))!.coins;
       for (const reason of LEDGER_REASONS) await tx((s) => s.postLedger(C1, [{ delta: 1, source: 'teste', sink: 'character', reason }], uuid(744), 1000));

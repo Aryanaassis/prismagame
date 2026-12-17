@@ -50,6 +50,7 @@ function fakeApi(overrides: Partial<GameApi> = {}): GameApi {
     pvpAttack: jest.fn(() => ok({ hit: true, damage: 10, defenderHealthAfter: 90, defeated: false, coinLoot: 0, interrupted: false })),
     claimHex: jest.fn(() => ok({ owner: { characterId: 'c1', clanId: null }, cost: 200 })),
     abandonHex: jest.fn(() => ok(undefined)),
+    eat: jest.fn(() => ok({ health: 90, fedUntil: 9 })),
     landAuction: jest.fn(() => ok({ auction: { amount: 300, endsAt: 9, minimum: 315, leading: false } })),
     bidLand: jest.fn(() => ok({ amount: 315, endsAt: 9 })),
     listWars: jest.fn(() => ok({ wars: [] })),

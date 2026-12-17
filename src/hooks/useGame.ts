@@ -13,6 +13,7 @@ import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, C
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
+import { setFedUntil, setNourishment } from '@/lib/game-client/nourishment';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -143,7 +144,7 @@ function useOrderedRefresh(api: GameApi, radius: number, selected: MutableRefObj
     const view = ++latestView.current;
     const [c, v, h] = await Promise.all([api.character(id), api.viewport(id, radius), api.hunts(id)]);
     if (mine !== latest.current) return;
-    if (check(c)) setCharacter(c.data);
+    if (check(c)) { setFedUntil(c.data.fedUntil); setCharacter(c.data); }
     if (check(v) && view === latestView.current) { viewportCenter.current = v.data.center; setViewport(v.data); }
     // servidor anterior à Lei da Espada não tem a rota: sem caça, sem mensagem de erro (o personagem já trata o 401)
     setHunts(h.ok ? h.data : null);
@@ -175,7 +176,7 @@ function useWorld(api: GameApi, radius: number, selected: MutableRefObject<strin
   const ensureCatalog = useCallback(async () => {
     if (catalog) return;
     const result = await api.catalog();
-    if (check(result)) { setGameCosts(result.data.costs); setCatalog(result.data); }
+    if (check(result)) { setGameCosts(result.data.costs); setNourishment(result.data); setCatalog(result.data); }
   }, [api, catalog, check]);
 
   const clear = useCallback(() => {
@@ -532,6 +533,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     pvpAttack: (targetCharacterId: string) => command((id) => api.pvpAttack(id, targetCharacterId)),
     claimHex: (forClan?: boolean) => command((id) => api.claimHex(id, forClan)),
     abandonHex: () => command((id) => api.abandonHex(id)),
+    eat: (itemId: string, quality: Quality) => command((id) => api.eat(id, itemId, quality)),
     bidLand: (amount: number) => command((id) => api.bidLand(id, amount)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),

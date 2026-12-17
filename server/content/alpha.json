@@ -1,5 +1,5 @@
 {
-  "version": "alpha-20",
+  "version": "alpha-21",
   "skills": [
     {
       "id": "woodcutting",
@@ -30,6 +30,11 @@
       "id": "defense",
       "description": "Evitar os golpes das criaturas (Lei da Espada).",
       "primaryAttribute": "constitution"
+    },
+    {
+      "id": "farming",
+      "description": "Plantar e colher lavouras.",
+      "primaryAttribute": "constitution"
     }
   ],
   "items": [
@@ -56,7 +61,11 @@
       "id": "fruit",
       "name": "Frutas",
       "type": "RESOURCE",
-      "weightGrams": 200
+      "weightGrams": 200,
+      "food": {
+        "heals": 2,
+        "fedMs": 600000
+      }
     },
     {
       "id": "stone-hammer",
@@ -112,7 +121,11 @@
       "id": "cooked-meat",
       "name": "Carne Assada",
       "type": "RESOURCE",
-      "weightGrams": 400
+      "weightGrams": 400,
+      "food": {
+        "heals": 12,
+        "fedMs": 5400000
+      }
     },
     {
       "id": "wolf-pelt",
@@ -244,7 +257,11 @@
       "id": "honey",
       "name": "Mel Silvestre",
       "type": "RESOURCE",
-      "weightGrams": 300
+      "weightGrams": 300,
+      "food": {
+        "heals": 6,
+        "fedMs": 1800000
+      }
     },
     {
       "id": "wolf-fang",
@@ -434,7 +451,76 @@
       "id": "spiced-meat",
       "name": "Carne Temperada",
       "type": "RESOURCE",
-      "weightGrams": 400
+      "weightGrams": 400,
+      "food": {
+        "heals": 20,
+        "fedMs": 14400000
+      }
+    },
+    {
+      "id": "stone-hoe",
+      "name": "Enxada de Pedra",
+      "type": "TOOL",
+      "weightGrams": 1800,
+      "toolTag": "hoe"
+    },
+    {
+      "id": "wheat",
+      "name": "Trigo",
+      "type": "RESOURCE",
+      "weightGrams": 100
+    },
+    {
+      "id": "potato",
+      "name": "Batata",
+      "type": "RESOURCE",
+      "weightGrams": 200
+    },
+    {
+      "id": "rice",
+      "name": "Arroz",
+      "type": "RESOURCE",
+      "weightGrams": 100
+    },
+    {
+      "id": "bread",
+      "name": "Pão",
+      "type": "RESOURCE",
+      "weightGrams": 350,
+      "food": {
+        "heals": 12,
+        "fedMs": 14400000
+      }
+    },
+    {
+      "id": "baked-potato",
+      "name": "Batata Assada",
+      "type": "RESOURCE",
+      "weightGrams": 350,
+      "food": {
+        "heals": 10,
+        "fedMs": 10800000
+      }
+    },
+    {
+      "id": "rice-bowl",
+      "name": "Arroz Cozido",
+      "type": "RESOURCE",
+      "weightGrams": 350,
+      "food": {
+        "heals": 12,
+        "fedMs": 14400000
+      }
+    },
+    {
+      "id": "hearty-stew",
+      "name": "Ensopado",
+      "type": "RESOURCE",
+      "weightGrams": 500,
+      "food": {
+        "heals": 25,
+        "fedMs": 21600000
+      }
     }
   ],
   "resources": [
@@ -614,6 +700,39 @@
       "yieldBase": 1,
       "yieldPerSkillPoint": 0.01,
       "gainChance": 0.35,
+      "gainAmount": 1
+    },
+    {
+      "id": "wheat",
+      "itemId": "wheat",
+      "requiredSkillId": "farming",
+      "requiredToolTag": null,
+      "baseTimeMs": 4000,
+      "yieldBase": 3,
+      "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "potato",
+      "itemId": "potato",
+      "requiredSkillId": "farming",
+      "requiredToolTag": null,
+      "baseTimeMs": 4000,
+      "yieldBase": 3,
+      "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "rice",
+      "itemId": "rice",
+      "requiredSkillId": "farming",
+      "requiredToolTag": null,
+      "baseTimeMs": 4000,
+      "yieldBase": 3,
+      "yieldPerSkillPoint": 0.03,
+      "gainChance": 0.3,
       "gainAmount": 1
     }
   ],
@@ -1051,6 +1170,96 @@
       "requiredToolTag": null,
       "gainChance": 0.4,
       "gainAmount": 1
+    },
+    {
+      "id": "stone-hoe",
+      "name": "Enxada de Pedra",
+      "skillId": "crafting",
+      "difficulty": 50,
+      "minSkill": 0,
+      "inputs": {
+        "wood": 2,
+        "stone": 2
+      },
+      "outputItemId": "stone-hoe",
+      "outputQuantity": 1,
+      "baseTimeMs": 10000,
+      "requiredToolTag": "hammer",
+      "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "bread",
+      "name": "Pão",
+      "skillId": "crafting",
+      "difficulty": 40,
+      "minSkill": 0,
+      "inputs": {
+        "wheat": 3,
+        "wood": 1
+      },
+      "outputItemId": "bread",
+      "outputQuantity": 1,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
+    },
+    {
+      "id": "baked-potato",
+      "name": "Batata Assada",
+      "skillId": "crafting",
+      "difficulty": 20,
+      "minSkill": 0,
+      "inputs": {
+        "potato": 2,
+        "wood": 1
+      },
+      "outputItemId": "baked-potato",
+      "outputQuantity": 1,
+      "baseTimeMs": 6000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
+    },
+    {
+      "id": "rice-bowl",
+      "name": "Arroz Cozido",
+      "skillId": "crafting",
+      "difficulty": 40,
+      "minSkill": 0,
+      "inputs": {
+        "rice": 3,
+        "wood": 1
+      },
+      "outputItemId": "rice-bowl",
+      "outputQuantity": 1,
+      "baseTimeMs": 8000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
+    },
+    {
+      "id": "hearty-stew",
+      "name": "Ensopado",
+      "skillId": "crafting",
+      "difficulty": 120,
+      "minSkill": 0,
+      "inputs": {
+        "potato": 2,
+        "raw-meat": 1,
+        "sea-salt": 1
+      },
+      "outputItemId": "hearty-stew",
+      "outputQuantity": 2,
+      "baseTimeMs": 12000,
+      "requiredToolTag": null,
+      "gainChance": 0.3,
+      "gainAmount": 1,
+      "station": "FIREPIT"
     }
   ],
   "creatures": [
@@ -1084,6 +1293,16 @@
           "itemId": "raw-meat",
           "chance": 0.5,
           "quantity": 2
+        },
+        {
+          "itemId": "potato",
+          "chance": 0.3,
+          "quantity": 1
+        },
+        {
+          "itemId": "wheat",
+          "chance": 0.3,
+          "quantity": 1
         }
       ],
       "gainChance": 0.5,
@@ -2432,6 +2651,75 @@
       "name": "Câmara Municipal",
       "blocks": false,
       "stock": {}
+    },
+    {
+      "id": "WHEAT_SPROUT",
+      "name": "Broto de trigo",
+      "blocks": false,
+      "clearable": true,
+      "stock": {},
+      "regrowth": {
+        "into": "WHEAT_RIPE",
+        "afterMs": 43200000
+      }
+    },
+    {
+      "id": "WHEAT_RIPE",
+      "name": "Trigo maduro",
+      "blocks": false,
+      "stock": {
+        "wheat": 5
+      },
+      "verb": "Colher",
+      "regrowth": {
+        "afterMs": 604800000
+      }
+    },
+    {
+      "id": "POTATO_SPROUT",
+      "name": "Rama de batata",
+      "blocks": false,
+      "clearable": true,
+      "stock": {},
+      "regrowth": {
+        "into": "POTATO_RIPE",
+        "afterMs": 72000000
+      }
+    },
+    {
+      "id": "POTATO_RIPE",
+      "name": "Batata madura",
+      "blocks": false,
+      "stock": {
+        "potato": 8
+      },
+      "verb": "Colher",
+      "regrowth": {
+        "afterMs": 604800000
+      }
+    },
+    {
+      "id": "RICE_SPROUT",
+      "name": "Muda de arroz",
+      "blocks": false,
+      "clearable": true,
+      "stock": {},
+      "regrowth": {
+        "into": "RICE_RIPE",
+        "afterMs": 72000000
+      }
+    },
+    {
+      "id": "RICE_RIPE",
+      "name": "Arroz maduro",
+      "blocks": false,
+      "stock": {
+        "rice": 8
+      },
+      "verb": "Colher",
+      "regrowth": {
+        "afterMs": 604800000
+      }
     }
   ],
   "structures": [
@@ -2591,6 +2879,79 @@
       "skillId": "crafting",
       "baseTimeMs": 10000,
       "gainChance": 0.3,
+      "gainAmount": 1
+    },
+    {
+      "id": "plant-wheat",
+      "name": "Trigo",
+      "places": {
+        "object": "WHEAT_SPROUT"
+      },
+      "soil": [
+        "PLAINS",
+        "STEPPE",
+        "SAVANNA",
+        "FOREST",
+        "HILLS",
+        "SHRUBLAND",
+        "CHAPARRAL",
+        "MOORLAND"
+      ],
+      "inputs": {
+        "wheat": 1
+      },
+      "requiredToolTag": "hoe",
+      "skillId": "farming",
+      "baseTimeMs": 8000,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "plant-potato",
+      "name": "Batata",
+      "places": {
+        "object": "POTATO_SPROUT"
+      },
+      "soil": [
+        "HILLS",
+        "MOUNTAIN",
+        "ALPINE_MEADOW",
+        "TAIGA",
+        "TUNDRA",
+        "MOORLAND",
+        "REDWOOD_FOREST",
+        "FOREST"
+      ],
+      "inputs": {
+        "potato": 1
+      },
+      "requiredToolTag": "hoe",
+      "skillId": "farming",
+      "baseTimeMs": 8000,
+      "gainChance": 0.4,
+      "gainAmount": 1
+    },
+    {
+      "id": "plant-rice",
+      "name": "Arroz",
+      "places": {
+        "object": "RICE_SPROUT"
+      },
+      "soil": [
+        "SWAMP",
+        "MANGROVE",
+        "JUNGLE",
+        "BAMBOO_FOREST",
+        "CLOUD_FOREST",
+        "RIVER"
+      ],
+      "inputs": {
+        "rice": 1
+      },
+      "requiredToolTag": "hoe",
+      "skillId": "farming",
+      "baseTimeMs": 8000,
+      "gainChance": 0.4,
       "gainAmount": 1
     }
   ],
@@ -3155,6 +3516,11 @@
         "skillId": "defense",
         "value": 0,
         "isLocked": false
+      },
+      {
+        "skillId": "farming",
+        "value": 0,
+        "isLocked": false
       }
     ],
     "startingItems": {
@@ -3168,7 +3534,10 @@
       "wood": 2,
       "stone": 3,
       "fruit": 1,
-      "copper-ore": 12
+      "copper-ore": 12,
+      "wheat": 3,
+      "potato": 3,
+      "rice": 3
     },
     "feeRate": 0.05,
     "tradeMs": 2000,
@@ -3312,6 +3681,21 @@
           {
             "itemId": "preservation-seal",
             "price": 180,
+            "stock": 5
+          },
+          {
+            "itemId": "wheat",
+            "price": 8,
+            "stock": 5
+          },
+          {
+            "itemId": "potato",
+            "price": 8,
+            "stock": 5
+          },
+          {
+            "itemId": "rice",
+            "price": 8,
             "stock": 5
           }
         ]

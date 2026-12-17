@@ -23,6 +23,13 @@ export const OBJECT_NAMES: Readonly<Record<string, string>> = {
   FIREPIT: 'Fogueira',
   PASSAGE: 'Passagem',
   TOWN_HALL: 'Câmara Municipal',
+  // spec 068: a lavoura, do broto ao ponto de colher
+  WHEAT_SPROUT: 'Broto de trigo',
+  WHEAT_RIPE: 'Trigo maduro',
+  POTATO_SPROUT: 'Rama de batata',
+  POTATO_RIPE: 'Batata madura',
+  RICE_SPROUT: 'Muda de arroz',
+  RICE_RIPE: 'Arroz maduro',
   // spec 018: a masmorra
   DUNGEON_WALL: 'Parede da masmorra',
   DUNGEON_EXIT: 'Saída da masmorra',

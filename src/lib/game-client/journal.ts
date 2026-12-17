@@ -145,7 +145,7 @@ function completedText(payload: GameEvent['payload'], catalog: Catalog | null): 
   if (typeof payload.structureId === 'string' && typeof payload.dismantled === 'number') return dismantledText(payload, catalog);
   if (typeof payload.structureId === 'string') {
     const gain = gainText(payload.skillGain, structureOf(payload.structureId, catalog)?.skillId ?? null);
-    return { tone: 'success', text: `Construiu ${structureName(payload.structureId, catalog)}${gain}` };
+    return { tone: 'success', text: `${structureOf(payload.structureId, catalog)?.soil ? 'Plantou' : 'Construiu'} ${structureName(payload.structureId, catalog)}${gain}` };
   }
   if (typeof payload.itemId !== 'string' || typeof payload.quantity !== 'number') return null;
   if (typeof payload.recipeId === 'string') return craftedText(payload, catalog);
@@ -165,7 +165,7 @@ function startedText(payload: GameEvent['payload'], catalog: Catalog | null): st
   if (payload.dungeon === 'leave') return 'Começou: sair da masmorra';
   if (typeof payload.terraform === 'string') return `Começou: ${(catalog?.terraforming?.find((t) => t.id === payload.terraform)?.name ?? payload.terraform).toLowerCase()}`;
   if (typeof payload.portalId === 'string') return `Começou: explorar ${portalName(String(payload.kind), catalog)}`;
-  if (typeof payload.structureId === 'string') return `Começou: ${payload.dismantle === true ? 'desmontar' : 'construir'} ${structureName(payload.structureId, catalog)}`;
+  if (typeof payload.structureId === 'string') return `Começou: ${payload.dismantle === true ? 'desmontar' : structureOf(payload.structureId, catalog)?.soil ? 'plantar' : 'construir'} ${structureName(payload.structureId, catalog)}`;
   if (typeof payload.recipeId === 'string') return `Começou: criar ${itemName(String(payload.itemId), catalog)}`;
   if (typeof payload.resourceId !== 'string') return null;
   const object = objectWithVerb(payload.objectId, catalog);
@@ -232,7 +232,7 @@ export function jobLabel(job: ActiveJob, catalog: Catalog | null): string {
   if (job.type === 'HUNT') return job.creatureId ? `Caçando ${creatureName(job.creatureId, catalog)}` : 'Caçando';
   if (job.type === 'EXPLORE') return job.portalKind ? `Explorando ${portalName(job.portalKind, catalog)}` : 'Explorando';
   if (job.type === 'BUILD') {
-    const verb = job.dismantle ? 'Desmontando' : 'Construindo';
+    const verb = job.dismantle ? 'Desmontando' : structureOf(job.structureId, catalog)?.soil ? 'Plantando' : 'Construindo';
     return job.structureId ? `${verb} ${structureName(job.structureId, catalog)}` : verb;
   }
   if (job.type === 'CRAFT') return `Criando ${recipeOf(job.recipeId, catalog)?.name ?? job.recipeId ?? ''}`.trim();

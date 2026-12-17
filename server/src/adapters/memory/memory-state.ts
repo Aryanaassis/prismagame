@@ -2,6 +2,7 @@
  * Estado do mundo em memória (adaptador para testes e desenvolvimento local).
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
+import type { Meal } from '../../domain/nourishment';
 import type { MagicState } from './memory-magic';
 import type { LedgerEntry } from '../../domain/trade';
 import type { ClanState } from './memory-clans';
@@ -70,6 +71,7 @@ export interface CharacterRow {
   coins: number;
   /** Último golpe PvP em epoch ms (spec 029). */
   lastPvpAt?: number;
+  meal?: Meal;
 }
 
 /** Um lançamento do livro-razão em memória (spec 020 FR-002). */

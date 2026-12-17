@@ -827,6 +827,19 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect(bad.statusCode).toBe(400);
   });
 
+  it('Comer (spec 069): exige sessão, valida o corpo, recusa pelas regras, e o catálogo traz as comidas', async () => {
+    const { app } = server();
+    expect((await request(app, { method: 'GET', url: '/v1/catalog' })).json().nourishment).toMatchObject({ speed: 1.1 });
+    const { bearer } = await signedIn(app, 'fome@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Faminto' } })).json().characterId;
+    const url = `/v1/characters/${cid}/eat`;
+    expect((await request(app, { method: 'POST', url, payload: { itemId: 'bread', quality: 'COMMON' } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url, headers: h, payload: { itemId: 'bread' } })).statusCode).toBe(400);
+    const refused = await request(app, { method: 'POST', url, headers: h, payload: { itemId: 'tijolo', quality: 'COMMON' } });
+    expect([refused.statusCode, refused.json()]).toEqual([422, { error: 'NOT_FOOD' }]);
+  });
+
   it('Cerco (spec 057 FR-003, FR-004): exige sessão, valida corpo e recusa pelas regras', async () => {
     const { app } = server();
     // o catálogo traz a vida das faces e o dano das ferramentas, para o cliente mostrar o que o servidor usa

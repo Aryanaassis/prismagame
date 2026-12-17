@@ -2,16 +2,20 @@
  * Caso de uso: iniciar uma coleta (Manifesto Cap. II Art. 2 — Iniciação, Validação, Criação do Job).
  * Autenticação acontece na fronteira (adapter HTTP/WS); aqui chega o `playerId` já autenticado.
  */
+import { laborMs } from '../domain/nourishment';
 import type { ActionJob } from '../domain/action-job';
 import { type StartRejection, validateGatherStart } from '../domain/gather';
 import type { Axial } from '../domain/hex';
 import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { chestDismantleProblem } from './chest';
+import { territoryProblem } from './start-build';
 import { scheduleSafely } from './scheduling';
 import { capacityFor } from './carry';
 import type { TransportSpec } from '../domain/transport';
 
 export interface StartGatherDeps {
+  /** Objetos postos por jogadores (spec 068 FR-003). */
+  readonly made?: ReadonlySet<string>;
   readonly uow: UnitOfWork;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -27,7 +31,7 @@ export interface StartGatherInput {
   readonly target: Axial;
 }
 
-export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY';
+export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY' | 'TERRITORY_PROTECTED';
 
 export type StartGatherResult =
   | { ok: true; jobId: string; completesAt: number }
@@ -56,6 +60,8 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
   // o baú só desmonta vazio e por quem tem a chave (spec 053 FR-005)
   const chest = await chestDismantleProblem(store, character.id, tile, { ...input.target, level: character.level });
   if (chest) return { ok: false, reason: chest };
+  // a lavoura e a obra em terra com dono são dele (spec 068 FR-003); o que a natureza pôs ali, não
+  if (tile.object && deps.made?.has(tile.object) && (await territoryProblem(store, character.id, [tile]))) return { ok: false, reason: 'TERRITORY_PROTECTED' };
 
   const now = deps.clock.now();
   const job: ActionJob = {
@@ -66,7 +72,7 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
     target: input.target,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
   };
   await store.insertJob(job);
   await store.setCharacterBusy(character.id, job.id);

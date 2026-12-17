@@ -12,6 +12,7 @@ import { type ObjectBook, type TileObjectState, afterTaking, reclaimed } from '.
 import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
 import { cancelJob } from './cancel-job';
 import { type NaturalWorld, completeBuild } from './complete-build';
+import { territoryProblem } from './start-build';
 import { type PortalWorld, completeExplore } from './explore';
 import { completeProspect } from './prospect';
 import { completeTerraform } from './terraform';
@@ -62,6 +63,8 @@ export interface ResolveJobDeps {
   readonly transports?: ReadonlyMap<string, TransportSpec>;
   /** O hexágono como o mundo o gerou (spec 064 FR-002). */
   readonly natural?: NaturalWorld;
+  /** Objetos postos por jogadores (spec 068 FR-003). */
+  readonly made?: ReadonlySet<string>;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -92,7 +95,7 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
-    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps.transports, deps.natural);
+    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps);
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
   return outcome;
@@ -141,7 +144,7 @@ interface CompletionInput {
   readonly rng: Rng;
 }
 
-async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook, transports?: ReadonlyMap<string, TransportSpec>, natural?: NaturalWorld): Promise<ResolveOutcome> {
+async function complete(store: GameStore, { job, character, now, rng }: CompletionInput, objects: ObjectBook, { transports, natural, made }: Pick<ResolveJobDeps, 'transports' | 'natural' | 'made'>): Promise<ResolveOutcome> {
   const found = await loadContext(store, job, character);
   if (!found) return cancelJob(store, job, now, 'TARGET_GONE');
   // a capacidade efetiva só é lida quando a base não comporta o que há no hexágono (spec 055 FR-002; DEC-80)
@@ -150,6 +153,7 @@ async function complete(store: GameStore, { job, character, now, rng }: Completi
   // guardaram itens ou mudou o dono durante o desmonte do baú (spec 053 FR-005): nada some
   const chest = await chestDismantleProblem(store, character.id, loaded.tile, { ...job.target, level: character.level });
   if (chest) return cancelJob(store, job, now, chest);
+  if (loaded.tile.object && made?.has(loaded.tile.object) && (await territoryProblem(store, character.id, [loaded.tile]))) return cancelJob(store, job, now, 'TERRITORY_PROTECTED');
   // a capacidade é o estoque cheio do objeto no conteúdo (spec 016 FR-005)
   const capacity = loaded.tile.object ? objects.get(loaded.tile.object)?.stock[loaded.resource.id] : undefined;
   const context = capacity === undefined ? loaded : { ...loaded, capacity };

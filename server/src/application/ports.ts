@@ -3,6 +3,7 @@
  * Ref: docs/central-system.md §4–§5.
  */
 import type { MagicStore } from './magic-ports';
+import type { Meal } from '../domain/nourishment';
 import type { GateKeys } from '../domain/gate';
 import type { DungeonInstance } from '../domain/dungeon';
 import type { TileObjectState } from '../domain/object-life';
@@ -48,6 +49,8 @@ export interface CharacterRecord extends GatherCharacterState {
   readonly coins: number;
   /** Último golpe PvP desferido em epoch ms (spec 029; Manifesto IV 1.2). */
   readonly lastPvpAt?: number;
+  /** Última refeição e até quando está bem alimentado (spec 069); ausente, nunca comeu. */
+  readonly meal?: Meal;
 }
 
 /** Um hexágono lido para o caminho (spec 009 FR-002; spec 045): sem trava, nos dois níveis. */
@@ -201,6 +204,8 @@ export interface GameStore extends ClanStore {
   setHealth(characterId: string, current: number, updatedAt: number): Promise<void>;
   /** Registra o instante do último golpe PvP do personagem (spec 029; Manifesto IV 1.2). */
   setLastPvpAt(characterId: string, at: number): Promise<void>;
+  /** Grava a refeição (spec 069). */
+  setMeal(characterId: string, meal: Meal): Promise<void>;
   /** Liga ou desliga o estado de Santuário num hexágono (spec 029; Manifesto IV 1.4 Regra 3). */
   setTileSanctuary(coord: Axial, sanctuary: boolean, level?: Level): Promise<void>;
   /** Define ou limpa o dono de um hexágono na superfície (spec 030; Manifesto IV 4.1). */
@@ -367,6 +372,8 @@ export interface CharacterView extends CharacterSummary {
   readonly coins: number;
   /** Retrato gravado da vida; o caso de uso de leitura regenera com a hora (spec 006 FR-006). */
   readonly health: HealthSnapshot;
+  /** Bem alimentado até esta hora (epoch ms); 0, nunca comeu (spec 069). */
+  readonly fedUntil: number;
   readonly activeJob: ActiveJobView | null;
 }
 

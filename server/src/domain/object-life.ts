@@ -3,9 +3,9 @@
  * renascimento (FR-003). Funções puras: quem chama lê o hexágono travado e grava o resultado na mesma transação.
  */
 
-/** Renascimento: depois de `afterMs`, o objeto vira `into`, com o estoque inicial dele. */
+/** Renascimento: depois de `afterMs`, o objeto vira `into`, com o estoque inicial dele; sem `into`, some e a natureza retoma o chão (spec 068). */
 export interface Regrowth {
-  readonly into: string;
+  readonly into?: string;
   readonly afterMs: number;
 }
 
@@ -89,7 +89,8 @@ export function renewalStepMs(full: number, stock: number, t90Ms: number): numbe
 
 /** A hora da próxima unidade: o menor passo entre os recursos abaixo do cheio; nenhum abaixo ou sem renovação, null. */
 function nextRenewalAt(life: ObjectLifeContent | undefined, resources: Readonly<Record<string, number>>, now: number): number | null {
-  if (!life?.renewal) return null;
+  // colhido pela metade, o que tem prazo recomeça a contar (spec 068): não fica no mundo para sempre
+  if (!life?.renewal) return life?.regrowth ? now + life.regrowth.afterMs : null;
   const steps = Object.entries(life.stock)
     .filter(([id, full]) => (resources[id] ?? 0) < full)
     .map(([id, full]) => renewalStepMs(full, resources[id] ?? 0, life.renewal!.t90Ms));
@@ -115,6 +116,16 @@ export function renewalErrors(objects: readonly ObjectLifeContent[]): string[] {
   });
 }
 
+/** Os objetos que o jogador põe no mundo e aquilo em que eles se transformam (o broto, a lavoura madura): têm dono (spec 068 FR-003). */
+export function madeObjects(structures: readonly { readonly places: { readonly object: string } | { readonly floor: string } }[], book: ObjectBook): ReadonlySet<string> {
+  const made = new Set<string>();
+  for (const s of structures) {
+    let at = 'object' in s.places ? s.places.object : undefined;
+    for (; at !== undefined && !made.has(at); at = book.get(at)?.regrowth?.into) made.add(at);
+  }
+  return made;
+}
+
 /** Referências, tempos, verbos e ciclos de esgotamento (FR-006). */
 export function regrowthErrors(objects: readonly ObjectLifeContent[]): string[] {
   const book = objectBook(objects);
@@ -122,7 +133,7 @@ export function regrowthErrors(objects: readonly ObjectLifeContent[]): string[] 
   for (const o of objects) {
     if (o.verb !== undefined && !o.verb.trim()) errors.push(`objeto ${o.id}: verbo vazio`);
     if (o.depletedInto !== undefined && !book.has(o.depletedInto)) errors.push(`objeto ${o.id}: depletedInto inexistente ${o.depletedInto}`);
-    if (o.regrowth && !book.has(o.regrowth.into)) errors.push(`objeto ${o.id}: regrowth.into inexistente ${o.regrowth.into}`);
+    if (o.regrowth?.into !== undefined && !book.has(o.regrowth.into)) errors.push(`objeto ${o.id}: regrowth.into inexistente ${o.regrowth.into}`);
     if (o.regrowth && !(Number.isInteger(o.regrowth.afterMs) && o.regrowth.afterMs > 0)) errors.push(`objeto ${o.id}: regrowth.afterMs deve ser inteiro > 0`);
     if (depletionLoops(o.id, book)) errors.push(`objeto ${o.id}: esgotamento em ciclo`);
   }

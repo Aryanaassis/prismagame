@@ -17,6 +17,7 @@ import type { GateKeys } from '../../domain/gate';
 import type { ClanWar, ControlTower } from '../../domain/war';
 import * as wars from './memory-wars';
 import * as holdings from './memory-holdings';
+import type { Meal } from '../../domain/nourishment';
 import { createMemoryCityStore } from './memory-cities';
 import { createMemoryLandStore, pruneLand } from './memory-land';
 import { createMemoryChestStore } from './memory-chests';
@@ -177,10 +178,8 @@ export class MemoryGameStore implements GameStore {
     row.health = { ...row.health, current, updatedAt };
   }
 
-  async setLastPvpAt(characterId: string, at: number): Promise<void> {
-    this.beforeCall('setLastPvpAt');
-    this.requireCharacter(characterId).lastPvpAt = at;
-  }
+  setLastPvpAt = async (id: string, at: number) => { this.beforeCall('setLastPvpAt'); this.requireCharacter(id).lastPvpAt = at; };
+  setMeal = async (id: string, meal: Meal) => { this.beforeCall('setMeal'); this.requireCharacter(id).meal = meal; };
 
   async setTileSanctuary(coord: Axial, sanctuary: boolean, level: Level = 0): Promise<void> {
     this.beforeCall('setTileSanctuary');

@@ -2,6 +2,7 @@
  * Caso de uso: prospectar uma Rocha da caverna (spec 015 FR-003, FR-004; Manifesto Cap. II Art. 2). A conclusão trava
  * o contador do mundo e o hexágono: o sorteio é contra a chance da hora da conclusão.
  */
+import { laborMs } from '../domain/nourishment';
 import type { ActionJob } from '../domain/action-job';
 import { type Axial, hexDistance } from '../domain/hex';
 import { type ObjectBook, placed } from '../domain/object-life';
@@ -60,7 +61,7 @@ async function createProspectJob(store: GameStore, deps: StartProspectDeps, inpu
     target: input.target,
     status: 'PENDING',
     createdAt: now,
-    completesAt: now + validation.durationMs,
+    completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
   };
   await store.insertJob(job);
   await store.setCharacterBusy(character.id, job.id);

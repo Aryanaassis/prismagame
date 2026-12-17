@@ -78,6 +78,8 @@ export interface CharacterState extends CharacterSummary {
   readonly health?: Health;
   /** Saldo de moedas (spec 020). Opcional: servidores anteriores não mandam. */
   readonly coins?: number;
+  /** Bem alimentado até esta hora (spec 069); 0 ou ausente, não está. */
+  readonly fedUntil?: number;
 }
 
 /** Mercador (spec 020): o que compra e o que vende, com o preço antes da taxa e o estoque por período. */
@@ -314,6 +316,8 @@ export interface CatalogStructure {
   /** Passagem: o mesmo objeto na superfície e na caverna. */
   readonly bothLevels?: boolean;
   readonly clears?: readonly string[];
+  /** Lavoura (spec 068): os biomas em que se planta. */
+  readonly soil?: readonly string[];
   readonly inputs: Readonly<Record<string, number>>;
   readonly requiredToolTag: string | null;
   readonly skillId: string;
@@ -367,6 +371,8 @@ export interface Catalog {
   readonly prospecting?: { readonly object: string; readonly timeMs: number; readonly requiredToolTag: string | null; readonly skillId: string };
   /** Masmorras (spec 018): os tipos de portal que levam a uma, o tempo de entrar e sair, o prazo e o objeto da saída. */
   readonly dungeons?: { readonly kinds: readonly string[]; readonly enterMs: number; readonly ttlMs: number; readonly exitObject: string };
+  /** O que se come, o que cada comida faz e quanto o trabalho acelera (spec 069). */
+  readonly nourishment?: { readonly speed: number; readonly foods: Readonly<Record<string, { readonly heals: number; readonly fedMs: number }>> };
   /** Custos que o servidor cobra (DEC-132). */
   readonly costs?: { readonly landClaim: number; readonly landTax?: number; readonly controlTower: number; readonly cityFound: number; readonly mayorFee: number; readonly warDeclare: number; readonly clanFound: number };
   /** Cerco (spec 057; DEC-126): vida de uma face por material e dano por ferramenta, como o servidor usa. */

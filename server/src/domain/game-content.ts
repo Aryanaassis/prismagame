@@ -6,6 +6,7 @@ import { commodityErrors } from './commodities';
 import { type TransportSpec, transportErrors } from './transport';
 import { type EconomyRules, economyErrors } from './trade';
 import { type StructureContent, structureErrors } from './build';
+import { type FoodValue, foodErrors } from './nourishment';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
 import { type ProspectRules, prospectErrors } from './prospect';
 import { type Terraform, terraformErrors } from './terraform';
@@ -39,6 +40,8 @@ export interface ItemContent {
   readonly weaponAttribute?: AttributeId;
   /** Armadura (spec 006 FR-009): valor que entra na mitigação (Cap. IV 1.1). */
   readonly armorValue?: number;
+  /** Comida (spec 069): o que devolve de vida e por quanto tempo alimenta. */
+  readonly food?: FoodValue;
 }
 
 /** Criatura caçável (spec 006 FR-001; spec 042 FR-001): números são conteúdo PROVISÓRIO (DEC-59 Q9), nunca constantes de código. */
@@ -214,6 +217,7 @@ export function validateContent(c: GameContent): string[] {
     errors.push(...biomeObjectErrors(b, objects));
   }
   errors.push(...c.objects.flatMap((o) => objectErrors(o, resources)));
+  errors.push(...foodErrors(c.items));
   errors.push(...regrowthErrors(c.objects));
   errors.push(...renewalErrors(c.objects));
   errors.push(...c.objects.filter((o) => o.clearable && (o.blocks || Object.keys(o.stock).length > 0)).map((o) => `objeto ${o.id}: clearable exige objeto sem estoque e que não bloqueia`));
@@ -250,7 +254,7 @@ export function validateContent(c: GameContent): string[] {
 /** Construções e bancada (spec 011 FR-001, FR-005). */
 function buildErrors(c: GameContent, refs: { objects: ReadonlySet<string>; items: ReadonlySet<string>; skills: ReadonlySet<string>; toolTags: ReadonlySet<string> }): string[] {
   const builtFloors = new Set(c.biomes.filter((b) => b.layer === 'BUILT').map((b) => b.id));
-  const errors = structureErrors(c.structures ?? [], { ...refs, builtFloors });
+  const errors = structureErrors(c.structures ?? [], { ...refs, builtFloors, biomes: new Set(surfaceBiomes(c).filter((b) => b.traversal === 'LAND').map((b) => b.id)) });
   const w = c.workbench;
   if (!w || !refs.objects.has(w.object)) errors.push(`bancada: objeto inexistente ${String(w?.object)}`);
   if (!(w && Number.isFinite(w.speed) && w.speed >= 1)) errors.push('bancada: speed deve ser >= 1');

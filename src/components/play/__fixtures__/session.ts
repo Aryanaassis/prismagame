@@ -80,6 +80,7 @@ export function session(overrides: Partial<GameSession> = {}): GameSession {
     claimHex: jest.fn(async () => undefined),
     abandonHex: jest.fn(async () => undefined),
     loadAuction: jest.fn(async () => null),
+    eat: jest.fn(async () => undefined),
     bidLand: jest.fn(async () => undefined),
     explore: jest.fn(async () => undefined),
     prospect: jest.fn(async () => undefined),
