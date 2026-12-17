@@ -3,6 +3,7 @@
  * e na taxa de 5% sobre toda transação (sumidouros). Todo saldo muda por lançamento com fonte e destino (DEC-48).
  */
 import { ceilMoney } from './money';
+import { type ContractRules, contractRulesErrors } from './contracts';
 import type { CommodityDef } from './commodities';
 import { type InventoryStack, pickInputs } from './craft';
 import { type Axial, hexDistance } from './hex';
@@ -44,6 +45,8 @@ export interface EconomyRules {
   readonly commodities?: readonly CommodityDef[];
   /** Valor base do item que ninguém compra nem vende, para o imposto da terra (spec 065). */
   readonly baseValues?: Readonly<Record<string, number>>;
+  /** Contratos do Relicário (spec 077). */
+  readonly contracts?: ContractRules;
 }
 
 export type TradeSide = 'sell' | 'buy';
@@ -60,7 +63,7 @@ export interface TradeJobData {
 }
 
 /** Todo motivo do livro-razão. O contrato dos adaptadores grava cada um: o banco precisa aceitar todos. */
-export const LEDGER_REASONS = ['SELL', 'BUY', 'FEE', 'CLAN', 'DEV_GRANT', 'PVP_LOOT', 'LAND_CLAIM', 'LAND_TAX', 'CITY_FOUND', 'MAYOR_FEE', 'P2P_TRADE', 'LAND_BID', 'LAND_REFUND'] as const;
+export const LEDGER_REASONS = ['SELL', 'BUY', 'FEE', 'CLAN', 'DEV_GRANT', 'PVP_LOOT', 'LAND_CLAIM', 'LAND_TAX', 'CITY_FOUND', 'MAYOR_FEE', 'P2P_TRADE', 'LAND_BID', 'LAND_REFUND', 'CONTRACT'] as const;
 
 /** Um lançamento do livro-razão: o saldo do personagem muda por `delta`; a moeda vem de `source` e vai para `sink`. */
 export interface LedgerEntry {
@@ -177,6 +180,7 @@ export function economyErrors(rules: EconomyRules, items: ReadonlySet<string>): 
     if (!items.has(id)) errors.push(`economia: valor base de item inexistente ${id}`);
     if (!(Number.isInteger(value) && value > 0)) errors.push(`economia: valor base inválido de ${id}`);
   }
+  if (rules.contracts) errors.push(...contractRulesErrors(rules.contracts));
   const ids = new Set<string>();
   for (const m of rules.merchants) {
     if (ids.has(m.id)) errors.push(`mercador ${m.id}: id repetido`);

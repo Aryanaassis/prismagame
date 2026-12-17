@@ -237,6 +237,15 @@ export const letterBody = {
   properties: { to: { type: 'string', minLength: 1, maxLength: 50 }, subject: { type: 'string', minLength: 1, maxLength: 120 }, body: { type: 'string', minLength: 1, maxLength: 2000 } },
 } as const;
 
+/** Contratos (spec 077): o id é `relicário_período_vaga`. */
+export const contractParams = {
+  type: 'object',
+  required: ['characterId', 'contractId'],
+  properties: { characterId: ID, contractId: { type: 'string', minLength: 5, maxLength: 80, pattern: '^[a-z0-9-]+_[0-9]{1,9}_[0-9]{1,3}$' } },
+} as const;
+
+export const deliverBody = { type: 'object', additionalProperties: false, required: ['quantity'], properties: { quantity: { type: 'integer', minimum: 1, maximum: 1000 } } } as const;
+
 export const nameBody = { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 50 } } } as const;
 
 export const letterParams = {

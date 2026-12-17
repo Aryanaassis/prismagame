@@ -269,6 +269,7 @@ function worldPanels(session: GameSession, character: CharacterState) {
   return {
     cities: { me, load: session.loadCities, found: session.foundCity, run: session.runForMayor, vote: session.voteMayor, setPolicy: session.setCityPolicy },
     market: { me, loadCities: session.loadCities, loadOrders: session.loadCityOrders, post: session.postSellOrder, buy: session.buyOrder, cancel: session.cancelOrder, catalog: session.catalog, inventory: character.inventory, stacks: stacksOf(character), at: { position: character.position, level: character.level ?? 0 } },
+    contracts: { load: session.loadContracts, deliver: session.deliverContract, character, catalog: session.catalog },
     ranking: { loadClans: session.loadClanRankings, loadCharacters: session.loadCharacterRankings, loadClan: session.loadPublicClan },
   };
 }

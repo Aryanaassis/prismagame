@@ -924,3 +924,11 @@
 - Migração 058 (cartas, amizades, bloqueios, hora da última carta). Aviso pelo evento do personagem. No menu do mapa, quem está ali ganha "Escrever carta" e "Pedir amizade".
 - Evidência: servidor 1.556 testes com PostgreSQL real (1 pulado), 98,65% linhas e 90,84% ramos; cliente 672; `tsc` 0; Gauntlet PASS.
 - Ao vivo: backup antes da 058; uma conta de teste escreveu e pediu amizade à Viajante (a segunda carta logo depois foi recusada, a si mesma também); aviso e diário chegaram na hora, carta lida, pedido aceito, telas conferidas por foto. Um aviso "Sem conexão" apareceu uma vez logo após reiniciar o servidor e não se repetiu. Carta e conta de teste apagadas; tabelas novas vazias.
+
+## 2026-12-17 — Contratos do Relicário (spec 077)
+
+- [Estudo 35](../../docs/study/35-contratos-do-governo.md): a Lei IV 3.1 cita contratos governamentais como fonte de moeda e não diz mais nada. O mundo não tem governo que não seja de jogador, então quem publica são os Relicários Antigos; encomendam commodity de outras regiões, para dar motivo às viagens e aos barcos.
+- O contrato não é gravado: sai do Relicário e do período; só o entregue vai a um contador por vaga, reaproveitado. Teto da fonte por período no conteúdo (`economy.contracts`). Migração 059 (motivo `CONTRACT`).
+- Achado na prova ao vivo e corrigido: pedir 5 tendo 3 recusava tudo; agora entrega o que se tem, até o que falta.
+- Evidência: servidor 1.566 testes com PostgreSQL real (1 pulado), 98,66% linhas e 90,86% ramos (antes do ajuste da entrega; depois dele, os testes de contrato e HTTP de novo, 69); cliente 675; `tsc` 0; Gauntlet PASS.
+- Ao vivo: backup antes da 059; edital com 8 contratos; personagem de teste levado ao lado do Relicário da Orla entregou 3 Lãs das Colinas por 132 moedas (44 cada, sem taxa), lançamento `CONTRACT` no livro-razão, edital em 3/13 visto pela Viajante (foto). Conta apagada e contador da vaga devolvido ao estado anterior.

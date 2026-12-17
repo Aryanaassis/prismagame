@@ -449,7 +449,7 @@ export interface PvpAttackResult {
 /** Canais e mensagem do chat Social (spec 034 FR-005). */
 export type ChatChannel = 'local' | 'clan';
 /** Correio e amigos (spec 076). */
-export type { FriendData, FriendsData, LetterData, MailboxData } from './protocol-social';
+export type { ContractData, FriendData, FriendsData, LetterData, MailboxData } from './protocol-social';
 
 export interface ChatMessageData {
   readonly id: number;

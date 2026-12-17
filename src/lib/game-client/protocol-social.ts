@@ -27,3 +27,18 @@ export interface FriendsData {
   readonly friends: readonly FriendData[];
   readonly blocked: readonly { readonly characterId: string; readonly name: string }[];
 }
+
+/** Contrato do Relicário (spec 077): o edital é público; entrega-se ao lado do Relicário. */
+export interface ContractData {
+  readonly id: string;
+  readonly merchantId: string;
+  readonly merchantName: string;
+  readonly at: { readonly q: number; readonly r: number };
+  readonly itemId: string;
+  readonly total: number;
+  readonly delivered: number;
+  /** Moedas por unidade, sem taxa. */
+  readonly unitPrice: number;
+  readonly startsAt: number;
+  readonly endsAt: number;
+}

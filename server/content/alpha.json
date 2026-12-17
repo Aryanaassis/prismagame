@@ -3828,6 +3828,14 @@
     "feeRate": 0.05,
     "tradeMs": 2000,
     "restockMs": 3600000,
+    "contracts": {
+      "periodMs": 43200000,
+      "durationMs": 86400000,
+      "perMerchant": 2,
+      "minUnits": 5,
+      "maxUnits": 20,
+      "premium": 1.5
+    },
     "merchants": [
       {
         "id": "mercador-da-orla",

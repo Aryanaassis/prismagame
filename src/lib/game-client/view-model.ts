@@ -80,6 +80,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   NO_REQUEST: 'Não há pedido de amizade entre vocês.',
   CANNOT_BLOCK_SELF: 'Você não pode bloquear a si mesmo.',
   NOT_BLOCKED: 'Este personagem não está bloqueado.',
+  CONTRACT_CLOSED: 'Este contrato já venceu.',
+  CONTRACT_FILLED: 'Este contrato já foi completado.',
   JUST_ATE: 'Você acabou de comer. Espere um minuto.',
   NOT_HUNGRY: 'Você está satisfeito: comer agora seria desperdício.',
   NOTHING_TO_DISMANTLE: 'Não há nada deste tipo para desmontar aqui.',

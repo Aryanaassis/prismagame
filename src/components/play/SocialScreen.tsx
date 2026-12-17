@@ -10,6 +10,7 @@ import { CitiesPanel, type CitiesPanelProps } from './CitiesPanel';
 import { P2pMarketPanel, type P2pMarketPanelProps } from './P2pMarketPanel';
 import { RankingPanel, type RankingPanelProps } from './RankingPanel';
 import { FriendsPanel, MailPanel, type Compose } from './MailFriends';
+import { ContractsPanel, type ContractsPanelProps } from './ContractsPanel';
 import type { SocialActions } from '@/hooks/useSocial';
 
 interface ChatProps {
@@ -25,19 +26,21 @@ interface SocialScreenProps extends ChatProps {
   ranking?: RankingPanelProps;
   /** Spec 076: correio e amigos; `compose` abre uma carta (vinda do mapa), `reloadKey` relê ao chegar aviso. */
   social?: { readonly actions: SocialActions; readonly compose: Compose | null; readonly reloadKey: number; write(to: string): void };
+  /** Spec 077: o edital dos Relicários. */
+  contracts?: ContractsPanelProps;
 }
 
-type SocialTab = 'chat' | 'mail' | 'friends' | 'cities' | 'market' | 'ranking';
-const TABS: readonly [SocialTab, string][] = [['chat', 'Chat'], ['mail', 'Correio'], ['friends', 'Amigos'], ['cities', 'Cidades'], ['market', 'Mercado'], ['ranking', 'Ranking']];
+type SocialTab = 'chat' | 'mail' | 'friends' | 'contracts' | 'cities' | 'market' | 'ranking';
+const TABS: readonly [SocialTab, string][] = [['chat', 'Chat'], ['mail', 'Correio'], ['friends', 'Amigos'], ['contracts', 'Contratos'], ['cities', 'Cidades'], ['market', 'Mercado'], ['ranking', 'Ranking']];
 
-const shown = (id: SocialTab, { cities, market, ranking, social }: SocialScreenProps): boolean => id === 'chat' || Boolean({ cities, market, ranking, mail: social, friends: social }[id]);
+const shown = (id: SocialTab, { cities, market, ranking, social, contracts }: SocialScreenProps): boolean => id === 'chat' || Boolean({ cities, market, ranking, contracts, mail: social, friends: social }[id]);
 
 /** Tela Social (Manifesto III 2.1): Chat | Correio | Amigos | Cidades | Mercado | Ranking, uma por vez (DEC-55). */
 export function SocialScreen(props: SocialScreenProps) {
   const { load, send, cities, market, ranking, social } = props;
   const [tab, setTab] = useState<SocialTab>('chat');
   useEffect(() => { if (social?.compose) setTab('mail'); }, [social?.compose]);
-  if (!cities && !market && !ranking && !social) return <ChatScreen load={load} send={send} />;
+  if (!cities && !market && !ranking && !social && !props.contracts) return <ChatScreen load={load} send={send} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div role="tablist" aria-label="Seções sociais" className="flex flex-wrap gap-1">
@@ -57,6 +60,7 @@ function TabBody(props: SocialScreenProps & { tab: SocialTab }) {
   const { tab, cities, market, ranking, social } = props;
   if (tab === 'mail' && social) return <MailPanel actions={social.actions} compose={social.compose} reloadKey={social.reloadKey} />;
   if (tab === 'friends' && social) return <FriendsPanel actions={social.actions} reloadKey={social.reloadKey} onWrite={social.write} />;
+  if (tab === 'contracts' && props.contracts) return <ContractsPanel {...props.contracts} />;
   if (tab === 'cities' && cities) return <CitiesPanel {...cities} />;
   if (tab === 'market' && market) return <P2pMarketPanel {...market} />;
   if (tab === 'ranking' && ranking) return <RankingPanel {...ranking} />;

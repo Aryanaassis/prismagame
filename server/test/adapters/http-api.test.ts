@@ -19,11 +19,12 @@ const ECONOMY = {
   restockMs: 3_600_000,
   merchants: [
     { id: 'mercador', name: 'Mercador', at: { q: 1, r: 0 }, localBiomes: ['FOREST'], importTaxRate: 0, buys: [{ itemId: 'boar-hide', price: 12 }], sells: [{ itemId: 'stone-axe', price: 60, stock: 3 }] },
-    { id: 'serra', name: 'Mercador da Serra', at: { q: 51, r: 0 }, localBiomes: ['MOUNTAIN'], importTaxRate: 0.1, buys: [], sells: [] },
+    { id: 'serra', name: 'Mercador da Serra', at: { q: 51, r: 0 }, localBiomes: ['MOUNTAIN'], importTaxRate: 0.1, buys: [{ itemId: 'wood', price: 20 }], sells: [] },
   ],
   commodities: [
     { id: 'wood', name: 'Madeira de Lei', category: 'TOOLS' as const, originBiomes: ['FOREST'], basePrice: 14, rarity: 0.6 },
   ],
+  contracts: { periodMs: 43_200_000, durationMs: 86_400_000, perMerchant: 2, minUnits: 5, maxUnits: 20, premium: 1.5 },
 };
 const apps: FastifyInstance[] = [];
 afterAll(async () => {
@@ -880,6 +881,25 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     const bare = await request(app, { method: 'POST', url, headers: h, payload: { slot: 'weapon', item: null } });
     expect(bare.json()).toEqual({ loadout: { weapon: null } });
     expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: h })).json().loadout).toEqual({ weapon: null });
+  });
+
+  it('Contratos do Relicário (spec 077): edital público; entregar exige sessão, corpo válido e estar no Relicário', async () => {
+    const { app } = server();
+    const board = (await request(app, { method: 'GET', url: '/v1/contracts' })).json().contracts;
+    // só a Serra encomenda: a madeira nasce na floresta, que é a província da Orla
+    expect(board.length).toBeGreaterThan(0);
+    expect(board.every((c: { merchantId: string; itemId: string; delivered: number }) => c.merchantId === 'serra' && c.itemId === 'wood' && c.delivered === 0)).toBe(true);
+    const { bearer } = await signedIn(app, 'contrato@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Mascate' } })).json().characterId;
+    const url = `/v1/characters/${cid}/contracts/${board[0].id}/deliver`;
+    expect((await request(app, { method: 'POST', url, payload: { quantity: 1 } })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url, headers: h, payload: { quantity: 0 } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/contracts/lixo/deliver`, headers: h, payload: { quantity: 1 } })).statusCode).toBe(400);
+    const far = await request(app, { method: 'POST', url, headers: h, payload: { quantity: 1 } });
+    expect([far.statusCode, far.json()]).toEqual([422, { error: 'NOT_AT_LOCATION' }]);
+    const closed = await request(app, { method: 'POST', url: `/v1/characters/${cid}/contracts/serra_1_0/deliver`, headers: h, payload: { quantity: 1 } });
+    expect([closed.statusCode, closed.json()]).toEqual([404, { error: 'CONTRACT_CLOSED' }]);
   });
 
   it('Correio e amigos (spec 076): carta, caixa, ler, apagar, amizade, bloqueio e recusas', async () => {

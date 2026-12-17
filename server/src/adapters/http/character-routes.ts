@@ -44,6 +44,7 @@ import { registerChestRoutes } from './chest-routes';
 import { registerCityRoutes } from './city-routes';
 import { registerChatRoutes } from './chat-routes';
 import { registerSocialRoutes } from './social-routes';
+import { registerContractRoutes } from './contract-routes';
 import type { CharacterTemplate } from '../../domain/content';
 import { SUCCESS_CHANCE } from '../../domain/craft';
 import type { StructureContent } from '../../domain/build';
@@ -375,6 +376,7 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
   registerEquipRoute(app, deps);
   registerChatRoutes(app, deps);
   registerSocialRoutes(app, deps);
+  registerContractRoutes(app, deps);
 }
 
 /** Equipar, esvaziar o lugar ou voltar ao automático (spec 075 FR-003). */

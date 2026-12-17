@@ -57,5 +57,7 @@ function Stall({ at, session, character, catalog, onClose }: Omit<HostProps, 'ac
   const merchant = merchantAt(at, catalog);
   const quotes = useMarketQuotes(session.loadQuotes, merchant?.id ?? null, character.coins);
   const option = merchantOption(at, character, catalog, quotes);
-  return option ? <TradeWindow option={option} character={character} catalog={catalog} onTrade={(request) => void session.trade(request)} onClose={onClose} /> : null;
+  if (!option || !merchant) return null;
+  const contracts = { load: session.loadContracts, deliver: session.deliverContract, character, catalog, merchantId: merchant.id };
+  return <TradeWindow option={option} character={character} catalog={catalog} contracts={contracts} onTrade={(request) => void session.trade(request)} onClose={onClose} />;
 }

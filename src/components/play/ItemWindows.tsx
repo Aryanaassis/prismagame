@@ -13,6 +13,7 @@ import type { Catalog, CharacterState, TradeRequest } from '@/lib/game-client/pr
 import type { MerchantOption, TradeLine } from '@/lib/game-client/trade-view';
 import { formatKg } from '@/lib/game-client/view-model';
 import { ItemDetail, ItemTip, useItemTip } from './ItemDetail';
+import { ContractsPanel, type ContractsPanelProps } from './ContractsPanel';
 import { DragGhost, ItemGrid, useGridCols, useGridLayout, useItemDrag, type Drag, type Drop } from './ItemGrid';
 
 /** Moldura da janela: no desktop, flutua no meio; no celular, ocupa a tela. Fecha com Esc, com o X ou clicando fora. */
@@ -151,6 +152,8 @@ interface TradeWindowProps {
   readonly catalog: Catalog;
   onTrade(request: TradeRequest): void;
   onClose(): void;
+  /** Os contratos deste Relicário (spec 077), embaixo das grades. */
+  contracts?: ContractsPanelProps;
 }
 
 /** A linha do mercador que vale para o item: comprar uma; vender uma ou tudo. */
@@ -176,7 +179,8 @@ function TradeButton({ line, onTrade }: { line: TradeLine; onTrade(request: Trad
 const waresOf = (option: MerchantOption): GridItem[] => option.lines.flatMap((l) => (l.request.side === 'buy' ? [{ itemId: l.request.itemId, quality: 'COMMON' as const, quantity: 1, key: l.request.itemId }] : []));
 
 /** Mercador (spec 020): a banca dele e o que se tem para vender, cada item com o preço já com a taxa. */
-export function TradeWindow({ option, character, catalog, onTrade, onClose }: TradeWindowProps) {
+export function TradeWindow(props: TradeWindowProps) {
+  const { option, character, catalog, onTrade, onClose, contracts } = props;
   const wares = useMemo(() => waresOf(option), [option]);
   const carried = useMemo(() => stacksOf(character), [character]);
   const have = (id: string) => character.inventory[id] || 0;
@@ -198,6 +202,7 @@ export function TradeWindow({ option, character, catalog, onTrade, onClose }: Tr
         actions={(side, item) => [line(side, item, false), side === 'inv' && have(item.itemId) > 1 ? line(side, item, true) : undefined].map((l) => (l ? <TradeButton key={l.key} line={l} onTrade={onTrade} /> : null))}
       />
       {option.wants ? <p className="max-w-[700px] text-xs text-muted-foreground">{option.wants}</p> : null}
+      {contracts ? <div className="max-h-56 min-h-0 border-t pt-2"><ContractsPanel {...contracts} /></div> : null}
     </ItemWindow>
   );
 }

@@ -3,7 +3,7 @@
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
 import type { BoxContents } from './box';
-import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ControlTowerData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
+import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, ControlTowerData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -112,6 +112,9 @@ export interface GameApi {
   dropFriend?(id: string, otherId: string): Promise<ApiResult<unknown>>;
   block?(id: string, name: string): Promise<ApiResult<unknown>>;
   unblock?(id: string, otherId: string): Promise<ApiResult<unknown>>;
+  /** Contratos do Relicário (spec 077): o edital é público. */
+  contracts?(): Promise<ApiResult<{ contracts: readonly ContractData[] }>>;
+  deliver?(id: string, contractId: string, quantity: number): Promise<ApiResult<{ delivered: number; paid: number; remaining: number }>>;
   setSkillLock(id: string, skillId: string, isLocked: boolean): Promise<ApiResult<undefined>>;
   getAdminMode?(id: string): Promise<ApiResult<{ available: boolean; enabled: boolean }>>;
   setAdminMode?(id: string, enabled: boolean): Promise<ApiResult<{ enabled: boolean; coins: number }>>;
@@ -204,6 +207,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     dropFriend: (id, other) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/friends/${c(other)}`),
     block: (id, name) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/blocks`, { name }),
     unblock: (id, other) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/blocks/${c(other)}`),
+    contracts: () => call(fetchImpl, 'GET', '/v1/contracts'),
+    deliver: (id, contractId, quantity) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/contracts/${c(contractId)}/deliver`, { quantity }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
     getAdminMode: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/admin-mode`),
     setAdminMode: (id, enabled) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/admin-mode`, { enabled }),

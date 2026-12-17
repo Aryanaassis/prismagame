@@ -1135,6 +1135,13 @@
       "title": "Correio e amigos (spec 076)",
       "choice": "Carta so de texto, entregue na hora, a qualquer personagem pelo nome; nao leva item nem moeda (DEC-84). A caixa guarda as 100 mais novas; uma carta a cada 10 s por remetente, contando as descartadas. Amigos ate 100: pedido, aceite (pedir a quem ja pediu aceita), recusa e desfazer; do amigo so o nome e se esta conectado, nunca onde esta. Bloquear por nome: cartas e pedidos do bloqueado somem em silencio e a amizade se desfaz. Aviso de carta e pedido pelo evento do personagem. Provisoria: revisavel pelo PO.",
       "rationale": "Pedido do PO em 2026-12-17; Manifesto III 2.1 (Social: Chat, Correio, Amigos). Estudo 34."
+    },
+    {
+      "id": "DEC-162",
+      "date": "2026-12-17",
+      "title": "Contratos do Relicario (spec 077)",
+      "choice": "Os contratos governamentais da Lei IV 3.1 sao publicados pelos Relicarios Antigos (o mundo nao tem governo que nao seja de jogador, DEC-38). A cada 12 h cada Relicario publica 2 encomendas de commodities que nao nascem na provincia dele, de 5 a 20 unidades, pagas a 1,5 vez a cotacao dele, sem taxa, por 24 h; entrega parcial por qualquer jogador, so ao lado do Relicario. O edital e publico (informacao nao e carga). A moeda paga nasce com motivo CONTRACT; o item entregue some. Contrato calculado do Relicario e do periodo, sem gravar; so o entregue vai a um contador por vaga. Numeros no conteudo (economy.contracts). Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17; Manifesto IV 3.1. Estudo 35."
     }
   ]
 }
