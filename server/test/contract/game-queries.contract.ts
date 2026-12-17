@@ -258,6 +258,30 @@ export function describeGameQueriesContract(name: string, factory: QueriesFactor
       expect((await queries.viewportSnapshot!(C1, 1))?.tiles.find((t) => t.coord.q === 1 && t.coord.r === 0)?.tower).toEqual({ clanId: K1, health: 420, maxHealth: 500 });
     });
 
+    it('clãs: desempates de ordem iguais nos dois adaptadores (convites, membros, relações e lista)', async () => {
+      const { queries, uow } = await factory(SEED);
+      const [KA, KB, KC] = ['00000000-0000-4000-8000-000000000791', '00000000-0000-4000-8000-000000000792', '00000000-0000-4000-8000-000000000793'];
+      const clan = (id: string, name: string, tag: string, founderId: string) => ({ id, name, nameKey: name.toLowerCase(), nameSkeleton: name.toLowerCase(), tag, founderId, createdAt: 1_000, ranks: DEFAULT_RANKS });
+      await uow.run(async (s) => {
+        await s.insertClan(clan(KA, 'Zéfiros', 'ZEF', C2));
+        await s.insertClan(clan(KB, 'Aldeões', 'ALD', C3));
+        await s.insertClan(clan(KC, 'Montanheses', 'MON', C2));
+        await s.putMember(KA, { characterId: C2, rankId: 0, joinedAt: 1_000 });
+        await s.putMember(KB, { characterId: C3, rankId: 0, joinedAt: 1_000 });
+        await s.putInvite({ clanId: KA, characterId: C1, invitedBy: C2, at: 2_000 });
+        await s.putInvite({ clanId: KB, characterId: C1, invitedBy: C3, at: 3_000 });
+        await s.putRelation({ clanA: KA < KB ? KA : KB, clanB: KA < KB ? KB : KA, kind: 'NAP', status: 'PENDING', proposedBy: KB, at: 2_000 });
+        await s.putRelation({ clanA: KA < KC ? KA : KC, clanB: KA < KC ? KC : KA, kind: 'ALLY', status: 'ACTIVE', proposedBy: KA, at: 2_000 });
+      });
+      // convites recebidos: por nome do clã
+      expect((await queries.clanScreen(C1)).invitations.map((i) => i.tag)).toEqual(['ALD', 'ZEF']);
+      // relações do clã: por nome do outro clã
+      const relations = (await queries.clanScreen(C2)).clan!.relations;
+      expect(relations.map((r) => [r.tag, r.kind, r.status, r.proposedByMe])).toEqual([['ALD', 'NAP', 'PENDING', false], ['MON', 'ALLY', 'ACTIVE', true]]);
+      // lista pública: mesmo número de membros e ninguém recrutando → por nome (Montanheses sem membros por último)
+      expect((await queries.listClans(0)).clans.map((c) => c.tag)).toEqual(['ALD', 'ZEF', 'MON']);
+    });
+
     it('tela de Clã (spec 021 FR-004): o clã com membros por rank e nome, e convites; sem clã, os convites recebidos', async () => {
       const { queries, uow } = await factory(SEED);
       const K1 = '00000000-0000-4000-8000-000000000701';

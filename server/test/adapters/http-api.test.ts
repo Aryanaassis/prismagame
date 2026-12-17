@@ -873,6 +873,35 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect([found.statusCode, found.json()]).toEqual([422, { error: 'NOT_OWNER' }]);
   });
 
+  it('ações do personagem: cada rota exige sessão e responde a regra do jogo, nunca 500', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'acoes@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Aprendiz' } })).json().characterId;
+    const base = `/v1/characters/${cid}`;
+    const far = { target: { q: 40, r: 40 } };
+    const calls: Array<[string, object | undefined]> = [
+      ['/actions/prospect', far],
+      ['/actions/enter-dungeon', { portalId: 'P1.1' }],
+      ['/actions/leave-dungeon', undefined],
+      ['/actions/trade', { merchantId: 'nenhum', side: 'buy', itemId: 'stone-axe', quantity: 1 }],
+      ['/actions/terraform', undefined],
+      ['/actions/explore', { portalId: 'P1.1' }],
+      ['/war/tower', undefined],
+      ['/war/attack-tower', far],
+      ['/territory/claim', {}],
+      ['/territory/abandon', undefined],
+      ['/pvp/attack', { targetCharacterId: 'ninguem' }],
+      ['/siege/repair', { target: { q: 0, r: 0 }, layer: 'wall' }],
+    ];
+    for (const [path, payload] of calls) {
+      const anon = await request(app, { method: 'POST', url: base + path, ...(payload ? { payload } : {}) });
+      expect([path, anon.statusCode]).toEqual([path, 401]);
+      const res = await request(app, { method: 'POST', url: base + path, headers: h, ...(payload ? { payload } : {}) });
+      expect([path, res.statusCode >= 400 && res.statusCode < 500, typeof res.json().error]).toEqual([path, true, 'string']);
+    }
+  });
+
   it('Cidades e mercado (spec 032/033): toda rota exige sessão e recusa cidade inexistente', async () => {
     const { app } = server();
     const { bearer } = await signedIn(app, 'rotas-cidade@b.co');

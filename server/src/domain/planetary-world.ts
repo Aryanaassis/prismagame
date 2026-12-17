@@ -7,7 +7,7 @@
 import { type Axial, hexDistance } from './hex';
 import { type GameContent, objectStocks, validateWorld } from './game-content';
 import type { LayeredHex } from './world-objects';
-import { BIOME_KEYS, BIOME_RGB, buildRasterIndex, type WorldRasterIndex } from './map-tiles';
+import { BIOME_KEYS, buildRasterIndex, type WorldRasterIndex } from './map-tiles';
 import type { Level } from './walk';
 import { generateFields, type WorldFields } from './world-gen';
 
@@ -33,7 +33,6 @@ export interface PlanetaryAtlas {
   readonly index: WorldRasterIndex;
   toMacroCoord(q: number, r: number): readonly [number, number];
   sampleBiome(q: number, r: number): string | null;
-  sampleRgb(q: number, r: number): readonly [number, number, number] | null;
   sampleTile(coord: Axial, level: Level): SampledTile | null;
 }
 
@@ -166,19 +165,12 @@ export function buildPlanetaryAtlas(content: GameContent, existingFields?: World
     const idx = lookupIndex(q, r);
     return idx < 0 ? null : (BIOME_KEYS[index.biomeIdx[idx]!] ?? null);
   };
-  const sampleRgb = (q: number, r: number): readonly [number, number, number] | null => {
-    const idx = lookupIndex(q, r);
-    if (idx < 0) return null;
-    const base = BIOME_RGB[BIOME_KEYS[index.biomeIdx[idx]!]!] ?? [100, 100, 100];
-    const light = 0.55 + (index.lightByte[idx]! / 255) * 0.8;
-    return [Math.min(255, Math.round(base[0] * light)), Math.min(255, Math.round(base[1] * light)), Math.min(255, Math.round(base[2] * light))];
-  };
   const sampleTile = (coord: Axial, level: Level): SampledTile | null => {
     if (level !== 0 && level !== -1) return null;
     const biome = sampleBiome(coord.q, coord.r);
     return biome ? makeSampledTile(coord, level, biome, content, densities, landSet, stock) : null;
   };
-  return { macroRadius, macroScale, playableRadius, hexMeters, fields, index, toMacroCoord, sampleBiome, sampleRgb, sampleTile };
+  return { macroRadius, macroScale, playableRadius, hexMeters, fields, index, toMacroCoord, sampleBiome, sampleTile };
 }
 
 /** O mundo é planetário (spec 048): atlas mais delta esparso, nada pré-gravado. */
