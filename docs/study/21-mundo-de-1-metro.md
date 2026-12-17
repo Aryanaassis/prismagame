@@ -15,26 +15,26 @@
 
 ## 2. As contas
 
-| Grandeza | Valor |
-|---|---|
-| Área de um hexágono de 1 m entre centros | √3/2 ≈ **0,866 m²** |
-| Hexágonos em 1 km² | ≈ **1,15 milhão** por nível; **~2,3 milhões** nos dois |
-| Mundo hexagonal com a mesma área | raio **≈ 620** hexágonos (3R(R+1)+1 ≈ 1,15 milhão) |
-| Mundo de hoje | raio 42, ~5.400 hexágonos: dariam só ~70 × 70 m |
-| Viewport do Cap. II Art. 3 (raio 20) | **20 m** ao redor; 1.261 hexágonos |
-| Atravessar um hexágono a pé (custo 1) | 1 m ÷ 1,4 m/s ≈ **0,71 s** (hoje: 3 s por hexágono) |
-| Cruzar o mundo a pé | ~1 km ≈ **12 min** |
+| Grandeza | Valor | Hoje (2026-12-17) |
+|---|---|---|
+| Área de um hexágono de 1 m entre centros | √3/2 ≈ **0,866 m²** | ✅ Conferido (√3/2). |
+| Hexágonos em 1 km² | ≈ **1,15 milhão** por nível; **~2,3 milhões** nos dois | ✅ Conferido. |
+| Mundo hexagonal com a mesma área | raio **≈ 620** hexágonos (3R(R+1)+1 ≈ 1,15 milhão) | 🔁 Superado: o mundo virou **planetário** (spec 048, `DEC-113`): raio efetivo **248.000** hexágonos (620 × escala 400), ~496 km de diâmetro, gravando só o que muda. |
+| Mundo de hoje | raio 42, ~5.400 hexágonos: dariam só ~70 × 70 m | 🔁 Histórico (o raio 42 da spec 002). |
+| Viewport do Cap. II Art. 3 (raio 20) | **20 m** ao redor; 1.261 hexágonos | ✅ Igual (`VIEWPORT_DEFAULT_RADIUS` = 20). |
+| Atravessar um hexágono a pé (custo 1) | 1 m ÷ 1,4 m/s ≈ **0,71 s** (hoje: 3 s por hexágono) | ✅ `moveTimeMs` = 714 ms no conteúdo; subir ou descer, 2.142 ms. |
+| Cruzar o mundo a pé | ~1 km ≈ **12 min** | 🔁 Vale para 1 km; o mundo planetário leva ~98 h de ponta a ponta a pé. |
 
 ## 3. Arquitetura proposta
 
 ### 3.1 O hexágono: nível, chão e objeto
 
-| Campo | O que guarda | Exemplos |
-|---|---|---|
-| `level` | 0 = superfície, −1 = caverna | — |
-| `floor` | o chão: o bioma natural ou um piso construído | Floresta, Deserto, Rocha de caverna, Piso de madeira, Água |
-| `object` | no máximo um objeto, ou nada | Árvore, Arbusto, Pedra, Veio de minério, Parede, Bancada, Passagem |
-| `object_state` | o estado do objeto | estoque de madeira da árvore, durabilidade da parede, dono |
+| Campo | O que guarda | Exemplos | Hoje (2026-12-17) |
+|---|---|---|---|
+| `level` | 0 = superfície, −1 = caverna | — | ✅ `hex_tiles.level` (0, −1 e masmorras em −100 e abaixo). |
+| `floor` | o chão: o bioma natural ou um piso construído | Floresta, Deserto, Rocha de caverna, Piso de madeira, Água | ✅ `terrain_type` (o bioma) mais a camada de piso parcial (`floor_type`, `floor_mask`; spec 045). |
+| `object` | no máximo um objeto, ou nada | Árvore, Arbusto, Pedra, Veio de minério, Parede, Bancada, Passagem | ✅ `object_id`; paredes e portões ficaram em camadas por face (`wall_*`, `gate_*`; specs 045 e 052). |
+| `object_state` | o estado do objeto | estoque de madeira da árvore, durabilidade da parede, dono | ✅ `resources` e `regrows_at`; o dono em `owner_*`; o dano de cerco em `wall_damage`/`gate_damage` (spec 057). |
 
 - Hoje `hex_tiles` tem `terrain_type`, `resources` e `improvement_id`. O bioma vira o chão natural, `resources` vira o estado do objeto, e `improvement_id` dá lugar ao objeto. A chave passa a ser `(level, q, r)`.
 - **Objetos sólidos bloqueiam o passo**: árvore, pedra, veio, parede. Arbusto e bancada, não (proposta, Q6). O caminho (3.4) desvia deles.
@@ -62,11 +62,11 @@
 
 ### 3.5 Nível de detalhe (LoD) agregado no servidor
 
-| Nível (Cap. II Art. 3) | Célula | O que o cliente recebe |
-|---|---|---|
-| Cidade (zoom máximo) | 1 hexágono = 1 m | Chão e objeto de cada hexágono, e os personagens |
-| Região | super-hexágono de raio 5 (91 hexágonos, ~10 m) | O chão predominante, quantos objetos de cada tipo, ícones de pontos de interesse |
-| Continente | super-hexágono de raio 50 (~7.650 hexágonos, ~100 m) | Bioma predominante, fronteiras de clã, capitais |
+| Nível (Cap. II Art. 3) | Célula | O que o cliente recebe | Hoje (2026-12-17) |
+|---|---|---|---|
+| Cidade (zoom máximo) | 1 hexágono = 1 m | Chão e objeto de cada hexágono, e os personagens | ✅ Igual (viewport de raio 20). |
+| Região | super-hexágono de raio 5 (91 hexágonos, ~10 m) | O chão predominante, quantos objetos de cada tipo, ícones de pontos de interesse | ✅ Igual (`LOD_RADIUS.region` = 5). |
+| Continente | super-hexágono de raio 50 (~7.650 hexágonos, ~100 m) | Bioma predominante, fronteiras de clã, capitais | ✅ Igual (`LOD_RADIUS.continent` = 50); acima disso, a pirâmide de imagens do planeta (spec 044). |
 
 - O Cap. II Art. 3 usa como exemplo "100 tiles de floresta" virando um hexágono maior. Isso bate com a célula de Região de raio 5.
 - Os agregados são por nível, ficam numa tabela própria e são mantidos a cada alteração, para nunca recalcular o mundo.
@@ -79,30 +79,30 @@
 
 ## 4. O que muda nas specs existentes
 
-| Spec | Muda |
-|---|---|
-| 002 (mundo) | raio 42 → ~620; frequências reescaladas; dois níveis; chão e objeto |
-| 003 (movimento) | 3 s por vizinho → caminho até o destino a ~1,4 m/s, desviando de objetos sólidos |
-| 005 (forja) | nada nas regras; o insumo passa a vir dos objetos (árvore, pedra, veio) |
-| 006 (caça) | as opções de caça passam do hexágono para a área |
-| 007 (cockpit) | zoom com os três níveis; o menu mostra o chão e o objeto do hexágono; troca de nível |
-| Banco | `hex_tiles` ganha `level`, `floor`, `object` e `object_state` (amplia o Códice, IMM-001, pela DEC-62) e a tabela de agregados |
+| Spec | Muda | Hoje (2026-12-17) |
+|---|---|---|
+| 002 (mundo) | raio 42 → ~620; frequências reescaladas; dois níveis; chão e objeto | ✅ Feito (spec 008); depois o mundo planetário (spec 048). |
+| 003 (movimento) | 3 s por vizinho → caminho até o destino a ~1,4 m/s, desviando de objetos sólidos | ✅ Feito (spec 009: A* num job só). |
+| 005 (forja) | nada nas regras; o insumo passa a vir dos objetos (árvore, pedra, veio) | ✅ Feito (spec 010). |
+| 006 (caça) | as opções de caça passam do hexágono para a área | ✅ Feito (spec 013: caça por área). |
+| 007 (cockpit) | zoom com os três níveis; o menu mostra o chão e o objeto do hexágono; troca de nível | ✅ Feito (spec 012: zoom em três níveis). |
+| Banco | `hex_tiles` ganha `level`, `floor`, `object` e `object_state` (amplia o Códice, IMM-001, pela DEC-62) e a tabela de agregados | ✅ Feito (migrações 016 e seguintes; `object_state` virou `resources`/`regrows_at`). |
 
 O mundo da Alfa é regenerado: os personagens existentes são recolocados num ponto inicial seguro.
 
 ## 5. Perguntas ao PO
 
-| # | Pergunta | Proposta provisória |
-|---|---|---|
-| Q1 | Forma do mundo: hexagonal (raio ~620) ou quadrada (1 × 1 km exatos)? | Hexagonal: o gerador já faz assim, e a borda é mar. |
-| Q2 | Os 30 biomas cabem em 1 km²? Glaciar a 300 m de um deserto? | Sim, por ora (é fantasia); cada bioma forma manchas de dezenas a centenas de metros. |
-| Q3 | Como se desce à caverna? | Por entradas naturais geradas e por passagens que o jogador cava (exige ferramenta). |
-| Q4 | O que há na caverna? | Rocha sólida, galerias abertas, veios de minério; chão que acompanha o bioma de cima. |
-| Q5 | Quais objetos existem na Alfa? | Árvore, arbusto, pedra e veio (naturais); parede, bancada e passagem (construídos). |
-| Q6 | Quais objetos bloqueiam o passo? | Árvore, pedra, veio e parede bloqueiam; arbusto e bancada não. |
-| Q7 | Andando até o destino, o personagem "está" nos hexágonos do caminho? | Sim: a posição avança a cada hexágono, então ele pode ser interrompido no caminho. |
-| Q8 | Dois personagens no mesmo hexágono de 1 m? | Permitido; colisão fica para depois. |
-| Q9 | Construções ocupam vários hexágonos? | Sim: uma construção é um conjunto de paredes, pisos e objetos, um por hexágono. |
+| # | Pergunta | Proposta provisória | Hoje (2026-12-17) |
+|---|---|---|---|
+| Q1 | Forma do mundo: hexagonal (raio ~620) ou quadrada (1 × 1 km exatos)? | Hexagonal: o gerador já faz assim, e a borda é mar. | ✅ Hexagonal; depois planetário (spec 048). |
+| Q2 | Os 30 biomas cabem em 1 km²? Glaciar a 300 m de um deserto? | Sim, por ora (é fantasia); cada bioma forma manchas de dezenas a centenas de metros. | ✅ Hoje 31 biomas reais de superfície (spec 043), em manchas ×400 maiores no mundo planetário. |
+| Q3 | Como se desce à caverna? | Por entradas naturais geradas e por passagens que o jogador cava (exige ferramenta). | ✅ Assim (entradas e `passage`; spec 009 e 011). |
+| Q4 | O que há na caverna? | Rocha sólida, galerias abertas, veios de minério; chão que acompanha o bioma de cima. | ✅ Assim (rocha, galerias, veios; chão por `cave.floorFrom`). |
+| Q5 | Quais objetos existem na Alfa? | Árvore, arbusto, pedra e veio (naturais); parede, bancada e passagem (construídos). | ✅ Somaram-se piso, pedra, portão, baú, forja e fogueira. |
+| Q6 | Quais objetos bloqueiam o passo? | Árvore, pedra, veio e parede bloqueiam; arbusto e bancada não. | ✅ Assim (bancada, baú, forja, fogueira e piso não bloqueiam; paredes e portões por face). |
+| Q7 | Andando até o destino, o personagem "está" nos hexágonos do caminho? | Sim: a posição avança a cada hexágono, então ele pode ser interrompido no caminho. | ✅ Assim (spec 009). |
+| Q8 | Dois personagens no mesmo hexágono de 1 m? | Permitido; colisão fica para depois. | ✅ Assim. |
+| Q9 | Construções ocupam vários hexágonos? | Sim: uma construção é um conjunto de paredes, pisos e objetos, um por hexágono. | ✅ Assim. |
 
 ## 6. Sequência de specs proposta
 
