@@ -794,3 +794,4 @@
 
 - Incoerência: reivindicar terra para o clã exigia a permissão de tesouraria, mas cobrava os 200 das moedas do personagem; a torre e o imposto do clã já saem da tesouraria. Agora a terra do clã também sai dela (extrato `LAND_CLAIM`, migração 050).
 - Teste novo: o runtime inteiro em memória, pela HTTP, cobre as rotas que só ele registra (magia, modo admin, mapa rasterizado), que estavam com 8% a 19% de cobertura.
+- Clã desfeito (DEC-135): na memória, a terra ficava no nome de um clã inexistente e as torres e guerras dele continuavam; o PostgreSQL soltava e apagava em cascata. A memória agora faz o mesmo; a sucessão do líder apagado ganhou contrato nos dois adaptadores. Também: testes de recusa da guerra e do cerco.

@@ -946,6 +946,13 @@
       "title": "Terra do cla paga pela tesouraria",
       "choice": "Reivindicar um hexagono para o cla (que ja exige a permissao TREASURY) debita os 200 da tesouraria do cla, com extrato LAND_CLAIM (migracao 050), e nao das moedas do personagem. Sem saldo na tesouraria, NOT_ENOUGH_COINS.",
       "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): a permissao era de tesouraria, mas o dinheiro saia do bolso de quem clicava; a Torre de Controle (DEC-94) e o imposto semanal do cla (DEC-127) ja saem da tesouraria. Reversivel."
+    },
+    {
+      "id": "DEC-135",
+      "date": "2026-12-16",
+      "title": "Clã desfeito: memoria igual ao PostgreSQL",
+      "choice": "Ao desfazer um cla (ultimo membro sai ou e apagado), a memoria agora faz o que o banco faz: solta a terra do cla, apaga as torres e as guerras dele e tira o cla do ranking; vitoria registrada passa a sem vencedor. A sucessao do lider apagado (melhor rank, depois o mais antigo) ganhou contrato nos dois adaptadores.",
+      "rationale": "Meta do PO em 2026-12-16 (eliminar incoerencias): na memoria, a terra ficava no nome de um cla inexistente e a guerra continuava, enquanto o PostgreSQL soltava e apagava em cascata."
     }
   ]
 }

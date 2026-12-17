@@ -103,6 +103,18 @@ export function deleteClan(state: MemoryState, clanId: string): void {
   delete state.clanCirculars[clanId];
   delete state.clanTreasuryLog[clanId];
   for (const [key, r] of Object.entries(state.clanRelations)) if (r.clanA === clanId || r.clanB === clanId) delete state.clanRelations[key];
+  // o que o banco solta (SET NULL) ou apaga (CASCADE) com o clã (DEC-135): terra, torres, guerras e ranking
+  for (const [key, t] of Object.entries(state.tiles)) {
+    if (t.owner?.clanId !== clanId) continue;
+    const { owner: _owner, taxWeek: _week, ...rest } = t;
+    state.tiles[key] = rest;
+  }
+  for (const [key, tower] of Object.entries(state.wars.towers)) if (tower.clanId === clanId) delete state.wars.towers[key];
+  for (const [id, war] of Object.entries(state.wars.wars)) {
+    if (war.attackerClanId === clanId || war.defenderClanId === clanId) delete state.wars.wars[id];
+    else if (war.winnerClanId === clanId) state.wars.wars[id] = { ...war, winnerClanId: null };
+  }
+  state.clanRankings = state.clanRankings.filter((r) => r.clanId !== clanId);
 }
 
 export function putMember(state: MemoryState, clanId: string, member: ClanMember): void {

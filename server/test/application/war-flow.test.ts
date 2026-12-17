@@ -82,3 +82,60 @@ describe('guerra de clãs e Torres de Controle (spec 031; Manifesto IV 4.3)', ()
     expect(list.ok && list.wars.length).toBe(1);
   });
 });
+
+describe('guerra: recusas (spec 031)', () => {
+  async function clans() {
+    const w = world();
+    const k1 = await foundClan(w.deps, { ...as('c1'), name: 'Orla', tag: 'ORL' });
+    const k2 = await foundClan(w.deps, { ...as('c2'), name: 'Serra', tag: 'SER' });
+    if (!k1.ok || !k1.clanId || !k2.ok || !k2.clanId) throw new Error('clãs');
+    return { w, k1: k1.clanId, k2: k2.clanId };
+  }
+
+  it('declarar: personagem, dono, sem clã, clã alvo inexistente, mesmo clã, sem tesouraria, guerra repetida', async () => {
+    const { w, k1, k2 } = await clans();
+    const declare = (id: string, player: string, target: string) => declareWar(w.warDeps, { playerId: player, characterId: id, targetClanId: target });
+    expect(await declare('ninguem', 'player-of-c1', k2)).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await declare('c1', 'player-of-c2', k2)).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await declare('c1', 'player-of-c1', 'nenhum')).toEqual({ ok: false, reason: 'CLAN_NOT_FOUND' });
+    expect(await declare('c1', 'player-of-c1', k1)).toEqual({ ok: false, reason: 'SAME_CLAN' });
+    expect(await declare('c1', 'player-of-c1', k2)).toEqual({ ok: false, reason: 'NOT_ENOUGH_COINS' });
+    await depositToTreasury(w.deps, { ...as('c1'), amount: 99_000 });
+    expect(await declare('c1', 'player-of-c1', k2)).toMatchObject({ ok: true });
+    expect(await declare('c1', 'player-of-c1', k2)).toEqual({ ok: false, reason: 'WAR_ALREADY_ACTIVE' });
+  });
+
+  it('declarar sem clã', async () => {
+    const w = world();
+    expect(await declareWar(w.warDeps, { ...as('c1'), targetClanId: 'x' })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+  });
+
+  it('erguer torre: personagem, dono, sem clã, fora de terra do clã, torre repetida, sem tesouraria', async () => {
+    const { w } = await clans();
+    expect(await buildControlTower(w.warDeps, { playerId: 'x', characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await buildControlTower(w.warDeps, { playerId: 'player-of-c2', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await buildControlTower(w.warDeps, as('c1'))).toEqual({ ok: false, reason: 'NOT_OWNER' });
+    await depositToTreasury(w.deps, { ...as('c1'), amount: 600 });
+    expect(await claimHex({ ...w.warDeps, biomes: BIOMES, spawn: SPAWN }, { ...as('c1'), forClan: true })).toMatchObject({ ok: true });
+    expect(await buildControlTower(w.warDeps, as('c1'))).toEqual({ ok: false, reason: 'NOT_ENOUGH_COINS' });
+    await depositToTreasury(w.deps, { ...as('c1'), amount: 1000 });
+    expect(await buildControlTower(w.warDeps, as('c1'))).toMatchObject({ ok: true });
+    expect(await buildControlTower(w.warDeps, as('c1'))).toEqual({ ok: false, reason: 'TOWER_EXISTS' });
+    const loner = world();
+    expect(await buildControlTower(loner.warDeps, as('c1'))).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+  });
+
+  it('atacar torre: personagem, dono, sem clã, sem torre; concluir guerra que não existe; listar sem clã', async () => {
+    const { w } = await clans();
+    const target = { q: 11, r: 0 };
+    expect(await attackControlTower(w.warDeps, { playerId: 'x', characterId: 'ninguem', target })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await attackControlTower(w.warDeps, { playerId: 'player-of-c2', characterId: 'c1', target })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    expect(await attackControlTower(w.warDeps, { ...as('c1'), target })).toEqual({ ok: false, reason: 'TOWER_NOT_FOUND' });
+    expect(await concludeWar(w.warDeps, 'nenhuma')).toEqual({ ok: false, reason: 'WAR_NOT_FOUND' });
+    expect(await listClanWars(w.warDeps, { playerId: 'x', characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await listClanWars(w.warDeps, { playerId: 'player-of-c2', characterId: 'c1' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    const loner = world();
+    expect(await listClanWars(loner.warDeps, as('c1'))).toEqual({ ok: true, wars: [] });
+    expect(await attackControlTower(loner.warDeps, { ...as('c1'), target })).toEqual({ ok: false, reason: 'NOT_IN_CLAN' });
+  });
+});

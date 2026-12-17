@@ -567,6 +567,38 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.findDungeon(-100))).toMatchObject({ characterId: C2 });
     });
 
+    it('deleteCharactersOf (LGPD): o líder apagado passa a liderança; o clã sem ninguém some com a terra, a torre e a guerra (DEC-135)', async () => {
+      const K1 = uuid(781);
+      const K2 = uuid(782);
+      const K3 = uuid(783);
+      await tx(async (s) => {
+        await s.insertClan({ id: K1, name: 'Herdeiros', tag: 'HER', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'herdeiros', nameSkeleton: 'herdeiros' });
+        await s.putMember(K1, { characterId: C1, rankId: 0, joinedAt: 1000 });
+        await s.putMember(K1, { characterId: C2, rankId: 2, joinedAt: 2000 });
+        await s.putMember(K1, { characterId: C3, rankId: 1, joinedAt: 3000 });
+      });
+      await tx((s) => s.deleteCharactersOf(P1));
+      // o herdeiro é o de melhor rank (Oficial), não o mais antigo
+      expect((await tx((s) => s.membershipOf(C3)))?.rankId).toBe(0);
+      expect((await tx((s) => s.membershipOf(C2)))?.rankId).toBe(2);
+
+      await tx(async (s) => {
+        await s.insertClan({ id: K2, name: 'Solitários', tag: 'SOL', founderId: C2, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'solitários', nameSkeleton: 'solitários' });
+        await s.insertClan({ id: K3, name: 'Vizinhos', tag: 'VIZ', founderId: C3, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'vizinhos', nameSkeleton: 'vizinhos' });
+        await s.removeMember(C2);
+        await s.putMember(K2, { characterId: C2, rankId: 0, joinedAt: 4000 });
+        await s.setTileOwner({ q: 0, r: 0 }, { characterId: null, clanId: K2 }, 1000, 1);
+        await s.putControlTower({ coord: { q: 0, r: 0 }, clanId: K2, health: 500, maxHealth: 500, value: 1000, builtAt: 1000 });
+        await s.insertWar({ id: uuid(784), attackerClanId: K3, defenderClanId: K2, declaredAt: 1000, startsAt: 2000, endsAt: 9000, scoreAttacker: 0, scoreDefender: 0, status: 'ACTIVE', winnerClanId: null, truceUntil: 0 });
+      });
+      await tx((s) => s.deleteCharactersOf(uuid(902)));
+      expect(await tx((s) => s.lockClan(K2))).toBeNull();
+      expect((await tx((s) => s.lockTile({ q: 0, r: 0 })))?.owner).toBeUndefined();
+      expect(await tx((s) => s.lockControlTower({ q: 0, r: 0 }))).toBeNull();
+      expect(await tx((s) => s.findWar(uuid(784)))).toBeNull();
+      expect(await tx((s) => s.lockClan(K3))).not.toBeNull();
+    });
+
     it('rito RT04 S-20: depois de deleteCharactersOf, o jogador não cria mais personagens (ACCOUNT_CLOSED)', async () => {
       const novo = {
         id: uuid(800),

@@ -151,3 +151,25 @@ describe('cerco: reparar (spec 057 FR-004)', () => {
     expect((await poor.tile())?.wallDamage).toBe(20);
   });
 });
+
+describe('cerco: recusas de personagem e de camada', () => {
+  it('golpe: personagem que não existe, de outro jogador; reparo: ocupado, sem nada no hexágono, e o portão', async () => {
+    const w = world();
+    const { war } = await atWar(w);
+    w.setNow(war.startsAt + 1000);
+    expect(await strikeStructure(w.sdeps, { ...hit(), characterId: 'ninguem' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await repairStructure(w.sdeps, { playerId: 'x', characterId: 'ninguem', target: FORT, layer: 'wall' })).toEqual({ ok: false, reason: 'CHARACTER_NOT_FOUND' });
+    expect(await repairStructure(w.sdeps, { playerId: 'x', characterId: 'c2', target: FORT, layer: 'wall' })).toEqual({ ok: false, reason: 'FORBIDDEN' });
+    // um hexágono sem camada nenhuma não tem o que reparar; e um que não existe também não
+    expect(await repairStructure(w.sdeps, { ...as('c2'), target: { q: 13, r: 0 }, layer: 'gate' })).toEqual({ ok: false, reason: 'NOTHING_TO_REPAIR' });
+    // o portão golpeado e reparado pelo dono
+    await strikeStructure(w.sdeps, hit(1, 'gate'));
+    expect((await w.tile())?.gateDamage).toBe(20);
+    expect(await repairStructure(w.sdeps, { ...as('c2'), target: FORT, layer: 'gate' })).toEqual({ ok: true, consumed: { wood: 1 } });
+    // ocupado não repara
+    await w.uow.run((s) => s.setCharacterBusy('c2', 'job-x'));
+    w.advance(SIEGE.cooldownMs);
+    await strikeStructure(w.sdeps, hit(1, 'gate'));
+    expect(await repairStructure(w.sdeps, { ...as('c2'), target: FORT, layer: 'gate' })).toEqual({ ok: false, reason: 'BUSY' });
+  });
+});
