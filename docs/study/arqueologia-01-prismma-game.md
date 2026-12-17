@@ -5,6 +5,7 @@
 > **Cópia local:** `Firebase_Arqueologia/` na raiz do repositório, **fora do git** (`.gitignore`), pois contém `.git` e `.env` próprios.
 > **Integridade:** `arq-prismma-game.tar.gz`, SHA-256 `42c61cdeecf65d3559657b6966628fec83b034694adfa8b8367fd8b3eb5083f0`; `git fsck` sem erros.
 > **Estatuto:** material de inspiração (nível 3 da hierarquia de fontes). Nada aqui vence o Manifesto.
+> **Conferência de 2026-12-17:** hash do pacote e todos os números do inventário (§2) reconferidos na cópia local; colunas **Hoje** nas tabelas.
 > **Decisões derivadas:** DEC-19 (itens em camadas) e DEC-20 (14 biomas), em `.mom/memory/decisions.json`.
 
 ---
@@ -22,15 +23,15 @@ Persistência: **arquivos JSON no disco via Server Actions**. Apesar do nome do 
 
 ## 2. Inventário
 
-| Item | Medida |
-|---|---|
-| Mapa salvo | 5.400 hexes axiais (90×60), **14 biomas presentes**: water 2067, plains 916, hills 798, forest 515, steppe 243, volcanic 229, archipelago 220, mountain 146, glacier 82, jungle 75, swamp 69, tundra 31, petrified_forest 8, ashlands 1 |
-| Biomas definidos no código | **30** (`TileType`): os 14 acima + desert, taiga, savanna, badlands, mesa, canyon, mushroom_forest, crystal_caves, faelands, boneyard, haunted_woods, mangrove, wasteland, obsidian_fields, floating_islands, river |
-| Conteúdo | 3 criaturas, 7 itens, 3 POIs, 1 quest, 4 personagens (1 jogador, 3 NPCs), 1 tabela de loot, 1 modelo/1 modificador/5 raridades/1 único |
-| Arte | 7 imagens de bioma geradas por IA (`public/generated/biomes`: desert, forest, hills, jungle, mountain, plains, water; ~250 KB cada) |
-| IA (Genkit) | 5 flows: arte de bioma e visual (`gemini-2.0-flash-preview-image-generation`), narrativa (`gemini-1.5-flash`), áudio TTS, propriedades de item |
-| Código | ~11,6 mil linhas TS/TSX; 13 componentes de jogo, 10 de admin |
-| Documentos | 18 specs em `docs/` (1.274 linhas) + 4 planos na raiz |
+| Item | Medida | Hoje (2026-12-17) |
+|---|---|---|
+| Mapa salvo | 5.400 hexes axiais (90×60), **14 biomas presentes**: water 2067, plains 916, hills 798, forest 515, steppe 243, volcanic 229, archipelago 220, mountain 146, glacier 82, jungle 75, swamp 69, tundra 31, petrified_forest 8, ashlands 1 | ✅ Conferido em `Firebase_Arqueologia/src/data/map.json` (5.400; as 14 contagens batem). |
+| Biomas definidos no código | **30** (`TileType`): os 14 acima + desert, taiga, savanna, badlands, mesa, canyon, mushroom_forest, crystal_caves, faelands, boneyard, haunted_woods, mangrove, wasteland, obsidian_fields, floating_islands, river | ✅ Conferido: 30 valores no `TileType` de `world-map.tsx`. |
+| Conteúdo | 3 criaturas, 7 itens, 3 POIs, 1 quest, 4 personagens (1 jogador, 3 NPCs), 1 tabela de loot, 1 modelo/1 modificador/5 raridades/1 único | ✅ Conferido nos JSON de `src/data` (4 personagens, 3 criaturas, 7 itens, 3 POIs, 1 quest). |
+| Arte | 7 imagens de bioma geradas por IA (`public/generated/biomes`: desert, forest, hills, jungle, mountain, plains, water; ~250 KB cada) | ✅ Conferido: 7 PNG em `public/generated/biomes`. |
+| IA (Genkit) | 5 flows: arte de bioma e visual (`gemini-2.0-flash-preview-image-generation`), narrativa (`gemini-1.5-flash`), áudio TTS, propriedades de item | ✅ Conferido: 5 arquivos em `src/ai/flows`. |
+| Código | ~11,6 mil linhas TS/TSX; 13 componentes de jogo, 10 de admin | ✅ Conferido: 11.635 linhas TS/TSX em `app/`, `lib/` e `src/`; 13 componentes de jogo e 10 de admin. |
+| Documentos | 18 specs em `docs/` (1.274 linhas) + 4 planos na raiz | ✅ Conferido: 18 `.md` em `docs/` (1.274 linhas) e 4 `*_PLAN.md` na raiz. |
 
 ## 3. Estudo por camada
 
@@ -51,15 +52,15 @@ Redutor `processGameEvent(state, event) → state` com 27 tipos de evento: colet
 
 Defeitos encontrados (todos já evitados pelo `server/` atual):
 
-| Defeito | Onde | Consequência |
-|---|---|---|
-| "Função pura" com `Math.random` e mutação (`oreItem.quantity += 1`, `event.payload.damage = …`) | MINE/CHOP/CRAFT/INVENTORY_ITEM_ADDED, combate | estado anterior corrompido; resultado não reproduzível |
-| **Preço vem do cliente** no payload de compra e venda | `PLAYER_ACTION_BUY_ITEM`/`SELL_ITEM` | o jogador escolhe quanto paga |
-| `playerId` fixo no código; "TODO: validação" | `dispatchServerEvent` | sem autenticação nem autorização |
-| Viagem a qualquer distância, 8 s por hex, sem caminho | `PLAYER_ACTION_TRAVEL` | atravessa água e obstáculos |
-| Craft consome recursos na conclusão sem revalidar | `PLAYER_ACTION_CRAFT_COMPLETED` | estoque negativo possível |
-| Skill limitada a 100 | craft | diverge de IMM-003 (×10, teto 7000) |
-| Ler tudo → processar → gravar dois JSON | Server Action | sem transação nem concorrência; duas abas perdem escrita |
+| Defeito | Onde | Consequência | Hoje (2026-12-17) |
+|---|---|---|---|
+| "Função pura" com `Math.random` e mutação (`oreItem.quantity += 1`, `event.payload.damage = …`) | MINE/CHOP/CRAFT/INVENTORY_ITEM_ADDED, combate | estado anterior corrompido; resultado não reproduzível | ✅ Superado no `server/`: domínio puro, RNG injetável. |
+| **Preço vem do cliente** no payload de compra e venda | `PLAYER_ACTION_BUY_ITEM`/`SELL_ITEM` | o jogador escolhe quanto paga | ✅ Superado: preço do servidor (spec 020). |
+| `playerId` fixo no código; "TODO: validação" | `dispatchServerEvent` | sem autenticação nem autorização | ✅ Superado: sessão e validação no servidor. |
+| Viagem a qualquer distância, 8 s por hex, sem caminho | `PLAYER_ACTION_TRAVEL` | atravessa água e obstáculos | ✅ Superado: caminhada pelo A* (spec 009). |
+| Craft consome recursos na conclusão sem revalidar | `PLAYER_ACTION_CRAFT_COMPLETED` | estoque negativo possível | ✅ Superado: insumos saem no início, na transação (spec 005). |
+| Skill limitada a 100 | craft | diverge de IMM-003 (×10, teto 7000) | ✅ Superado: ×10 com teto 7000 (IMM-003). |
+| Ler tudo → processar → gravar dois JSON | Server Action | sem transação nem concorrência; duas abas perdem escrita | ✅ Superado: PostgreSQL com transação e travas. |
 
 **Aproveitamento:** o **catálogo de ações** serve de mapa para specs futuras: comércio com NPC, diálogo, quests, craft, caça, exploração de POI e combate com retaliação. A convenção `X` → `X_COMPLETED` corresponde ao nosso job → `ACTION_COMPLETED`. Também vale o padrão "efeito impuro orquestrado fora do redutor, que gera um evento de consequência" (loot → `INVENTORY_ITEM_ADDED`): é o mesmo princípio do nosso outbox, só que sem atomicidade.
 
@@ -155,39 +156,39 @@ A leitura completa (blueprint, 4 planos, 18 specs) mostra uma visão coerente, m
 
 ## 4. Matriz de aproveitamento
 
-| # | Peça | Decisão | Destino no projeto atual |
-|---|---|---|---|
-| 1 | Formato de itens em camadas + tabelas de loot | **Adotado (DEC-19)** | conteúdo + gerador de domínio no `server/` |
-| 2 | 14 biomas | **Adotado (DEC-20)** | `biomes` do conteúdo; recursos por bioma a definir |
-| 3 | Gerador de mundo semeado (relevo/umidade/temperatura, ilha, fluxos separados) | Proposto | ferramenta de conteúdo pura → loader PG |
-| 4 | Câmera, culling, zoom no cursor, LoD | Proposto | `src/lib/game-client/hex-layout.ts` + `/play` |
-| 5 | Visão de Região (regra de ouro, ETA, cartões) | Proposto | evolução do menu contextual do `/play` |
-| 6 | Formatos de criatura, POI e quest | Proposto (formato) | specs futuras de combate, exploração e quests |
-| 7 | Catálogo de ações (comércio, diálogo, craft, caça, explorar) | Referência | backlog de specs |
-| 8 | AoI e difusão por proximidade | Referência | gateway WS, quando houver multijogador visível |
-| 9 | Editores de admin | Referência de UX | UI sobre a API de admin existente |
-| 10 | Arte de bioma (7 imagens) | Opcional | placeholder, se o PO autorizar |
-| — | JSON em disco, TICK no cliente, preço vindo do cliente, IA em runtime, skill ≤ 100 | **Rejeitado** | já superado pelo `server/` e pelo Manifesto |
+| # | Peça | Decisão | Destino no projeto atual | Hoje (2026-12-17) |
+|---|---|---|---|---|
+| 1 | Formato de itens em camadas + tabelas de loot | **Adotado (DEC-19)** | conteúdo + gerador de domínio no `server/` | 🟡 Só a qualidade em três níveis existe (spec 005); modelo, modificador e raridade da `DEC-19` não foram implementados. |
+| 2 | 14 biomas | **Adotado (DEC-20)** | `biomes` do conteúdo; recursos por bioma a definir | 🔁 Superado: 30 biomas (`DEC-21`), depois os biomas reais (spec 043); hoje 31 de superfície. |
+| 3 | Gerador de mundo semeado (relevo/umidade/temperatura, ilha, fluxos separados) | Proposto | ferramenta de conteúdo pura → loader PG | ✅ Gerador semeado no servidor, com placas e clima (specs 024 e 025) e atlas planetário (048). |
+| 4 | Câmera, culling, zoom no cursor, LoD | Proposto | `src/lib/game-client/hex-layout.ts` + `/play` | ✅ Feito (specs 040 e 044). |
+| 5 | Visão de Região (regra de ouro, ETA, cartões) | Proposto | evolução do menu contextual do `/play` | ✅ Feito como menu flutuante do hexágono (spec 028). |
+| 6 | Formatos de criatura, POI e quest | Proposto (formato) | specs futuras de combate, exploração e quests | 🟡 Criatura feita; POI virou portal e masmorra; quest não existe. |
+| 7 | Catálogo de ações (comércio, diálogo, craft, caça, explorar) | Referência | backlog de specs | ✅ Comércio, criação, caça e exploração feitos; diálogo não. |
+| 8 | AoI e difusão por proximidade | Referência | gateway WS, quando houver multijogador visível | ✅ Viewport por raio no servidor e gateway WebSocket. |
+| 9 | Editores de admin | Referência de UX | UI sobre a API de admin existente | ✅ `/editor` sobre a API de admin. |
+| 10 | Arte de bioma (7 imagens) | Opcional | placeholder, se o PO autorizar | ✅ 7 imagens como placeholder (`DEC-24`). |
+| — | JSON em disco, TICK no cliente, preço vindo do cliente, IA em runtime, skill ≤ 100 | **Rejeitado** | já superado pelo `server/` e pelo Manifesto | ✅ Rejeitado e superado. |
 
 ## 5. Lições de processo
 
-| Evidência | Lição | Como o projeto atual já trata |
-|---|---|---|
-| 105 de 278 prompts (38%) são "continue"/"dê continuidade"; 20 são colagens de erro do Next | implementar sem critério de pronto vira deriva | SDD com Definition of Ready/Done e `[x]` só com evidência |
-| ~15 prompts para encaixar hexágonos; ~10 para a borda de seleção; ~7 para o 404 final, sem solução | sem teste automatizado, cada regressão volta pela mão do PO | TDD, `hex-layout.test.ts`, contraste medido, `next build` na CI |
-| Passos do plano nunca marcados; três cópias divergentes do motor (`lib/`, `app/src/`, `src/lib/`) | planos não fechados e cópias paralelas apodrecem | fonte única, Gauntlet (S5, A1), catraca |
-| Guia de itens descreve um fluxo que o código não faz | documento sem verificação mente | spec → teste → código, com evidência citada |
+| Evidência | Lição | Como o projeto atual já trata | Hoje (2026-12-17) |
+|---|---|---|---|
+| 105 de 278 prompts (38%) são "continue"/"dê continuidade"; 20 são colagens de erro do Next | implementar sem critério de pronto vira deriva | SDD com Definition of Ready/Done e `[x]` só com evidência | ✅ Segue valendo. |
+| ~15 prompts para encaixar hexágonos; ~10 para a borda de seleção; ~7 para o 404 final, sem solução | sem teste automatizado, cada regressão volta pela mão do PO | TDD, `hex-layout.test.ts`, contraste medido, `next build` na CI | ✅ Segue valendo. |
+| Passos do plano nunca marcados; três cópias divergentes do motor (`lib/`, `app/src/`, `src/lib/`) | planos não fechados e cópias paralelas apodrecem | fonte única, Gauntlet (S5, A1), catraca | ✅ Segue valendo. |
+| Guia de itens descreve um fluxo que o código não faz | documento sem verificação mente | spec → teste → código, com evidência citada | ✅ Segue valendo; é a razão desta conferência das tabelas. |
 
 ## 6. Perguntas ao PO e respostas (2026-12-07)
 
-| # | Pergunta | Resposta |
-|---|---|---|
-| 1 | 14 ou 30 biomas? | **30** (DEC-21, substitui DEC-20); recalibrar o gerador para que todos surjam |
-| 2 | Água e arquipélago | **Sistema de embarcações** complexo, escalável e aprimorável, com spec própria (DEC-22) |
-| 3 | `modifierBudget` | em aberto: explicação e opções entregues ao PO |
-| 4 | Escolha da raridade e requisito que substitui `minLevel` | em aberto: explicação e opções entregues ao PO |
-| 5 | Moeda no loot | **adiado** para um estudo robusto depois de biomas e criaturas definidos (DEC-23). Tensão registrada: o Cap. IV 3.1 diz que a moeda nasce da venda de troféus a NPCs e de contratos |
-| 6 | Arte de bioma gerada por IA | **sim**, como placeholder (DEC-24) |
+| # | Pergunta | Resposta | Hoje (2026-12-17) |
+|---|---|---|---|
+| 1 | 14 ou 30 biomas? | **30** (DEC-21, substitui DEC-20); recalibrar o gerador para que todos surjam | ✅ Aplicado e depois trocado pelos biomas reais (spec 043). |
+| 2 | Água e arquipélago | **Sistema de embarcações** complexo, escalável e aprimorável, com spec própria (DEC-22) | ❌ O sistema de embarcações não existe: a água exige embarcação e ninguém tem uma. |
+| 3 | `modifierBudget` | em aberto: explicação e opções entregues ao PO | — Ainda em aberto (itens em camadas não implementados). |
+| 4 | Escolha da raridade e requisito que substitui `minLevel` | em aberto: explicação e opções entregues ao PO | — Ainda em aberto. |
+| 5 | Moeda no loot | **adiado** para um estudo robusto depois de biomas e criaturas definidos (DEC-23). Tensão registrada: o Cap. IV 3.1 diz que a moeda nasce da venda de troféus a NPCs e de contratos | ✅ Resolvido sem loot de moeda: a moeda nasce na venda aos Relicários (spec 020). |
+| 6 | Arte de bioma gerada por IA | **sim**, como placeholder (DEC-24) | ✅ Aplicado (7 imagens). |
 
 **Achado ao responder 3 e 4:** o Manifesto já tem uma escala de **qualidade** para itens criados (Cap. IV Art. 2, Adição 2.1: ferramentas Excelente e Obra-Prima dão +5 e +15 ao Delta de Skill). A raridade do loot e a qualidade do craft precisam ser o mesmo eixo ou eixos explicitamente distintos. O Cap. V prevê condições de quest como "Skill Mineração > 50.0, Nível > 20", ou seja, o Manifesto menciona um nível, mas não o define.
 

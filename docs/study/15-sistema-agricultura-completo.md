@@ -15,14 +15,14 @@ Este estudo propõe um sistema de agricultura completo que simula o ciclo real d
 
 ### Tempos por Tipo de Planta
 
-| Plantação | Preparação | Germinação | Crescimento | Maturação | Total |
-|-----------|------------|------------|-------------|-----------|-------|
-| **Trigo** | 45s | 90s | 180s | 90s | 405s (6:45) |
-| **Cenoura** | 30s | 60s | 150s | 60s | 300s (5:00) |
-| **Batata** | 45s | 75s | 165s | 75s | 360s (6:00) |
-| **Tomate** | 60s | 120s | 240s | 120s | 540s (9:00) |
-| **Pimenta** | 75s | 150s | 300s | 150s | 675s (11:15) |
-| **Cogumelo** | 90s | 180s | 360s | 180s | 810s (13:30) |
+| Plantação | Preparação | Germinação | Crescimento | Maturação | Total | Hoje (2026-12-17) |
+|-----------|------------|------------|-------------|-----------|-------|---|
+| **Trigo** | 45s | 90s | 180s | 90s | 405s (6:45) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
+| **Cenoura** | 30s | 60s | 150s | 60s | 300s (5:00) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
+| **Batata** | 45s | 75s | 165s | 75s | 360s (6:00) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
+| **Tomate** | 60s | 120s | 240s | 120s | 540s (9:00) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
+| **Pimenta** | 75s | 150s | 300s | 150s | 675s (11:15) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
+| **Cogumelo** | 90s | 180s | 360s | 180s | 810s (13:30) | Soma conferida; ❌ a agricultura não existe no jogo (sem spec). |
 
 ## 2. Recursos e Ferramentas Necessários
 
