@@ -31,6 +31,7 @@ describe('onde se constrói (spec 011 FR-003)', () => {
     ['piso igual ao chão', FLOOR, { here: { terrain: 'FLOOR_WOOD', object: null } }, 'TILE_TAKEN'],
     ['passagem sem o outro nível', PASSAGE, { other: null }, 'UNBUILDABLE'],
     ['passagem sobre objeto que não se cava', PASSAGE, { other: { terrain: 'CAVE_STONE', object: 'ENTRANCE' } }, 'TILE_TAKEN'],
+    ['passagem sem lista do que limpa', (({ clears: _c, ...rest }) => rest)(PASSAGE) as StructureContent, { other: { terrain: 'CAVE_STONE', object: 'ROCK' } }, 'TILE_TAKEN'],
   ] as const)('%s', (_name, structure, over, reason) => {
     expect(placementProblem(structure, land(over as Partial<BuildSite>), rules)).toBe(reason);
   });
@@ -107,6 +108,8 @@ describe('validação das construções (FR-001)', () => {
     ['cava objeto inexistente', { ...PASSAGE, clears: ['NADA'] }, /passage: clears inexistente NADA/],
     ['piso em dois níveis', { ...FLOOR, bothLevels: true }, /wood-floor: só objeto vai nos dois níveis/],
     ['sem nome', { ...WALL, name: ' ' }, /wooden-wall: sem nome/],
+    ['ganho inválido', { ...WALL, gainAmount: -1 }, /gainAmount deve ser inteiro >= 0/],
+    ['ganho fracionário', { ...WALL, gainAmount: 0.5 }, /gainAmount deve ser inteiro >= 0/],
   ] as const)('%s', (_n, structure, message) => {
     expect(structureErrors([structure as StructureContent], ctx).join('; ')).toMatch(message);
   });

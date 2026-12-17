@@ -186,6 +186,16 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0]))).toEqual([{ q: 0, r: 0, level: 0, terrain: 'FOREST', object: null, gateType: 'GATE_WOOD', gateMask: 0b000100 }]);
       await tx((s) => s.setTileOwner({ q: 0, r: 0 }, { characterId: C1, clanId: null }, 0, 0));
       expect((await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0])))[0]).toMatchObject({ gateKeys: { characterId: C1, clanId: null } });
+      // dono personagem com clã: o clã dele também tem a chave (spec 052 FR-001); a contagem de terras por clã não o inclui
+      await tx(async (s) => {
+        await s.insertClan({ id: uuid(795), name: 'Chaveiros', tag: 'CHV', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'chaveiros', nameSkeleton: 'chaveiros' });
+        await s.putMember(uuid(795), { characterId: C1, rankId: 0, joinedAt: 1000 });
+      });
+      expect((await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0])))[0]).toMatchObject({ gateKeys: { characterId: C1, clanId: uuid(795) } });
+      expect(await tx((s) => s.countOwnedTiles({ clanId: uuid(795) }))).toBe(0);
+      await tx((s) => s.setTileOwner({ q: 0, r: 0 }, { characterId: null, clanId: uuid(795) }, 0, 0));
+      expect(await tx((s) => s.countOwnedTiles({ clanId: uuid(795) }))).toBe(1);
+      expect((await tx((s) => s.readArea({ q: 0, r: 0 }, 0, [0])))[0]).toMatchObject({ gateKeys: { characterId: null, clanId: uuid(795) } });
       await tx((s) => s.writeTileModular({ q: 0, r: 0 }, 0, { gateType: null, gateMask: 0 }));
       const tile = await tx((s) => s.lockTile({ q: 0, r: 0 }));
       expect(tile?.gateMask ?? 0).toBe(0);
@@ -930,6 +940,25 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect(await tx((s) => s.hasActiveTruce(K2, 50_000))).toBe(true);
       expect(await tx((s) => s.hasActiveTruce(K1, 50_000))).toBe(false);
       expect(await tx((s) => s.lockControlTower({ q: 0, r: 0 }))).toBeNull();
+    });
+
+    it('guerras: placar do defensor, trégua de quem perde (atacante ou defensor) e lista da mais nova para a mais antiga', async () => {
+      const [KA, KB] = [uuid(796), uuid(797)];
+      const war = { attackerClanId: KA, defenderClanId: KB, startsAt: 2000, endsAt: 3000, scoreAttacker: 0, scoreDefender: 0, status: 'ACTIVE' as const, winnerClanId: null, truceUntil: 0 };
+      await tx(async (s) => {
+        await s.insertClan({ id: KA, name: 'Atacantes', tag: 'ATK', founderId: C1, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'atacantes', nameSkeleton: 'atacantes' });
+        await s.insertClan({ id: KB, name: 'Defensores', tag: 'DEF', founderId: C2, createdAt: 1000, ranks: DEFAULT_RANKS, nameKey: 'defensores', nameSkeleton: 'defensores' });
+        await s.insertWar({ ...war, id: uuid(798), declaredAt: 1000 });
+        await s.addWarScore(uuid(798), 'defender', 1000);
+        await s.finishWar(uuid(798), KA, 50_000);
+        await s.insertWar({ ...war, id: uuid(799), declaredAt: 5000, attackerClanId: KB, defenderClanId: KA });
+      });
+      expect((await tx((s) => s.findWar(uuid(798))))?.scoreDefender).toBe(1000);
+      // o atacante venceu: quem fica em trégua é o defensor
+      expect(await tx((s) => s.hasActiveTruce(KB, 10_000))).toBe(true);
+      expect(await tx((s) => s.hasActiveTruce(KA, 10_000))).toBe(false);
+      expect((await tx((s) => s.listWarsOf(KA))).map((w) => w.id)).toEqual([uuid(799), uuid(798)]);
+      expect((await tx((s) => s.findActiveWarBetween(KA, KB)))?.id).toBe(uuid(799));
     });
 
     it('relógio do mundo (spec 058 FR-001): guerras e eleições vencidas, hexágonos com imposto atrasado', async () => {
