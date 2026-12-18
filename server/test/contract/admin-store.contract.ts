@@ -1,5 +1,5 @@
 /** Suíte de contrato da porta AdminStore: memória e PostgreSQL DEVEM concordar. */
-import type { AdminUnitOfWork } from '../../src/application/admin-ports';
+import type { AdminStore, AdminUnitOfWork } from '../../src/application/admin-ports';
 import type { UnitOfWork } from '../../src/application/ports';
 import { startCraft } from '../../src/application/start-craft';
 import { startHunt } from '../../src/application/start-hunt';
@@ -41,6 +41,38 @@ export function describeAdminStoreContract(name: string, factory: AdminFactory):
     let game: UnitOfWork;
     beforeEach(async () => {
       ({ admin: uow, game } = await factory(SEED));
+    });
+
+    it('moderação (spec 083): sanções em vigor, prisão e volta, busca, denúncias e o painel', async () => {
+      const mod = <T>(fn: (m: AdminStore['moderation']) => Promise<T>) => uow.runAdmin((s) => fn(s.moderation));
+      expect(await mod((m) => m.activeSanctions(1_000))).toEqual([]);
+      await mod((m) => m.setSanction(C1, 'MUTE', 5_000));
+      await mod((m) => m.setSanction(C2, 'FREEZE', 500));
+      expect(await mod((m) => m.activeSanctions(1_000))).toEqual([{ characterId: C1, mutedUntil: 5_000 }]);
+      expect(await mod((m) => m.sanctionsOf(C2))).toEqual({ frozenUntil: 500 });
+      await mod((m) => m.setSanction(C1, 'MUTE', null));
+      expect(await mod((m) => m.sanctionsOf(C1))).toEqual({});
+      await mod((m) => m.setSanction(C2, 'JAIL', 2_000));
+      await mod((m) => m.setJailFrom(C2, { q: 2, r: 0, level: 0 }));
+      expect(await mod((m) => m.jailFrom(C2))).toEqual({ q: 2, r: 0, level: 0 });
+      expect(await mod((m) => m.dueReleases(1_500, 10))).toEqual([]);
+      expect(await mod((m) => m.dueReleases(2_000, 10))).toEqual([{ characterId: C2, from: { q: 2, r: 0, level: 0 } }]);
+      const names = (await mod((m) => m.findCharacters('', 10))).map((c) => c.id);
+      expect(names).toEqual(expect.arrayContaining([C1, C2]));
+      expect(await mod((m) => m.character(C2))).toMatchObject({ id: C2, playerId: P2, position: { q: 2, r: 0 }, level: 0 });
+      expect(await mod((m) => m.character('00000000-0000-4000-8000-0000000000ff'))).toBeNull();
+      expect(await mod((m) => m.lastReport(C1, C2))).toBeNull();
+      await mod((m) => m.addReport({ reporterId: C1, targetId: C2, reason: 'xingou', at: 10 }));
+      await mod((m) => m.addReport({ reporterId: C1, targetId: C2, reason: 'de novo', at: 20 }));
+      expect(await mod((m) => m.lastReport(C1, C2))).toBe(20);
+      const open = await mod((m) => m.openReports(10));
+      expect(open.map((r) => [r.reason, r.reporterId, r.targetId])).toEqual([['de novo', C1, C2], ['xingou', C1, C2]]);
+      expect(await mod((m) => m.closeReport(open[0]!.id, ADMIN, 30))).toBe(true);
+      expect(await mod((m) => m.closeReport(open[0]!.id, ADMIN, 31))).toBe(false);
+      const metrics = await mod((m) => m.metrics(Date.now(), 10_000));
+      expect(metrics).toMatchObject({ openReports: 1, unledgered: [], bigEntries24h: [], trades24h: { count: 0, volume: 0 } });
+      expect(typeof metrics.moneySupply).toBe('number');
+      expect(await mod((m) => m.recentEvents(C1, 5))).toEqual([]);
     });
 
     it('receitas: lê, cria, altera; grafo do conteúdo; criações em andamento por receita (spec 005 FR-015)', async () => {

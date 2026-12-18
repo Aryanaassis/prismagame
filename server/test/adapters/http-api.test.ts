@@ -1,4 +1,5 @@
 import { vesselBook } from '../../src/domain/vessel';
+import { createSanctionGate } from '../../src/adapters/http/moderation-gate';
 import { ALPHA } from '../support/alpha';
 import type { FastifyInstance } from 'fastify';
 import { buildHttpServer } from '../../src/adapters/http/server';
@@ -87,10 +88,17 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
     ],
   });
   const identity = new MemoryIdentityUnitOfWork();
+  const adminDeps = { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES, merchants: ['mercador', 'serra'] } };
+  // o Cetro da Justiça (spec 083): o mapa das sanções é relido na hora a cada sanção
+  const sanctionGate = createSanctionGate(() => world.uow.runAdmin((s) => s.moderation.activeSanctions(world.clock.now())), () => world.clock.now());
+  const moderation = { ...adminDeps, uow: world.uow, ids: world.ids, identity, jail: { q: 1, r: 0, level: 0 }, onSanctions: () => void sanctionGate.refresh(), onPlayerEnded: (p: string) => void revoked.players.push(p) };
   const app = buildHttpServer({
     game: { ...world.deps, vessels: vesselBook(ALPHA) },
     queries: world.uow.queries(),
-    admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES, merchants: ['mercador', 'serra'] } },
+    admin: adminDeps,
+    moderation,
+    sanctionGate,
+    recordRequest: () => undefined,
     moveTimeMs: 3000,
     climbTimeMs: 9000,
     biomes: BIOMES,
@@ -1144,7 +1152,44 @@ describe('API HTTP — editores (admin)', () => {
     expect((await request(app, { method: 'GET', url: talk, headers: admin })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
   });
 
+  it('Cetro da Justiça (spec 083): painel, busca, ficha, sanção que barra a escrita, denúncia e banimento', async () => {
+    const { app, admin, player } = await asAdmin();
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: player, payload: { name: 'Bia' } })).json().characterId;
+    const other = await signedIn(app, 'ana@b.co');
+    const ana = (await request(app, { method: 'POST', url: '/v1/characters', headers: { authorization: other.bearer }, payload: { name: 'Ana' } })).json().characterId;
+    expect((await request(app, { method: 'GET', url: '/v1/admin/dashboard', headers: player })).statusCode).toBe(403);
+    const board = (await request(app, { method: 'GET', url: '/v1/admin/dashboard', headers: admin })).json();
+    expect(board).toMatchObject({ world: { openReports: 0 }, runtime: null, reports: [] });
+    expect((await request(app, { method: 'GET', url: '/v1/admin/characters?name=bi', headers: admin })).json().characters.map((c: { name: string }) => c.name)).toEqual(['Bia']);
+    expect((await request(app, { method: 'GET', url: `/v1/admin/characters/${cid}`, headers: admin })).json()).toMatchObject({ character: { name: 'Bia' }, sanctions: {} });
+    const sanctions = `/v1/admin/characters/${cid}/sanctions`;
+    expect((await request(app, { method: 'POST', url: sanctions, headers: admin, payload: { kind: 'FREEZE', minutes: 5, reason: 'teste', confirm: 'Ana' } })).json()).toEqual({ error: 'NOT_CONFIRMED' });
+    expect((await request(app, { method: 'POST', url: sanctions, headers: admin, payload: { kind: 'SUMIR', minutes: 5, reason: 'teste', confirm: 'Bia' } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: sanctions, headers: admin, payload: { kind: 'MUTE', minutes: 5, reason: 'ofensas', confirm: 'Bia' } })).statusCode).toBe(200);
+    await new Promise((r) => setImmediate(r));
+    const say = await request(app, { method: 'POST', url: `/v1/characters/${cid}/chat`, headers: player, payload: { channel: 'local', body: 'oi' } });
+    expect([say.statusCode, say.json()]).toEqual([423, { error: 'MUTED' }]);
+    expect((await request(app, { method: 'POST', url: sanctions, headers: admin, payload: { kind: 'FREEZE', minutes: 5, reason: 'parado', confirm: 'Bia' } })).statusCode).toBe(200);
+    await new Promise((r) => setImmediate(r));
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${cid}/actions/move`, headers: player, payload: { target: { q: 1, r: 0 } } })).json()).toEqual({ error: 'FROZEN' });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: player })).statusCode).toBe(200);
+    expect((await request(app, { method: 'DELETE', url: `${sanctions}/FREEZE`, headers: admin })).statusCode).toBe(200);
+    expect((await request(app, { method: 'DELETE', url: `${sanctions}/FREEZE`, headers: admin })).json()).toEqual({ error: 'NOT_SANCTIONED' });
+    const rep = await request(app, { method: 'POST', url: `/v1/characters/${ana}/reports`, headers: { authorization: other.bearer }, payload: { name: 'Bia', reason: 'xingou no chat' } });
+    expect(rep.statusCode).toBe(200);
+    expect((await request(app, { method: 'POST', url: `/v1/characters/${ana}/reports`, headers: player, payload: { name: 'Bia', reason: 'xingou' } })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
+    const open = (await request(app, { method: 'GET', url: '/v1/admin/dashboard', headers: admin })).json().reports;
+    expect(open.map((r: { targetName: string }) => r.targetName)).toEqual(['Bia']);
+    expect((await request(app, { method: 'POST', url: `/v1/admin/reports/${open[0].id}/close`, headers: admin })).statusCode).toBe(200);
+    expect((await request(app, { method: 'POST', url: `/v1/admin/characters/${cid}/summon`, headers: admin, payload: { to: ana, confirm: 'Bia' } })).json()).toEqual({ error: 'GUARDIAN_NOT_FOUND' });
+    expect((await request(app, { method: 'POST', url: `/v1/admin/characters/${cid}/account/ban`, headers: admin, payload: { confirm: 'Bia', reason: 'robô' } })).statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: player })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: `/v1/admin/characters/${cid}/account/unban`, headers: admin, payload: { confirm: 'Bia' } })).statusCode).toBe(200);
+    expect((await request(app, { method: 'POST', url: `/v1/admin/characters/${cid}/account/kick`, headers: { authorization: other.bearer }, payload: { confirm: 'Bia' } })).statusCode).toBe(403);
+  });
+
   it('admin edita hexágono e item; tudo aparece na auditoria', async () => {
+
     const { app, admin } = await asAdmin();
     expect((await request(app, { method: 'PUT', url: '/v1/admin/tiles/1/0', headers: admin, payload: { terrain: 'MOUNTAIN', resources: { wood: 3 } } })).statusCode).toBe(204);
     expect((await request(app, { method: 'PUT', url: '/v1/admin/items/iron-axe', headers: admin, payload: { name: 'Machado de Ferro', type: 'TOOL', weightGrams: 2500, toolTag: 'axe', toolSpeed: 1.3 } })).statusCode).toBe(204);

@@ -90,6 +90,8 @@ export class CachedIdentityUnitOfWork implements IdentityUnitOfWork {
       findPlayerByEmail: (e) => call((s) => s.findPlayerByEmail(e)),
       findPlayerById: (id) => call((s) => s.findPlayerById(id)),
       erasePlayer: (id, now) => call((s) => s.erasePlayer(id, now)),
+      setBanned: (id, banned, now) => call((s) => s.setBanned(id, banned, now)),
+      endSessions: (id, now) => call((s) => s.endSessions(id, now)),
       insertSession: (ses) => call((s) => s.insertSession(ses)),
       revokeSession: (h, now) => call((s) => s.revokeSession(h, now)),
       setRole: (e, r) => call((s) => s.setRole(e, r)),
@@ -119,6 +121,14 @@ export class CachedIdentityUnitOfWork implements IdentityUnitOfWork {
       erasePlayer: async (playerId, now) => {
         this.evictPlayer(playerId);
         await store.erasePlayer(playerId, now);
+      },
+      setBanned: async (playerId, banned, now) => {
+        this.evictPlayer(playerId);
+        return store.setBanned(playerId, banned, now);
+      },
+      endSessions: async (playerId, now) => {
+        this.evictPlayer(playerId);
+        await store.endSessions(playerId, now);
       },
       setRole: async (email: string, role: PlayerRole) => {
         this.cache.clear();

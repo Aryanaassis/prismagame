@@ -189,6 +189,7 @@ function TileActions({ session, character, current, now, actions, write, onDone 
       onHold={(vesselId) => open({ kind: 'hold', vesselId })}
       onLetter={(name) => { onDone(); write(name); }}
       onFriend={(name) => run(async () => { await session.requestFriend(name); })}
+      onReport={session.report}
       chest={near && (current.object ?? '').startsWith('CHEST_')}
       onChest={() => open({ kind: 'chest', at: current.coord })}
     />

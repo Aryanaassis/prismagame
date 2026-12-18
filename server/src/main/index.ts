@@ -31,7 +31,7 @@ const QUEUE_NAME = 'action-jobs';
 
 function handleControl(msg: ControlMessage, identity: CachedIdentityUnitOfWork, queries: CachedGameQueries): void {
   if (msg.type === 'SESSION_REVOKED') identity.invalidateSession(msg.sessionId);
-  else if (msg.type === 'ACCOUNT_ERASED') identity.invalidatePlayer(msg.playerId);
+  else if (msg.type === 'ACCOUNT_ERASED' || msg.type === 'PLAYER_ENDED') identity.invalidatePlayer(msg.playerId);
   else if (msg.type === 'ROLE_CHANGED') identity.invalidateAll();
   else if (msg.type === 'CATALOG_CHANGED') queries.invalidateCatalog();
 }

@@ -6,7 +6,8 @@ import { useSocial } from '@/hooks/useSocial';
 import { journalEntry } from '@/lib/game-client/journal';
 import type { GameApi } from '@/lib/game-client/api';
 import type { FriendsData, MailboxData } from '@/lib/game-client/protocol';
-import { HERO, VIEW, session } from '../__fixtures__/session';
+import { CATALOG, HERO, VIEW, session } from '../__fixtures__/session';
+import { TileMenu } from '../SidePanels';
 
 const LETTER = { id: 7, fromId: 'c2', fromName: 'Bia', subject: 'Porto', body: 'Venha ao porto\namanhã.', sentAt: 1_700_000_000_000, readAt: null };
 const mailActions = (box: MailboxData = { letters: [LETTER], unread: 1 }) => ({
@@ -121,5 +122,18 @@ describe('avisos e sessão (spec 076)', () => {
     fireEvent.click(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByRole('button', { name: 'Escrever carta a Bia' }));
     expect(await screen.findByLabelText('Para')).toHaveValue('Bia');
     expect(screen.getByRole('tab', { name: 'Correio' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('denunciar quem está ali (spec 083): o motivo vai para o Guardião e o formulário fecha', async () => {
+    const report = jest.fn(async () => true);
+    render(<TileMenu tile={{ coord: { q: 1, r: 0 }, terrain: 'PLAINS', resources: {} }} character={HERO} catalog={CATALOG} onGather={jest.fn()} onMove={jest.fn()} pvpTargets={[{ characterId: 'b', name: 'Bia', position: { q: 1, r: 0 } } as never]} onLetter={jest.fn()} onReport={report} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Pessoas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Denunciar Bia' }));
+    const form = screen.getByRole('form', { name: 'Denunciar Bia' });
+    expect(within(form).getByRole('button', { name: 'Enviar denúncia' })).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText('Motivo da denúncia'), { target: { value: 'xingou no chat' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Enviar denúncia' }));
+    await waitFor(() => expect(report).toHaveBeenCalledWith('Bia', 'xingou no chat'));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Denunciar Bia' })).toBeNull());
   });
 });

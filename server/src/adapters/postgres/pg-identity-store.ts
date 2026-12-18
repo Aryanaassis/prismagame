@@ -47,6 +47,17 @@ export class PgIdentityStore implements IdentityStore {
     await this.tx.query(`UPDATE sessions SET revoked_at = ${toTimestamp('$2')} WHERE player_id = $1 AND revoked_at IS NULL`, [playerId, now]);
   }
 
+  async setBanned(playerId: string, banned: boolean, now: number): Promise<'OK' | 'NOT_FOUND'> {
+    const { rows } = await this.tx.query(`UPDATE players SET status = $2 WHERE id = $1 AND status <> 'erased' RETURNING id`, [playerId, banned ? 'banned' : 'active']);
+    if (rows.length === 0) return 'NOT_FOUND';
+    if (banned) await this.tx.query(`UPDATE sessions SET revoked_at = ${toTimestamp('$2')} WHERE player_id = $1 AND revoked_at IS NULL`, [playerId, now]);
+    return 'OK';
+  }
+
+  async endSessions(playerId: string, now: number): Promise<void> {
+    await this.tx.query(`UPDATE sessions SET revoked_at = ${toTimestamp('$2')} WHERE player_id = $1 AND revoked_at IS NULL`, [playerId, now]);
+  }
+
   async insertSession(session: NewSession): Promise<void> {
     await this.tx.query(
       `INSERT INTO sessions (id, player_id, token_hash, created_at, expires_at) VALUES ($1, $2, $3, ${toTimestamp('$4')}, ${toTimestamp('$5')})`,

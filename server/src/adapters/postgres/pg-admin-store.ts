@@ -1,4 +1,5 @@
 /** AdminStore sobre PostgreSQL. Auditoria é append-only também no banco (trigger, migração 004). */
+import { createPgModerationStore } from './pg-moderation-store';
 import type { AdminItem, AdminStore, AdminTile, AdminUnitOfWork, AuditEntry, AuditRecord, ContentGraph } from '../../application/admin-ports';
 import { createPgQuestStore } from './pg-quest-store';
 import type { AttributeId } from '../../domain/combat';
@@ -105,6 +106,8 @@ export class PgAdminStore implements AdminStore {
   constructor(private readonly tx: SqlTx, private readonly atlas?: TileAtlas) {}
 
   get quests() { return createPgQuestStore(this.tx); }
+
+  get moderation() { return createPgModerationStore(this.tx); }
 
   async resourceIds(): Promise<string[]> {
     const { rows } = await this.tx.query<{ id: string }>('SELECT id FROM resource_definitions ORDER BY id');

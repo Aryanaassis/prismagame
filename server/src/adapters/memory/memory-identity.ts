@@ -46,6 +46,18 @@ class MemoryIdentityStore implements IdentityStore {
     for (const s of this.state.sessions) if (s.playerId === playerId && s.revokedAt === null) s.revokedAt = now;
   }
 
+  async setBanned(playerId: string, banned: boolean, now: number): Promise<'OK' | 'NOT_FOUND'> {
+    const player = this.state.players[playerId];
+    if (!player || player.status === 'erased') return 'NOT_FOUND';
+    this.state.players[playerId] = { ...player, status: banned ? 'banned' : 'active' };
+    if (banned) for (const s of this.state.sessions) if (s.playerId === playerId && s.revokedAt === null) s.revokedAt = now;
+    return 'OK';
+  }
+
+  async endSessions(playerId: string, now: number): Promise<void> {
+    for (const s of this.state.sessions) if (s.playerId === playerId && s.revokedAt === null) s.revokedAt = now;
+  }
+
   async insertSession(session: NewSession): Promise<void> {
     this.state.sessions.push({ ...session, revokedAt: null });
   }

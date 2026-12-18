@@ -4,6 +4,7 @@
  * Depois de toda gravação, relê do servidor: a tela nunca mostra o que ela mesma supõe ter gravado.
  * Composto por hooks pequenos: retorno (fase e mensagens), dados (catálogo, região, auditoria) e gravações.
  */
+import { useGuardian } from './useGuardian';
 import { useCallback, useEffect, useState } from 'react';
 import { buildQuestEdit, type QuestDraft } from '@/lib/game-client/quest-draft';
 import type { DialogDefData, QuestDefData } from '@/lib/game-client/protocol';
@@ -267,9 +268,10 @@ export function useEditor(api: EditorApi, initialRadius = 6) {
   const creatures = useCreatureWrites(api, fb, data);
   const quests = useQuestWrites(api, fb);
   const dialogs = useDialogWrites(api, fb);
+  const guardian = useGuardian(api, fb);
   const { phase, error, notice, dismiss } = fb;
   const { catalog, view, region, audit, loadRegion, loadAudit } = data;
-  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures, ...quests, ...dialogs };
+  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures, ...quests, ...dialogs, guardian };
 }
 
 export type EditorSession = ReturnType<typeof useEditor>;

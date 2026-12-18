@@ -5,6 +5,7 @@
 import type { BoxContents } from './box';
 import { noteServerTime } from './server-clock';
 import type { DialogDefData, DialogEditData, DialogSummaryData, TalkResultData } from './protocol-quests';
+import type { CharacterBriefData, DashboardData, InspectionData, Intervention } from './protocol-guardian';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, ControlTowerData, QuestBoardData, QuestDefData, QuestEditData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -37,6 +38,15 @@ function safeParse(text: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Cada intervenção do Cetro na sua rota (spec 083). */
+function interveneCall(fetchImpl: FetchLike, characterId: string, act: Intervention): Promise<ApiResult<unknown>> {
+  const base = `/v1/admin/characters/${encodeURIComponent(characterId)}`;
+  if (act.kind === 'sanction') return call(fetchImpl, 'POST', `${base}/sanctions`, { kind: act.sanction, minutes: act.minutes, reason: act.reason, confirm: act.confirm });
+  if (act.kind === 'lift') return call(fetchImpl, 'DELETE', `${base}/sanctions/${act.sanction}`);
+  if (act.kind === 'summon') return call(fetchImpl, 'POST', `${base}/summon`, { to: act.to, confirm: act.confirm });
+  return call(fetchImpl, 'POST', `${base}/account/${act.kind}`, act.reason ? { confirm: act.confirm, reason: act.reason } : { confirm: act.confirm });
 }
 
 /** LGPD: download dos próprios dados (link comum; o cookie de sessão vai junto na mesma origem). */
@@ -122,6 +132,8 @@ export interface GameApi {
   quests?(id: string): Promise<ApiResult<QuestBoardData>>;
   questAction?(id: string, questId: string, action: 'accept' | 'advance' | 'abandon'): Promise<ApiResult<unknown>>;
   dialogs?(id: string): Promise<ApiResult<{ dialogs: DialogSummaryData[] }>>;
+  /** Denunciar um jogador (spec 083). */
+  report?(id: string, name: string, reason: string): Promise<ApiResult<unknown>>;
   talk?(id: string, dialogId: string, answer?: { nodeId: string; option: number }): Promise<ApiResult<TalkResultData>>;
   /** Contratos do Relicário (spec 077): o edital é público. */
   contracts?(): Promise<ApiResult<{ contracts: readonly ContractData[] }>>;
@@ -222,6 +234,7 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     quests: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/quests`),
     questAction: (id, questId, action) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/quests/${c(questId)}/${action}`),
     dialogs: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/dialogs`),
+    report: (id, name, reason) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/reports`, { name, reason }),
     talk: (id, dialogId, answer) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/dialogs/${c(dialogId)}`, answer ?? {}),
     contracts: () => call(fetchImpl, 'GET', '/v1/contracts'),
     deliver: (id, contractId, quantity) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/contracts/${c(contractId)}/deliver`, { quantity }),
@@ -257,6 +270,13 @@ export interface EditorApi {
   saveQuest?(questId: string, edit: QuestEditData): Promise<ApiResult<{ inProgress: number }>>;
   listDialogs?(): Promise<ApiResult<{ dialogs: DialogDefData[] }>>;
   saveDialog?(dialogId: string, edit: DialogEditData): Promise<ApiResult<unknown>>;
+  /** O Painel do Guardião e o Cetro da Justiça (spec 083). */
+  dashboard?(): Promise<ApiResult<DashboardData>>;
+  findCharacters?(name: string): Promise<ApiResult<{ characters: CharacterBriefData[] }>>;
+  inspect?(characterId: string): Promise<ApiResult<InspectionData>>;
+  intervene?(characterId: string, act: Intervention): Promise<ApiResult<unknown>>;
+  closeReport?(reportId: number): Promise<ApiResult<unknown>>;
+  myCharacters?(): Promise<ApiResult<{ characters: { id: string; name: string }[] }>>;
   audit(limit: number): Promise<ApiResult<{ entries: AuditRecord[] }>>;
   verifyAudit(): Promise<ApiResult<{ intact: boolean; firstBrokenId: number | null }>>;
 }
@@ -279,6 +299,12 @@ export function createEditorApi(fetchImpl: FetchLike = (input, init) => fetch(in
     saveQuest: (questId, edit) => call(fetchImpl, 'PUT', `/v1/admin/quests/${c(questId)}`, edit),
     listDialogs: () => call(fetchImpl, 'GET', '/v1/admin/dialogs'),
     saveDialog: (dialogId, edit) => call(fetchImpl, 'PUT', `/v1/admin/dialogs/${c(dialogId)}`, edit),
+    dashboard: () => call(fetchImpl, 'GET', '/v1/admin/dashboard'),
+    findCharacters: (name) => call(fetchImpl, 'GET', `/v1/admin/characters?name=${c(name)}`),
+    inspect: (characterId) => call(fetchImpl, 'GET', `/v1/admin/characters/${c(characterId)}`),
+    intervene: (characterId, act) => interveneCall(fetchImpl, characterId, act),
+    closeReport: (reportId) => call(fetchImpl, 'POST', `/v1/admin/reports/${reportId}/close`),
+    myCharacters: () => call(fetchImpl, 'GET', '/v1/characters'),
     audit: (limit) => call(fetchImpl, 'GET', `/v1/admin/audit?limit=${limit}`),
     verifyAudit: () => call(fetchImpl, 'GET', '/v1/admin/audit/verify'),
   };

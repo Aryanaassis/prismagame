@@ -49,6 +49,10 @@ export interface IdentityStore {
   /** Sessão não revogada, não expirada, de jogador ativo. */
   findActiveSession(tokenHash: string, now: number): Promise<SessionRecord | null>;
   revokeSession(tokenHash: string, now: number): Promise<void>;
+  /** Banir (`banned`, todas as sessões revogadas) ou devolver a `active` (spec 083). Não mexe em conta apagada. */
+  setBanned(playerId: string, banned: boolean, now: number): Promise<'OK' | 'NOT_FOUND'>;
+  /** Revoga todas as sessões do jogador (FORCE_DISCONNECT, spec 083): para voltar, entra de novo. */
+  endSessions(playerId: string, now: number): Promise<void>;
   /** Operação administrativa fora da API (CLI): define o papel de uma conta. */
   setRole(email: string, role: PlayerRole): Promise<'OK' | 'NOT_FOUND'>;
   recordLogin(playerId: string, now: number): Promise<void>;

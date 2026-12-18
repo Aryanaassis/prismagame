@@ -2,6 +2,8 @@
  * Montagem comum do servidor (HTTP + WebSocket + laços de reconciliação e outbox).
  * Produção (index.ts) e desenvolvimento (dev.ts) só diferem nos adaptadores injetados.
  */
+import { type ModerationDeps, releaseDue } from '../application/moderation';
+import { createRequestStats, createSanctionGate } from '../adapters/http/moderation-gate';
 import type { Axial } from '../domain/hex';
 import type { Level } from '../domain/walk';
 import type { PlanetaryAtlas } from '../domain/planetary-world';
@@ -133,10 +135,28 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const requestRateLimiter = fixedWindowRateLimiter({ limit: 20, windowMs: 1_000, clock });
   let disconnectSession: (sessionId: string) => void = () => undefined;
   let disconnectPlayer: (playerId: string) => void = () => undefined;
+  const adminDeps = { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes, merchants: (deps.content.economy?.merchants ?? []).map((m) => m.id) } };
+  // o Cetro da Justiça (spec 083): medições do painel, o mapa das sanções deste processo e os casos de uso
+  const requestStats = createRequestStats(() => clock.now());
+  let connectionCount: () => number = () => 0;
+  const sanctionGate = createSanctionGate(() => deps.admin.runAdmin((s) => s.moderation.activeSanctions(clock.now())), () => clock.now());
+  const moderation: ModerationDeps = {
+    ...adminDeps,
+    uow,
+    ids,
+    identity: deps.accounts.identity,
+    jail: deps.content.moderation?.jail ?? DEFAULT_JAIL,
+    runtime: () => requestStats.stats(connectionCount()),
+    onSanctions: () => void bus.publishControl({ type: 'SANCTIONS_CHANGED' }),
+    onPlayerEnded: (playerId) => void bus.publishControl({ type: 'PLAYER_ENDED', playerId }),
+  };
   const app = buildHttpServer({
     game,
     queries: deps.queries,
-    admin: { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes, merchants: (deps.content.economy?.merchants ?? []).map((m) => m.id) } },
+    admin: adminDeps,
+    moderation,
+    sanctionGate,
+    recordRequest: requestStats.record,
     moveTimeMs: deps.content.moveTimeMs,
     climbTimeMs: deps.content.climbTimeMs,
     ...(walk.chart ? { chart: walk.chart } : {}),
@@ -211,11 +231,13 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   isConnected = gateway.isConnected;
   disconnectSession = gateway.disconnectSession;
   disconnectPlayer = gateway.disconnectPlayer;
+  connectionCount = gateway.connectionCount;
 
   const unsubEvents = bus.onEvent((event) => gateway.publisher.publish(event));
   const unsubControl = bus.onControl((msg) => {
     if (msg.type === 'SESSION_REVOKED') disconnectSession(msg.sessionId);
-    else if (msg.type === 'ACCOUNT_ERASED') disconnectPlayer(msg.playerId);
+    else if (msg.type === 'ACCOUNT_ERASED' || msg.type === 'PLAYER_ENDED') disconnectPlayer(msg.playerId);
+    else if (msg.type === 'SANCTIONS_CHANGED') void sanctionGate.refresh().catch((error: unknown) => log.error({ err: error }, 'mapa das sanções falhou'));
     deps.onControl?.(msg);
   });
 
@@ -255,6 +277,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
           if (upkeep.checked > 0) log.info({ upkeep }, 'manutenção semanal de clãs');
           // guerras vencidas, eleições vencidas e imposto da terra (spec 058): nenhum processo os rodava
           const worldClock = await runWorldClock({ uow, clock, ids, appraiser });
+          // o fim das penas de prisão (spec 083): volta para onde estava
+          const jail = await releaseDue(moderation);
+          if (jail.released > 0) log.info({ jail }, 'presos soltos');
           if (Object.values(worldClock).some((n) => n > 0)) log.info({ worldClock }, 'relógio do mundo');
         }),
         deps.regrowIntervalMs ?? 10_000,
@@ -272,6 +297,9 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
         (error) => log.error({ err: error }, 'recálculo de rankings falhou'),
       )
     : noopStop;
+
+  // o mapa das sanções de cada processo (spec 083): relido a cada 5 s; a mensagem do barramento adianta a releitura
+  const stopSanctions = startPeriodic(() => sanctionGate.refresh(), 5_000, (error) => log.error({ err: error }, 'mapa das sanções falhou'));
 
   const stopFauna =
     deps.role !== 'worker'
@@ -291,13 +319,16 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
     async stop() {
       unsubEvents();
       unsubControl();
-      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings(), stopFauna()]);
+      await Promise.allSettled([stopReconciler(), stopRelay(), stopRegrowth(), stopRankings(), stopFauna(), stopSanctions()]);
       await gateway.close();
       if (ownsBus) await bus.close();
       await app.close();
     },
   };
 }
+
+/** A prisão sem conteúdo que a defina: a caverna sob a origem (spec 083). */
+const DEFAULT_JAIL = { q: 0, r: 0, level: -1 };
 
 /** Encerramento elegante em SIGTERM/SIGINT (orquestradores enviam SIGTERM antes de matar). */
 export function onShutdown(log: FastifyInstance['log'], close: () => Promise<void>): void {

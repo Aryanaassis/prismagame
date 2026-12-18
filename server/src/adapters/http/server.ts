@@ -1,6 +1,9 @@
 /**
  * Composição do servidor HTTP (Fastify). Sem regra de negócio: só fronteira, validação e mapeamento.
  */
+import type { ModerationDeps } from '../../application/moderation';
+import { type SanctionGate, registerSanctionHook, registerStatsHook } from './moderation-gate';
+import { registerModerationRoutes } from './moderation-routes';
 import { registerClanRoutes } from './clan-routes';
 import { registerQuestEditorRoutes } from './quest-routes';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -18,6 +21,10 @@ export type HttpDeps = AccountRouteDeps &
     readonly trustedProxies?: readonly string[];
     /** Limite global por IP em TODAS as rotas (anti-flood); o de autenticação é adicional e mais estrito. */
     readonly requestRateLimiter?: RateLimiter;
+    /** O Cetro da Justiça (spec 083): casos de uso, o mapa das sanções e as medições do painel. */
+    readonly moderation?: ModerationDeps;
+    readonly sanctionGate?: SanctionGate;
+    readonly recordRequest?: (ip: string, status: number, ms: number) => void;
   };
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -46,6 +53,9 @@ export function buildHttpServer(deps: HttpDeps): FastifyInstance {
     });
   }
 
+  if (deps.recordRequest) registerStatsHook(app, deps.recordRequest);
+  if (deps.sanctionGate) registerSanctionHook(app, deps.sanctionGate);
+
   app.addHook('onSend', async (_request, reply, payload) => {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('cache-control', 'no-store');
@@ -73,5 +83,6 @@ export function buildHttpServer(deps: HttpDeps): FastifyInstance {
   registerAdminRoutes(app, deps);
   registerQuestEditorRoutes(app, deps);
   registerPrivacyRoutes(app, deps);
+  if (deps.moderation) registerModerationRoutes(app, { accounts: deps.accounts, moderation: deps.moderation });
   return app;
 }

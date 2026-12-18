@@ -248,14 +248,30 @@ function pvpAction(t: VisibleCharacterData, dist: number): CommandAction {
 }
 
 /** Quem está no hexágono (Manifesto III 2.1; spec 076): escrever carta e pedir amizade. */
-function PeopleCommands({ targets, onLetter, onFriend }: { targets: readonly VisibleCharacterData[]; onLetter?: ((name: string) => void) | undefined; onFriend?: ((name: string) => void) | undefined }) {
+type Report = (name: string, reason: string) => Promise<boolean>;
+
+/** Denunciar (spec 083): o motivo vai para o Guardião; uma denúncia por pessoa a cada dia. */
+function ReportForm({ name, onReport, onDone }: { name: string; onReport: Report; onDone(): void }) {
+  const [reason, setReason] = useState('');
+  return (
+    <form aria-label={`Denunciar ${name}`} className="basis-full space-y-1 px-1" onSubmit={(e) => { e.preventDefault(); void onReport(name, reason).then((ok) => ok && onDone()); }}>
+      <textarea aria-label="Motivo da denúncia" maxLength={200} placeholder="O que aconteceu? (vai para o Guardião)" className="min-h-12 w-full rounded border bg-background p-1.5 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="flex justify-end gap-1"><button type="button" className="text-xs text-muted-foreground" onClick={onDone}>Cancelar</button><button type="submit" disabled={reason.trim().length < 3} className="rounded bg-red-700/70 px-2 py-0.5 text-xs text-white disabled:opacity-50">Enviar denúncia</button></div>
+    </form>
+  );
+}
+
+function PeopleCommands({ targets, onLetter, onFriend, onReport }: { targets: readonly VisibleCharacterData[]; onLetter?: ((name: string) => void) | undefined; onFriend?: ((name: string) => void) | undefined; onReport?: Report | undefined }) {
+  const [reporting, setReporting] = useState<string | null>(null);
   if (targets.length === 0 || (!onLetter && !onFriend)) return null;
   return (
     <Group title="Pessoas">
       {targets.flatMap((t) => [
         onLetter ? <Command key={`l-${t.characterId}`} action={{ label: `Escrever carta a ${t.name}`, target: `Carta a ${t.name}`, enabled: true }} icon={MailIcon} onRun={() => onLetter(t.name)} /> : null,
         onFriend ? <Command key={`f-${t.characterId}`} action={{ label: `Pedir amizade a ${t.name}`, target: `Amizade`, enabled: true }} icon={UserPlus} onRun={() => onFriend(t.name)} /> : null,
+        onReport ? <Command key={`r-${t.characterId}`} action={{ label: `Denunciar ${t.name}`, target: 'Denunciar', enabled: true }} icon={Flag} onRun={() => setReporting(t.name)} /> : null,
       ])}
+      {reporting && onReport ? <ReportForm name={reporting} onReport={onReport} onDone={() => setReporting(null)} /> : null}
     </Group>
   );
 }
@@ -300,7 +316,7 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = serverNow(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onTalk, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = serverNow(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onTalk, onReport, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -343,6 +359,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = serverN
   onChest?(): void;
   /** Conversar com o Relicário (spec 082). */
   onTalk?: () => void;
+  /** Denunciar quem está ali (spec 083). */
+  onReport?: Report;
   /** Abre o porão do barco ao alcance (spec 070 FR-005). */
   onHold?(vesselId: string): void;
   /** Escrever carta e pedir amizade a quem está aqui (spec 076). */
@@ -377,7 +395,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = serverN
     huntable && { id: 'hunt', title: 'Caçar', icon: Crosshair, body: <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} /> },
     place && { id: 'place', title: 'Lugar', icon: PackageOpen, body: <><WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} onTalk={onTalk} /><DungeonCommand option={dungeon} onDungeon={onDungeon} /><ExploreCommand option={explore} onExplore={onExplore} /><VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} /></> },
     (pvpTargets.length > 0 || towerAttack || siege.length > 0) && { id: 'combat', title: 'Combate', icon: Swords, body: <><PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />{towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}<SiegeCommands options={siege} onSiege={onSiege} /></> },
-    pvpTargets.length > 0 && (onLetter || onFriend) && { id: 'people', title: 'Pessoas', icon: UsersIcon, body: <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} /> },
+    pvpTargets.length > 0 && (onLetter || onFriend) && { id: 'people', title: 'Pessoas', icon: UsersIcon, body: <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} onReport={onReport} /> },
     (prospect || terraform) && { id: 'work', title: 'Ofícios', icon: Pickaxe, body: <><ProspectCommand option={prospect} onProspect={onProspect} /><TerraformCommand option={terraform} onTerraform={onTerraform} /></> },
     moves.length > 0 && { id: 'move', title: 'Mover', icon: Footprints, body: <TileCommands actions={moves} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} /> },
     builds.length > 0 && { id: 'build', title: isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir', icon: Hammer, body: <BuildCommands coord={tile.coord} catalog={catalog} options={builds} onBuild={onBuild} onDismantle={onDismantle} /> },

@@ -32,6 +32,7 @@ const CANCEL_REASONS: Readonly<Record<string, string>> = {
   TARGET_GONE: 'o alvo não existe mais',
   OFFLINE: 'o personagem saiu do jogo',
   MOVED: 'você foi andar',
+  MODERATION: 'um Guardião interveio',
   PATH_BLOCKED: 'algo sólido surgiu no caminho',
   TARGET_BLOCKED: 'o lugar deixou de servir',
   NO_PORTAL: 'o portal se foi',

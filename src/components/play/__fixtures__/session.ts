@@ -77,6 +77,7 @@ export function session(overrides: Partial<GameSession> = {}): GameSession {
     loadContracts: jest.fn(async () => []),
     loadQuests: jest.fn(async () => ({ available: [], active: [], done: [] })),
     loadDialogs: jest.fn(async () => []),
+    report: jest.fn(async () => true),
     talk: jest.fn(async () => null),
     questAction: jest.fn(async () => undefined),
     deliverContract: jest.fn(async () => undefined),

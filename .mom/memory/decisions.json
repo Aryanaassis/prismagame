@@ -1177,6 +1177,13 @@
       "title": "Dialogo em arvore (spec 082)",
       "choice": "Os Relicarios falam por dialogos como dado (migracao 062), editados em arvore no /editor. Conversa sem estado: o servidor confere proximidade, fala, resposta e teste a cada passo. CHECK_SKILL na resposta, com fala de falha opcional (sem ela, a resposta vem apagada com o motivo). GIVE_ITEM uma vez por personagem por resposta, ate 5 unidades, dentro da carga. START_QUEST pelas regras da missao. Mesmo validador no editor e no conteudo; nenhuma fala solta. DIALOG_UPSERT no Livro dos Atos. NPCs novos (V 2.2) ficam fora. Provisoria: revisavel pelo PO.",
       "rationale": "Roteiro do estudo 28 autorizado pelo PO em 2026-12-18. Estudo 39; Manifesto V 2.3."
+    },
+    {
+      "id": "DEC-168",
+      "date": "2026-12-18",
+      "title": "Painel do Guardiao e Cetro da Justica (spec 083)",
+      "choice": "Aba Painel do Guardiao no /editor: metricas vitais (conexoes, online, contas novas e ativos em 24 h, CPU, memoria, laco, latencia da API), balanca economica (massa monetaria, trocas, fontes e sumidouros por motivo) e alertas (moeda sem lancamento, transacao acima de 10.000, IP com mais de 30 recusas em 10 min, denuncias abertas). Cetro: busca, ficha, MUTE, FREEZE e JAIL de 1 min a 30 dias com motivo, SUMMON, FORCE_DISCONNECT, BAN e desbanir; confirmacao dupla pelo nome digitado (exigido tambem pelo servidor); tudo no Livro dos Atos. JAIL e SUMMON sao a unica viagem instantanea do jogo, e so do Guardiao. Sancoes aplicadas por um mapa em memoria por processo (5 s e barramento). Denuncia pelo menu Pessoas, uma por alvo a cada 24 h. Migracao 063. Provisoria: revisavel pelo PO.",
+      "rationale": "Roteiro do estudo 28 autorizado pelo PO em 2026-12-18. Estudo 40; Manifesto V Artigo 1."
     }
   ]
 }

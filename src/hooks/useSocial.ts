@@ -8,6 +8,8 @@ export interface SocialActions {
   loadMail(): Promise<MailboxData | null>;
   sendLetter(to: string, subject: string, body: string): Promise<boolean>;
   readLetter(letterId: number): Promise<boolean>;
+  /** Denunciar ao Guardião (spec 083). */
+  report(name: string, reason: string): Promise<boolean>;
   deleteLetter(letterId: number): Promise<boolean>;
   loadFriends(): Promise<FriendsData | null>;
   requestFriend(name: string): Promise<boolean>;
@@ -39,6 +41,7 @@ export function useSocial(api: GameApi, check: (result: ApiResult<unknown>) => b
       deleteLetter: (letterId) => send((id) => api.letter?.(id, letterId, 'delete')),
       loadFriends: () => read((id) => api.friends?.(id)),
       requestFriend: (name) => send((id) => api.requestFriend?.(id, name)),
+      report: (name, reason) => send((id) => api.report?.(id, name, reason)),
       acceptFriend: (other) => send((id) => api.acceptFriend?.(id, other)),
       dropFriend: (other) => send((id) => api.dropFriend?.(id, other)),
       blockCharacter: (name) => send((id) => api.block?.(id, name)),

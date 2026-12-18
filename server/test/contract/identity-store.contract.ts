@@ -55,6 +55,22 @@ export function describeIdentityStoreContract(name: string, factory: IdentityFac
       expect(await tx((s) => s.insertPlayer({ id: '00000000-0000-4000-8000-0000000000b2', email: 'a@b.co', passwordHash: 'x' }))).toBe('OK');
     });
 
+    it('banir revoga as sessões e o login deixa de valer; desbanir volta a ativo; derrubar revoga sem banir (spec 083)', async () => {
+      await tx((s) => s.insertSession({ id: S1, playerId: P1, tokenHash: 'th', createdAt: 1_000, expiresAt: 9_000 }));
+      expect(await tx((s) => s.setBanned(P1, true, 2_000))).toBe('OK');
+      expect(await tx((s) => s.findActiveSession('th', 3_000))).toBeNull();
+      expect(await tx((s) => s.findPlayerById(P1))).toMatchObject({ status: 'banned' });
+      expect(await tx((s) => s.setBanned(P1, false, 4_000))).toBe('OK');
+      expect(await tx((s) => s.findPlayerById(P1))).toMatchObject({ status: 'active' });
+      expect(await tx((s) => s.setBanned('00000000-0000-4000-8000-0000000000ff', true, 4_000))).toBe('NOT_FOUND');
+      await tx((s) => s.insertSession({ id: '00000000-0000-4000-8000-0000000000d2', playerId: P1, tokenHash: 'th2', createdAt: 5_000, expiresAt: 9_000 }));
+      await tx((s) => s.endSessions(P1, 6_000));
+      expect(await tx((s) => s.findActiveSession('th2', 7_000))).toBeNull();
+      expect(await tx((s) => s.findPlayerById(P1))).toMatchObject({ status: 'active' });
+      await tx((s) => s.erasePlayer(P1, 8_000));
+      expect(await tx((s) => s.setBanned(P1, true, 9_000))).toBe('NOT_FOUND');
+    });
+
     it('recordLogin não falha para jogador existente', async () => {
       await expect(tx((s) => s.recordLogin(P1, 1_000))).resolves.toBeUndefined();
     });

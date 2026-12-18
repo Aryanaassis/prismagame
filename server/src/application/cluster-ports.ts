@@ -7,6 +7,10 @@ import type { OutboxEvent } from './ports';
 export type ControlMessage =
   | { readonly type: 'SESSION_REVOKED'; readonly sessionId: string }
   | { readonly type: 'ACCOUNT_ERASED'; readonly playerId: string }
+  /** O Guardião baniu ou desconectou o jogador (spec 083): o mesmo efeito da conta apagada nas sessões. */
+  | { readonly type: 'PLAYER_ENDED'; readonly playerId: string }
+  /** Uma sanção mudou (spec 083): cada processo relê o mapa das sanções. */
+  | { readonly type: 'SANCTIONS_CHANGED' }
   | { readonly type: 'ROLE_CHANGED' }
   | { readonly type: 'CATALOG_CHANGED' };
 

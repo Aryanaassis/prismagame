@@ -1,4 +1,5 @@
 /** Portas da administração de conteúdo (FR-013). Separadas do jogo: só o papel admin chega aqui. */
+import type { ModerationStore } from './moderation-ports';
 import type { AttributeId } from '../domain/combat';
 import type { QuestStore } from './quest-ports';
 import type { RecipeDefinition } from '../domain/content';
@@ -30,7 +31,14 @@ export type AuditAction =
   | 'PVP_DEFEAT'
   | 'MARKET_TRADE'
   | 'QUEST_UPSERT'
-  | 'DIALOG_UPSERT';
+  | 'DIALOG_UPSERT'
+  | 'SANCTION'
+  | 'SANCTION_LIFT'
+  | 'SUMMON'
+  | 'KICK'
+  | 'BAN'
+  | 'UNBAN'
+  | 'REPORT_CLOSE';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;
@@ -79,6 +87,8 @@ export interface ContentGraph extends Omit<ReachGraph, 'characterTemplate'> {
 export interface AdminStore {
   /** Missões (spec 078): o Guardião edita as definições. */
   readonly quests: QuestStore;
+  /** Sanções, denúncias e o painel (spec 083). */
+  readonly moderation: ModerationStore;
   resourceIds(): Promise<string[]>;
   getTile(coord: Axial): Promise<AdminTile | null>;
   upsertTile(tile: AdminTile): Promise<void>;

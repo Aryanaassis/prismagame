@@ -15,6 +15,7 @@ import { RecipesPanel } from './RecipesPanel';
 import { CreaturesPanel } from './CreaturesPanel';
 import { QuestsPanel } from './QuestsPanel';
 import { DialogsPanel } from './DialogsPanel';
+import { GuardianPanel } from './GuardianPanel';
 import { RegionMap } from './RegionMap';
 import { TileForm } from './TileForm';
 
@@ -143,6 +144,7 @@ function EditorTabs({ editor }: { editor: EditorSession }) {
         <TabsTrigger value="criaturas">Editor de Criaturas</TabsTrigger>
         <TabsTrigger value="missoes">Construtor de Missões</TabsTrigger>
         <TabsTrigger value="dialogos">Editor de Diálogo</TabsTrigger>
+        <TabsTrigger value="guardiao">Painel do Guardião</TabsTrigger>
         <TabsTrigger value="auditoria">Auditoria</TabsTrigger>
       </TabsList>
       <TabsContent value="mapa" className="min-h-0 flex-1">
@@ -162,6 +164,9 @@ function EditorTabs({ editor }: { editor: EditorSession }) {
       </TabsContent>
       <TabsContent value="dialogos" className="min-h-0 flex-1 overflow-y-auto">
         {editor.catalog ? <DialogsPanel catalog={editor.catalog} dialogs={editor.dialogs} quests={editor.quests} load={editor.loadDialogs} loadQuests={editor.loadQuests} onSave={editor.saveDialog} /> : null}
+      </TabsContent>
+      <TabsContent value="guardiao" className="min-h-0 flex-1 overflow-y-auto">
+        <GuardianPanel guardian={editor.guardian} />
       </TabsContent>
       <TabsContent value="auditoria" className="min-h-0 flex-1">
         <AuditPanel audit={editor.audit} onRefresh={editor.loadAudit} />

@@ -18,6 +18,7 @@ import { emptyVesselState, type VesselState } from './memory-vessels';
 import { emptyChatState, type ChatState } from './memory-chat';
 import { emptySocialState, type SocialState } from './memory-social';
 import { emptyQuestState, type QuestState } from './memory-quests';
+import { emptyModerationState, type ModerationState } from './memory-moderation';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { ArmorInstance, AttributeId, HealthSnapshot, WeaponInstance } from '../../domain/combat';
 import type { Loadout } from '../../domain/equipment';
@@ -127,6 +128,8 @@ export interface MemoryState {
   /** Índice do primeiro evento possivelmente não publicado: o relay não varre o histórico inteiro a cada volta. */
   outboxCursor: number;
   audit: Array<AuditRecord & { previousHash: string }>;
+  /** Sanções e denúncias (spec 083). */
+  moderation: ModerationState;
   /** Jogadores com o rol de personagens fechado pela eliminação da conta (RT04 S-20). */
   closedPlayers: Record<string, true>;
   /** Hexágonos que esperam renascer, pela chave de `tileKey` (spec 010 FR-003): o índice parcial da memória. */
@@ -220,7 +223,7 @@ export function gearOfState(state: Pick<MemoryState, 'inventories' | 'items'>, c
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, fleet: emptyVesselState(), magic: {}, chat: emptyChatState(), social: emptySocialState(), quests: emptyQuestState(seed.quests, seed.dialogs), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
+  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, fleet: emptyVesselState(), magic: {}, chat: emptyChatState(), social: emptySocialState(), quests: emptyQuestState(seed.quests, seed.dialogs), moderation: emptyModerationState(), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

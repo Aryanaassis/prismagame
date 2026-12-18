@@ -166,6 +166,8 @@ export interface GameContent {
   /** Missões iniciais (spec 078): gravadas só se ainda não existem; depois, é o Guardião quem edita. */
   readonly quests?: readonly QuestDef[];
   readonly dialogs?: readonly DialogDef[];
+  /** A prisão do Guardião (spec 083): onde o JAIL leva. */
+  readonly moderation?: { readonly jail: { readonly q: number; readonly r: number; readonly level: number } };
   /** Cascos das embarcações (spec 070); as obras que os lançam e melhoram estão em `structures`. */
   readonly vessels?: readonly VesselKind[];
   readonly worldRadius: number;
