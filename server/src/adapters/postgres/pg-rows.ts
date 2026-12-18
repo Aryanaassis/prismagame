@@ -5,7 +5,7 @@ import type { Loadout } from '../../domain/equipment';
 import type { Vitals } from '../../domain/vitals';
 import type { SqlTx } from './sql';
 import type { TradeJobData } from '../../domain/trade';
-import type { ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
+import type { GatherAuto, ActionJob, ActionType, BuildJobData, CraftJobData, ExploreJobData, HuntJobData, JobStatus, WalkJobData } from '../../domain/action-job';
 import type { Level } from '../../domain/walk';
 import type { RecipeDefinition, ResourceDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
@@ -105,6 +105,7 @@ export interface JobRow {
   build: BuildJobData | null;
   explore: ExploreJobData | null;
   trade: TradeJobData | null;
+  gather: GatherAuto | null;
 }
 
 export interface CreatureRow {
@@ -175,7 +176,7 @@ export interface RecipeRow {
 export const EPOCH_MS = (column: string) => `ROUND(EXTRACT(EPOCH FROM ${column}) * 1000)::bigint`;
 
 export const JOB_COLUMNS = `id, character_id, action_type, resource_id, q_coord, r_coord, status,
-  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore, trade`;
+  ${EPOCH_MS('created_at')} AS created_ms, ${EPOCH_MS('completes_at')} AS completes_ms, craft, hunt, walk, build, explore, trade, gather`;
 
 export const RECIPE_SELECT = `SELECT rd.id, rd.recipe_name, s.skill_name, rd.difficulty, rd.min_skill, rd.inputs, i.item_key AS output_key,
   rd.output_quantity, rd.base_time_ms, rd.required_tool_tag, rd.gain_chance, rd.gain_amount, rd.station
@@ -225,6 +226,15 @@ export function toCharacter(row: CharacterRow, skills: CharacterSkill[], tools: 
   };
 }
 
+/** Muda a coleta automática do job pendente (spec 079 FR-004); false se ele já está em resolução. */
+export async function setJobGatherRow(tx: SqlTx, jobId: string, gather: GatherAuto | null): Promise<boolean> {
+  const { rows } = await tx.query(
+    `UPDATE action_jobs SET gather = $2 WHERE id = (SELECT id FROM action_jobs WHERE id = $1 AND status = 'PENDING' FOR UPDATE SKIP LOCKED) RETURNING id`,
+    [jobId, gather ? JSON.stringify(gather) : null],
+  );
+  return rows.length > 0;
+}
+
 export function toJob(row: JobRow): ActionJob {
   return {
     id: row.id,
@@ -241,6 +251,7 @@ export function toJob(row: JobRow): ActionJob {
     ...(row.build ? { build: row.build } : {}),
     ...(row.explore ? { explore: row.explore } : {}),
     ...(row.trade ? { trade: row.trade } : {}),
+    ...(row.gather ? { gather: row.gather } : {}),
   };
 }
 

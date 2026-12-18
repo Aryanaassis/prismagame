@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 078 (construtor de missões), DEC-163. Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-18, depois das specs 079 (coleta contínua e itinerante) e 080 (menu por categoria), DEC-164 e DEC-165. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 

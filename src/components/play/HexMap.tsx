@@ -4,7 +4,8 @@
  * Zero nós SVG para hexágonos e zero re-renders React ao arrastar ou dar zoom (60+ FPS travados).
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type RefObject } from 'react';
-import { Crosshair, Minus, Plus, Zap } from 'lucide-react';
+import { Crosshair, Hand, Minus, Plus, Repeat, Route, Zap } from 'lucide-react';
+import { GATHER_LABEL, cycleGather, gatherChoice, subscribeGather } from '@/lib/game-client/gather-mode';
 import { subscribeRun, toggleRun, wantsRun } from '@/lib/game-client/vitals-view';
 import { Button } from '@/components/ui/button';
 import type { MenuPoint } from './FloatingMenu';
@@ -420,7 +421,7 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
       <div className="absolute bottom-2 right-2 flex flex-col gap-1">
         <Button type="button" size="icon" variant="secondary" aria-label="Aproximar" onClick={() => zoom(1)}><Plus aria-hidden="true" /></Button>
         <Button type="button" size="icon" variant="secondary" aria-label="Afastar" onClick={() => zoom(-1)}><Minus aria-hidden="true" /></Button>
-        {raw.runBlocked === undefined ? null : <RunButton blocked={raw.runBlocked} />}
+        {raw.runBlocked === undefined ? null : <><RunButton blocked={raw.runBlocked} /><GatherButton /></>}
         <Button type="button" size="icon" variant="secondary" aria-label="Centrar em mim" title="Centrar em mim" onClick={recenter}><Crosshair aria-hidden="true" /></Button>
       </div>
     </div>
@@ -445,6 +446,19 @@ function usePointerHint(tile: Tile | null, far: boolean, p: Pick<HexMapProps, 'a
   const hint = hintFor(action, far && p.onQuickMove !== undefined, Boolean(p.vessel));
   cursorRef.current = hint.cursor;
   return { labelRef, cursorRef, ...hint };
+}
+
+const GATHER_ICON = { once: Hand, repeat: Repeat, roam: Route } as const;
+
+/** Como se coleta (spec 079): um golpe, até acabar ou itinerante; também na tecla F. */
+function GatherButton() {
+  const choice = useSyncExternalStore(subscribeGather, gatherChoice, () => 'once' as const);
+  const Icon = GATHER_ICON[choice];
+  return (
+    <Button type="button" size="icon" variant="secondary" aria-label="Modo de coleta" title={GATHER_LABEL[choice]} onClick={cycleGather} className={choice === 'once' ? '' : choice === 'roam' ? 'text-sky-300 ring-1 ring-sky-400/60' : 'text-amber-300 ring-1 ring-amber-400/60'}>
+      <Icon aria-hidden="true" />
+    </Button>
+  );
 }
 
 /** Correr ou andar (spec 073 FR-005): vale para o próximo destino; também na tecla R. */

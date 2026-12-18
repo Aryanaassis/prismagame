@@ -11,6 +11,7 @@ import { VITALS } from '../../domain/vitals';
 import { COMBAT_QUALITY } from '../../domain/combat';
 import type { EquipSlot, GearRef } from '../../domain/equipment';
 import { equip } from '../../application/equip';
+import { stopAuto } from '../../application/stop-auto';
 import type { Chart } from '../../domain/course';
 import { registerVesselRoutes } from './vessel-routes';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -209,6 +210,13 @@ export function registerCharacterRoutes(app: FastifyInstance, deps: CharacterRou
       return reply.code(202).send({ jobId: result.jobId, completesAt: result.completesAt });
     },
   );
+
+  app.post<{ Params: CharacterParams }>('/v1/characters/:characterId/actions/stop', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await stopAuto({ uow: deps.game.uow }, { playerId: session.playerId, characterId: request.params.characterId });
+    return result.ok ? reply.send({}) : denied(reply, result.reason);
+  });
 
   app.post<{ Params: CharacterParams; Body: { itemId: string; quality: Quality } }>('/v1/characters/:characterId/eat', { schema: { params: characterParams, body: eatBody } }, async (request, reply) => {
     const session = await requireSession(deps.accounts, request, reply);

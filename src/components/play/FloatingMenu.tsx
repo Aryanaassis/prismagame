@@ -20,8 +20,11 @@ const GAP = 8;
 
 /** Encaixa a caixa na janela: abre à direita e abaixo do clique; vira para o outro lado se não couber. */
 export function placeMenu(at: MenuPoint, size: { width: number; height: number }, view: { width: number; height: number }): MenuPoint {
-  const x = at.x + GAP + size.width > view.width ? Math.max(GAP, at.x - GAP - size.width) : at.x + GAP;
-  const y = at.y + size.height > view.height - GAP ? Math.max(GAP, view.height - GAP - size.height) : at.y;
+  // à direita do clique; sem espaço, à esquerda; sem espaço nos dois lados, encostado na borda (spec 080 FR-002)
+  const right = at.x + GAP;
+  const left = at.x - GAP - size.width;
+  const x = right + size.width <= view.width - GAP ? right : left >= GAP ? left : Math.max(GAP, view.width - GAP - size.width);
+  const y = Math.max(GAP, Math.min(at.y, view.height - GAP - size.height));
   return { x, y };
 }
 
@@ -32,9 +35,17 @@ export function placeMenu(at: MenuPoint, size: { width: number; height: number }
 export function FloatingPanel({ at, label, role = 'dialog', onClose, className = '', children }: { at: MenuPoint; label: string; role?: 'dialog' | 'menu'; onClose(): void; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<MenuPoint>({ x: at.x + GAP, y: at.y });
+  // a posição é refeita a cada mudança de tamanho (outra categoria, o seletor de formato): nada fica fora da janela
   useLayoutEffect(() => {
     const el = box.current;
-    if (el) setPos(placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
+    if (!el) return;
+    const place = () => setPos(placeMenu(at, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }));
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    window.addEventListener('resize', place);
+    return () => { watch.disconnect(); window.removeEventListener('resize', place); };
   }, [at]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
@@ -51,7 +62,7 @@ export function FloatingPanel({ at, label, role = 'dialog', onClose, className =
     };
   }, [onClose]);
   return (
-    <div ref={box} role={role} aria-label={label} style={{ left: pos.x, top: pos.y }} className={`fixed z-50 rounded-md border-2 border-accent/60 bg-card text-sm shadow-xl shadow-black/40 ${className}`}>
+    <div ref={box} role={role} aria-label={label} style={{ left: pos.x, top: pos.y, maxHeight: `calc(100vh - ${2 * GAP}px)` }} className={`fixed z-50 overflow-y-auto rounded-md border-2 border-accent/60 bg-card text-sm shadow-xl shadow-black/40 ${className}`}>
       {children}
     </div>
   );

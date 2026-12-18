@@ -37,6 +37,7 @@ export const gatherBody = {
   properties: {
     resourceId: ID,
     target: { type: 'object', additionalProperties: false, required: ['q', 'r'], properties: { q: COORD, r: COORD } },
+    mode: { type: 'string', enum: ['repeat', 'roam'] },
   },
 } as const;
 

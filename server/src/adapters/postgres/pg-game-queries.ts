@@ -1,5 +1,6 @@
 /** GameQueries sobre PostgreSQL: leituras sem lock, numa transação curta (snapshot consistente). */
 import type { Catalog, CharacterSummary, CharacterView, GameQueries, LodCountRow, TileView, ViewportSnapshot } from '../../application/ports';
+import type { GatherMode } from '../../domain/action-job';
 import { type RelationKind, mapRelationOf } from '../../domain/clan';
 import type { CharacterSkill } from '../../domain/skills';
 import { type Axial, hexesInRadius } from '../../domain/hex';
@@ -29,6 +30,7 @@ interface CatalogItemRow {
 }
 
 interface CharacterViewRow {
+  gather_mode: GatherMode | null;
   skills: Array<[string, number, boolean]>;
   inventory: Array<[string, Quality, number]>;
   vessels: Array<[string, string, number | null, number | null, Record<string, number>]> | null;
@@ -138,7 +140,7 @@ export class PgGameQueries implements GameQueries {
     return readOnly(this.db, async (tx) => {
       const { rows } = await tx.query<CharacterViewRow>(
         `SELECT c.id, c.char_name, c.player_id, c.q_coord, c.r_coord, c.level, c.is_online, c.inventory_weight_current, c.inventory_weight_max, c.coins, ${healthColumns('c.')},
-                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, (j.build->>'dismantle')::boolean AS dismantle, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk,
+                j.id AS job_id, j.action_type, j.resource_id, j.craft->'recipe'->>'id' AS recipe_id, j.hunt->'creature'->>'id' AS creature_id, j.build->'structure'->>'id' AS structure_id, (j.build->>'dismantle')::boolean AS dismantle, j.explore->'kind'->>'id' AS portal_kind, j.q_coord AS job_q, j.r_coord AS job_r, j.walk, j.gather->>'mode' AS gather_mode,
                 ROUND(EXTRACT(EPOCH FROM j.created_at) * 1000)::bigint AS started_ms,
                 ROUND(EXTRACT(EPOCH FROM j.completes_at) * 1000)::bigint AS completes_ms,
                 (SELECT COALESCE(json_agg(json_build_array(s.skill_name, cs.value, cs.is_locked) ORDER BY s.skill_name), '[]')
@@ -151,7 +153,7 @@ export class PgGameQueries implements GameQueries {
            FROM characters c LEFT JOIN action_jobs j ON j.id = c.busy_job_id
           WHERE c.id = $1`,
         [characterId],
-        'get_char_view_v5',
+        'get_char_view_v6',
       );
       const c = rows[0];
       if (!c) return null;
@@ -456,7 +458,7 @@ function toView(
   const activeJob =
     c.job_id === null
       ? null
-      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, ...(c.structure_id ? { structureId: c.structure_id } : {}), ...(c.dismantle ? { dismantle: true as const } : {}), ...(c.portal_kind ? { portalKind: c.portal_kind } : {}), target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c) };
+      : { jobId: c.job_id, type: c.action_type ?? '', resourceId: c.resource_id, recipeId: c.recipe_id, creatureId: c.creature_id, ...(c.structure_id ? { structureId: c.structure_id } : {}), ...(c.dismantle ? { dismantle: true as const } : {}), ...(c.portal_kind ? { portalKind: c.portal_kind } : {}), target: { q: c.job_q ?? 0, r: c.job_r ?? 0 }, startedAt: Number(c.started_ms), completesAt: Number(c.completes_ms), ...walkOf(c), ...autoOf(c) };
   return {
     id: c.id,
     name: c.char_name,
@@ -480,6 +482,9 @@ function toView(
 }
 
 /** Destino, chegada e trilha da caminhada (specs 009 FR-012 e 041 FR-001). */
+/** A coleta automática: o modo do golpe, ou a caminhada itinerante que retoma a coleta (spec 079). */
+const autoOf = (c: CharacterViewRow): { auto?: GatherMode } => (c.gather_mode ? { auto: c.gather_mode } : c.walk?.then ? { auto: 'roam' } : {});
+
 function walkOf(c: CharacterViewRow): { destination: WalkJobData['destination'] | null; arrivesAt: number | null; walkPath?: Axial[]; goal?: WalkJobData['destination']; running?: true } {
   if (!c.walk) return { destination: null, arrivesAt: null };
   return {

@@ -49,7 +49,9 @@ export interface GameApi {
   createCharacter(name: string): Promise<ApiResult<{ characterId: string }>>;
   character(id: string): Promise<ApiResult<CharacterState>>;
   viewport(id: string, radius: number): Promise<ApiResult<Viewport>>;
-  gather(id: string, resourceId: string, target: Axial): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  gather(id: string, resourceId: string, target: Axial, mode?: 'repeat' | 'roam'): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
+  /** Parar a coleta automática (spec 079). */
+  stopAuto?(id: string): Promise<ApiResult<unknown>>;
   /** Construir (spec 011; spec 045): o que, onde e máscara opcional de 6 bits (1..63). */
   build(id: string, structureId: string, target: Axial, mask?: number): Promise<ApiResult<{ jobId: string; completesAt: number }>>;
   /** Desmontar faces de parede ou setores de piso (spec 049 FR-002). */
@@ -151,7 +153,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     createCharacter: (name) => call(fetchImpl, 'POST', '/v1/characters', { name }),
     character: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}`),
     viewport: (id, radius) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/viewport?radius=${radius}`),
-    gather: (id, resourceId, target) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, { resourceId, target }),
+    gather: (id, resourceId, target, mode) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/gather`, mode ? { resourceId, target, mode } : { resourceId, target }),
+    stopAuto: (id) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/stop`),
     build: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, mask === undefined ? { structureId, target } : { structureId, target, mask }),
     dismantle: (id, structureId, target, mask) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/actions/build`, { structureId, target, mask, dismantle: true }),
     hold: (id, vesselId) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/vessels/${c(vesselId)}/hold`),

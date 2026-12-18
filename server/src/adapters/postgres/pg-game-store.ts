@@ -5,6 +5,7 @@
  * - `finishJob` impõe a máquina de estados do domínio no próprio UPDATE.
  */
 import { createPgMagicStore } from './pg-magic-store';
+import type { GatherAuto } from '../../domain/action-job';
 import type { ClanRanks, RelationKind, RelationStatus } from '../../domain/clan';
 import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './pg-clan-store';
@@ -35,7 +36,7 @@ import type { VitalSnapshot, Vitals } from '../../domain/vitals'; import type { 
 import type { TileObjectState } from '../../domain/object-life';
 import type { DungeonInstance } from '../../domain/dungeon';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameEventType, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
-import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, setVitalsRow, gearRows, setLoadoutRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
+import { type CharacterRow, type JobRow, type RecipeRow, type ResourceRow, type CreatureRow, CREATURE_SELECT, EPOCH_MS, toCharacter, toCreature, toJob, toRecipe, toResource, healthColumns, setMealRow, setVitalsRow, gearRows, setLoadoutRow, setJobGatherRow, JOB_COLUMNS, RECIPE_SELECT, RESOURCE_SELECT } from './pg-rows';
 import type { SqlTx } from './sql';
 import type { Quality, ToolInstance } from '../../domain/quality';
 
@@ -173,12 +174,12 @@ export class PgGameStore implements GameStore {
 
   async insertJob(job: ActionJob): Promise<void> {
     await this.tx.query(
-      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build, explore, trade)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13, $14, $15)`,
+      `INSERT INTO action_jobs (id, character_id, action_type, resource_id, q_coord, r_coord, status, created_at, completes_at, craft, hunt, walk, build, explore, trade, gather)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ${ms('$8')}, ${ms('$9')}, $10, $11, $12, $13, $14, $15, $16)`,
       [
         job.id, job.characterId, job.type, job.resourceId, job.target.q, job.target.r, job.status, job.createdAt, job.completesAt,
         job.craft ? JSON.stringify(job.craft) : null, job.hunt ? JSON.stringify(job.hunt) : null, job.walk ? JSON.stringify(job.walk) : null,
-        job.build ? JSON.stringify(job.build) : null, job.explore ? JSON.stringify(job.explore) : null, job.trade ? JSON.stringify(job.trade) : null,
+        job.build ? JSON.stringify(job.build) : null, job.explore ? JSON.stringify(job.explore) : null, job.trade ? JSON.stringify(job.trade) : null, job.gather ? JSON.stringify(job.gather) : null,
       ],
     );
   }
@@ -423,6 +424,8 @@ export class PgGameStore implements GameStore {
     );
     if (rows.length === 0) throw new Error(`só se rearma job em resolução: ${jobId}`);
   }
+
+  setJobGather = (jobId: string, gather: GatherAuto | null) => setJobGatherRow(this.tx, jobId, gather);
 
   async redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean> {
     // SKIP LOCKED: se a resolução do passo trava o job agora, não espera (evita o impasse com a trava do personagem).

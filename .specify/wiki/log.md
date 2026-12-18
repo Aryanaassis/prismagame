@@ -940,3 +940,10 @@
 - Achados nas fotos e corrigidos: botão Aceitar bloqueado parecia aceso; a condição mostrava o id interno da missão; o editor mostrava a skill pelo id.
 - Evidência: servidor 1.582 testes com PostgreSQL real (1 pulado), 98,68% linhas e 90,86% ramos; cliente 682; `tsc` 0; Gauntlet PASS.
 - Ao vivo: backup antes da 060; as 3 missões iniciais apareceram; um Guardião de teste gravou uma missão pelo editor (a inválida voltou com a lista de erros), outro personagem de teste aceitou, cumpriu e recebeu 20 moedas e 1 pão (`QUEST` no livro-razão, `QUEST_UPSERT` na auditoria). Editor e aba Missões conferidos por foto. Missão de prova e contas apagadas; o registro na auditoria fica (a cadeia não se edita).
+
+## 2026-12-18 — Coleta contínua e itinerante; menu por categoria (specs 079 e 080)
+
+- [Estudo 37](../../docs/study/37-coleta-continua-e-menu-por-categoria.md): o PO pediu a coleta automática como opção e a itinerante com preço. Botão no mapa e tecla F alternam um golpe, até acabar e itinerante. Até acabar: o servidor encadeia o próximo golpe na mesma transação, com as regras de sempre. Itinerante: cada troca de objeto custa 25 de vigor, busca até 8 m só objetos da natureza; sem vigor, para. Para ao sair do jogo e pelo botão Parar. Migração 061 (`action_jobs.gather`). DEC-164, provisória.
+- Menu do clique direito: uma categoria por vez (fileira de ícones), abre na mais útil, posição refeita a cada mudança de tamanho e sempre inteira na janela. Construir: subgrupos por tipo, o possível primeiro, a última obra no topo, o que falta dito por item, obra modular completa some. DEC-165, provisória.
+- Evidência: servidor 1.595 testes com PostgreSQL real (1 pulado), 98,69% linhas e 90,82% ramos; cliente 689; `tsc` 0; Gauntlet PASS.
+- Ao vivo: backup antes da 061; personagem de teste, coleta itinerante: 15 madeiras em 150 s trocando de árvore sozinho, vigor 100 → 75 → 68 → 61 a cada troca (com a recuperação entre elas); conta apagada. Menu medido no canto inferior direito (inteiro na janela 1280×800) e no meio; achado nas fotos e corrigido: a largura máxima tinha sido anulada pelo estilo novo.

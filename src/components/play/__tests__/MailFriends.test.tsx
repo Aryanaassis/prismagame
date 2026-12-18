@@ -113,9 +113,11 @@ describe('avisos e sessão (spec 076)', () => {
     const s = session({ viewport: { ...VIEW, characters: [other] }, character: HERO });
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText(/\(0, 0\) — você está aqui/));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByRole('tab', { name: 'Pessoas' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByRole('button', { name: 'Pedir amizade a Bia' }));
     expect(s.requestFriend).toHaveBeenCalledWith('Bia');
     fireEvent.click(screen.getByLabelText(/\(0, 0\) — você está aqui/));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByRole('tab', { name: 'Pessoas' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Hexágono selecionado' })).getByRole('button', { name: 'Escrever carta a Bia' }));
     expect(await screen.findByLabelText('Para')).toHaveValue('Bia');
     expect(screen.getByRole('tab', { name: 'Correio' })).toHaveAttribute('aria-selected', 'true');

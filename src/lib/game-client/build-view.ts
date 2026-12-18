@@ -134,7 +134,7 @@ function option(structure: CatalogStructure, ctx: BuildContext): BuildOption {
     time: formatSeconds(craftDuration(structure.baseTimeMs, skill)),
   };
   const problem = commonProblem(structure, structure.inputs, ctx) ?? objectProblem(structure, ctx);
-  return problem ? { ...base, enabled: false, hint: ERROR_MESSAGES[problem] ?? problem } : { ...base, enabled: true };
+  return problem ? { ...base, enabled: false, hint: problemText(problem, structure.inputs, ctx) } : { ...base, enabled: true };
 }
 
 /**
@@ -159,7 +159,7 @@ function quoteShape(structure: CatalogStructure, ctx: BuildContext, mod: Modular
   const quote = { materials: materialsText(inputs, ctx.catalog), time: formatSeconds(craftDuration(scaleTime(structure.baseTimeMs, bits), skillOf(structure, ctx))) };
   const problem = commonProblem(structure, inputs, ctx) ?? placeProblem(structure, ctx, mod, mask);
   if (problem === 'OWN_HEX') return { ...quote, hint: OWN_HEX_WALL_HINT };
-  return problem ? { ...quote, hint: ERROR_MESSAGES[problem] ?? problem } : quote;
+  return problem ? { ...quote, hint: problemText(problem, inputs, ctx) } : quote;
 }
 
 function placeProblem(structure: CatalogStructure, { tile, distance }: BuildContext, mod: Modular, mask: number): string | null {
@@ -188,6 +188,16 @@ function scaleInputs(inputs: Readonly<Record<string, number>>, bits: number): Re
 /** Espelho de `scaleBuildTime` do servidor (spec 045): proporcional aos bits, mínimo 1 s. */
 const scaleTime = (baseTimeMs: number, bits: number): number => Math.max(1000, Math.round((baseTimeMs * bits) / 6));
 
+/** O motivo; faltando material, quanto falta de cada um (spec 080 FR-003). */
+function problemText(problem: string, inputs: Readonly<Record<string, number>>, { character, catalog }: BuildContext): string {
+  if (problem !== 'MISSING_INPUTS') return ERROR_MESSAGES[problem] ?? problem;
+  const missing = Object.entries(inputs).flatMap(([itemId, qty]) => {
+    const gap = qty - (character.inventory[itemId] ?? 0);
+    return gap > 0 ? [`${gap} ${catalog.items.find((i) => i.id === itemId)?.name ?? itemId}`] : [];
+  });
+  return `Faltam: ${missing.join(', ')}.`;
+}
+
 function materialsText(inputs: Readonly<Record<string, number>>, catalog: Catalog): string {
   return Object.entries(inputs)
     .map(([itemId, qty]) => `${qty} ${catalog.items.find((i) => i.id === itemId)?.name ?? itemId}`)
@@ -208,4 +218,45 @@ function objectProblem(structure: CatalogStructure, { catalog, distance }: Build
   const placed = structure.places.object;
   if (distance === 0 && catalog.objects?.find((o) => o.id === placed)?.blocks) return 'TILE_OCCUPIED';
   return null;
+}
+
+
+/** Os tipos de obra, na ordem em que aparecem (spec 080 FR-003). */
+export type BuildKind = 'wall' | 'floor' | 'station' | 'passage' | 'crop' | 'boat';
+export const BUILD_KINDS: readonly { readonly id: BuildKind; readonly label: string }[] = [
+  { id: 'wall', label: 'Muros e portões' },
+  { id: 'floor', label: 'Pisos' },
+  { id: 'station', label: 'Oficinas e baús' },
+  { id: 'passage', label: 'Passagens' },
+  { id: 'crop', label: 'Lavoura' },
+  { id: 'boat', label: 'Barcos' },
+];
+
+/** De que tipo é a obra, pelo lugar que ela ocupa. */
+export function buildKind(option: BuildOption, catalog: Catalog): BuildKind {
+  if (option.crop) return 'crop';
+  if (option.modular === 'floor') return 'floor';
+  if (option.modular) return 'wall';
+  const structure = catalog.structures?.find((s) => s.id === option.structureId);
+  if (structure?.afloat) return 'boat';
+  return structure?.bothLevels ? 'passage' : 'station';
+}
+
+/**
+ * O que o menu mostra (spec 080 FR-003): some o que já está completo ali (nada a erguer); a última obra feita e as
+ * possíveis vêm primeiro; o resto, pela ordem do conteúdo.
+ */
+export function smartBuilds(options: readonly BuildOption[], last: string | null): BuildOption[] {
+  const rank = (o: BuildOption) => (o.structureId === last ? 0 : o.enabled ? 1 : 2);
+  return options.filter((o) => !(o.modular && o.hint === ERROR_MESSAGES.TILE_TAKEN && o.currentMask === FULL_MASK)).map((o, i) => ({ o, i })).sort((a, b) => rank(a.o) - rank(b.o) || a.i - b.i).map(({ o }) => o);
+}
+
+const LAST_KEY = 'prismma.ultima-obra';
+
+export function lastBuild(): string | null {
+  try { return window.localStorage.getItem(LAST_KEY); } catch { return null; }
+}
+
+export function rememberBuild(structureId: string): void {
+  try { window.localStorage.setItem(LAST_KEY, structureId); } catch { /* sem armazenamento, só nesta sessão */ }
 }

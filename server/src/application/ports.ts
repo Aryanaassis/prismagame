@@ -3,6 +3,7 @@
  * Ref: docs/central-system.md §4–§5.
  */
 import type { MagicStore } from './magic-ports';
+import type { GatherAuto, GatherMode } from '../domain/action-job';
 import type { Meal } from '../domain/nourishment';
 import type { GateKeys } from '../domain/gate';
 import type { DungeonInstance } from '../domain/dungeon';
@@ -152,7 +153,7 @@ export interface NewCharacter {
 
 /** ACTION_PROGRESS: um passo da caminhada (spec 009 FR-007). */
 /** CLAN_CHANGED (spec 021): algo mudou no clã; o `jobId` é o id do comando, e o cliente relê a tela de Clã. */
-export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT' | 'SOCIAL_CHANGED' | 'QUEST_CHANGED';
+export type GameEventType = 'ACTION_STARTED' | 'ACTION_PROGRESS' | 'ACTION_COMPLETED' | 'ACTION_CANCELLED' | 'CLAN_CHANGED' | 'PVP_HIT' | 'SOCIAL_CHANGED' | 'QUEST_CHANGED' | 'AUTO_STOPPED';
 
 export interface GameEvent {
   readonly type: GameEventType;
@@ -275,6 +276,8 @@ export interface GameStore extends ClanStore {
    * false: o passo está sendo resolvido neste instante (o cliente tenta de novo).
    */
   redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean>;
+  /** Muda a coleta automática do job pendente (spec 079); false se ele já está em resolução. */
+  setJobGather(jobId: string, gather: GatherAuto | null): Promise<boolean>;
   applyGather(application: GatherApplication): Promise<void>;
   /** Até `limit` hexágonos com renascimento vencido em `now`, pela ordem da hora, travados (spec 010 FR-003). */
   lockDueRegrowths(now: number, limit: number): Promise<DueRegrowth[]>;
@@ -380,6 +383,8 @@ export interface ActiveJobView {
   readonly running?: true;
   /** Viagem longa (spec 071): o destino final, além do fim do trecho (`destination`). */
   readonly goal?: Place;
+  /** Coleta automática em curso (spec 079): até acabar ou itinerante. */
+  readonly auto?: GatherMode;
 }
 
 export interface CharacterView extends CharacterSummary {

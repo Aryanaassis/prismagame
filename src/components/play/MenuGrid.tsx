@@ -87,3 +87,36 @@ export function MenuInfo({ children, idle }: { children: ReactNode; idle: string
     </InfoContext.Provider>
   );
 }
+
+/** Uma categoria do menu (spec 080 FR-001): ícone, nome e o que ela mostra. */
+export interface MenuCategory {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: LucideIcon;
+  readonly body: ReactNode;
+}
+
+/**
+ * Uma categoria por vez (spec 080 FR-001): a fileira de ícones e, embaixo, só a escolhida. Abre na primeira da lista,
+ * que já vem na ordem do que é mais útil ali; trocar de hexágono volta para ela.
+ */
+export function CategoryMenu({ categories, idle }: { categories: readonly MenuCategory[]; idle: string }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const current = categories.find((c) => c.id === chosen) ?? categories[0];
+  if (!current) return null;
+  return (
+    <MenuInfo idle={idle}>
+      {categories.length > 1 ? (
+        <div role="tablist" aria-label="Categorias" className="flex basis-full flex-wrap gap-0.5 border-b px-1 pb-1">
+          {categories.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={c.id === current.id} aria-label={c.title} title={c.title} onClick={() => setChosen(c.id)}
+              className={`flex h-8 w-8 items-center justify-center rounded ${c.id === current.id ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/70' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+              <c.icon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="basis-full">{current.body}</div>
+    </MenuInfo>
+  );
+}

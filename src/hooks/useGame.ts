@@ -16,6 +16,7 @@ import { setGameCosts } from '@/lib/game-client/costs';
 import { setFedUntil, setNourishment } from '@/lib/game-client/nourishment';
 import { wantsRun } from '@/lib/game-client/vitals-view';
 import { useSocial } from './useSocial';
+import { gatherMode } from '@/lib/game-client/gather-mode';
 import { nextPortalMove } from '@/lib/game-client/portals';
 
 export type Phase = 'loading' | 'signedOut' | 'choosing' | 'playing';
@@ -435,6 +436,15 @@ function useWorldLoaders(api: GameApi, check: (result: ApiResult<unknown>) => bo
   return { loadCities, loadCityOrders, loadWars };
 }
 
+/** Parar a coleta automática (spec 079); servidor sem a rota não recebe nada. */
+const stopVia = (api: GameApi, id: string): Promise<ApiResult<unknown>> => (api.stopAuto ? api.stopAuto(id) : Promise.resolve({ ok: true as const, data: undefined }));
+
+/** Coletar no modo escolhido (spec 079): um golpe não manda modo. */
+function gatherVia(api: GameApi, id: string, resourceId: string, target: Axial): Promise<ApiResult<unknown>> {
+  const mode = gatherMode();
+  return mode ? api.gather(id, resourceId, target, mode) : api.gather(id, resourceId, target);
+}
+
 /** Entregar num contrato (spec 077); servidor sem a rota não recebe nada. */
 function deliverVia(api: GameApi, id: string, contractId: string, quantity: number): Promise<ApiResult<unknown>> {
   return api.deliver ? api.deliver(id, contractId, quantity) : Promise.resolve({ ok: true as const, data: undefined });
@@ -567,7 +577,8 @@ function sendSiege(api: GameApi, id: string, option: SiegeOption): Promise<ApiRe
 /** Intenções do jogador: o servidor valida cada uma (coleta no hexágono do personagem ou num vizinho, spec 008 FR-012). */
 function actionCommands(api: GameApi, command: Command, position: Axial) {
   return {
-    gather: (resourceId: string, target: Axial = position) => command((id) => api.gather(id, resourceId, target)),
+    gather: (resourceId: string, target: Axial = position) => command((id) => gatherVia(api, id, resourceId, target)),
+    stopAuto: () => command((id) => stopVia(api, id)),
     build: (structureId: string, target: Axial, mask?: number) => command((id) => (mask === undefined ? api.build(id, structureId, target) : api.build(id, structureId, target, mask))),
     dismantle: (structureId: string, target: Axial, mask: number) => command((id) => api.dismantle(id, structureId, target, mask)),
     holdMove: (vesselId: string, way: 'deposit' | 'withdraw', stack: InventoryStack) => command((id) => (api.holdMove ? api.holdMove(id, vesselId, way, stack) : Promise.resolve({ ok: true as const, data: undefined }))),

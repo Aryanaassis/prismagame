@@ -83,6 +83,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   CONTRACT_CLOSED: 'Este contrato já venceu.',
   CONTRACT_FILLED: 'Este contrato já foi completado.',
   QUEST_NOT_FOUND: 'Esta missão não existe mais.',
+  NOT_AUTO: 'Não há coleta automática em curso.',
   QUEST_CLOSED: 'Esta missão foi encerrada.',
   NOT_IN_PROGRESS: 'Esta missão não está em curso.',
   OBJECTIVE_PENDING: 'O objetivo ainda não foi cumprido.',

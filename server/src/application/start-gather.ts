@@ -3,10 +3,10 @@
  * Autenticação acontece na fronteira (adapter HTTP/WS); aqui chega o `playerId` já autenticado.
  */
 import { laborMs } from '../domain/nourishment';
-import type { ActionJob } from '../domain/action-job';
+import type { ActionJob, GatherMode } from '../domain/action-job';
 import { type StartRejection, validateGatherStart } from '../domain/gather';
 import type { Axial } from '../domain/hex';
-import type { Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
+import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
 import { chestDismantleProblem } from './chest';
 import { territoryProblem } from './start-build';
 import { scheduleSafely } from './scheduling';
@@ -29,6 +29,8 @@ export interface StartGatherInput {
   readonly characterId: string;
   readonly resourceId: string;
   readonly target: Axial;
+  /** Coleta automática (spec 079): ausente, um golpe só. */
+  readonly mode?: GatherMode;
 }
 
 export type StartGatherRejection = StartRejection | 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' | 'UNKNOWN_RESOURCE' | 'CHEST_LOCKED' | 'CHEST_NOT_EMPTY' | 'TERRITORY_PROTECTED';
@@ -47,6 +49,11 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
   const character = await store.lockCharacter(input.characterId);
   if (!character) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   if (character.playerId !== input.playerId) return { ok: false, reason: 'FORBIDDEN' };
+  return beginGather(store, deps, character, input);
+}
+
+/** Valida e começa um golpe; também o que a coleta automática encadeia (spec 079), com as mesmas regras. */
+export async function beginGather(store: GameStore, deps: Omit<StartGatherDeps, 'uow' | 'scheduler'>, character: CharacterRecord, input: Pick<StartGatherInput, 'resourceId' | 'target' | 'mode'>): Promise<StartGatherResult> {
   const resource = await store.getResource(input.resourceId);
   if (!resource) return { ok: false, reason: 'UNKNOWN_RESOURCE' };
   // no nível do personagem: na caverna, minera-se a rocha ao lado (spec 010 FR-001)
@@ -73,6 +80,7 @@ async function createJob(store: GameStore, deps: StartGatherDeps, input: StartGa
     status: 'PENDING',
     createdAt: now,
     completesAt: now + laborMs(validation.durationMs, character.meal?.fedUntil, now),
+    ...(input.mode ? { gather: { mode: input.mode } } : {}),
   };
   await store.insertJob(job);
   await store.setCharacterBusy(character.id, job.id);

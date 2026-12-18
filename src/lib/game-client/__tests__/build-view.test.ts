@@ -74,7 +74,7 @@ describe('menu Construir (spec 011 FR-007)', () => {
     ['piso sobre piso', at(1, 0, { terrain: 'FLOOR_WOOD' }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
     ['piso inteiro sobre piso inteiro (spec 049 FR-003)', at(1, 0, { floorType: 'FLOOR_WOOD', floorMask: 63 }), HERO, 'wood-floor', 'Já há algo neste hexágono.'],
     ['parede inteira sobre si mesmo (spec 050 FR-004)', at(0, 0), HERO, 'wooden-wall', OWN_HEX_WALL_HINT],
-    ['sem madeira', at(1, 0), { ...HERO, inventory: { wood: 2, 'stone-hammer': 1 } }, 'wooden-wall', 'Faltam materiais.'],
+    ['sem madeira', at(1, 0), { ...HERO, inventory: { wood: 2, 'stone-hammer': 1 } }, 'wooden-wall', 'Faltam: 1 Madeira.'],
   ])('indisponível: %s', (_n, tile, hero, id, hint) => {
     expect(byId(tile, hero)[id]).toMatchObject({ enabled: false, hint });
   });
@@ -101,9 +101,9 @@ describe('obra modular no menu (spec 050 FR-002 a FR-004)', () => {
 
   it('com 1 de madeira: a parede inteira não sai, mas 1 face cabe no seletor', () => {
     const wall = byId(at(1, 0), { ...HERO, inventory: { wood: 1, 'stone-hammer': 1 } })['wooden-wall']!;
-    expect(wall).toMatchObject({ enabled: false, hint: 'Faltam materiais.' });
+    expect(wall).toMatchObject({ enabled: false, hint: 'Faltam: 2 Madeira.' });
     expect(wall.quote?.(0b000001)).toEqual({ materials: '1 Madeira', time: '0,9 s' });
-    expect(wall.quote?.(0b000111)).toEqual({ materials: '2 Madeira', time: '2,7 s', hint: 'Faltam materiais.' });
+    expect(wall.quote?.(0b000111)).toEqual({ materials: '2 Madeira', time: '2,7 s', hint: 'Faltam: 1 Madeira.' });
   });
 
   it('o seletor cobra só o que é novo', () => {

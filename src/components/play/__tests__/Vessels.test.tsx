@@ -22,8 +22,10 @@ describe('embarcações na tela (spec 070 FR-007)', () => {
     const onHold = jest.fn();
     render(<TileMenu tile={raftTile} character={me({ vessels: [moored] })} catalog={catalog} onGather={jest.fn()} onMove={onMove} onDismantle={onDismantle} onHold={onHold} />);
     expect(screen.getByText('4,6 km/h · porão de 60 kg')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Mover' }));
     fireEvent.click(screen.getByRole('button', { name: /^Embarcar/ }));
     expect(onMove).toHaveBeenCalledWith(raftTile, undefined);
+    fireEvent.click(screen.getByRole('tab', { name: 'Lugar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abrir porão' }));
     expect(onHold).toHaveBeenCalledWith('b1');
     fireEvent.click(screen.getByRole('button', { name: 'Desmanchar Jangada' }));
@@ -33,7 +35,7 @@ describe('embarcações na tela (spec 070 FR-007)', () => {
   it('na água livre ao lado, o estaleiro', () => {
     const onBuild = jest.fn();
     render(<TileMenu tile={{ ...raftTile, object: null }} character={me()} catalog={catalog} onGather={jest.fn()} onMove={jest.fn()} onBuild={onBuild} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Estaleiro (3)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Estaleiro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Construir Jangada' }));
     expect(onBuild.mock.calls[0]?.[0]).toBe('raft');
   });

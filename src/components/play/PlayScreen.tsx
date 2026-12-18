@@ -37,6 +37,7 @@ import { journalEntry, type JournalEntry } from '@/lib/game-client/journal';
 import { healthText } from '@/lib/game-client/hunt-view';
 import { vesselAboard } from '@/lib/game-client/vessel-view';
 import { runBlocked, toggleRun, vitalTexts } from '@/lib/game-client/vitals-view';
+import { cycleGather } from '@/lib/game-client/gather-mode';
 import { CellPanel, OverviewMap, TravelMenu, ScaleSwitch, useOverview } from './OverviewMap';
 
 /** Relógio de parede só quando há contagem ativa (ação ou regeneração de vida; spec 039 FR-001). */
@@ -107,7 +108,7 @@ function MapPaneBody(props: Pick<SidePanesProps, 'session' | 'character' | 'curr
   const tileMenu = current ? <TileActions session={session} character={character} current={current} now={now} actions={actions} write={social.write} onDone={onCloseMenu} /> : null;
   if (tileMenu && menuAt && onMap) {
     return (
-      <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="max-h-[85vh] w-max min-w-[260px] max-w-[354px] overflow-y-auto">
+      <FloatingPanel at={menuAt} label="Ações do hexágono" onClose={onCloseMenu} className="w-max min-w-[240px] max-w-[min(354px,calc(100vw-16px))]">
         {tileMenu}
       </FloatingPanel>
     );
@@ -132,7 +133,7 @@ function SidePanes(props: SidePanesProps) {
       ) : null}
       <div data-testid="pane-map" className={mapPaneClass}>
         <div className={desktop ? 'fixed right-3 top-28 z-20 w-72' : ''}>
-          <ActiveActions character={character} catalog={session.catalog} now={now} />
+          <ActiveActions character={character} catalog={session.catalog} now={now} onStop={() => void session.stopAuto()} />
         </div>
         <MapPaneBody session={session} character={character} current={current} now={now} overview={overview} menuAt={menuAt} onCloseMenu={onCloseMenu} desktop={desktop} actions={actions} social={social} onMap={onMap} />
       </div>
@@ -357,6 +358,7 @@ function useDesktopShortcuts(enabled: boolean, onToggle: (s: Screen) => void, on
       const action = resolveShortcut({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null });
       if (!action) return;
       if (action.kind === 'run') toggleRun();
+      else if (action.kind === 'gather') cycleGather();
       else if (action.kind === 'toggle') onToggle(action.screen);
       else if (action.kind === 'close') onClose();
       else onHelp();

@@ -6,6 +6,7 @@ import type { Axial } from './protocol';
 export type ShortcutAction =
   | { readonly kind: 'toggle'; readonly screen: 'inventory' | 'skills' | 'magic' | 'clan' | 'journal' | 'social' }
   | { readonly kind: 'run' }
+  | { readonly kind: 'gather' }
   | { readonly kind: 'close' }
   | { readonly kind: 'help' };
 
@@ -22,6 +23,7 @@ export const SHORTCUT_HELP: readonly ShortcutEntry[] = [
   { keyLabel: 'J', description: 'Abrir / fechar Diário' },
   { keyLabel: 'C', description: 'Abrir / fechar Social, Cidades e Mercado' },
   { keyLabel: 'R', description: 'Correr / andar (correr gasta vigor)' },
+  { keyLabel: 'F', description: 'Coleta: um golpe, até acabar ou itinerante' },
   { keyLabel: 'Esc', description: 'Fechar janela ou menu aberto' },
   { keyLabel: '?', description: 'Mostrar esta ajuda de atalhos' },
 ];
@@ -45,6 +47,7 @@ export function resolveShortcut(event: KeyEventLike): ShortcutAction | null {
   if (event.key === '?') return { kind: 'help' };
   const lower = event.key.toLowerCase();
   if (lower === 'r') return { kind: 'run' };
+  if (lower === 'f') return { kind: 'gather' };
   if (lower === 'i') return { kind: 'toggle', screen: 'inventory' };
   if (lower === 'k') return { kind: 'toggle', screen: 'skills' };
   if (lower === 'm') return { kind: 'toggle', screen: 'magic' };

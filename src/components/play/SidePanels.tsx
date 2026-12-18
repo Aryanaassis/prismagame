@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, UserPlus, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
-import { buildOptions, FULL_MASK, type BuildOption } from '@/lib/game-client/build-view';
+import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, UserPlus, Users as UsersIcon, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
+import { BUILD_KINDS, buildKind, buildOptions, FULL_MASK, lastBuild, rememberBuild, smartBuilds, type BuildOption } from '@/lib/game-client/build-view';
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
-import { Command, Group, MenuInfo, type CommandAction } from './MenuGrid';
+import { CategoryMenu, Command, Group, type CommandAction, type MenuCategory } from './MenuGrid';
 import type { Catalog, CharacterState, HuntCast, HuntOptions, MagicScreenData, Level, Tile, VisibleCharacterData } from '@/lib/game-client/protocol';
 import { LandAuction, type AuctionActions } from './LandAuction';
 import { SpellChoice } from './SpellChoice';
@@ -59,6 +59,8 @@ function TileCommands({ actions, catalog, onGather, onMove }: { actions: readonl
  */
 function BuildRow(props: {
   option: BuildOption;
+  /** A última obra feita: marcada para repetir. */
+  last?: boolean;
   editing: boolean;
   mask: number;
   onToggleShape(): void;
@@ -66,12 +68,12 @@ function BuildRow(props: {
   onBuild(structureId: string, mask?: number): void;
   onDismantle(structureId: string, mask: number): void;
 }) {
-  const { option: o, editing, mask, onToggleShape, onMask, onBuild, onDismantle } = props;
+  const { option: o, last, editing, mask, onToggleShape, onMask, onBuild, onDismantle } = props;
   const btnCls = editing ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-border/60 text-muted-foreground hover:text-foreground';
   return (
     <div className={editing ? 'w-full' : ''}>
       <div className="w-[62px]">
-        <Command action={o} icon={STRUCTURE_ICON[o.structureId] ?? Hammer} notes={[o.materials, o.time]} onRun={() => onBuild(o.structureId)} />
+        <Command action={o} icon={o.crop ? Sprout : (STRUCTURE_ICON[o.structureId] ?? Hammer)} itemId={o.crop ? o.structureId.replace('plant-', '') : undefined} notes={[last ? 'Última obra' : null, o.materials, o.time]} pressed={last} onRun={() => onBuild(o.structureId)} />
         {o.modular ? (
           <button type="button" aria-label={`Formato de ${o.target}`} aria-expanded={editing} onClick={onToggleShape} className={`mt-0.5 w-full rounded border px-1 py-0.5 text-[10px] leading-none ${btnCls}`}>
             Formato
@@ -85,28 +87,36 @@ function BuildRow(props: {
   );
 }
 
-function BuildCommands({ title = 'Construir', coord, options, onBuild, onDismantle }: { title?: string; coord: Tile['coord']; options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Construir (spec 080 FR-003): subgrupos por tipo, o que dá para fazer ali primeiro e a última obra no topo; o que não
+ * dá diz o que falta. A escolha do formato publica a prévia no mapa (spec 051 FR-003).
+ */
+function BuildCommands({ coord, catalog, options, onBuild, onDismantle }: { coord: Tile['coord']; catalog: Catalog; options: readonly BuildOption[]; onBuild(structureId: string, mask?: number): void; onDismantle(structureId: string, mask: number): void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [mask, setMask] = useState<number>(FULL_MASK);
-  // o seletor aberto publica a escolha para o mapa desenhar a prévia (spec 051 FR-003); fechado ou desmontado, some
-  const shaping = open ? options.find((o) => o.structureId === editing && o.modular && o.material) : undefined;
+  const sorted = smartBuilds(options, lastBuild());
+  const kinds = BUILD_KINDS.filter((k) => sorted.some((o) => buildKind(o, catalog) === k.id));
+  const preferred = kinds.find((k) => sorted.some((o) => o.enabled && buildKind(o, catalog) === k.id)) ?? kinds[0];
+  const [chosen, setChosen] = useState(preferred?.id ?? null);
+  const kind = kinds.some((k) => k.id === chosen) ? chosen : (preferred?.id ?? null);
+  const shown = sorted.filter((o) => buildKind(o, catalog) === kind);
+  const shaping = shown.find((o) => o.structureId === editing && o.modular && o.material);
   useEffect(() => {
     setBuildPreview(shaping?.modular && shaping.material ? { coord, kind: shaping.modular, mask, currentMask: shaping.currentMask ?? 0, material: shaping.material } : null);
   }, [coord, shaping?.modular, shaping?.material, shaping?.currentMask, mask]);
   useEffect(() => () => setBuildPreview(null), []);
-  if (options.length === 0) return null;
-  const Chevron = open ? ChevronDown : ChevronRight;
+  if (sorted.length === 0) return null;
   const toggleShape = (id: string) => { setEditing((prev) => (prev === id ? null : id)); setMask(FULL_MASK); };
-  const run = (id: string, m?: number) => { setEditing(null); onBuild(id, m); };
+  const run = (id: string, m?: number) => { setEditing(null); rememberBuild(id); onBuild(id, m); };
   const takeDown = (id: string, m: number) => { setEditing(null); onDismantle(id, m); };
   return (
-    <div className={open ? 'basis-full' : ''}>
-      <button type="button" aria-expanded={open} aria-label={`${title} (${options.length})`} onClick={() => setOpen(!open)} className="flex w-full items-center gap-1 px-1 pb-0.5 pt-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground">
-        <Chevron className="h-3 w-3" aria-hidden="true" />
-        {title}
-      </button>
-      {open ? <div className="flex flex-wrap gap-1 px-1">{options.map((o) => <BuildRow key={o.structureId} option={o} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />)}</div> : null}
+    <div>
+      {kinds.length > 1 ? (
+        <div role="tablist" aria-label="Tipos de obra" className="flex flex-wrap gap-1 px-1 pb-1">
+          {kinds.map((k) => <button key={k.id} type="button" role="tab" aria-selected={k.id === kind} onClick={() => { setChosen(k.id); setEditing(null); }} className={`rounded border px-1.5 py-0.5 text-[10px] ${k.id === kind ? 'border-amber-400 bg-amber-500/20 text-amber-100' : 'border-border/60 text-muted-foreground hover:text-foreground'}`}>{k.label}</button>)}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-1 px-1">{shown.map((o) => <BuildRow key={o.structureId} option={o} last={o.structureId === lastBuild()} editing={editing === o.structureId} mask={mask} onToggleShape={() => toggleShape(o.structureId)} onMask={setMask} onBuild={run} onDismantle={takeDown} />)}</div>
     </div>
   );
 }
@@ -353,6 +363,22 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
   const here = tile.coord.q === character.position.q && tile.coord.r === character.position.r;
   const huntable = here && (hunts?.creatures.length ?? 0) > 0;
   const biome = biomeStyle(tile.terrain);
+  const gathers = actions.filter((a) => a.kind === 'gather');
+  const moves = actions.filter((a) => a.kind === 'move');
+  const place = Boolean(merchant || chest || dungeon || explore || vesselInReach(tile, character));
+  const land = Boolean(onClaim && onAbandon && here && (character.level ?? 0) === 0 && ownershipOf(tile, viewer) !== 'OTHER');
+  // a ordem é a do que mais se faz ali: coletar, caçar, o lugar (baú, mercador, barco, portal), o combate…
+  const categories = ([
+    gathers.length > 0 && { id: 'gather', title: gathers[0]?.kind === 'gather' ? (gathers[0].verb ?? 'Coletar') : 'Coletar', icon: Sprout, body: <TileCommands actions={gathers} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} /> },
+    huntable && { id: 'hunt', title: 'Caçar', icon: Crosshair, body: <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} /> },
+    place && { id: 'place', title: 'Lugar', icon: PackageOpen, body: <><WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} /><DungeonCommand option={dungeon} onDungeon={onDungeon} /><ExploreCommand option={explore} onExplore={onExplore} /><VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} /></> },
+    (pvpTargets.length > 0 || towerAttack || siege.length > 0) && { id: 'combat', title: 'Combate', icon: Swords, body: <><PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />{towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}<SiegeCommands options={siege} onSiege={onSiege} /></> },
+    pvpTargets.length > 0 && (onLetter || onFriend) && { id: 'people', title: 'Pessoas', icon: UsersIcon, body: <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} /> },
+    (prospect || terraform) && { id: 'work', title: 'Ofícios', icon: Pickaxe, body: <><ProspectCommand option={prospect} onProspect={onProspect} /><TerraformCommand option={terraform} onTerraform={onTerraform} /></> },
+    moves.length > 0 && { id: 'move', title: 'Mover', icon: Footprints, body: <TileCommands actions={moves} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} /> },
+    builds.length > 0 && { id: 'build', title: isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir', icon: Hammer, body: <BuildCommands coord={tile.coord} catalog={catalog} options={builds} onBuild={onBuild} onDismantle={onDismantle} /> },
+    land && onClaim && onAbandon && { id: 'land', title: 'Território', icon: Flag, body: <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> },
+  ] as (MenuCategory | false | null | undefined | '')[]).filter((c): c is MenuCategory => Boolean(c));
   return (
     <section aria-label="Hexágono selecionado" className="relative shrink-0 rounded-md border bg-card px-1.5 pb-1.5 pt-2.5">
       <Ornament />
@@ -370,23 +396,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = Date.no
       {/* o motivo de ocupado aparece uma vez só, no topo (spec 007 FR-003) */}
       {actions.some((a) => a.hint === ERROR_MESSAGES.BUSY) || explore?.hint === BUSY || (character.activeJob && huntable) ? <p className="border-y px-1.5 py-1 text-xs text-muted-foreground">{BUSY}</p> : null}
       {actions.length === 0 && builds.length === 0 && !huntable && !explore && !prospect && !terraform && !dungeon && !merchant && !chest && !vesselInReach(tile, character) && siege.length === 0 && !towerAttack && pvpTargets.length === 0 ? <p className="px-1.5 py-1 text-sm text-muted-foreground">Longe demais para agir aqui.</p> : null}
-      <MenuInfo idle="Passe o mouse ou toque num ícone para ver os detalhes.">
-        <PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />
-        <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} />
-        {towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}
-        <SiegeCommands options={siege} onSiege={onSiege} />
-        <WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} />
-        <DungeonCommand option={dungeon} onDungeon={onDungeon} />
-        <ExploreCommand option={explore} onExplore={onExplore} />
-        <ProspectCommand option={prospect} onProspect={onProspect} />
-        <TerraformCommand option={terraform} onTerraform={onTerraform} />
-        <VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} />
-        <TileCommands actions={actions} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} />
-        <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} />
-        <PlantCommands options={builds.filter((b) => b.crop)} onPlant={onBuild} />
-        <BuildCommands key={`${tile.coord.q},${tile.coord.r}`} coord={tile.coord} title={isWaterTile(tile, catalog) ? 'Estaleiro' : 'Construir'} options={builds.filter((b) => !b.crop)} onBuild={onBuild} onDismantle={onDismantle} />
-        {onClaim && onAbandon ? <TerritoryCommands here={here} level={character.level ?? 0} ownership={ownershipOf(tile, viewer)} hasClan={Boolean(viewerClanId)} auction={auction} onClaim={onClaim} onAbandon={onAbandon} /> : null}
-      </MenuInfo>
+      <CategoryMenu key={`${tile.coord.q},${tile.coord.r}`} idle="Passe o mouse ou toque num ícone para ver os detalhes." categories={categories} />
     </section>
   );
 }

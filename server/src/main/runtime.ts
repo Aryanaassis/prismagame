@@ -123,7 +123,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const atlas = deps.atlas;
   const natural = atlas ? { natural: (coord: Axial, level: Level) => atlas.sampleTile(coord, level) } : {};
   const made = madeObjects(deps.content.structures ?? [], objects);
-  const resolveDeps = { ...natural, made, vessels, uow, clock, rng, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
+  const resolveDeps = { ...natural, made, vessels, uow, clock, rng, ids, walk, scheduler: lateScheduler, objects, build: { biomes: walk.biomes, objects: walk.objects }, ...(portals ? { portals } : {}), ...(deps.content.prospecting ? { prospecting: deps.content.prospecting } : {}), ...(deps.content.terraforming ? { terraforming: deps.content.terraforming } : {}), ...(deps.content.dungeons ? { dungeons: deps.content.dungeons } : {}), ...(economy ? { economy } : {}), ...(transports.size > 0 ? { transports } : {}) };
   const resolve = (jobId: string) => resolveJob(resolveDeps, jobId);
   const game = { uow, clock, ids, rng, made, vessels, scheduler: deps.makeScheduler(resolve) };
 

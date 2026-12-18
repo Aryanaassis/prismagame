@@ -297,6 +297,7 @@ describe('PlayScreen', () => {
     expect(vida).toHaveTextContent('76/100');
     fireEvent.click(screen.getByLabelText('Floresta (0, 0) — você está aqui'));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Caçar' }));
     fireEvent.click(within(menu).getByRole('button', { name: /Caçar Javali · 20,0 s/ }));
     expect(s.hunt).toHaveBeenCalledWith('wild-boar');
     expect(within(menu).getByText('Risco médio')).toBeInTheDocument();
@@ -340,6 +341,7 @@ describe('PlayScreen', () => {
     expect(gather).toBeDisabled();
     expect(gather).toHaveTextContent('Madeira');
     expect(gather).not.toHaveTextContent('Coletar');
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Caçar' }));
     const hunt = within(menu).getByRole('button', { name: /Caçar Javali/ });
     expect(hunt).toHaveTextContent('Javali');
     expect(hunt).toHaveTextContent('12,0 s');
@@ -374,8 +376,10 @@ describe('PlayScreen', () => {
     fireEvent.click(tree);
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
     expect(within(menu).getByText('Árvore')).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Mover' }));
     expect(within(menu).getByRole('button', { name: 'Ir para cá · 1 m' })).toBeDisabled();
     expect(within(menu).getByText('Há algo sólido no caminho.')).toBeInTheDocument();
+    fireEvent.click(within(menu).getAllByRole('tab')[0]!);
     fireEvent.click(within(menu).getByRole('button', { name: 'Coletar Madeira' }));
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
   });
@@ -401,13 +405,13 @@ describe('PlayScreen', () => {
     expect(s.gather).toHaveBeenCalledWith('wood', { q: 0, r: 1 });
   });
 
-  it('construir (spec 011 FR-007): grupo recolhido; aberto, mostra materiais e tempo e constrói ao lado', () => {
+  it('construir (spec 080): categoria Construir com materiais e tempo; constrói ao lado', () => {
     const s = session({ catalog: { ...CATALOG, items: [...CATALOG.items, HAMMER], structures: [WALL], objects: [{ id: 'WALL_WOOD', name: 'Parede de madeira', blocks: true }] }, character: { ...HERO, inventory: { ...HERO.inventory, wood: 3, 'stone-hammer': 1 } } });
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
     expect(within(menu).queryByRole('button', { name: 'Construir Parede de madeira' })).toBeNull();
-    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Construir' }));
     expect(within(menu).getByText('3 Madeira')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Construir Parede de madeira' }));
     expect(s.build).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 });
@@ -424,7 +428,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
-    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Construir' }));
     fireEvent.click(within(menu).getByRole('button', { name: 'Formato de Parede de madeira' }));
     fireEvent.click(within(menu).getByRole('button', { name: 'Desmontar 3 faces' }));
     expect(s.dismantle).toHaveBeenCalledWith('wooden-wall', { q: 1, r: 0 }, 0b000111);
@@ -435,7 +439,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText('Planície (1, 0)'));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
-    fireEvent.click(within(menu).getByRole('button', { name: 'Construir (1)' }));
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Construir' }));
     const shape = within(menu).getByRole('button', { name: 'Formato de Parede de madeira' });
     fireEvent.click(shape);
     expect(buildPreview()).toEqual({ coord: { q: 1, r: 0 }, kind: 'wall', mask: 63, currentMask: 0, material: 'WALL_WOOD' });
@@ -452,6 +456,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText(/\(1, 0\)/));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Lugar' }));
     fireEvent.click(within(menu).getByRole('button', { name: 'Abrir baú' }));
     // spec 075 FR-005: o baú abre numa janela, ao lado da mochila
     const box = await screen.findByRole('dialog', { name: 'Baú' });
@@ -512,6 +517,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen session={s} />);
     fireEvent.click(screen.getByLabelText(/Rocha \(1, 0\)/));
     const menu = screen.getByRole('region', { name: 'Hexágono selecionado' });
+    fireEvent.click(within(menu).getByRole('tab', { name: 'Ofícios' }));
     expect(within(menu).getByText('Prospectar')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('button', { name: 'Prospectar Rocha' }));
     expect(s.prospect).toHaveBeenCalledWith(EAST);

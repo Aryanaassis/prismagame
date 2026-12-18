@@ -13,7 +13,7 @@ import { formatHexDistance, hexDistance } from '@/lib/game-client/desktop-shortc
 import { Ornament } from './Cockpit';
 
 /** Ações Ativas numa linha (spec 007 FR-004); sem ação não ocupa espaço: o menu do hexágono já diz o que dá para fazer. */
-export function ActiveActions({ character, catalog, now }: { character: CharacterState; catalog: Catalog | null; now: number }) {
+export function ActiveActions({ character, catalog, now, onStop }: { character: CharacterState; catalog: Catalog | null; now: number; onStop?: () => void }) {
   const job = character.activeJob;
   if (!job) return null;
   const label = jobLabel(job, catalog);
@@ -27,10 +27,11 @@ export function ActiveActions({ character, catalog, now }: { character: Characte
     <section aria-label="Ações Ativas" className="shrink-0 space-y-1 rounded-md border bg-card px-3 py-1.5">
       <p className="flex items-center gap-2 text-sm">
         <Hourglass className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-        <span className="flex-1 truncate">{label}</span>
+        <span className="flex-1 truncate">{label}{job.auto ? <span className="ml-1.5 text-xs text-sky-300">{job.auto === 'roam' ? '· itinerante' : '· até acabar'}</span> : null}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{left !== null ? `faltam ${left}` : remaining > 0 ? `faltam ${formatSeconds(remaining)}` : 'concluindo…'}</span>
       </p>
       {percent !== null ? <Progress value={percent} aria-label={`Progresso de ${label}`} className="h-1" /> : null}
+      {job.auto && onStop ? <button type="button" onClick={onStop} className="text-xs text-sky-300 hover:underline">Parar a coleta automática (termina o golpe atual)</button> : null}
     </section>
   );
 }

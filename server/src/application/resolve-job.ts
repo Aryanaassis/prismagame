@@ -2,14 +2,15 @@
  * Caso de uso: resolver um job vencido (Manifesto Cap. II Art. 2 — Resolução e Notificação).
  * Idempotente: a reivindicação condicional PENDING→RESOLVING garante um único vencedor.
  */
-import type { ActionJob, CraftJobData, HuntJobData } from '../domain/action-job';
+import type { ActionJob, CraftJobData, GatherNext, HuntJobData } from '../domain/action-job';
 import { resolveHunt } from '../domain/combat';
 import { countKill } from './quests';
 import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
 import { type ObjectBook, type TileObjectState, afterTaking, reclaimed } from '../domain/object-life';
-import type { CharacterRecord, Clock, GameStore, JobScheduler, UnitOfWork } from './ports';
+import type { CharacterRecord, Clock, GameStore, IdGenerator, JobScheduler, UnitOfWork } from './ports';
+import { type ChainDeps, type Follow, continueGather, gatherAt } from './gather-chain';
 import { cancelJob } from './cancel-job';
 import { type NaturalWorld, completeBuild } from './complete-build';
 import { territoryProblem } from './start-build';
@@ -67,6 +68,8 @@ export interface ResolveJobDeps {
   readonly made?: ReadonlySet<string>;
   /** Embarcações (spec 070); sem elas, a obra do estaleiro é devolvida. */
   readonly vessels?: VesselBook;
+  /** Para a coleta automática encadear o próximo job (spec 079); sem ele, a coleta para a cada golpe. */
+  readonly ids?: IdGenerator;
 }
 
 const NO_OBJECTS: ObjectBook = new Map();
@@ -75,10 +78,20 @@ const jobSeededRng = (jobId: string): Rng => seededRng(seedFrom(jobId));
 
 export type ResolveOutcome = 'RESOLVED' | 'CANCELLED' | 'SKIPPED';
 
+/** O que a coleta automática encadeia (spec 079): os mesmos dados de quem começa uma coleta. */
+function chainDeps(deps: ResolveJobDeps): ChainDeps | null {
+  if (!deps.ids) return null;
+  const { clock, ids, transports, made, walk } = deps;
+  return { clock, ids, objects: deps.objects ?? NO_OBJECTS, ...(transports ? { transports } : {}), ...(made ? { made } : {}), ...(walk ? { walk } : {}) };
+}
+
 export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<ResolveOutcome> {
   let rearmedAt: number | null = null;
+  let follow: Follow = null;
   const outcome = await deps.uow.run(async (store): Promise<ResolveOutcome> => {
     rearmedAt = null;
+    follow = null;
+    const chain = chainDeps(deps);
     const now = deps.clock.now();
     const job = await store.claimDueJob(jobId, now);
     if (!job) return 'SKIPPED';
@@ -87,6 +100,8 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     if (job.type === 'MOVE') {
       const step = await completeStep(store, { job, character, now, rules: deps.walk });
       if (typeof step === 'number') rearmedAt = step;
+      // a caminhada itinerante chegou: retoma a coleta ali (spec 079)
+      if (step === 'RESOLVED' && job.walk?.then && chain) follow = await arriveAndGather(store, chain, job.characterId, job.walk.then);
       return typeof step === 'number' ? 'RESOLVED' : step;
     }
     if (job.type === 'CRAFT') return completeCraft(store, { job, character, now, rng: (deps.craftRng ?? jobSeededRng)(job.id) });
@@ -97,10 +112,19 @@ export async function resolveJob(deps: ResolveJobDeps, jobId: string): Promise<R
     if (job.type === 'PROSPECT') return completeProspect(store, { job, character, now, rng: (deps.prospectRng ?? jobSeededRng)(job.id), book: deps.objects ?? NO_OBJECTS, ...(deps.prospecting ? { rules: deps.prospecting } : {}) });
     if (job.type === 'EXPLORE') return completeExplore(store, { job, character, now, rng: jobSeededRng(job.id), ...(deps.portals ? { portals: deps.portals } : {}) });
     if (job.type === 'HUNT') return completeHunt(store, { job, character, now, rng: (deps.huntRng ?? jobSeededRng)(job.id) });
-    return complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps);
+    const done = await complete(store, { job, character, now, rng: deps.rng }, deps.objects ?? NO_OBJECTS, deps);
+    if (done === 'RESOLVED' && chain) follow = await continueGather(store, chain, job);
+    return done;
   });
   if (rearmedAt !== null && deps.scheduler) await scheduleSafely(deps.scheduler, jobId, rearmedAt);
+  const next = follow as Follow;
+  if (next && deps.scheduler) await scheduleSafely(deps.scheduler, next.jobId, next.at);
   return outcome;
+}
+
+async function arriveAndGather(store: GameStore, chain: ChainDeps, characterId: string, next: GatherNext): Promise<Follow> {
+  const character = await store.lockCharacter(characterId);
+  return character ? gatherAt(store, chain, character, next) : null;
 }
 
 interface CompletionInput {

@@ -42,6 +42,22 @@ export interface ActionJob {
   readonly explore?: ExploreJobData;
   /** Só no TRADE (spec 020 FR-003): a negociação e os preços da hora do início. */
   readonly trade?: TradeJobData;
+  /** Só no GATHER (spec 079): a coleta continua sozinha depois deste golpe. */
+  readonly gather?: GatherAuto;
+}
+
+/** Coleta automática (spec 079; DEC-164): até o objeto esvaziar, ou seguindo para o próximo (pagando vigor). */
+export type GatherMode = 'repeat' | 'roam';
+
+export interface GatherAuto {
+  readonly mode: GatherMode;
+}
+
+/** A coleta que a caminhada itinerante retoma ao chegar. */
+export interface GatherNext {
+  readonly resourceId: string;
+  readonly target: Axial;
+  readonly mode: GatherMode;
 }
 
 export interface ExploreJobData {
@@ -71,6 +87,8 @@ export interface WalkJobData {
   readonly run?: number;
   /** Os próximos pontos de parada da rota. */
   readonly course?: readonly Axial[];
+  /** Coleta itinerante (spec 079): ao chegar, coleta aqui. */
+  readonly then?: GatherNext;
 }
 
 export interface HuntJobData {

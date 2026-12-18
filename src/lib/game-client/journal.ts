@@ -3,6 +3,8 @@
  * WebSocket + catálogo → texto. O estado continua vindo do servidor; o diário só narra o que aconteceu.
  */
 import { CLAN_CHANGE_TEXT } from './clan-view';
+import { AUTO_STOP_TEXT } from './gather-mode';
+import { errorMessage } from './view-model';
 import type { ActiveJob, Axial, Catalog, GameEvent } from './protocol';
 import { qualityLabel } from './craft-view';
 import { creatureName, huntCompletedText } from './hunt-view';
@@ -220,6 +222,7 @@ export function journalEntry(event: GameEvent, catalog: Catalog | null): Journal
   if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
   if (event.type === 'PVP_HIT') return { ...base, ...pvpText(event.payload, event.characterId), notify: true };
+  if (event.type === 'AUTO_STOPPED') return { ...base, tone: 'info', text: `Coleta automática parou: ${AUTO_STOP_TEXT[String(event.payload.reason)] ?? errorMessage(String(event.payload.reason)).toLowerCase()}`, notify: true };
   if (event.type === 'QUEST_CHANGED') return { ...base, tone: 'success', text: `Missão concluída: ${String(event.payload.title ?? event.payload.questId ?? '')}`, notify: true };
   if (event.type === 'SOCIAL_CHANGED') return { ...base, tone: 'info', text: socialText(event.payload), notify: true };
   if (event.type === 'CLAN_CHANGED') return { ...base, tone: 'info', text: CLAN_CHANGE_TEXT[String(event.payload.change)] ?? 'Clã: mudança', notify: event.payload.change === 'INVITED' };

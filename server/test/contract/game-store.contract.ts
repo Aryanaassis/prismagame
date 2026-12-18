@@ -1232,6 +1232,18 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await expect(tx((s) => s.quests.putProgress(C1, { ...p, questId: 'nada' }))).rejects.toThrow();
     });
 
+    it('coleta automática (spec 079): o modo vai e volta com o job; muda só enquanto pendente', async () => {
+      await tx((s) => s.insertJob(job({ gather: { mode: 'roam' } })));
+      expect((await tx((s) => s.findJob(J1)))?.gather).toEqual({ mode: 'roam' });
+      expect(await tx((s) => s.setJobGather(J1, { mode: 'repeat' }))).toBe(true);
+      expect((await tx((s) => s.findJob(J1)))?.gather).toEqual({ mode: 'repeat' });
+      expect(await tx((s) => s.setJobGather(J1, null))).toBe(true);
+      expect((await tx((s) => s.findJob(J1)))?.gather).toBeUndefined();
+      await tx((s) => s.claimDueJob(J1, 1000));
+      expect(await tx((s) => s.setJobGather(J1, { mode: 'repeat' }))).toBe(false);
+      expect(await tx((s) => s.setJobGather('00000000-0000-4000-8000-0000000009ff', null))).toBe(false);
+    });
+
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {
       await expect(
         tx(async (s) => {

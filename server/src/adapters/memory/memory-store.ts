@@ -1,4 +1,5 @@
 import type { LedgerEntry } from '../../domain/trade';
+import type { GatherAuto } from '../../domain/action-job';
 import type { ClanRanks, RelationKind, RelationStatus } from '../../domain/clan';
 import type { ClanApplication, ClanMember, ClanTexts, ClanTreasuryEntry, LockedClan, NewClan } from '../../application/clan-ports';
 import * as clans from './memory-clans';
@@ -258,6 +259,13 @@ export class MemoryGameStore implements GameStore {
     const job = this.state.jobs[jobId];
     if (!job || job.status !== 'RESOLVING') throw new Error(`só se rearma job em resolução: ${jobId}`);
     this.state.jobs[jobId] = { ...job, ...next, status: 'PENDING' };
+  }
+
+  async setJobGather(jobId: string, gather: GatherAuto | null): Promise<boolean> {
+    this.beforeCall('setJobGather');
+    const job = this.state.jobs[jobId];
+    if (job?.status === 'PENDING') this.state.jobs[jobId] = gather ? { ...job, gather } : (({ gather: _old, ...rest }) => rest)(job);
+    return job?.status === 'PENDING';
   }
 
   async redirectWalk(jobId: string, walk: NonNullable<ActionJob['walk']>): Promise<boolean> {

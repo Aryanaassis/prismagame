@@ -8,6 +8,10 @@ describe('menu flutuante junto do mouse (direção do PO)', () => {
     expect(placeMenu({ x: 900, y: 100 }, { width: 200, height: 150 }, view)).toEqual({ x: 692, y: 100 });
     expect(placeMenu({ x: 100, y: 550 }, { width: 200, height: 150 }, view)).toEqual({ x: 108, y: 442 });
     expect(placeMenu({ x: 5, y: 5 }, { width: 2000, height: 2000 }, view)).toEqual({ x: 8, y: 8 });
+    // spec 080 FR-002: sem espaço nem à direita nem à esquerda do clique, encosta na borda direita
+    expect(placeMenu({ x: 150, y: 100 }, { width: 900, height: 150 }, view)).toEqual({ x: 92, y: 100 });
+    // clique no canto inferior direito: inteiro dentro da janela
+    expect(placeMenu({ x: 995, y: 595 }, { width: 300, height: 400 }, view)).toEqual({ x: 687, y: 192 });
   });
 
   it('escolher roda a ação e fecha; Esc e clique fora fecham; item desabilitado não roda', () => {

@@ -883,6 +883,21 @@ describe('API HTTP — personagem e Fluxo de Ação', () => {
     expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: h })).json().loadout).toEqual({ weapon: null });
   });
 
+  it('Coleta automática (spec 079): modo na coleta e parar exige sessão; sem automática, NOT_AUTO', async () => {
+    const { app } = server();
+    const { bearer } = await signedIn(app, 'auto@b.co');
+    const h = { authorization: bearer };
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: h, payload: { name: 'Lenhadora' } })).json().characterId;
+    const gather = `/v1/characters/${cid}/actions/gather`;
+    expect((await request(app, { method: 'POST', url: gather, headers: h, payload: { resourceId: 'wood', target: { q: 0, r: 0 }, mode: 'sempre' } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: gather, headers: h, payload: { resourceId: 'wood', target: { q: 0, r: 0 }, mode: 'repeat' } })).statusCode).toBe(202);
+    const stop = `/v1/characters/${cid}/actions/stop`;
+    expect((await request(app, { method: 'POST', url: stop })).statusCode).toBe(401);
+    expect((await request(app, { method: 'POST', url: stop, headers: h })).statusCode).toBe(200);
+    const again = await request(app, { method: 'POST', url: stop, headers: h });
+    expect([again.statusCode, again.json()]).toEqual([409, { error: 'NOT_AUTO' }]);
+  });
+
   it('Contratos do Relicário (spec 077): edital público; entregar exige sessão, corpo válido e estar no Relicário', async () => {
     const { app } = server();
     const board = (await request(app, { method: 'GET', url: '/v1/contracts' })).json().contracts;
