@@ -1,5 +1,6 @@
 /** AdminStore sobre PostgreSQL. Auditoria é append-only também no banco (trigger, migração 004). */
 import type { AdminItem, AdminStore, AdminTile, AdminUnitOfWork, AuditEntry, AuditRecord, ContentGraph } from '../../application/admin-ports';
+import { createPgQuestStore } from './pg-quest-store';
 import type { AttributeId } from '../../domain/combat';
 import type { RecipeDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
@@ -102,6 +103,8 @@ const OVERFLOW_SQL = `WITH nw AS (SELECT item_key, CASE WHEN item_key = $1 THEN 
 
 export class PgAdminStore implements AdminStore {
   constructor(private readonly tx: SqlTx, private readonly atlas?: TileAtlas) {}
+
+  get quests() { return createPgQuestStore(this.tx); }
 
   async resourceIds(): Promise<string[]> {
     const { rows } = await this.tx.query<{ id: string }>('SELECT id FROM resource_definitions ORDER BY id');

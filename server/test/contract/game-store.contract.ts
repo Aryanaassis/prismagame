@@ -1051,7 +1051,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       const before = (await tx((s) => s.lockCharacter(C1)))!.coins;
       for (const reason of LEDGER_REASONS) await tx((s) => s.postLedger(C1, [{ delta: 1, source: 'teste', sink: 'character', reason }], uuid(744), 1000));
       expect((await tx((s) => s.lockCharacter(C1)))!.coins).toBe(before + LEDGER_REASONS.length);
-      for (const action of ['TILE_OWNER', 'PVP_DEFEAT', 'MARKET_TRADE'] as const) await tx((s) => s.appendAudit({ actorPlayerId: P1, action, target: '1,0', before: null, after: { ok: true }, occurredAt: 1000 }));
+      for (const action of ['TILE_OWNER', 'PVP_DEFEAT', 'MARKET_TRADE', 'QUEST_UPSERT'] as const) await tx((s) => s.appendAudit({ actorPlayerId: P1, action, target: '1,0', before: null, after: { ok: true }, occurredAt: 1000 }));
     });
 
     it('despojos de guerra e leilões (specs 066 e 067): um por hexágono, vencidos em ordem, lances liderados e quem responde pelo clã', async () => {
@@ -1210,6 +1210,26 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       expect((await tx((s) => s.social.blocked(C2))).map((b) => b.characterId)).toEqual([C3]);
       expect(await tx((s) => s.social.unblock(C2, C3))).toBe(true);
       expect(await tx((s) => s.social.unblock(C2, C3))).toBe(false);
+    });
+
+    it('Missões (spec 078): definição gravada e relida, progresso por personagem, contagem em curso', async () => {
+      const def = { id: 'teste-contrato', title: 'T', intro: '', active: true, trigger: { kind: 'AREA' as const, at: { q: 0, r: 0 }, radius: 1 }, conditions: [], objectives: [{ kind: 'FETCH' as const, itemId: 'wood', quantity: 1 }], rewards: { coins: 5 } };
+      await tx((s) => s.quests.put(def, 10));
+      await tx((s) => s.quests.put({ ...def, title: 'T2' }, 20));
+      expect(await tx((s) => s.quests.get('teste-contrato'))).toEqual({ ...def, title: 'T2' });
+      expect(await tx((s) => s.quests.get('nada'))).toBeNull();
+      expect((await tx((s) => s.quests.list())).map((q) => q.id)).toContain('teste-contrato');
+      const p = { questId: 'teste-contrato', step: 0, count: 0, startedAt: 100, completedAt: null, timesDone: 0 };
+      await tx((s) => s.quests.putProgress(C1, p));
+      await tx((s) => s.quests.putProgress(C2, { ...p, completedAt: 200, timesDone: 1 }));
+      expect(await tx((s) => s.quests.countInProgress('teste-contrato'))).toBe(1);
+      await tx((s) => s.quests.putProgress(C1, { ...p, step: 1, count: 2 }));
+      expect(await tx((s) => s.quests.lockProgress(C1, 'teste-contrato'))).toEqual({ ...p, step: 1, count: 2 });
+      expect(await tx((s) => s.quests.progressOf(C2))).toEqual([{ ...p, completedAt: 200, timesDone: 1 }]);
+      expect(await tx((s) => s.quests.lockProgress(C3, 'teste-contrato'))).toBeNull();
+      await tx((s) => s.quests.dropProgress(C1, 'teste-contrato'));
+      expect(await tx((s) => s.quests.progressOf(C1))).toEqual([]);
+      await expect(tx((s) => s.quests.putProgress(C1, { ...p, questId: 'nada' }))).rejects.toThrow();
     });
 
     it('exceção dentro da transação desfaz tudo (atomicidade)', async () => {

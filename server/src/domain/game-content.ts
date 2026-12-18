@@ -6,6 +6,7 @@ import { commodityErrors } from './commodities';
 import { type TransportSpec, transportErrors } from './transport';
 import { type VesselKind, vesselErrors } from './vessel';
 import { type EconomyRules, economyErrors } from './trade';
+import { type QuestDef, questErrors } from './quests';
 import { type StructureContent, structureErrors } from './build';
 import { type FoodValue, foodErrors } from './nourishment';
 import { type Regrowth, regrowthErrors, renewalErrors } from './object-life';
@@ -161,6 +162,8 @@ export interface GameContent {
   readonly economy?: EconomyRules;
   /** Transporte: montarias e veículos (spec 027). */
   readonly transports?: readonly TransportSpec[];
+  /** Missões iniciais (spec 078): gravadas só se ainda não existem; depois, é o Guardião quem edita. */
+  readonly quests?: readonly QuestDef[];
   /** Cascos das embarcações (spec 070); as obras que os lançam e melhoram estão em `structures`. */
   readonly vessels?: readonly VesselKind[];
   readonly worldRadius: number;
@@ -236,6 +239,7 @@ export function validateContent(c: GameContent): string[] {
     if (c.economy.commodities) errors.push(...commodityErrors(c.economy.commodities, items, new Set(c.biomes.map((b) => b.id))));
   }
   if (c.transports) errors.push(...transportErrors(c.transports, items));
+  errors.push(...contentQuestErrors(c, items, skills));
   errors.push(...vesselErrors(c));
   if (c.terraforming) errors.push(...terraformErrors(c.terraforming, { biomes: new Set(c.biomes.map((b) => b.id)), items, skills }));
   if (c.portals) errors.push(...portalErrors(c.portals, { objects, items, biomes: new Set(c.biomes.map((b) => b.id)) }));
@@ -581,4 +585,11 @@ export interface MovementRule {
 /** Regras de movimento por bioma, montadas num só lugar (spec 002 FR-007; spec 003). */
 export function movementRules(biomes: readonly Pick<BiomeContent, 'id' | 'traversal' | 'moveCost'>[]): ReadonlyMap<string, MovementRule> {
   return new Map(biomes.map((b) => [b.id, { requiresVessel: b.traversal === 'WATER', moveCost: b.moveCost }]));
+}
+
+/** As missões do conteúdo valem pelas mesmas regras do editor do Guardião (spec 078). */
+function contentQuestErrors(c: GameContent, items: ReadonlySet<string>, skills: ReadonlySet<string>): string[] {
+  const quests = c.quests ?? [];
+  const refs = { items, skills, creatures: new Set(c.creatures.map((x) => x.id)), merchants: new Set((c.economy?.merchants ?? []).map((m) => m.id)), quests: new Set(quests.map((q) => q.id)) };
+  return quests.flatMap((q) => questErrors(q, refs).map((e) => `missão ${q.id}: ${e}`));
 }

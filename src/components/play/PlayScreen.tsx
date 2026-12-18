@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DesktopDock, DesktopMiniJournal, DesktopTopBar, JourneyGuide, ShortcutHelpModal } from './DesktopHud';
 import { FloatingEffects } from './FloatingEffects';
 import { SocialScreen } from './SocialScreen';
+import { JournalScreen } from './JournalScreen';
 import type { Compose } from './MailFriends';
 import { resolveShortcut } from '@/lib/game-client/desktop-shortcuts';
 import { AccountPanel } from './AccountPanel';
@@ -28,7 +29,7 @@ import { MagicScreen } from './MagicScreen';
 import { SkillsScreen } from './SkillsScreen';
 import { useJourney } from '@/hooks/useJourney';
 import { introTarget } from '@/lib/game-client/journey';
-import { ActiveActions, JournalPanel, Notifications } from './ActivityPanels';
+import { ActiveActions, Notifications } from './ActivityPanels';
 import { BottomNav, StatusBar, paneClass, type Screen } from './Cockpit';
 import { HexMap, terrainLabel } from './HexMap';
 import { actionProgress, jobEndsAt, locationText } from '@/lib/game-client/view-model';
@@ -251,7 +252,7 @@ function OtherPanes(props: Pick<SidePanesProps, 'screen' | 'session' | 'characte
         {screen === 'social' ? <SocialScreen load={session.loadChat} send={session.sendChat} {...worldPanels(session, character)} social={{ actions: session, ...social }} /> : null}
       </div>
       <div data-testid="pane-journal" className={paneClass(screen, 'journal')}>
-        <JournalPanel entries={journal} />
+        <JournalScreen entries={journal} quests={{ load: session.loadQuests, act: session.questAction, character, catalog: session.catalog, reloadKey: `${session.events.filter((e) => e.type === 'QUEST_CHANGED' || e.type === 'ACTION_COMPLETED').length}@${character.position.q},${character.position.r}` }} />
       </div>
       <div data-testid="pane-account" className={paneClass(screen, 'account')}>
         <AccountPanel onDelete={session.deleteAccount} />

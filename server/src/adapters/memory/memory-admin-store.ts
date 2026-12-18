@@ -4,6 +4,7 @@ import { type ActionJob, pendingCraftGrams } from '../../domain/action-job';
 import type { RecipeDefinition } from '../../domain/content';
 import type { CreatureContent } from '../../domain/game-content';
 import { firstBrokenLink } from '../../domain/audit-chain';
+import { createMemoryQuestStore } from './memory-quests';
 import type { Axial } from '../../domain/hex';
 import { sameHex } from '../../domain/hex';
 import { type ItemDefinition, type MemoryState, appendAuditRecord, combatFields, inventoryStacks, inventoryWeight, resolveTile, tileKey } from './memory-state';
@@ -18,6 +19,8 @@ function pendingGrams(job: ActionJob | undefined, weightOf: (itemId: string) => 
 
 export class MemoryAdminStore implements AdminStore {
   constructor(private readonly state: MemoryState) {}
+
+  get quests() { return createMemoryQuestStore(this.state); }
 
   async resourceIds(): Promise<string[]> {
     return Object.keys(this.state.resources);

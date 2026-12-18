@@ -10,6 +10,8 @@ export interface AdminContent {
   readonly template: ReachGraph['characterTemplate'];
   readonly combat: CombatContent;
   readonly biomes: readonly { readonly id: string; readonly traversal: Traversal }[];
+  /** Os Relicários (os NPCs) que uma missão pode citar (spec 078). */
+  readonly merchants?: readonly string[];
 }
 
 type Change = Partial<Pick<ReachGraph, 'items' | 'recipes' | 'creatures'>>;

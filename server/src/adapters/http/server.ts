@@ -2,6 +2,7 @@
  * Composição do servidor HTTP (Fastify). Sem regra de negócio: só fronteira, validação e mapeamento.
  */
 import { registerClanRoutes } from './clan-routes';
+import { registerQuestEditorRoutes } from './quest-routes';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerAccountRoutes, type AccountRouteDeps } from './account-routes';
 import { registerAdminRoutes, type AdminRouteDeps } from './admin-routes';
@@ -70,6 +71,7 @@ export function buildHttpServer(deps: HttpDeps): FastifyInstance {
   registerCharacterRoutes(app, deps);
   registerClanRoutes(app, deps);
   registerAdminRoutes(app, deps);
+  registerQuestEditorRoutes(app, deps);
   registerPrivacyRoutes(app, deps);
   return app;
 }

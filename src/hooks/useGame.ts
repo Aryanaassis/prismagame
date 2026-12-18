@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 
 import type { GameApi } from '@/lib/game-client/api';
 import type { EventStreamHandlers } from '@/lib/game-client/events';
 import { appendEvent } from '@/lib/game-client/journal';
-import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, EquipSlot, GameEvent, GearRef, HuntCast, InventoryStack, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, LandAuctionData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
+import type { ApiResult, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, EquipSlot, QuestBoardData, GameEvent, GearRef, HuntCast, InventoryStack, HuntOptions, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, LandAuctionData, MarketQuotesData, Quality, RankingPage, TradeRequest, Viewport } from '@/lib/game-client/protocol';
 import { errorMessage } from '@/lib/game-client/view-model';
 import type { SiegeOption } from '@/lib/game-client/siege-view';
 import { setGameCosts } from '@/lib/game-client/costs';
@@ -409,6 +409,7 @@ function useLoaders(api: GameApi, check: (result: ApiResult<unknown>) => boolean
     sendChat: useSendChat(api, check, selected),
     ...useSocial(api, check, selected),
     loadContracts: useLoadContracts(api, check),
+    loadQuests: useLoadQuests(api, check, selected),
     ...useWorldLoaders(api, check, selected),
   };
 }
@@ -437,6 +438,21 @@ function useWorldLoaders(api: GameApi, check: (result: ApiResult<unknown>) => bo
 /** Entregar num contrato (spec 077); servidor sem a rota não recebe nada. */
 function deliverVia(api: GameApi, id: string, contractId: string, quantity: number): Promise<ApiResult<unknown>> {
   return api.deliver ? api.deliver(id, contractId, quantity) : Promise.resolve({ ok: true as const, data: undefined });
+}
+
+/** Aceitar, avançar ou desistir de uma missão (spec 078). */
+function questVia(api: GameApi, id: string, questId: string, action: 'accept' | 'advance' | 'abandon'): Promise<ApiResult<unknown>> {
+  return api.questAction ? api.questAction(id, questId, action) : Promise.resolve({ ok: true as const, data: undefined });
+}
+
+/** O quadro de missões do personagem (spec 078). */
+function useLoadQuests(api: GameApi, check: (result: ApiResult<unknown>) => boolean, selected: { readonly current: string | null }) {
+  return useCallback(async (): Promise<QuestBoardData | null> => {
+    const id = selected.current;
+    if (!id || !api.quests) return null;
+    const result = await api.quests(id);
+    return check(result) && result.ok ? result.data : null;
+  }, [api, check, selected]);
 }
 
 /** O edital dos Relicários (spec 077): público, sem personagem. */
@@ -572,6 +588,7 @@ function actionCommands(api: GameApi, command: Command, position: Axial) {
     equip: (slot: EquipSlot, item: GearRef | null | undefined) => command((id) => (api.equip ? api.equip(id, slot, item) : Promise.resolve({ ok: true as const, data: undefined }))),
     bidLand: (amount: number) => command((id) => api.bidLand(id, amount)),
     deliverContract: (contractId: string, quantity: number) => command((id) => deliverVia(api, id, contractId, quantity)),
+    questAction: (questId: string, action: 'accept' | 'advance' | 'abandon') => command((id) => questVia(api, id, questId, action)),
     enterDungeon: (portalId: string) => command((id) => api.enterDungeon(id, portalId)),
     leaveDungeon: () => command((id) => api.leaveDungeon(id)),
     clanAction: (action: ClanCommand, body?: object) => command((id) => api.clanAction(id, action, body)),

@@ -1,5 +1,6 @@
 /** Portas da administração de conteúdo (FR-013). Separadas do jogo: só o papel admin chega aqui. */
 import type { AttributeId } from '../domain/combat';
+import type { QuestStore } from './quest-ports';
 import type { RecipeDefinition } from '../domain/content';
 import type { CreatureContent, ReachGraph } from '../domain/game-content';
 import type { Axial } from '../domain/hex';
@@ -27,7 +28,8 @@ export type AuditAction =
   // atos de jogador com registro obrigatório (Manifesto V 1.2; spec 066)
   | 'TILE_OWNER'
   | 'PVP_DEFEAT'
-  | 'MARKET_TRADE';
+  | 'MARKET_TRADE'
+  | 'QUEST_UPSERT';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;
@@ -74,6 +76,8 @@ export interface ContentGraph extends Omit<ReachGraph, 'characterTemplate'> {
 
 /** Operações dentro de UMA transação; leituras de tile/item travam a linha. */
 export interface AdminStore {
+  /** Missões (spec 078): o Guardião edita as definições. */
+  readonly quests: QuestStore;
   resourceIds(): Promise<string[]>;
   getTile(coord: Axial): Promise<AdminTile | null>;
   upsertTile(tile: AdminTile): Promise<void>;

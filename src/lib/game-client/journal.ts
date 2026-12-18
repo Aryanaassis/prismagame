@@ -220,6 +220,7 @@ export function journalEntry(event: GameEvent, catalog: Catalog | null): Journal
   if (event.type === 'ACTION_PROGRESS') return null;
   const base = { id: event.eventId, at: event.occurredAt };
   if (event.type === 'PVP_HIT') return { ...base, ...pvpText(event.payload, event.characterId), notify: true };
+  if (event.type === 'QUEST_CHANGED') return { ...base, tone: 'success', text: `Missão concluída: ${String(event.payload.title ?? event.payload.questId ?? '')}`, notify: true };
   if (event.type === 'SOCIAL_CHANGED') return { ...base, tone: 'info', text: socialText(event.payload), notify: true };
   if (event.type === 'CLAN_CHANGED') return { ...base, tone: 'info', text: CLAN_CHANGE_TEXT[String(event.payload.change)] ?? 'Clã: mudança', notify: event.payload.change === 'INVITED' };
   if (event.type === 'ACTION_CANCELLED') {

@@ -5,6 +5,8 @@
  * Composto por hooks pequenos: retorno (fase e mensagens), dados (catálogo, região, auditoria) e gravações.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { buildQuestEdit, type QuestDraft } from '@/lib/game-client/quest-draft';
+import type { QuestDefData } from '@/lib/game-client/protocol';
 import type { EditorApi } from '@/lib/game-client/api';
 import { buildItemEdit, buildTileEdit, type Built, type ItemDraft, type TileDraft } from '@/lib/game-client/editor';
 import { buildRecipeEdit, type RecipeDraft } from '@/lib/game-client/recipe-draft';
@@ -196,6 +198,32 @@ function useCreatureWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>, d
   return { saveCreature };
 }
 
+/** Construtor de missões (spec 078): lista sob demanda, grava, avisa quantos a têm em curso e relê a lista. */
+function useQuestWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>) {
+  const { check, done, setError } = fb;
+  const accept = useAccept(setError);
+  const [quests, setQuests] = useState<QuestDefData[] | null>(null);
+  const loadQuests = useCallback(async () => {
+    if (!api.listQuests) return setQuests([]);
+    const result = await api.listQuests();
+    if (check(result)) setQuests(result.data.quests);
+  }, [api, check]);
+  const saveQuest = useCallback(
+    async (draft: QuestDraft): Promise<boolean> => {
+      const built = buildQuestEdit(draft);
+      if (!accept(built) || !api.saveQuest) return false;
+      const result = await api.saveQuest(built.value.id, built.value.edit);
+      if (!check(result)) return false;
+      const n = result.data.inProgress;
+      done(`Missão "${built.value.edit.title}" gravada.${n > 0 ? ` ${n} em curso segue${n === 1 ? '' : 'm'} a versão nova.` : ''}`);
+      await loadQuests();
+      return true;
+    },
+    [accept, api, check, done, loadQuests],
+  );
+  return { quests, loadQuests, saveQuest };
+}
+
 /** Mundo vivo: quem já está caçando termina com a criatura do início. */
 function huntsNotice(activeHunts: number): string {
   if (activeHunts === 0) return '';
@@ -214,9 +242,10 @@ export function useEditor(api: EditorApi, initialRadius = 6) {
   const session = useEditorSession(api, fb, data);
   const writes = useEditorWrites(api, fb, data);
   const creatures = useCreatureWrites(api, fb, data);
+  const quests = useQuestWrites(api, fb);
   const { phase, error, notice, dismiss } = fb;
   const { catalog, view, region, audit, loadRegion, loadAudit } = data;
-  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures };
+  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures, ...quests };
 }
 
 export type EditorSession = ReturnType<typeof useEditor>;

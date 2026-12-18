@@ -932,3 +932,11 @@
 - Achado na prova ao vivo e corrigido: pedir 5 tendo 3 recusava tudo; agora entrega o que se tem, até o que falta.
 - Evidência: servidor 1.566 testes com PostgreSQL real (1 pulado), 98,66% linhas e 90,86% ramos (antes do ajuste da entrega; depois dele, os testes de contrato e HTTP de novo, 69); cliente 675; `tsc` 0; Gauntlet PASS.
 - Ao vivo: backup antes da 059; edital com 8 contratos; personagem de teste levado ao lado do Relicário da Orla entregou 3 Lãs das Colinas por 132 moedas (44 cada, sem taxa), lançamento `CONTRACT` no livro-razão, edital em 3/13 visto pela Viajante (foto). Conta apagada e contador da vaga devolvido ao estado anterior.
+
+## 2026-12-17 — Construtor de missões (spec 078)
+
+- [Estudo 36](../../docs/study/36-construtor-de-missoes.md): a Lei V 2.3 pede o Objeto Missão (gatilho, objetivos FETCH/KILL/REACH/TALK, condições, recompensas) feito pelo Guardião sem código. Os NPCs são os Relicários; diálogo em árvore, reputação e NPCs novos ficam para depois.
+- Missão é dado (migração 060), validada pelas mesmas regras no editor e na carga do conteúdo; a caçada vencida conta no objetivo `KILL`; recompensa com tetos, motivo `QUEST` no livro-razão e recusa sem carga mantendo o progresso. Toda gravação no Livro dos Atos. Três missões iniciais, gravadas só se ainda não existirem.
+- Achados nas fotos e corrigidos: botão Aceitar bloqueado parecia aceso; a condição mostrava o id interno da missão; o editor mostrava a skill pelo id.
+- Evidência: servidor 1.582 testes com PostgreSQL real (1 pulado), 98,68% linhas e 90,86% ramos; cliente 682; `tsc` 0; Gauntlet PASS.
+- Ao vivo: backup antes da 060; as 3 missões iniciais apareceram; um Guardião de teste gravou uma missão pelo editor (a inválida voltou com a lista de erros), outro personagem de teste aceitou, cumpriu e recebeu 20 moedas e 1 pão (`QUEST` no livro-razão, `QUEST_UPSERT` na auditoria). Editor e aba Missões conferidos por foto. Missão de prova e contas apagadas; o registro na auditoria fica (a cadeia não se edita).

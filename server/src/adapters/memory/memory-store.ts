@@ -26,6 +26,7 @@ import { createMemoryMagicStore } from './memory-magic';
 import { createMemoryP2pMarketStore } from './memory-p2p-market';
 import { createMemoryChatStore } from './memory-chat';
 import { createMemorySocialStore } from './memory-social';
+import { createMemoryQuestStore } from './memory-quests';
 import { type VitalSnapshot, type Vitals, vitalsOf } from '../../domain/vitals'; import type { Level } from '../../domain/walk';
 import type { AuditEntry } from '../../application/admin-ports';
 import type { AreaTile, TileModularPatch, CharacterRecord, DueRegrowth, DungeonTileWrite, TileObjectWrite, GameEvent, GameStore, GatherApplication, InsertCharacterOutcome, InventoryChange, NewCharacter, OutboxEvent } from '../../application/ports';
@@ -235,6 +236,7 @@ export class MemoryGameStore implements GameStore {
   get chests() { this.beforeCall('chests'); return createMemoryChestStore(this.state.chests); } get magic() { this.beforeCall('magic'); return createMemoryMagicStore(this.state.magic); }
   get chat() { this.beforeCall('chat'); return createMemoryChatStore(this.state); }
   get social() { this.beforeCall('social'); return createMemorySocialStore(this.state); }
+  get quests() { this.beforeCall('quests'); return createMemoryQuestStore(this.state); }
   deleteControlTower = async (c: Axial) => { this.beforeCall('deleteControlTower'); wars.deleteControlTower(this.state.wars, c); };
 
   async claimDueJob(jobId: string, now: number): Promise<ActionJob | null> {

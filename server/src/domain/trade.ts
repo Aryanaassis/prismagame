@@ -63,7 +63,7 @@ export interface TradeJobData {
 }
 
 /** Todo motivo do livro-razão. O contrato dos adaptadores grava cada um: o banco precisa aceitar todos. */
-export const LEDGER_REASONS = ['SELL', 'BUY', 'FEE', 'CLAN', 'DEV_GRANT', 'PVP_LOOT', 'LAND_CLAIM', 'LAND_TAX', 'CITY_FOUND', 'MAYOR_FEE', 'P2P_TRADE', 'LAND_BID', 'LAND_REFUND', 'CONTRACT'] as const;
+export const LEDGER_REASONS = ['SELL', 'BUY', 'FEE', 'CLAN', 'DEV_GRANT', 'PVP_LOOT', 'LAND_CLAIM', 'LAND_TAX', 'CITY_FOUND', 'MAYOR_FEE', 'P2P_TRADE', 'LAND_BID', 'LAND_REFUND', 'CONTRACT', 'QUEST'] as const;
 
 /** Um lançamento do livro-razão: o saldo do personagem muda por `delta`; a moeda vem de `source` e vai para `sink`. */
 export interface LedgerEntry {

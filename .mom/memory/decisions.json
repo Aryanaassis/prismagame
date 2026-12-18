@@ -1142,6 +1142,13 @@
       "title": "Contratos do Relicario (spec 077)",
       "choice": "Os contratos governamentais da Lei IV 3.1 sao publicados pelos Relicarios Antigos (o mundo nao tem governo que nao seja de jogador, DEC-38). A cada 12 h cada Relicario publica 2 encomendas de commodities que nao nascem na provincia dele, de 5 a 20 unidades, pagas a 1,5 vez a cotacao dele, sem taxa, por 24 h; entrega parcial por qualquer jogador, so ao lado do Relicario. O edital e publico (informacao nao e carga). A moeda paga nasce com motivo CONTRACT; o item entregue some. Contrato calculado do Relicario e do periodo, sem gravar; so o entregue vai a um contador por vaga. Numeros no conteudo (economy.contracts). Provisoria: revisavel pelo PO.",
       "rationale": "Pedido do PO em 2026-12-17; Manifesto IV 3.1. Estudo 35."
+    },
+    {
+      "id": "DEC-163",
+      "date": "2026-12-17",
+      "title": "Construtor de missoes (spec 078)",
+      "choice": "Missao como dado (Manifesto V 2.3), criada e editada pelo Guardiao no /editor sem codigo: gatilho TALK (ao lado de um Relicario, os NPCs) ou AREA, janela de datas opcional; condicoes de skill minima e missao concluida; objetivos em ordem FETCH (entrega o item), KILL (vitorias de cacada depois de aceitar, contadas na conclusao da cacada), REACH (ponto da superficie) e TALK; recompensas de moeda (ate 1.000, motivo QUEST), itens (ate 5 x 100, recusa sem carga e mantem o progresso) e skill (ate 5,0, pelo teto de 7.000). Avanca-se pelo botao; repetivel so com 24 h ou mais. Toda gravacao no Livro dos Atos (QUEST_UPSERT). 3 missoes iniciais no conteudo, gravadas so se nao existem. Dialogo em arvore, reputacao e NPCs novos ficam para specs proprias. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-17; Manifesto V 2.3. Estudo 36."
     }
   ]
 }

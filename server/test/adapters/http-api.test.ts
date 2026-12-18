@@ -90,7 +90,7 @@ function server(limit = 100): { app: FastifyInstance; world: ReturnType<typeof b
   const app = buildHttpServer({
     game: { ...world.deps, vessels: vesselBook(ALPHA) },
     queries: world.uow.queries(),
-    admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES } },
+    admin: { admin: world.uow, clock: world.clock, content: { template: TEMPLATE, combat: { attackSkillId: 'combat', defenseSkillId: 'defense' }, biomes: BIOMES, merchants: ['mercador', 'serra'] } },
     moveTimeMs: 3000,
     climbTimeMs: 9000,
     biomes: BIOMES,
@@ -1086,6 +1086,32 @@ describe('API HTTP — editores (admin)', () => {
     const admin = await signedIn(ctx.app, 'chefe@b.co');
     return { ...ctx, admin: { authorization: admin.bearer }, player: { authorization: player.bearer } };
   }
+
+  it('construtor de missões (spec 078): o Guardião grava e lista; o jogador vê, aceita, cumpre e recebe', async () => {
+    const { app, admin, player } = await asAdmin();
+    const quest = { title: 'Visita', intro: 'Fale comigo.', active: true, trigger: { kind: 'TALK', merchantId: 'mercador' }, conditions: [], objectives: [{ kind: 'TALK', merchantId: 'mercador', text: 'Volte aqui.' }], rewards: { coins: 25 } };
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/quests/visita', headers: player, payload: quest })).statusCode).toBe(403);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/quests/visita', headers: admin, payload: { ...quest, objectives: [] } })).statusCode).toBe(400);
+    const bad = await request(app, { method: 'PUT', url: '/v1/admin/quests/visita', headers: admin, payload: { ...quest, rewards: { coins: 5000 } } });
+    expect([bad.statusCode, bad.json()]).toEqual([400, { error: 'INVALID_EDIT', details: ['recompensa: moedas de 0 a 1000'] }]);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/quests/visita', headers: admin, payload: quest })).json()).toEqual({ inProgress: 0 });
+    expect((await request(app, { method: 'GET', url: '/v1/admin/quests', headers: admin })).json().quests.map((q: { id: string }) => q.id)).toEqual(['visita']);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/quests', headers: player })).statusCode).toBe(403);
+    const audit = await request(app, { method: 'GET', url: '/v1/admin/audit?limit=1', headers: admin });
+    expect(audit.json().entries[0]).toMatchObject({ action: 'QUEST_UPSERT', target: 'visita' });
+
+    const cid = (await request(app, { method: 'POST', url: '/v1/characters', headers: player, payload: { name: 'Andarilha' } })).json().characterId;
+    const base = `/v1/characters/${cid}/quests`;
+    expect((await request(app, { method: 'GET', url: base })).statusCode).toBe(401);
+    expect((await request(app, { method: 'GET', url: base, headers: player })).json()).toMatchObject({ available: [{ quest: { id: 'visita' }, block: null }], active: [], done: [] });
+    expect((await request(app, { method: 'POST', url: `${base}/visita/fugir`, headers: player })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: `${base}/nada/accept`, headers: player })).json()).toEqual({ error: 'QUEST_NOT_FOUND' });
+    expect((await request(app, { method: 'POST', url: `${base}/visita/accept`, headers: player })).statusCode).toBe(200);
+    expect((await request(app, { method: 'POST', url: `${base}/visita/advance`, headers: player })).json()).toEqual({ completed: true, step: 1 });
+    expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: player })).json().coins).toBe(25);
+    expect((await request(app, { method: 'GET', url: base, headers: admin })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
+    expect((await request(app, { method: 'POST', url: `${base}/visita/abandon`, headers: player })).json()).toEqual({ error: 'NOT_IN_PROGRESS' });
+  });
 
   it('admin edita hexágono e item; tudo aparece na auditoria', async () => {
     const { app, admin } = await asAdmin();

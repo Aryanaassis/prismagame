@@ -4,6 +4,7 @@
  */
 import type { ActionJob, CraftJobData, HuntJobData } from '../domain/action-job';
 import { resolveHunt } from '../domain/combat';
+import { countKill } from './quests';
 import { resolveCraft } from '../domain/craft';
 import { type GatherContext, resolveGather } from '../domain/gather';
 import { type Rng, seedFrom, seededRng } from '../domain/random';
@@ -212,6 +213,8 @@ async function completeHunt(store: GameStore, { job, character, now, rng }: Comp
   if (outcome.gains.defense > 0) raised.add(skillIds.defense);
   if (raised.size > 0) await store.saveSkills(character.id, outcome.skills.filter((s) => raised.has(s.skillId)));
   await store.setHealth(character.id, outcome.report.health, now);
+  // a vitória conta nas missões que pedem esta criatura (spec 078)
+  if (outcome.report.result === 'VICTORY') await countKill(store, character.id, creature.id);
   await store.finishJob(job.id, 'DONE');
   await store.setCharacterBusy(character.id, null);
   await store.appendEvent({

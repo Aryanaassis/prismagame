@@ -4289,5 +4289,125 @@
       "stepFactor": 0.55,
       "holdGrams": 500000
     }
+  ],
+  "quests": [
+    {
+      "id": "peles-para-a-orla",
+      "title": "Peles para o Relicário",
+      "intro": "O Relicário da Orla precisa de couro para remendar os selos das cápsulas. Cace javalis e traga as peles.",
+      "active": true,
+      "trigger": {
+        "kind": "TALK",
+        "merchantId": "mercador-da-orla"
+      },
+      "conditions": [],
+      "objectives": [
+        {
+          "kind": "KILL",
+          "creatureId": "wild-boar",
+          "count": 2,
+          "text": "Vença 2 caçadas de javali."
+        },
+        {
+          "kind": "FETCH",
+          "itemId": "boar-hide",
+          "quantity": 2,
+          "text": "Leve 2 peles de javali."
+        },
+        {
+          "kind": "TALK",
+          "merchantId": "mercador-da-orla",
+          "text": "Entregue ao Relicário da Orla."
+        }
+      ],
+      "rewards": {
+        "coins": 60,
+        "skill": {
+          "skillId": "combat",
+          "gain": 10
+        }
+      }
+    },
+    {
+      "id": "madeira-para-o-fogo",
+      "title": "Lenha para a vigília",
+      "intro": "A vigília da Orla não pode apagar. Corte lenha e traga ao Relicário.",
+      "active": true,
+      "trigger": {
+        "kind": "TALK",
+        "merchantId": "mercador-da-orla"
+      },
+      "conditions": [
+        {
+          "kind": "SKILL",
+          "skillId": "woodcutting",
+          "min": 100
+        }
+      ],
+      "objectives": [
+        {
+          "kind": "FETCH",
+          "itemId": "wood",
+          "quantity": 10,
+          "text": "Leve 10 de madeira."
+        },
+        {
+          "kind": "TALK",
+          "merchantId": "mercador-da-orla",
+          "text": "Entregue ao Relicário da Orla."
+        }
+      ],
+      "rewards": {
+        "coins": 30,
+        "items": [
+          {
+            "itemId": "bread",
+            "quantity": 2
+          }
+        ]
+      },
+      "repeatMs": 86400000
+    },
+    {
+      "id": "caminho-da-serra",
+      "title": "O caminho da Serra",
+      "intro": "Há outro Relicário além das colinas. Vá até ele e diga que a Orla ainda vigia.",
+      "active": true,
+      "trigger": {
+        "kind": "TALK",
+        "merchantId": "mercador-da-orla"
+      },
+      "conditions": [
+        {
+          "kind": "QUEST",
+          "questId": "peles-para-a-orla"
+        }
+      ],
+      "objectives": [
+        {
+          "kind": "REACH",
+          "at": {
+            "q": 70,
+            "r": 18
+          },
+          "radius": 3,
+          "text": "Chegue à Serra."
+        },
+        {
+          "kind": "TALK",
+          "merchantId": "mercador-da-serra",
+          "text": "Fale com o Relicário da Serra."
+        }
+      ],
+      "rewards": {
+        "coins": 80,
+        "items": [
+          {
+            "itemId": "cooked-meat",
+            "quantity": 3
+          }
+        ]
+      }
+    }
   ]
 }

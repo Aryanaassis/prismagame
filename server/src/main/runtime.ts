@@ -136,7 +136,7 @@ export async function startRuntime(deps: RuntimeDeps): Promise<Runtime> {
   const app = buildHttpServer({
     game,
     queries: deps.queries,
-    admin: { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes } },
+    admin: { admin: deps.admin, clock, objects, content: { template: deps.content.characterTemplate, combat: deps.content.combat, biomes: deps.content.biomes, merchants: (deps.content.economy?.merchants ?? []).map((m) => m.id) } },
     moveTimeMs: deps.content.moveTimeMs,
     climbTimeMs: deps.content.climbTimeMs,
     ...(walk.chart ? { chart: walk.chart } : {}),

@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-17, depois da spec 077 (contratos do Relicário), DEC-162. Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-17, depois da spec 078 (construtor de missões), DEC-163. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -159,6 +159,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [075 Itens visuais](../specs/075-itens-visuais/spec.md) | ✅ concluída (DEC-160: grade com desenhos, equipamento no servidor, janelas de baú, porão e mercador; migração 057) |
 | [076 Correio e amigos](../specs/076-correio-e-amigos/spec.md) | ✅ concluída (DEC-161: carta só de texto, amigos, bloqueio silencioso; migração 058) |
 | [077 Contratos do Relicário](../specs/077-contratos-do-relicario/spec.md) | ✅ concluída (DEC-162: encomendas de commodity de fora, pagas com moeda nova, edital público; migração 059) |
+| [078 Construtor de missões](../specs/078-construtor-de-missoes/spec.md) | ✅ concluída (DEC-163: missão como dado no `/editor`, gatilho, condições, objetivos FETCH/KILL/REACH/TALK e recompensas; migração 060) |
 
 ---
 
