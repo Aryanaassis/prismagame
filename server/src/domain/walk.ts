@@ -16,6 +16,8 @@ export interface Place extends Axial {
 /** Um passo do caminho: o hexágono a entrar e quanto tempo leva. */
 export interface WalkStep extends Place {
   readonly durationMs: number;
+  /** Passo de barco (da água para a água): correr não o apressa nem gasta vigor (estudo 38). */
+  readonly afloat?: true;
 }
 
 /** Até onde vai um `move` (spec 009 Q1): o dobro do raio do viewport. */
@@ -24,6 +26,8 @@ export const WALK_RADIUS = 40;
 export interface WalkGraph {
   /** Tempo para entrar no hexágono vindo de `from` no mesmo nível; null se bloqueado (água, objeto sólido ou parede na face). */
   enterMs(place: Place, from?: Place): number | null;
+  /** Da água para a água: o passo é do barco (estudo 38); embarcar ainda é a pé. */
+  afloat?(place: Place, from: Place): boolean;
   /** O hexágono liga os dois níveis (entrada de caverna, spec 009 FR-009). */
   linksLevels(place: Place): boolean;
   readonly climbTimeMs: number;
@@ -70,7 +74,7 @@ function nextSteps(graph: WalkGraph, at: Place, within: (p: Place) => boolean): 
   for (const n of hexNeighbors(at)) {
     const place: Place = { q: n.q, r: n.r, level: at.level };
     const ms = within(place) ? graph.enterMs(place, at) : null;
-    if (ms !== null) steps.push({ ...place, durationMs: ms });
+    if (ms !== null) steps.push(graph.afloat?.(place, at) ? { ...place, durationMs: ms, afloat: true } : { ...place, durationMs: ms });
   }
   if (graph.linksLevels(at)) {
     const other: Place = { q: at.q, r: at.r, level: otherLevel(at.level) };

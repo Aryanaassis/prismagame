@@ -947,3 +947,10 @@
 - Menu do clique direito: uma categoria por vez (fileira de ícones), abre na mais útil, posição refeita a cada mudança de tamanho e sempre inteira na janela. Construir: subgrupos por tipo, o possível primeiro, a última obra no topo, o que falta dito por item, obra modular completa some. DEC-165, provisória.
 - Evidência: servidor 1.595 testes com PostgreSQL real (1 pulado), 98,69% linhas e 90,82% ramos; cliente 689; `tsc` 0; Gauntlet PASS.
 - Ao vivo: backup antes da 061; personagem de teste, coleta itinerante: 15 madeiras em 150 s trocando de árvore sozinho, vigor 100 → 75 → 68 → 61 a cada troca (com a recuperação entre elas); conta apagada. Menu medido no canto inferior direito (inteiro na janela 1280×800) e no meio; achado nas fotos e corrigido: a largura máxima tinha sido anulada pelo estilo novo.
+
+## 2026-12-18 — Movimentação coerente (spec 081)
+
+- [Estudo 38](../../docs/study/38-movimentacao.md), pedido do PO: o andar do pedido ao desenho. Achados: o cliente comparava as horas do servidor com o relógio do computador (relógio errado fazia o personagem saltar ou se arrastar e as barras mentirem); a animação do passo tinha teto de 4 s; coletando, andar vinha bloqueado; correndo, a regra do passo de barco olhava o hexágono errado e lia o banco a mais.
+- Correções: hora do servidor no cliente (`server-clock`, pelo maior limite inferior entre `occurredAt` dos eventos e o cabeçalho `Date`), usada em toda comparação; teto de 30 s; andar cancela a coleta pendente (`MOVED`) na mesma transação, só se o caminho existe; passo `afloat` marcado pelo A*. DEC-166, provisória.
+- Evidência: servidor 1.598 testes com PostgreSQL real (1 pulado), 98,69% linhas e 90,82% ramos; cliente 691; `tsc` 0; Gauntlet PASS.
+- Ao vivo: personagem de teste coletando até acabar; a ordem de andar cancelou o golpe (`ACTION_CANCELLED:MOVED`) e ele partiu, mudou de destino e chegou; cabeçalho `Date` a −340 ms do relógio local (o arredondamento do segundo, como previsto); conta apagada.

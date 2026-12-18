@@ -3,6 +3,7 @@
  * Contratos do Relicário (spec 077 FR-005): o edital de todos os Relicários, visto de qualquer lugar; ao lado de um
  * deles, o botão entrega o que se tem, até o que falta. A moeda paga nasce do Relicário, sem taxa.
  */
+import { serverNow } from '@/lib/game-client/server-clock';
 import { useCallback, useEffect, useState } from 'react';
 import { Coins, MapPin, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ export function timeLeft(ms: number): string {
 const nearby = (at: Axial, character: ContractsPanelProps['character']) => (character.level ?? 0) === 0 && hexDistance(at, character.position) <= 1;
 
 function ContractRow({ contract: c, props, onDeliver }: { contract: ContractData; props: ContractsPanelProps; onDeliver(c: ContractData, n: number): void }) {
-  const { character, catalog, now = Date.now() } = props;
+  const { character, catalog, now = serverNow() } = props;
   const name = catalog?.items.find((i) => i.id === c.itemId)?.name ?? c.itemId;
   const left = c.total - c.delivered;
   const have = character.inventory[c.itemId] ?? 0;

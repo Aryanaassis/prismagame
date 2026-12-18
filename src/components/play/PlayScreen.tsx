@@ -1,4 +1,5 @@
 'use client';
+import { serverNow } from '@/lib/game-client/server-clock';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -42,11 +43,11 @@ import { CellPanel, OverviewMap, TravelMenu, ScaleSwitch, useOverview } from './
 
 /** Relógio de parede só quando há contagem ativa (ação ou regeneração de vida; spec 039 FR-001). */
 function useNow(active: boolean, intervalMs = 250): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     if (!active) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    setNow(serverNow());
+    const id = setInterval(() => setNow(serverNow()), intervalMs);
     return () => clearInterval(id);
   }, [active, intervalMs]);
   return now;

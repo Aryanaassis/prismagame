@@ -311,6 +311,7 @@ export interface DrawFrame {
   readonly view: ViewSize;
   readonly dpr: number;
   readonly now: number;
+  readonly epoch?: number; // a hora do servidor (server-clock), para a fauna que anda pela hora dele
 }
 
 function hexPath(ctx: Ctx, cx: number, cy: number, r: number) {
@@ -450,9 +451,8 @@ function drawFauna(ctx: Ctx, state: CanvasMapState, frame: DrawFrame, pulse: num
   if (!list || list.length === 0) return;
   const { size } = state;
   const margin = size * frame.cam.k * 2;
-  const epochNow = Date.now();
   for (const f of list) {
-    const p = faunaPixel(f, size, epochNow);
+    const p = faunaPixel(f, size, frame.epoch ?? Date.now());
     if (!isVisible(frame.cam, frame.view, p, margin)) continue;
     const ring = FAUNA_RING[f.behavior];
     const r = f.role === 'ELITE' ? 7.5 : f.role === 'BRUTE' ? 6.8 : 5.5;

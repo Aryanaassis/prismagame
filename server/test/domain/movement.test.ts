@@ -1,5 +1,5 @@
 import { hexDistance } from '../../src/domain/hex';
-import { arrivalAt, planned, validateWalkStart, type WalkStartInput } from '../../src/domain/movement';
+import { arrivalAt, arrivalOf, planned, validateWalkStart, type WalkStartInput } from '../../src/domain/movement';
 import { findPath, type Place, WALK_RADIUS, type WalkGraph, placeKey } from '../../src/domain/walk';
 
 const at = (q: number, r: number, level: 0 | -1 = 0): Place => ({ q, r, level });
@@ -89,5 +89,20 @@ describe('início da caminhada (spec 009 FR-003, FR-006)', () => {
 
   it('andando, mudar o destino para o passo em curso encerra a caminhada nele', () => {
     expect(validateWalkStart({ ...base, state: 'WALKING', destination: at(0, 0) })).toEqual({ ok: true, stay: true });
+  });
+});
+
+describe('passos de barco (estudo 38)', () => {
+  const graph: WalkGraph = { enterMs: () => 1000, afloat: (p, from) => p.q >= 2 && from.q >= 2, linksLevels: () => false, climbTimeMs: 0, minStepMs: 1000 };
+
+  it('só o passo da água para a água é do barco; embarcar é a pé', () => {
+    const path = findPath(graph, { q: 0, r: 0, level: 0 }, { q: 4, r: 0, level: 0 }, 10)!;
+    expect(path.map((s) => [s.q, s.afloat ?? false])).toEqual([[1, false], [2, false], [3, true], [4, true]]);
+  });
+
+  it('a chegada prevista não apressa o barco nem gasta nele o vigor da corrida', () => {
+    const rest = [{ q: 1, r: 0, level: 0, durationMs: 1000 }, { q: 2, r: 0, level: 0, durationMs: 1000, afloat: true as const }, { q: 3, r: 0, level: 0, durationMs: 1000 }];
+    expect(arrivalOf(0, { rest, run: 2 })).toBe(600 + 1000 + 600);
+    expect(arrivalOf(0, { rest, run: 1 })).toBe(600 + 1000 + 1000);
   });
 });

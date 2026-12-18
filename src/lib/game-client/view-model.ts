@@ -246,7 +246,8 @@ export function tileActions(tile: Tile, character: CharacterState, catalog: Cata
   if (distance > WALK_RADIUS) return [];
   const job = character.activeJob;
   // andando, dá para mudar de destino (spec 009 FR-006); em outra ação, não
-  const ctx = { busy: job !== null && job.type !== 'MOVE', distance, catalog, level: character.level ?? 0, afloat: vesselAboard(character) !== null, mine: vesselAt(character, tile.coord) !== null };
+  // andar interrompe a coleta (estudo 38): só as outras ações seguram o personagem
+  const ctx = { busy: job !== null && job.type !== 'MOVE' && job.type !== 'GATHER', distance, catalog, level: character.level ?? 0, afloat: vesselAboard(character) !== null, mine: vesselAt(character, tile.coord) !== null };
   const tools = new Set(Object.keys(character.inventory).flatMap((id) => catalog.items.find((i) => i.id === id)?.toolTag ?? []));
   // coleta no nível do personagem: na caverna, minera-se a rocha ao lado (spec 010 FR-001)
   const stocked = distance <= 1 ? Object.entries(tile.resources).filter(([, stock]) => stock > 0) : [];

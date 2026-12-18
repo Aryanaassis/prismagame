@@ -141,9 +141,10 @@ describe('Fluxo de Ação — andar até um destino (spec 009)', () => {
     expect(await walkAll(back)).toEqual([`${first.q},${first.r}@0`]);
   });
 
-  it('ocupado em outra ação não muda de destino: BUSY', async () => {
+  it('ocupado em outra ação não muda de destino: BUSY; a coleta, andar interrompe (estudo 38), menos no meio da resolução', async () => {
     const gathering = buildWorld({ tiles: [{ coord: { q: 0, r: 0 }, resources: { wood: 10 } }, { coord: { q: 1, r: 0 }, resources: {} }] });
-    await startGather(gathering.deps, { ...input, resourceId: 'wood', target: { q: 0, r: 0 } });
+    const started = await startGather(gathering.deps, { ...input, resourceId: 'wood', target: { q: 0, r: 0 } });
+    await gathering.uow.run((s) => s.claimDueJob(started.ok ? started.jobId : '', Number.MAX_SAFE_INTEGER));
     expect(await startMove({ ...gathering.deps, ...RULES }, { ...input, target: { q: 1, r: 0 } })).toEqual({ ok: false, reason: 'BUSY' });
   });
 

@@ -50,7 +50,15 @@ export function arrivalAt(start: number, path: readonly WalkStep[]): number {
 
 /** A chegada de uma caminhada em curso: correndo, os passos que o vigor ainda paga são mais rápidos (spec 073). */
 export function arrivalOf(start: number, walk: { readonly rest: readonly WalkStep[]; readonly run?: number }): number {
-  return walk.rest.reduce((t, step, i) => t + (i < (walk.run ?? 0) ? runStepMs(step.durationMs) : step.durationMs), start);
+  let paid = walk.run ?? 0;
+  let t = start;
+  for (const step of walk.rest) {
+    // no barco não se corre nem se paga: o vigor fica para a terra (estudo 38)
+    const runs = !step.afloat && paid > 0;
+    if (runs) paid -= 1;
+    t += runs ? runStepMs(step.durationMs) : step.durationMs;
+  }
+  return t;
 }
 
 /** Passos restantes da caminhada no mapa (passo em curso + resto do A*; spec 041 FR-001). */

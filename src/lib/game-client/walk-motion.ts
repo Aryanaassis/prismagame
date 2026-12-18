@@ -16,6 +16,8 @@ export interface MotionTrack {
 }
 
 const ARRIVE_MS = 200;
+/** Teto de um passo na tela: só contra hora absurda; nenhum passo do jogo chega perto. */
+const STEP_CAP_MS = 30_000;
 const SNAP_DIST_SQ = 160 * 160;
 
 export function idleMotion(at: Point): MotionTrack {
@@ -54,7 +56,8 @@ export function syncMotion(prev: MotionTrack, input: MotionInput): MotionTrack {
   if (stepTarget && completesAt !== null) {
     const stepKey = `${Math.round(stepTarget.x)},${Math.round(stepTarget.y)}@${completesAt}`;
     if (prev.stepKey === stepKey) return prev;
-    const remaining = Math.max(120, Math.min(4_000, completesAt - epochNow));
+    // a hora é do servidor (server-clock): o passo lento (subida, barco, carga) dura o que dura, sem chegar antes
+    const remaining = Math.max(120, Math.min(STEP_CAP_MS, completesAt - epochNow));
     return { from: origin, to: stepTarget, startMs: perfNow, endMs: perfNow + remaining, continuous: true, stepKey };
   }
   const idleKey = `at:${Math.round(position.x)},${Math.round(position.y)}`;

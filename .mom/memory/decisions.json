@@ -1163,6 +1163,13 @@
       "title": "Menu por categoria e construcao inteligente (spec 080)",
       "choice": "O menu do clique direito mostra uma categoria por vez (fileira de icones: Coletar, Cacar, Lugar, Combate, Pessoas, Oficios, Mover, Construir, Territorio), abrindo na mais util; largura pelo conteudo; posicao refeita a cada mudanca de tamanho e sempre inteira na janela. Construir: subgrupos por tipo, possiveis primeiro, a ultima obra no topo, o que falta dito por item; obra modular ja completa some. Provisoria: revisavel pelo PO.",
       "rationale": "Pedido do PO em 2026-12-18. Estudo 37."
+    },
+    {
+      "id": "DEC-166",
+      "date": "2026-12-18",
+      "title": "Movimentacao coerente (spec 081)",
+      "choice": "O cliente usa a hora do servidor (maior limite inferior recente entre o occurredAt dos eventos e o cabecalho Date) em toda comparacao com hora do servidor; a animacao do passo dura o que o passo dura (teto 30 s). Andar interrompe a coleta pendente (cancelada com MOVED na mesma transacao, so se o caminho existe); criar, construir e cacar continuam segurando o personagem. O A* marca o passo de barco (da agua para a agua): correndo, ele nao e pago nem apressado e a corrida espera a terra. Provisoria: revisavel pelo PO.",
+      "rationale": "Pedido do PO em 2026-12-18 (estudo profundo da movimentacao). Estudo 38: relogio do PC errado fazia o personagem saltar ou se arrastar; coletando, andar vinha bloqueado."
     }
   ]
 }

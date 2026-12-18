@@ -25,6 +25,7 @@ import { portalName } from '@/lib/game-client/portals';
 import { renderModeFor, SCALE_TARGET_ZOOM, scaleForZoom, subscribeTileLoads, WORLD_ZOOM_MIN } from '@/lib/game-client/raster-tiles';
 import { formatCoord } from '@/lib/game-client/view-model';
 import { followCamera, idleMotion, sampleMotion, syncMotion, type MotionTrack } from '@/lib/game-client/walk-motion';
+import { serverNow } from '@/lib/game-client/server-clock';
 
 const SIZE = 28;
 const WHEEL = 0.0015;
@@ -164,7 +165,7 @@ function toCanvasState(s: EngineState, playerPixel: Point): CanvasMapState {
 
 function syncEngineMotion(motion: MotionTrack, home: Point, walkStep: WalkStepInfo | null): MotionTrack {
   const stepTarget = walkStep ? axialToPixel(walkStep.target, SIZE) : null;
-  return syncMotion(motion, { position: home, stepTarget, completesAt: walkStep?.completesAt ?? null, epochNow: Date.now(), perfNow: performance.now() });
+  return syncMotion(motion, { position: home, stepTarget, completesAt: walkStep?.completesAt ?? null, epochNow: serverNow(), perfNow: performance.now() });
 }
 
 function useScaleJump(
@@ -205,7 +206,7 @@ function useCanvasEngine(props: EngineState) {
     const s = stateRef.current;
     const m = sampleMotion(motionRef.current, now);
     if (s.walkStep && !userPannedRef.current) camRef.current = followCamera(camRef.current, m.point, viewRef.current, dt);
-    drawHexMap(ctx, toCanvasState(s, m.point), { cam: camRef.current, view: viewRef.current, dpr: Math.min(window.devicePixelRatio || 1, 2), now });
+    drawHexMap(ctx, toCanvasState(s, m.point), { cam: camRef.current, view: viewRef.current, dpr: Math.min(window.devicePixelRatio || 1, 2), now, epoch: serverNow() });
     if (shouldAnimate(s, m.moving)) rafRef.current = requestAnimationFrame(draw);
   }, []);
 

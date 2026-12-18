@@ -4,6 +4,7 @@
  * Regra de ouro: o estado exibido vem SEMPRE do servidor (reconsulta a cada evento/reconexão).
  * Composta por hooks pequenos de responsabilidade única (feedback, mundo, eventos, conta).
  */
+import { serverNow } from '@/lib/game-client/server-clock';
 import type { BoxContents } from '@/lib/game-client/box';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { GameApi } from '@/lib/game-client/api';
@@ -59,7 +60,7 @@ function useRefreshWhenReady(hunts: HuntOptions | null, refresh: () => Promise<v
   useEffect(() => {
     const readyAt = hunts?.healthReadyAt ?? null;
     if (readyAt === null) return;
-    const wait = Math.max(readyAt - Date.now(), READY_MIN_WAIT_MS) + READY_MARGIN_MS;
+    const wait = Math.max(readyAt - serverNow(), READY_MIN_WAIT_MS) + READY_MARGIN_MS;
     const timer = setTimeout(() => void refresh(), wait);
     return () => clearTimeout(timer);
   }, [hunts, refresh]);
@@ -82,7 +83,7 @@ function useRefreshOnRegrowth(viewport: Viewport | null, refresh: () => Promise<
     const times = portal === null ? regrowths : [...regrowths, portal];
     if (times.length === 0) return;
     // o navegador dispara na hora um prazo acima de 24,8 dias (cascalho: 180; barco: 30): sem o teto, virava um laço
-    const wait = Math.min(Math.max(Math.min(...times) - Date.now(), READY_MIN_WAIT_MS), MAX_WAIT_MS);
+    const wait = Math.min(Math.max(Math.min(...times) - serverNow(), READY_MIN_WAIT_MS), MAX_WAIT_MS);
     const timer = setTimeout(() => void refresh(), wait);
     return () => clearTimeout(timer);
   }, [viewport, refresh]);

@@ -1,4 +1,5 @@
 'use client';
+import { serverNow } from '@/lib/game-client/server-clock';
 import { useEffect, useState } from 'react';
 import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, UserPlus, Users as UsersIcon, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { BUILD_KINDS, buildKind, buildOptions, FULL_MASK, lastBuild, rememberBuild, smartBuilds, type BuildOption } from '@/lib/game-client/build-view';
@@ -298,7 +299,7 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = Date.now(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = serverNow(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;

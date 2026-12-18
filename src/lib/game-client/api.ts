@@ -3,6 +3,7 @@
  * sessão HttpOnly viaja sozinho: o JavaScript da página nunca vê o token.
  */
 import type { BoxContents } from './box';
+import { noteServerTime } from './server-clock';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, ControlTowerData, QuestBoardData, QuestDefData, QuestEditData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -18,6 +19,8 @@ async function call<T>(fetchImpl: FetchLike, method: string, path: string, body?
   } catch {
     return { ok: false, status: 0, error: NETWORK_ERROR };
   }
+  const date = res.headers?.get?.('date');
+  if (date) noteServerTime(Date.parse(date));
   const text = await res.text();
   const json = text ? safeParse(text) : undefined;
   // leitura cortada no caminho chega com 200 e sem corpo: não é dado, é falha de rede

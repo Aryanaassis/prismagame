@@ -3,6 +3,7 @@
  * custos (DEC-132), ficam num lugar só, para todo tempo mostrado na tela ser o que o servidor cobra.
  */
 import type { Catalog } from './protocol';
+import { serverNow } from './server-clock';
 
 export interface FoodValue {
   readonly heals: number;
@@ -25,7 +26,7 @@ export function setFedUntil(at: number | undefined): void {
 export const foodOf = (itemId: string): FoodValue | null => foods[itemId] ?? null;
 
 /** Bem alimentado, o trabalho sai mais rápido: o mesmo arredondamento do servidor. */
-export const laborMs = (durationMs: number, now = Date.now()): number => (fedUntil > now ? Math.round(durationMs / speed) : durationMs);
+export const laborMs = (durationMs: number, now = serverNow()): number => (fedUntil > now ? Math.round(durationMs / speed) : durationMs);
 
 const HOUR = 3_600_000;
 

@@ -77,8 +77,11 @@ describe('tileActions (menu contextual)', () => {
     expect(tileActions(tile(1, 0), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Ir para cá · 1 m', target: 'Para cá', time: '1 m', enabled: true }]);
     expect(tileActions(tile(12, -5), HERO, CATALOG)).toEqual([{ kind: 'move', label: 'Ir para cá · 12 m', target: 'Para cá', time: '12 m', enabled: true }]);
     expect(tileActions(tile(41, 0), HERO, CATALOG)).toEqual([]);
-    const busy = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
+    const busy = { ...HERO, activeJob: { jobId: 'j', type: 'CRAFT', resourceId: null, target: { q: 0, r: 0 }, completesAt: 9 } };
     expect(tileActions(tile(5, 0), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
+    // coletando, andar interrompe a coleta (estudo 38)
+    const gathering = { ...HERO, activeJob: { jobId: 'j', type: 'GATHER', resourceId: 'wood', target: { q: 0, r: 0 }, completesAt: 9 } };
+    expect(tileActions(tile(5, 0), gathering, CATALOG)[0]).toMatchObject({ enabled: true });
     expect(tileActions(tile(0, 0, { wood: 1 }), busy, CATALOG)[0]).toMatchObject({ enabled: false, hint: 'Seu personagem já está ocupado.' });
   });
 

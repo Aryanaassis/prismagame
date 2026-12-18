@@ -1,6 +1,7 @@
 /** Spec 079: coleta contínua e itinerante pela resolução dos jobs, com o adaptador em memória. */
 import { resolveJob } from '../../src/application/resolve-job';
 import { startGather } from '../../src/application/start-gather';
+import { startMove } from '../../src/application/start-move';
 import { stopAuto } from '../../src/application/stop-auto';
 import { hexesInRadius } from '../../src/domain/hex';
 import { objectBook } from '../../src/domain/object-life';
@@ -119,4 +120,21 @@ describe('coleta automática (spec 079)', () => {
     await drain(w, noIds as W['deps']);
     expect(w.uow.snapshot().events.filter((e) => e.type === 'ACTION_COMPLETED')).toHaveLength(1);
   });
+
+  it('andar interrompe a coleta (estudo 38): o golpe em curso se perde, nada mais; recusado, a coleta segue', async () => {
+    const w = world();
+    expect((await startGather(w.deps, { ...GATHER, mode: 'repeat' })).ok).toBe(true);
+    const gatherJob = busy(w)!;
+    const moveDeps = { ...w.deps, ...WALK, climbTimeMs: 0 };
+    expect(await startMove(moveDeps, { ...ME, target: { q: 9, r: 9 } })).toMatchObject({ ok: false });
+    expect(busy(w)).toBe(gatherJob);
+    expect(await startMove(moveDeps, { ...ME, target: { q: -2, r: 0 } })).toMatchObject({ ok: true });
+    const snap = w.uow.snapshot();
+    expect(snap.jobs[gatherJob]?.status).toBe('CANCELLED');
+    expect(snap.events.find((e) => e.type === 'ACTION_CANCELLED')?.payload).toEqual({ reason: 'MOVED' });
+    await resolveJob(w.deps, gatherJob);
+    await drain(w);
+    expect([w.uow.snapshot().characters.c1?.position, w.uow.snapshot().inventories.c1?.wood ?? 0]).toEqual([{ q: -2, r: 0 }, 0]);
+  });
 });
+

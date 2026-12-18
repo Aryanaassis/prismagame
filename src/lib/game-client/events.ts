@@ -2,6 +2,7 @@
  * Fluxo de eventos do servidor (WebSocket). Entrega é at-least-once: deduplicar por `eventId`.
  * Reconexão com backoff exponencial e jitter; ao reconectar, a tela deve reconsultar o estado.
  */
+import { noteServerTime } from './server-clock';
 import type { GameEvent } from './protocol';
 
 export const RECONNECT_BASE_MS = 500;
@@ -87,6 +88,7 @@ export function connectEventStream(options: EventStreamOptions, handlers: EventS
     };
     socket.onmessage = ({ data }) => {
       const event = parseEvent(data);
+      if (event && typeof event.occurredAt === 'number') noteServerTime(event.occurredAt);
       if (event && isNew(event.eventId)) handlers.onEvent(event);
     };
     socket.onclose = (event) => {

@@ -78,6 +78,7 @@ export function walkGraph(rules: WalkRules, area: readonly AreaTile[], mover?: M
   const tiles = new Map(area.map((t) => [placeKey(t), t.gateMask ? { ...t, wallMask: closedEdges(t, mover) } : t]));
   return {
     enterMs: (p, from) => enterMs(rules, tiles.get(placeKey(p)), from ? tiles.get(placeKey(from)) : undefined, sea),
+    afloat: (p, from) => isWater(rules, tiles.get(placeKey(p))) && isWater(rules, tiles.get(placeKey(from))),
     linksLevels: (p) => {
       const object = tiles.get(placeKey(p))?.object;
       return object ? rules.objects.get(object)?.linksLevels ?? false : false;
