@@ -414,7 +414,7 @@ export const HexMap = memo(function HexMap(raw: HexMapProps) {
 
   return (
     <div ref={wrapRef} className="relative flex min-h-0 flex-1 touch-none select-none overflow-hidden" onKeyDown={onKeyDown}>
-      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(p.position, hovered.coord)} chars={hoveredChars} fauna={hoveredFauna} /> : null}
+      {hovered ? <HexHoverPill tile={hovered} extra={extras.get(key(hovered.coord)) ?? ''} distance={hexDistance(p.position, hovered.coord)} near={{ chars: hoveredChars, fauna: hoveredFauna }} catalog={p.catalog} /> : null}
       {!hovered && rasterHover ? <RasterHoverPill hover={rasterHover} distance={hexDistance(p.position, rasterHover.coord)} /> : null}
       <canvas ref={canvasRef} role="grid" aria-label="Mapa" tabIndex={0} className="h-full w-full" style={{ cursor: pointer.cursor }} {...handlers} />
       <div ref={pointer.labelRef} aria-hidden="true" data-testid="pointer-action" className={`pointer-events-none absolute left-0 top-0 z-20 hidden max-w-[260px] rounded bg-black/75 px-1.5 py-0.5 text-[11px] text-amber-50 ${pointer.label ? 'lg:block' : ''}`}>{pointer.label}</div>
@@ -541,9 +541,16 @@ function RasterHoverPill({ hover, distance }: { hover: RasterHover; distance: nu
   );
 }
 
-function HexHoverPill({ tile, extra, distance, chars, fauna }: { tile: Tile; extra: string; distance: number; chars: readonly VisibleCharacterData[]; fauna: readonly FaunaEntityData[] }) {
+/** O nome do recurso como o jogador o vê (o do item que ele dá), não o id interno. */
+function resourceName(id: string, catalog: Catalog | null): string {
+  const itemId = catalog?.resources.find((r) => r.id === id)?.itemId ?? id;
+  return catalog?.items.find((i) => i.id === itemId)?.name ?? id;
+}
+
+function HexHoverPill({ tile, extra, distance, near, catalog }: { tile: Tile; extra: string; distance: number; near: { chars: readonly VisibleCharacterData[]; fauna: readonly FaunaEntityData[] }; catalog: Catalog | null }) {
+  const { chars, fauna } = near;
   const distText = formatHexDistance(distance);
-  const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`).join(', ');
+  const stock = Object.entries(tile.resources).filter(([, n]) => n > 0).map(([k, n]) => `${resourceName(k, catalog)}: ${n}`).join(', ');
   return (
     <div data-testid="hex-hover-tooltip" className="pointer-events-none absolute left-1/2 top-16 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-lg border border-amber-500/40 bg-[#1b1612]/92 px-3 py-1 text-xs text-amber-100 shadow-lg backdrop-blur-sm lg:flex">
       <span className="font-semibold text-amber-200">{tileLabel(tile)}</span>

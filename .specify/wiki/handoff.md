@@ -1,6 +1,6 @@
 # Handoff: roteiro para retomar o Prismma Eternal
 
-> **Atualizado em:** 2026-12-18, depois das specs 079 (coleta contínua e itinerante), 080 (menu por categoria) e 081 (movimentação coerente), DEC-164 a DEC-166. Meta do PO em curso: eliminar as incoerências do jogo.
+> **Atualizado em:** 2026-12-18, depois das specs 079 (coleta contínua e itinerante), 080 (menu por categoria) 081 (movimentação coerente) e 082 (diálogo em árvore), DEC-164 a DEC-167. O PO autorizou seguir sozinho o roteiro do estudo 28 §5 até o fim. Meta do PO em curso: eliminar as incoerências do jogo.
 > **Para quem é:** qualquer pessoa ou agente que retome o trabalho, mesmo sem contexto. Siga as seções **na ordem**. Cada passo diz o comando, o que esperar e o que fazer se der errado.
 > **Leia antes:** [`AGENTS.md`](../../AGENTS.md) (regras do projeto, que valem acima deste arquivo) e `.gaunlet/AGENTS.md`.
 
@@ -163,6 +163,7 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://127.0.0.1:8080/   #
 | [079 Coleta contínua](../specs/079-coleta-continua/spec.md) | ✅ concluída (DEC-164: um golpe, até acabar ou itinerante, botão e tecla F; a itinerante paga 25 de vigor por troca; migração 061) |
 | [080 Menu por categoria](../specs/080-menu-por-categoria/spec.md) | ✅ concluída (DEC-165: uma categoria por vez, sempre inteiro na tela; Construir por tipo, com o que falta) |
 | [081 Movimentação coerente](../specs/081-movimentacao-coerente/spec.md) | ✅ concluída (DEC-166: hora do servidor no cliente, andar interrompe a coleta, passo de barco marcado no caminho) |
+| [082 Diálogo em árvore](../specs/082-dialogo-em-arvore/spec.md) | ✅ concluída (DEC-167: conversas dos Relicários como dado, editor em árvore, CHECK_SKILL, GIVE_ITEM uma vez, START_QUEST; migração 062) |
 
 ---
 

@@ -4,6 +4,7 @@
  * Regra de ouro: o estado exibido vem SEMPRE do servidor (reconsulta a cada evento/reconexão).
  * Composta por hooks pequenos de responsabilidade única (feedback, mundo, eventos, conta).
  */
+import { useTalk } from './useTalk';
 import { serverNow } from '@/lib/game-client/server-clock';
 import type { BoxContents } from '@/lib/game-client/box';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -315,7 +316,7 @@ export function useGame({ api, openEvents, viewportRadius = VIEW_RADIUS }: GameD
   const adminMode = useAdminMode(api, world.character?.id ?? null, world.refreshWorld);
   const magic = useMagicActions(api, check, selected, world.refreshWorld);
   return {
-    phase: fb.phase, ...useLoaders(api, check, selected), ...magic, characters,
+    phase: fb.phase, ...useLoaders(api, check, selected), ...useTalk(api, check, selected, world.refreshWorld), ...magic, characters,
     catalog: world.catalog, character: world.character, viewport: world.viewport, hunts: world.hunts,
     error: fb.error, connected: feed.connected, lastEvent: feed.lastEvent, events: feed.events,
     ...account, ...actionCommands(api, command, world.character?.position ?? { q: 0, r: 0 }),

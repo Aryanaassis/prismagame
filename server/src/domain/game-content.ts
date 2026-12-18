@@ -6,6 +6,7 @@ import { commodityErrors } from './commodities';
 import { type TransportSpec, transportErrors } from './transport';
 import { type VesselKind, vesselErrors } from './vessel';
 import { type EconomyRules, economyErrors } from './trade';
+import { type DialogDef, dialogErrors } from './dialogs';
 import { type QuestDef, questErrors } from './quests';
 import { type StructureContent, structureErrors } from './build';
 import { type FoodValue, foodErrors } from './nourishment';
@@ -164,6 +165,7 @@ export interface GameContent {
   readonly transports?: readonly TransportSpec[];
   /** Missões iniciais (spec 078): gravadas só se ainda não existem; depois, é o Guardião quem edita. */
   readonly quests?: readonly QuestDef[];
+  readonly dialogs?: readonly DialogDef[];
   /** Cascos das embarcações (spec 070); as obras que os lançam e melhoram estão em `structures`. */
   readonly vessels?: readonly VesselKind[];
   readonly worldRadius: number;
@@ -591,5 +593,6 @@ export function movementRules(biomes: readonly Pick<BiomeContent, 'id' | 'traver
 function contentQuestErrors(c: GameContent, items: ReadonlySet<string>, skills: ReadonlySet<string>): string[] {
   const quests = c.quests ?? [];
   const refs = { items, skills, creatures: new Set(c.creatures.map((x) => x.id)), merchants: new Set((c.economy?.merchants ?? []).map((m) => m.id)), quests: new Set(quests.map((q) => q.id)) };
-  return quests.flatMap((q) => questErrors(q, refs).map((e) => `missão ${q.id}: ${e}`));
+  const dialogs = (c.dialogs ?? []).flatMap((d) => dialogErrors(d, refs).map((e) => `diálogo ${d.id}: ${e}`));
+  return [...quests.flatMap((q) => questErrors(q, refs).map((e) => `missão ${q.id}: ${e}`)), ...dialogs];
 }

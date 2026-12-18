@@ -1,11 +1,12 @@
 /** Rotas das missões (spec 078 FR-004): o jogador lista, aceita, avança e desiste; o Guardião lista e grava. */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { abandonQuest, acceptQuest, advanceQuest, questBoard, type QuestDeps } from '../../application/quests';
-import { editQuest, listQuestDefs, type QuestEdit } from '../../application/quest-editor';
+import { type DialogEdit, editDialog, editQuest, listDialogDefs, listQuestDefs, type QuestEdit } from '../../application/quest-editor';
+import { dialogList, talk } from '../../application/dialogs';
 import type { AdminDeps } from '../../application/admin';
 import type { AccountDeps } from '../../application/accounts';
 import { statusForReason } from './errors';
-import { characterParams, questEditBody, questParams, questPlayParams } from './schemas';
+import { characterParams, dialogEditBody, dialogParams, dialogPlayParams, questEditBody, questParams, questPlayParams, talkBody } from './schemas';
 import { requireSession } from './session';
 
 type Outcome = { ok: true } | { ok: false; reason: string; details?: string[] };
@@ -35,6 +36,21 @@ export function registerQuestRoutes(app: FastifyInstance, deps: { accounts: Acco
     const { ok: _ok, ...body } = result;
     return answer(reply, result, body);
   });
+  // diálogos (spec 082): a lista dos ativos e a conversa, uma resposta por vez
+  app.get<{ Params: { characterId: string } }>('/v1/characters/:characterId/dialogs', { schema: { params: characterParams } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = hide(await dialogList(deps.quests(), { playerId: session.playerId, characterId: request.params.characterId }));
+    return answer(reply, result, result.ok ? { dialogs: result.dialogs } : {});
+  });
+  app.post<{ Params: { characterId: string; dialogId: string }; Body: { nodeId?: string; option?: number } }>('/v1/characters/:characterId/dialogs/:dialogId', { schema: { params: dialogPlayParams, body: talkBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const { characterId, dialogId } = request.params;
+    const result = hide(await talk(deps.quests(), { playerId: session.playerId, characterId, dialogId, ...request.body }));
+    const { ok: _ok, ...body } = result;
+    return answer(reply, result, body);
+  });
 }
 
 export function registerQuestEditorRoutes(app: FastifyInstance, deps: { accounts: AccountDeps; admin: AdminDeps }): void {
@@ -49,5 +65,17 @@ export function registerQuestEditorRoutes(app: FastifyInstance, deps: { accounts
     if (!session) return reply;
     const result = await editQuest(deps.admin, session, request.params.questId, request.body);
     return answer(reply, result, result.ok ? { inProgress: result.inProgress } : {});
+  });
+  app.get('/v1/admin/dialogs', async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await listDialogDefs(deps.admin, session);
+    return answer(reply, result, result.ok ? { dialogs: result.dialogs } : {});
+  });
+  app.put<{ Params: { dialogId: string }; Body: DialogEdit }>('/v1/admin/dialogs/:dialogId', { schema: { params: dialogParams, body: dialogEditBody } }, async (request, reply) => {
+    const session = await requireSession(deps.accounts, request, reply);
+    if (!session) return reply;
+    const result = await editDialog(deps.admin, session, request.params.dialogId, request.body);
+    return answer(reply, result, {});
   });
 }

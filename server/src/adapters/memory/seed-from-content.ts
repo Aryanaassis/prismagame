@@ -32,6 +32,7 @@ export function memorySeedFromContent(content: GameContent, planet?: PlanetaryAt
     creatures: content.creatures,
     skills: content.skills.map((s) => s.id),
     quests: content.quests ?? [],
+    dialogs: content.dialogs ?? [],
   };
   if ((content.worldMacroScale ?? 1) > 1) {
     validatePlanetarySpawn(content);

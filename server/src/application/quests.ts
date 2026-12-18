@@ -21,7 +21,7 @@ export interface QuestDeps {
 type Mine = { readonly playerId: string; readonly characterId: string };
 type Owned = { ok: true; me: CharacterRecord } | { ok: false; reason: 'FORBIDDEN' | 'CHARACTER_NOT_FOUND' };
 
-async function own(store: GameStore, input: Mine): Promise<Owned> {
+export async function own(store: GameStore, input: Mine): Promise<Owned> {
   const me = await store.lockCharacter(input.characterId);
   if (!me) return { ok: false, reason: 'CHARACTER_NOT_FOUND' };
   return me.playerId === input.playerId ? { ok: true, me } : { ok: false, reason: 'FORBIDDEN' };
@@ -85,14 +85,19 @@ export function acceptQuest(deps: QuestDeps, input: Mine & { questId: string }):
   return deps.uow.run(async (store): Promise<AcceptResult> => {
     const owned = await own(store, input);
     if (!owned.ok) return owned;
-    const def = await store.quests.get(input.questId);
-    if (!def) return { ok: false, reason: 'QUEST_NOT_FOUND' };
-    const block = startBlock(def, await worldOf(store, deps, owned.me));
-    if (block) return { ok: false, reason: block };
-    const before = await store.quests.lockProgress(owned.me.id, def.id);
-    await store.quests.putProgress(owned.me.id, { questId: def.id, step: 0, count: 0, startedAt: deps.clock.now(), completedAt: null, timesDone: before?.timesDone ?? 0 });
-    return { ok: true };
+    return startQuestIn(store, deps, owned.me, input.questId);
   });
+}
+
+/** Aceitar dentro de uma transação aberta (o diálogo também começa missões, spec 082). */
+export async function startQuestIn(store: GameStore, deps: QuestDeps, me: CharacterRecord, questId: string): Promise<AcceptResult> {
+  const def = await store.quests.get(questId);
+  if (!def) return { ok: false, reason: 'QUEST_NOT_FOUND' };
+  const block = startBlock(def, await worldOf(store, deps, me));
+  if (block) return { ok: false, reason: block };
+  const before = await store.quests.lockProgress(me.id, def.id);
+  await store.quests.putProgress(me.id, { questId: def.id, step: 0, count: 0, startedAt: deps.clock.now(), completedAt: null, timesDone: before?.timesDone ?? 0 });
+  return { ok: true };
 }
 
 export type AdvanceResult =
@@ -125,7 +130,7 @@ export function advanceQuest(deps: QuestDeps, input: Mine & { questId: string })
 }
 
 /** Os itens da recompensa cabem, contando o que a última entrega leva embora? */
-async function overweight(store: GameStore, deps: QuestDeps, me: CharacterRecord, def: QuestDef, fetched: readonly { itemId: string; quantity: number }[]): Promise<boolean> {
+export async function overweight(store: GameStore, deps: QuestDeps, me: CharacterRecord, def: QuestDef, fetched: readonly { itemId: string; quantity: number }[]): Promise<boolean> {
   const items = def.rewards.items ?? [];
   if (items.length === 0) return false;
   const weights = await store.itemWeights([...new Set([...items, ...fetched].map((i) => i.itemId))]);

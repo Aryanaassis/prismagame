@@ -7,7 +7,7 @@
  * Trocar o mundo é só por `regenerateWorld` (CLI `regenerate-world --confirm`), transacional e auditado.
  */
 import { type GameContent, generateContentLevels, objectStocks, validateContent, validateWorld } from '../../domain/game-content';
-import { seedQuestRow } from './pg-quest-store';
+import { seedDialogRow, seedQuestRow } from './pg-quest-store';
 import { GENERATOR_VERSION, worldIdentity } from '../../domain/world-gen';
 import { buildPlanetaryAtlas, isPlanetary, validatePlanetarySpawn } from '../../domain/planetary-world';
 import type { LayeredHex } from '../../domain/world-objects';
@@ -175,6 +175,7 @@ async function upsertCatalog(tx: SqlTx, content: GameContent): Promise<void> {
   for (const r of content.recipes) await upsertRecipeRow(tx, r);
   for (const c of content.creatures) await upsertCreatureRow(tx, c);
   for (const q of content.quests ?? []) await seedQuestRow(tx, q);
+  for (const d of content.dialogs ?? []) await seedDialogRow(tx, d);
 }
 
 /**

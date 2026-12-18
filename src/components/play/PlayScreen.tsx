@@ -175,6 +175,7 @@ function TileActions({ session, character, current, now, actions, write, onDone 
       dungeon={dungeonOption(current, character, session.viewport?.portals, catalog)}
       merchant={merchant?.name ?? null}
       onTrade={() => open({ kind: 'trade', at: current.coord })}
+      onTalk={() => open({ kind: 'talk', at: current.coord })}
       onDungeon={(option) => run(() => (option.kind === 'leave' ? session.leaveDungeon() : session.enterDungeon(option.portalId ?? '')))}
       pvpTargets={targets}
       onAttack={(targetId) => run(() => session.pvpAttack(targetId))}

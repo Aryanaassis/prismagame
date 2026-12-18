@@ -1,7 +1,7 @@
 'use client';
 import { serverNow } from '@/lib/game-client/server-clock';
 import { useEffect, useState } from 'react';
-import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, UserPlus, Users as UsersIcon, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, BrickWall, ChevronDown, ChevronRight, Coins, Crosshair, DoorOpen, Flag, Flame, Footprints, Grid3x3, Hammer, Layers, Mail as MailIcon, MessageCircle, UserPlus, Users as UsersIcon, Package, PackageOpen, Pickaxe, Sailboat, Sparkles, Sprout, Swords, TreePine, type LucideIcon } from 'lucide-react';
 import { BUILD_KINDS, buildKind, buildOptions, FULL_MASK, lastBuild, rememberBuild, smartBuilds, type BuildOption } from '@/lib/game-client/build-view';
 import { setBuildPreview } from '@/lib/game-client/build-preview';
 import { HexShapePicker } from './HexShapePicker';
@@ -176,10 +176,11 @@ function DungeonCommand({ option, onDungeon }: { option: DungeonOption | null; o
 }
 
 /** Lugares que abrem uma janela de itens (spec 075 FR-005): a banca do mercador e o baú. */
-function WindowCommands({ merchant, chest, onTrade, onChest }: { merchant: string | null; chest: boolean; onTrade(): void; onChest(): void }) {
+function WindowCommands({ merchant, chest, onTrade, onChest, onTalk }: { merchant: string | null; chest: boolean; onTrade(): void; onChest(): void; onTalk?: (() => void) | undefined }) {
   if (!merchant && !chest) return null;
   return (
     <Group title={merchant ?? 'Baú'}>
+      {merchant && onTalk ? <Command action={{ label: `Conversar com ${merchant}`, target: 'Conversar', enabled: true }} icon={MessageCircle} onRun={onTalk} /> : null}
       {merchant ? <Command action={{ label: `Negociar com ${merchant}`, target: 'Negociar', enabled: true }} icon={Coins} onRun={onTrade} /> : null}
       {chest ? <Command action={{ label: 'Abrir baú', target: 'Abrir', enabled: true }} icon={PackageOpen} onRun={onChest} /> : null}
     </Group>
@@ -299,7 +300,7 @@ function TerritoryCommands({ here, level, ownership, hasClan, auction, onClaim, 
   );
 }
 
-export function TileMenu({ tile, character, catalog, hunts = null, now = serverNow(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
+export function TileMenu({ tile, character, catalog, hunts = null, now = serverNow(), explore = null, onGather, onMove, onHunt = () => undefined, loadMagic, onBuild = () => undefined, onDismantle = () => undefined, onExplore = () => undefined, onProspect = () => undefined, onTerraform = () => undefined, dungeon = null, onDungeon = () => undefined, merchant = null, onTrade = () => undefined, pvpTargets = [], onAttack = () => undefined, onClaim, onAbandon, auction = null, chest = false, onChest = () => undefined, onTalk, onHold, onLetter, onFriend, viewTiles = [], viewerClanId = null, onSiege = () => undefined, onAttackTower = () => undefined }: {
   tile: Tile;
   /** Relógio da tela, para "Rebrota em ~N h" (spec 010 FR-008). */
   now?: number;
@@ -340,6 +341,8 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = serverN
   /** Há baú ao alcance neste hexágono (spec 053 FR-006). */
   chest?: boolean;
   onChest?(): void;
+  /** Conversar com o Relicário (spec 082). */
+  onTalk?: () => void;
   /** Abre o porão do barco ao alcance (spec 070 FR-005). */
   onHold?(vesselId: string): void;
   /** Escrever carta e pedir amizade a quem está aqui (spec 076). */
@@ -372,7 +375,7 @@ export function TileMenu({ tile, character, catalog, hunts = null, now = serverN
   const categories = ([
     gathers.length > 0 && { id: 'gather', title: gathers[0]?.kind === 'gather' ? (gathers[0].verb ?? 'Coletar') : 'Coletar', icon: Sprout, body: <TileCommands actions={gathers} catalog={catalog} onGather={onGather} onMove={(level) => onMove(tile, level)} /> },
     huntable && { id: 'hunt', title: 'Caçar', icon: Crosshair, body: <HuntCommands tile={tile} character={character} hunts={hunts} onHunt={onHunt} loadMagic={loadMagic} /> },
-    place && { id: 'place', title: 'Lugar', icon: PackageOpen, body: <><WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} /><DungeonCommand option={dungeon} onDungeon={onDungeon} /><ExploreCommand option={explore} onExplore={onExplore} /><VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} /></> },
+    place && { id: 'place', title: 'Lugar', icon: PackageOpen, body: <><WindowCommands merchant={merchant} chest={chest} onTrade={onTrade} onChest={onChest} onTalk={onTalk} /><DungeonCommand option={dungeon} onDungeon={onDungeon} /><ExploreCommand option={explore} onExplore={onExplore} /><VesselCommands tile={tile} character={character} catalog={catalog} onHold={onHold} onDismantle={onDismantle} /></> },
     (pvpTargets.length > 0 || towerAttack || siege.length > 0) && { id: 'combat', title: 'Combate', icon: Swords, body: <><PvpCommands targets={pvpTargets} tile={tile} character={character} onAttack={onAttack} />{towerAttack ? <Group title="Guerra"><Command action={{ label: towerAttack, target: 'Atacar torre', enabled: true }} icon={Swords} onRun={onAttackTower} /></Group> : null}<SiegeCommands options={siege} onSiege={onSiege} /></> },
     pvpTargets.length > 0 && (onLetter || onFriend) && { id: 'people', title: 'Pessoas', icon: UsersIcon, body: <PeopleCommands targets={pvpTargets} onLetter={onLetter} onFriend={onFriend} /> },
     (prospect || terraform) && { id: 'work', title: 'Ofícios', icon: Pickaxe, body: <><ProspectCommand option={prospect} onProspect={onProspect} /><TerraformCommand option={terraform} onTerraform={onTerraform} /></> },

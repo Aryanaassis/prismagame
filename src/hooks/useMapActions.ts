@@ -7,7 +7,7 @@ import type { GameSession } from './useGame';
 import { useIntent } from './useIntent';
 
 /** A janela de itens aberta: o baú de um hexágono, o porão de um barco ou a banca de um mercador. */
-export type OpenWindow = { readonly kind: 'chest' | 'trade'; readonly at: Axial } | { readonly kind: 'hold'; readonly vesselId: string };
+export type OpenWindow = { readonly kind: 'chest' | 'trade' | 'talk'; readonly at: Axial } | { readonly kind: 'hold'; readonly vesselId: string };
 
 export interface MapActions {
   actionAt(tile: Tile): PointerAction | null;

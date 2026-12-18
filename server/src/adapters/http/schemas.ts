@@ -247,7 +247,7 @@ export const contractParams = {
 
 export const deliverBody = { type: 'object', additionalProperties: false, required: ['quantity'], properties: { quantity: { type: 'integer', minimum: 1, maximum: 1000 } } } as const;
 
-export { questEditBody, questParams, questPlayParams } from './quest-schemas';
+export { dialogEditBody, dialogParams, dialogPlayParams, questEditBody, questParams, questPlayParams, talkBody } from './quest-schemas';
 
 export const nameBody = { type: 'object', additionalProperties: false, required: ['name'], properties: { name: { type: 'string', minLength: 1, maxLength: 50 } } } as const;
 

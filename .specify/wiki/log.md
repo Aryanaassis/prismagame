@@ -954,3 +954,11 @@
 - Correções: hora do servidor no cliente (`server-clock`, pelo maior limite inferior entre `occurredAt` dos eventos e o cabeçalho `Date`), usada em toda comparação; teto de 30 s; andar cancela a coleta pendente (`MOVED`) na mesma transação, só se o caminho existe; passo `afloat` marcado pelo A*. DEC-166, provisória.
 - Evidência: servidor 1.598 testes com PostgreSQL real (1 pulado), 98,69% linhas e 90,82% ramos; cliente 691; `tsc` 0; Gauntlet PASS.
 - Ao vivo: personagem de teste coletando até acabar; a ordem de andar cancelou o golpe (`ACTION_CANCELLED:MOVED`) e ele partiu, mudou de destino e chegou; cabeçalho `Date` a −340 ms do relógio local (o arredondamento do segundo, como previsto); conta apagada.
+
+## 2026-12-18 — Diálogo em árvore (spec 082)
+
+- O PO autorizou seguir sozinho o roteiro do estudo 28 §5 até o fim, com as decisões aprovadas de antemão. Ordem escolhida: diálogo em árvore, painel do Guardião e moderação, animais, sucessão de bioma, itens em camadas.
+- [Estudo 39](../../docs/study/39-dialogo-em-arvore.md): os Relicários conversam por diálogos como dado (migração 062). Conversa sem estado; CHECK_SKILL na resposta com fala de falha opcional; GIVE_ITEM uma vez por personagem, até 5 e dentro da carga; START_QUEST pelas regras da missão; editor em árvore no `/editor`; `DIALOG_UPSERT` no Livro dos Atos. Conteúdo: conversa do Relicário da Orla. DEC-167, provisória.
+- Achados nas fotos e corrigidos: a dica do teste saía como "Pede mining 25.0" (agora "pede Mineração 25,0"); a etiqueta do mapa mostrava o id do recurso ("wood: 5"), agora o nome ("Madeira: 5"). O teste de Mineração subiu de 10,0 para 25,0: todo personagem novo já nasce com 10,0.
+- Evidência: servidor 1.607 testes com PostgreSQL real (1 pulado), 98,71% linhas e 90,78% ramos; cliente 694; `tsc` 0; Gauntlet PASS.
+- Ao vivo: backup antes da 062; conta de teste: longe, recusa; ao lado, a conversa inteira; o pão veio uma vez só (2); a resposta começou a missão "Peles para o Relicário"; conta apagada. Na janela, o personagem de teste Viajante (posto ao lado do Relicário para a foto) abriu "Conversar", e a resposta sem a perícia levou à fala de falha.

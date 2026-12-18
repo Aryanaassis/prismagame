@@ -1051,7 +1051,7 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       const before = (await tx((s) => s.lockCharacter(C1)))!.coins;
       for (const reason of LEDGER_REASONS) await tx((s) => s.postLedger(C1, [{ delta: 1, source: 'teste', sink: 'character', reason }], uuid(744), 1000));
       expect((await tx((s) => s.lockCharacter(C1)))!.coins).toBe(before + LEDGER_REASONS.length);
-      for (const action of ['TILE_OWNER', 'PVP_DEFEAT', 'MARKET_TRADE', 'QUEST_UPSERT'] as const) await tx((s) => s.appendAudit({ actorPlayerId: P1, action, target: '1,0', before: null, after: { ok: true }, occurredAt: 1000 }));
+      for (const action of ['TILE_OWNER', 'PVP_DEFEAT', 'MARKET_TRADE', 'QUEST_UPSERT', 'DIALOG_UPSERT'] as const) await tx((s) => s.appendAudit({ actorPlayerId: P1, action, target: '1,0', before: null, after: { ok: true }, occurredAt: 1000 }));
     });
 
     it('despojos de guerra e leilões (specs 066 e 067): um por hexágono, vencidos em ordem, lances liderados e quem responde pelo clã', async () => {
@@ -1230,6 +1230,21 @@ export function describeGameStoreContract(name: string, factory: StoreFactory): 
       await tx((s) => s.quests.dropProgress(C1, 'teste-contrato'));
       expect(await tx((s) => s.quests.progressOf(C1))).toEqual([]);
       await expect(tx((s) => s.quests.putProgress(C1, { ...p, questId: 'nada' }))).rejects.toThrow();
+    });
+
+    it('Diálogos (spec 082): definição gravada e relida; o presente marcado por personagem', async () => {
+      const def = { id: 'conversa-contrato', merchantId: 'm', title: 'C', active: true, root: 'a', nodes: [{ id: 'a', text: 'Olá.', options: [{ text: 'Tchau.' }] }] };
+      await tx((s) => s.quests.putDialog(def, 10));
+      await tx((s) => s.quests.putDialog({ ...def, title: 'C2' }, 20));
+      expect(await tx((s) => s.quests.getDialog('conversa-contrato'))).toEqual({ ...def, title: 'C2' });
+      expect(await tx((s) => s.quests.getDialog('nada'))).toBeNull();
+      expect((await tx((s) => s.quests.listDialogs())).map((d) => d.id)).toContain('conversa-contrato');
+      expect(await tx((s) => s.quests.hasGift(C1, 'conversa-contrato', 'a#0'))).toBe(false);
+      await tx((s) => s.quests.markGift(C1, 'conversa-contrato', 'a#0', 30));
+      await tx((s) => s.quests.markGift(C1, 'conversa-contrato', 'a#0', 40));
+      expect(await tx((s) => s.quests.hasGift(C1, 'conversa-contrato', 'a#0'))).toBe(true);
+      expect(await tx((s) => s.quests.hasGift(C2, 'conversa-contrato', 'a#0'))).toBe(false);
+      await expect(tx((s) => s.quests.markGift('00000000-0000-4000-8000-0000000000ff', 'conversa-contrato', 'a#0', 30))).rejects.toThrow();
     });
 
     it('coleta automática (spec 079): o modo vai e volta com o job; muda só enquanto pendente', async () => {

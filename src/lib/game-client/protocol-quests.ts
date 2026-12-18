@@ -46,3 +46,45 @@ export interface QuestBoardData {
   readonly active: readonly QuestViewData[];
   readonly done: readonly { readonly id: string; readonly title: string }[];
 }
+
+/** Diálogos (spec 082; Manifesto V 2.3): a conversa com o Relicário como dado. */
+export type DialogAction = { readonly kind: 'START_QUEST'; readonly questId: string } | { readonly kind: 'GIVE_ITEM'; readonly itemId: string; readonly quantity: number };
+export interface DialogOptionData {
+  readonly text: string;
+  readonly next?: string;
+  readonly check?: { readonly skillId: string; readonly min: number };
+  readonly failNext?: string;
+  readonly action?: DialogAction;
+}
+export interface DialogNodeData {
+  readonly id: string;
+  readonly text: string;
+  readonly options: readonly DialogOptionData[];
+}
+export interface DialogDefData {
+  readonly id: string;
+  readonly merchantId: string;
+  readonly title: string;
+  readonly active: boolean;
+  readonly root: string;
+  readonly nodes: readonly DialogNodeData[];
+}
+export type DialogEditData = Omit<DialogDefData, 'id'>;
+export interface DialogSummaryData {
+  readonly id: string;
+  readonly title: string;
+  readonly merchantId: string;
+}
+/** A fala da vez, como o servidor a mostra ao jogador. */
+export interface TalkNodeData {
+  readonly dialogId: string;
+  readonly nodeId: string;
+  readonly text: string;
+  readonly options: readonly { readonly text: string; readonly enabled: boolean; readonly need?: { readonly skillId: string; readonly min: number }; readonly goesOn: boolean }[];
+}
+export interface TalkResultData {
+  readonly node: TalkNodeData | null;
+  readonly gave?: { readonly itemId: string; readonly quantity: number };
+  readonly started?: string;
+  readonly failed?: true;
+}

@@ -3,6 +3,7 @@
  * Mesmo contrato do adaptador Postgres; nunca usado em produção.
  */
 import type { Meal } from '../../domain/nourishment';
+import type { DialogDef } from '../../domain/dialogs';
 import type { QuestDef } from '../../domain/quests';
 import type { MagicState } from './memory-magic';
 import type { LedgerEntry } from '../../domain/trade';
@@ -177,6 +178,7 @@ export interface MemoryWorldSeed {
   readonly skills?: readonly string[];
   /** Missões do conteúdo (spec 078). */
   readonly quests?: readonly QuestDef[];
+  readonly dialogs?: readonly DialogDef[];
 }
 
 /** Chave do hexágono no mapa: "q,r" na superfície, "q,r@-1" na caverna. */
@@ -218,7 +220,7 @@ export function gearOfState(state: Pick<MemoryState, 'inventories' | 'items'>, c
 }
 
 export function stateFromSeed(seed: MemoryWorldSeed): MemoryState {
-  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, fleet: emptyVesselState(), magic: {}, chat: emptyChatState(), social: emptySocialState(), quests: emptyQuestState(seed.quests), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
+  const state: MemoryState = { characters: {}, wars: emptyWarState(), cities: emptyCityState(), land: emptyLandState(), p2pMarket: emptyP2pMarketState(), chests: {}, fleet: emptyVesselState(), magic: {}, chat: emptyChatState(), social: emptySocialState(), quests: emptyQuestState(seed.quests, seed.dialogs), inventories: {}, tiles: {}, resources: {}, items: { ...seed.items }, recipes: {}, creatures: {}, jobs: {}, events: [], nextEventId: 1, outboxCursor: 0, audit: [], closedPlayers: {}, regrowing: {}, portalVisits: {}, worldCounters: {}, dungeons: {}, ledger: [], clans: {}, clanMembers: {}, clanInvites: {}, clanApplications: {}, clanCirculars: {}, nextCircularId: 1, clanTreasuryLog: {}, nextTreasuryId: 1, clanRelations: {}, characterRankings: [], clanRankings: [] };
   for (const c of seed.characters) {
     const { inventory, ...rest } = c;
     state.inventories[c.id] = { ...inventory };

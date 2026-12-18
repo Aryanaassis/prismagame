@@ -1,4 +1,5 @@
 /** Porta das missões (spec 078): definições do Guardião e progresso de cada personagem, na mesma transação. */
+import type { DialogDef } from '../domain/dialogs';
 import type { QuestDef, QuestProgress } from '../domain/quests';
 
 export interface QuestStore {
@@ -13,4 +14,12 @@ export interface QuestStore {
   dropProgress(characterId: string, questId: string): Promise<void>;
   /** Missões em curso desta definição, para o editor avisar. */
   countInProgress(questId: string): Promise<number>;
+  /** Diálogos (spec 082): definições do Guardião. */
+  listDialogs(): Promise<DialogDef[]>;
+  getDialog(dialogId: string): Promise<DialogDef | null>;
+  putDialog(def: DialogDef, at: number): Promise<void>;
+  /** O presente da resposta já foi dado a este personagem? (o personagem travado serializa a conversa) */
+  hasGift(characterId: string, dialogId: string, key: string): Promise<boolean>;
+  /** Marca o presente como dado (spec 082 FR-003). */
+  markGift(characterId: string, dialogId: string, key: string, at: number): Promise<void>;
 }

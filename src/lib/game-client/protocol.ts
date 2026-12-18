@@ -452,7 +452,7 @@ export interface PvpAttackResult {
 export type ChatChannel = 'local' | 'clan';
 /** Correio e amigos (spec 076). */
 export type { ContractData, FriendData, FriendsData, LetterData, MailboxData } from './protocol-social';
-export type { QuestBoardData, QuestDefData, QuestEditData, QuestObjective, QuestViewData } from './protocol-quests';
+export type { DialogAction, DialogDefData, DialogEditData, DialogNodeData, DialogOptionData, DialogSummaryData, QuestBoardData, QuestDefData, QuestEditData, QuestObjective, QuestViewData, TalkNodeData, TalkResultData } from './protocol-quests';
 
 export interface ChatMessageData {
   readonly id: number;

@@ -4409,5 +4409,110 @@
         ]
       }
     }
+  ],
+  "dialogs": [
+    {
+      "id": "relicario-da-orla",
+      "merchantId": "mercador-da-orla",
+      "title": "Conversa com o Relicário da Orla",
+      "active": true,
+      "root": "inicio",
+      "nodes": [
+        {
+          "id": "inicio",
+          "text": "A cápsula zumbe. Uma voz gasta fala pelos selos: \"Desperto, viajante. Este Relicário guarda o que sobrou do mundo de antes. O que procura?\"",
+          "options": [
+            {
+              "text": "O que são as cápsulas?",
+              "next": "capsulas"
+            },
+            {
+              "text": "Há trabalho para mim?",
+              "next": "trabalho"
+            },
+            {
+              "text": "Leio os selos gravados na pedra.",
+              "check": {
+                "skillId": "mining",
+                "min": 250
+              },
+              "next": "selos",
+              "failNext": "selos-ilegiveis"
+            },
+            {
+              "text": "Até logo."
+            }
+          ]
+        },
+        {
+          "id": "capsulas",
+          "text": "\"Guardavam os que dormiram durante o Fim. Algumas se romperam; outras ainda esperam. Os Relicários compram e vendem para manter as que restam.\"",
+          "options": [
+            {
+              "text": "E o que eu ganho ajudando?",
+              "next": "trabalho"
+            },
+            {
+              "text": "Entendi. Até logo."
+            }
+          ]
+        },
+        {
+          "id": "trabalho",
+          "text": "\"Os selos racham com o frio. Preciso de couro para remendá-los. Traga peles de javali e o Relicário paga em moeda.\"",
+          "options": [
+            {
+              "text": "Aceito: trarei as peles.",
+              "action": {
+                "kind": "START_QUEST",
+                "questId": "peles-para-a-orla"
+              }
+            },
+            {
+              "text": "Antes, algo para a viagem?",
+              "next": "provisao"
+            },
+            {
+              "text": "Agora não."
+            }
+          ]
+        },
+        {
+          "id": "provisao",
+          "text": "\"Pão das reservas. Uma vez só: as reservas são poucas.\"",
+          "options": [
+            {
+              "text": "Obrigado.",
+              "action": {
+                "kind": "GIVE_ITEM",
+                "itemId": "bread",
+                "quantity": 2
+              },
+              "next": "inicio"
+            }
+          ]
+        },
+        {
+          "id": "selos",
+          "text": "\"Você lê a pedra como um mineiro: os selos dizem que a Serra guarda outra cápsula, a leste. O caminho é longo.\"",
+          "options": [
+            {
+              "text": "Voltar ao começo.",
+              "next": "inicio"
+            }
+          ]
+        },
+        {
+          "id": "selos-ilegiveis",
+          "text": "\"Os traços se confundem para quem não conhece a pedra. Quem minera há tempo sabe lê-los.\"",
+          "options": [
+            {
+              "text": "Voltar ao começo.",
+              "next": "inicio"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

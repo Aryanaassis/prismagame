@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { buildQuestEdit, type QuestDraft } from '@/lib/game-client/quest-draft';
-import type { QuestDefData } from '@/lib/game-client/protocol';
+import type { DialogDefData, QuestDefData } from '@/lib/game-client/protocol';
 import type { EditorApi } from '@/lib/game-client/api';
 import { buildItemEdit, buildTileEdit, type Built, type ItemDraft, type TileDraft } from '@/lib/game-client/editor';
 import { buildRecipeEdit, type RecipeDraft } from '@/lib/game-client/recipe-draft';
@@ -224,6 +224,29 @@ function useQuestWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>) {
   return { quests, loadQuests, saveQuest };
 }
 
+/** Editor de Diálogo (spec 082): lista sob demanda, grava inteiro e relê; os erros vêm do servidor, por nome. */
+function useDialogWrites(api: EditorApi, fb: ReturnType<typeof useFeedback>) {
+  const { check, done, setError } = fb;
+  const [dialogs, setDialogs] = useState<DialogDefData[] | null>(null);
+  const loadDialogs = useCallback(async () => {
+    if (!api.listDialogs) return setDialogs([]);
+    const result = await api.listDialogs();
+    if (check(result)) setDialogs(result.data.dialogs);
+  }, [api, check]);
+  const saveDialog = useCallback(
+    async (def: DialogDefData): Promise<boolean> => {
+      const { id, ...edit } = def;
+      if (!/^[a-z0-9-]{3,40}$/.test(id)) return (setError('Id: 3 a 40 letras minúsculas, números ou hífen.'), false);
+      if (!api.saveDialog || !check(await api.saveDialog(id, edit))) return false;
+      done(`Conversa "${edit.title}" gravada.`);
+      await loadDialogs();
+      return true;
+    },
+    [api, check, done, loadDialogs, setError],
+  );
+  return { dialogs, loadDialogs, saveDialog };
+}
+
 /** Mundo vivo: quem já está caçando termina com a criatura do início. */
 function huntsNotice(activeHunts: number): string {
   if (activeHunts === 0) return '';
@@ -243,9 +266,10 @@ export function useEditor(api: EditorApi, initialRadius = 6) {
   const writes = useEditorWrites(api, fb, data);
   const creatures = useCreatureWrites(api, fb, data);
   const quests = useQuestWrites(api, fb);
+  const dialogs = useDialogWrites(api, fb);
   const { phase, error, notice, dismiss } = fb;
   const { catalog, view, region, audit, loadRegion, loadAudit } = data;
-  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures, ...quests };
+  return { phase, error, notice, dismiss, catalog, view, region, audit, loadRegion, loadAudit, ...session, ...writes, ...creatures, ...quests, ...dialogs };
 }
 
 export type EditorSession = ReturnType<typeof useEditor>;

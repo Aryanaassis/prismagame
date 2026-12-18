@@ -29,7 +29,8 @@ export type AuditAction =
   | 'TILE_OWNER'
   | 'PVP_DEFEAT'
   | 'MARKET_TRADE'
-  | 'QUEST_UPSERT';
+  | 'QUEST_UPSERT'
+  | 'DIALOG_UPSERT';
 
 export interface AuditEntry {
   readonly actorPlayerId: string;

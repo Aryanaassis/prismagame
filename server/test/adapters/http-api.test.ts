@@ -1126,6 +1126,22 @@ describe('API HTTP — editores (admin)', () => {
     expect((await request(app, { method: 'GET', url: `/v1/characters/${cid}`, headers: player })).json().coins).toBe(25);
     expect((await request(app, { method: 'GET', url: base, headers: admin })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
     expect((await request(app, { method: 'POST', url: `${base}/visita/abandon`, headers: player })).json()).toEqual({ error: 'NOT_IN_PROGRESS' });
+
+    // diálogos (spec 082): o Guardião grava a conversa; o jogador conversa; a resposta que começa a missão segue as regras dela (já feita)
+    const dialog = { merchantId: 'mercador', title: 'Prosa', active: true, root: 'a', nodes: [{ id: 'a', text: 'Olá.', options: [{ text: 'Trabalho?', next: 'b' }, { text: 'Tchau.' }] }, { id: 'b', text: 'Visite-me.', options: [{ text: 'Aceito.', action: { kind: 'START_QUEST', questId: 'visita' } }] }] };
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/dialogs/prosa', headers: player, payload: dialog })).statusCode).toBe(403);
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/dialogs/prosa', headers: admin, payload: { ...dialog, root: 'z' } })).json()).toEqual({ error: 'INVALID_EDIT', details: ['início: nó inexistente z'] });
+    expect((await request(app, { method: 'PUT', url: '/v1/admin/dialogs/prosa', headers: admin, payload: dialog })).statusCode).toBe(200);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/dialogs', headers: admin })).json().dialogs.map((d: { id: string }) => d.id)).toEqual(['prosa']);
+    expect((await request(app, { method: 'GET', url: '/v1/admin/dialogs', headers: player })).statusCode).toBe(403);
+    const talk = `/v1/characters/${cid}/dialogs`;
+    expect((await request(app, { method: 'GET', url: talk, headers: player })).json()).toEqual({ dialogs: [{ id: 'prosa', title: 'Prosa', merchantId: 'mercador' }] });
+    expect((await request(app, { method: 'POST', url: `${talk}/prosa`, headers: player, payload: {} })).json().node).toMatchObject({ nodeId: 'a', text: 'Olá.' });
+    expect((await request(app, { method: 'POST', url: `${talk}/prosa`, headers: player, payload: { nodeId: 'a', option: 0 } })).json().node).toMatchObject({ nodeId: 'b' });
+    expect((await request(app, { method: 'POST', url: `${talk}/prosa`, headers: player, payload: { nodeId: 'b', option: 9 } })).statusCode).toBe(400);
+    expect((await request(app, { method: 'POST', url: `${talk}/prosa`, headers: player, payload: { nodeId: 'b', option: 0 } })).json()).toEqual({ error: 'ALREADY_DONE' });
+    expect((await request(app, { method: 'POST', url: `${talk}/nada`, headers: player, payload: {} })).json()).toEqual({ error: 'DIALOG_NOT_FOUND' });
+    expect((await request(app, { method: 'GET', url: talk, headers: admin })).json()).toEqual({ error: 'CHARACTER_NOT_FOUND' });
   });
 
   it('admin edita hexágono e item; tudo aparece na auditoria', async () => {

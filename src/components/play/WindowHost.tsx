@@ -10,6 +10,7 @@ import { objectName } from '@/lib/game-client/objects';
 import type { Axial, Catalog, CharacterState } from '@/lib/game-client/protocol';
 import { merchantAt, merchantOption } from '@/lib/game-client/trade-view';
 import { BoxWindow, TradeWindow } from './ItemWindows';
+import { TalkWindow } from './TalkWindow';
 
 /** Os itens do baú: no próprio hexágono ou num vizinho; o servidor confere a chave (spec 053). */
 const chestBox = (session: GameSession, at: Axial): BoxActions => ({
@@ -45,11 +46,9 @@ export function WindowHost({ session, character, catalog, actions }: HostProps) 
   useEffect(() => { if (away) open(null); }, [away, open]);
   if (!window || away) return null;
   const close = () => open(null);
+  if (window.kind === 'talk') return <Talk at={window.at} session={session} catalog={catalog} onClose={close} />;
   if (window.kind === 'trade') return <Stall at={window.at} session={session} character={character} catalog={catalog} onClose={close} />;
-  if (window.kind === 'hold') {
-    const kind = character.vessels?.find((v) => v.id === window.vesselId)?.kind ?? '';
-    return <BoxWindow title={`Porão: ${objectName(kind)}`} owner={`porao:${window.vesselId}`} box={holdBox(session, window.vesselId)} character={character} catalog={catalog} onClose={close} />;
-  }
+  if (window.kind === 'hold') return <Hold vesselId={window.vesselId} session={session} character={character} catalog={catalog} onClose={close} />;
   return <BoxWindow title="Baú" owner={`bau:${window.at.q},${window.at.r}`} box={chestBox(session, window.at)} character={character} catalog={catalog} onClose={close} />;
 }
 
@@ -60,4 +59,14 @@ function Stall({ at, session, character, catalog, onClose }: Omit<HostProps, 'ac
   if (!option || !merchant) return null;
   const contracts = { load: session.loadContracts, deliver: session.deliverContract, character, catalog, merchantId: merchant.id };
   return <TradeWindow option={option} character={character} catalog={catalog} contracts={contracts} onTrade={(request) => void session.trade(request)} onClose={onClose} />;
+}
+
+function Talk({ at, session, catalog, onClose }: Pick<HostProps, 'session' | 'catalog'> & { at: Axial; onClose(): void }) {
+  const merchant = merchantAt(at, catalog);
+  return merchant ? <TalkWindow merchantId={merchant.id} merchantName={merchant.name} catalog={catalog} loadDialogs={session.loadDialogs} talk={session.talk} onClose={onClose} /> : null;
+}
+
+function Hold({ vesselId, session, character, catalog, onClose }: Omit<HostProps, 'actions'> & { vesselId: string; onClose(): void }) {
+  const kind = character.vessels?.find((v) => v.id === vesselId)?.kind ?? '';
+  return <BoxWindow title={`Porão: ${objectName(kind)}`} owner={`porao:${vesselId}`} box={holdBox(session, vesselId)} character={character} catalog={catalog} onClose={onClose} />;
 }

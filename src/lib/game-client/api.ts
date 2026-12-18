@@ -4,6 +4,7 @@
  */
 import type { BoxContents } from './box';
 import { noteServerTime } from './server-clock';
+import type { DialogDefData, DialogEditData, DialogSummaryData, TalkResultData } from './protocol-quests';
 import type { AdminRegion, ApiResult, AuditRecord, Axial, Catalog, CharacterRankingData, CharacterState, CharacterSummary, ChatChannel, ChatMessageData, LandAuctionData, CityData, CityPolicyInput, ClanCommand, ClanPublicData, ClanRankingData, ClanScreenData, ClanWarData, ContractData, ControlTowerData, QuestBoardData, QuestDefData, QuestEditData, FriendsData, MailboxData, CreatureEdit, EquipSlot, GearRef, HuntCast, HuntOptions, InventoryStack, ItemEdit, Level, LodMap, LodScale, MagicCastResult, MagicScreenData, MarketOrderData, MarketQuotesData, Me, PvpAttackResult, Quality, RecipeEdit, TileEdit, TradeRequest, Viewport } from './protocol';
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -120,6 +121,8 @@ export interface GameApi {
   /** Missões (spec 078). */
   quests?(id: string): Promise<ApiResult<QuestBoardData>>;
   questAction?(id: string, questId: string, action: 'accept' | 'advance' | 'abandon'): Promise<ApiResult<unknown>>;
+  dialogs?(id: string): Promise<ApiResult<{ dialogs: DialogSummaryData[] }>>;
+  talk?(id: string, dialogId: string, answer?: { nodeId: string; option: number }): Promise<ApiResult<TalkResultData>>;
   /** Contratos do Relicário (spec 077): o edital é público. */
   contracts?(): Promise<ApiResult<{ contracts: readonly ContractData[] }>>;
   deliver?(id: string, contractId: string, quantity: number): Promise<ApiResult<{ delivered: number; paid: number; remaining: number }>>;
@@ -218,6 +221,8 @@ export function createGameApi(fetchImpl: FetchLike = (input, init) => fetch(inpu
     unblock: (id, other) => call(fetchImpl, 'DELETE', `/v1/characters/${c(id)}/blocks/${c(other)}`),
     quests: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/quests`),
     questAction: (id, questId, action) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/quests/${c(questId)}/${action}`),
+    dialogs: (id) => call(fetchImpl, 'GET', `/v1/characters/${c(id)}/dialogs`),
+    talk: (id, dialogId, answer) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/dialogs/${c(dialogId)}`, answer ?? {}),
     contracts: () => call(fetchImpl, 'GET', '/v1/contracts'),
     deliver: (id, contractId, quantity) => call(fetchImpl, 'POST', `/v1/characters/${c(id)}/contracts/${c(contractId)}/deliver`, { quantity }),
     setSkillLock: (id, skillId, isLocked) => call(fetchImpl, 'PUT', `/v1/characters/${c(id)}/skills/${c(skillId)}/lock`, { isLocked }),
@@ -250,6 +255,8 @@ export interface EditorApi {
   /** Construtor de missões (spec 078). */
   listQuests?(): Promise<ApiResult<{ quests: QuestDefData[] }>>;
   saveQuest?(questId: string, edit: QuestEditData): Promise<ApiResult<{ inProgress: number }>>;
+  listDialogs?(): Promise<ApiResult<{ dialogs: DialogDefData[] }>>;
+  saveDialog?(dialogId: string, edit: DialogEditData): Promise<ApiResult<unknown>>;
   audit(limit: number): Promise<ApiResult<{ entries: AuditRecord[] }>>;
   verifyAudit(): Promise<ApiResult<{ intact: boolean; firstBrokenId: number | null }>>;
 }
@@ -270,6 +277,8 @@ export function createEditorApi(fetchImpl: FetchLike = (input, init) => fetch(in
     saveCreature: (creatureId, edit) => call(fetchImpl, 'PUT', `/v1/admin/creatures/${c(creatureId)}`, edit),
     listQuests: () => call(fetchImpl, 'GET', '/v1/admin/quests'),
     saveQuest: (questId, edit) => call(fetchImpl, 'PUT', `/v1/admin/quests/${c(questId)}`, edit),
+    listDialogs: () => call(fetchImpl, 'GET', '/v1/admin/dialogs'),
+    saveDialog: (dialogId, edit) => call(fetchImpl, 'PUT', `/v1/admin/dialogs/${c(dialogId)}`, edit),
     audit: (limit) => call(fetchImpl, 'GET', `/v1/admin/audit?limit=${limit}`),
     verifyAudit: () => call(fetchImpl, 'GET', '/v1/admin/audit/verify'),
   };
